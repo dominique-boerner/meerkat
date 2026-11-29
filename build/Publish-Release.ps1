@@ -12,6 +12,8 @@
     that of the application:
       - Meerkat.Abstractions.<contract version>.nupkg
       - Meerkat.Ssh.<contract version>.nupkg
+    and the packages the application is made of, in the CycloneDX format:
+      - Meerkat-<version>-sbom.cdx.json
 
 .EXAMPLE
     ./build/Publish-Release.ps1 -Version 1.2.0
@@ -119,9 +121,35 @@ $packages = foreach ($contract in 'Meerkat.Abstractions', 'Meerkat.Ssh') {
     Get-Item (Join-Path $OutputDirectory "$contract.*.nupkg")
 }
 
-$checksums = @($archives) + @($packages) | ForEach-Object {
+# The packages the application is made of, for those who have to know before they run it. The tool
+# comes from dotnet-tools.json and is looked for from the current folder upwards.
+$sbomName = "Meerkat-$Version-sbom.cdx.json"
+Push-Location $repositoryRoot
+try {
+    dotnet tool restore | Out-Host
+    if ($LASTEXITCODE -ne 0) {
+        throw 'dotnet tool restore failed.'
+    }
+
+    dotnet dotnet-CycloneDX $project `
+        --output $OutputDirectory `
+        --filename $sbomName `
+        --output-format Json `
+        --set-name Meerkat `
+        --set-version $Version | Out-Host
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Writing the bill of materials failed.'
+    }
+}
+finally {
+    Pop-Location
+}
+$sbom = Get-Item (Join-Path $OutputDirectory $sbomName)
+
+$files = @($archives) + @($packages) + @($sbom)
+$checksums = $files | ForEach-Object {
     "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"
 }
 Set-Content -Path (Join-Path $OutputDirectory 'SHA256SUMS.txt') -Value $checksums -Encoding ascii
 
-@($archives) + @($packages) | ForEach-Object { Write-Host "Created $($_.FullName)" }
+$files | ForEach-Object { Write-Host "Created $($_.FullName)" }

@@ -9,6 +9,12 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Added
+
+- Releases state where they come from: GitHub attests that each download was built by the release
+  workflow from the tagged commit, which `gh attestation verify` checks, and a release lists the
+  packages Meerkat is made of in `Meerkat-<version>-sbom.cdx.json`.
+
 ## [1.11.0] - 2026-11-29
 
 ### Added

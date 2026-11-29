@@ -189,6 +189,28 @@ Meerkat shows its status bar in the top right corner, from where you can move it
 an icon to the notification area. To have Meerkat start with Windows, switch that on in the settings
 under *General*.
 
+### Verifying a download
+
+The downloads are not signed with a code signing certificate yet. Windows therefore asks before it
+runs the setup, under *Windows protected your PC*; *More info* leads to *Run anyway*. You do not have
+to take the file on trust, though:
+
+- **It is the file that was published.** Every release has a `SHA256SUMS.txt`. Compare it with
+  `(Get-FileHash Meerkat-<version>-win-x64-setup.exe).Hash`.
+- **It was built from this source.** For releases after 1.11.0, GitHub states with its signature
+  that a download was built by the release workflow of this repository from the tagged commit. The
+  [GitHub CLI](https://cli.github.com) checks a file against that statement:
+
+  ```powershell
+  gh attestation verify Meerkat-<version>-win-x64-setup.exe --repo dominique-boerner/meerkat
+  ```
+
+- **What it is made of.** `Meerkat-<version>-sbom.cdx.json` lists the packages Meerkat is built
+  from, in the CycloneDX format. The .NET runtime that the setup and the self-contained archive
+  bundle is not part of the list.
+
+How to report a vulnerability is described in [SECURITY.md](SECURITY.md).
+
 ## Usage
 
 | Action | Default hotkey |
@@ -467,8 +489,8 @@ widget.
 ## Releases
 
 Releases are built by GitHub Actions. Pushing a tag of the form `v<major>.<minor>.<patch>` runs the
-tests, publishes both archives, the setup and the packages for plugins with SHA-256 checksums and
-creates the GitHub release:
+tests, publishes both archives, the setup, the packages for plugins and a list of what Meerkat is
+made of with SHA-256 checksums, attests where the downloads come from and creates the GitHub release:
 
 ```powershell
 git tag v1.0.0
