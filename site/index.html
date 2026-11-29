@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meerkat – a quiet status bar for your dev environment</title>
+<meta name="description" content="Meerkat is a small, quiet status bar for Windows. Docker in WSL, pipelines, servers and services at a glance, and one hotkey to act on them.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<meta property="og:title" content="Meerkat – a quiet status bar for your dev environment">
+<meta property="og:description" content="Docker in WSL without Docker Desktop, pipelines, servers and services at a glance, and one hotkey to act on them.">
+<meta property="og:type" content="website">
+<style>
+/* The fonts are served from here, so that opening the page contacts no other server. */
+@font-face{font-family:'Inter';font-style:normal;font-weight:400 600;font-display:swap;src:url(fonts/inter-latin.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400 500;font-display:swap;src:url(fonts/jetbrains-mono-latin.woff2) format('woff2')}
+@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:500 700;font-display:swap;src:url(fonts/space-grotesk-latin.woff2) format('woff2')}
+:root{
+  --bg:#0f1115; --bg2:#14171c; --panel:#1b1e23; --line:#2c3036; --line2:#3a3f47;
+  --text:#e6e8eb; --muted:#9aa3ae; --dim:#6b7480;
+  --sand:#d9a35f; --sand-hi:#f0cf99; --blue:#7cc4ff; --blue-hi:#b3dcff;
+  --green:#4ade80; --amber:#fbbf24; --red:#f87171;
+  --mono:'JetBrains Mono',ui-monospace,monospace; --sans:Inter,system-ui,sans-serif; --display:'Space Grotesk',Inter,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:var(--blue)}a:hover{color:var(--blue-hi)}
+.wrap{max-width:1160px;margin:0 auto;padding:0 24px}
+kbd{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:6px;border:1px solid var(--line2);border-bottom-width:2px;background:#22262c;font:12px var(--mono);color:#c9cfd6}
+.mono{font-family:var(--mono)}
+.btn{display:inline-flex;align-items:center;gap:10px;height:48px;padding:0 22px;border-radius:10px;font:600 15px var(--sans);text-decoration:none;transition:transform .15s ease, background .15s ease, border-color .15s ease}
+.btn:hover{transform:translateY(-2px)}
+.btn-pri{background:var(--sand);color:#1a1206}
+.btn-pri:hover{background:var(--sand-hi);color:#1a1206}
+.btn-sec{border:1px solid var(--line2);color:var(--text)}
+.btn-sec:hover{border-color:var(--muted);color:var(--text)}
+.eyebrow{font:500 13px var(--mono);color:var(--sand);letter-spacing:.04em}
+h1,h2,h3{font-family:var(--display);letter-spacing:-.02em;margin:0}
+h2{font-size:clamp(30px,4vw,44px);line-height:1.1}
+.lead{font-size:18px;color:var(--muted);max-width:640px}
+section{padding:110px 0}
+
+/* nav */
+nav{position:sticky;top:0;z-index:20;background:rgba(15,17,21,.78);backdrop-filter:blur(12px);border-bottom:1px solid transparent;transition:border-color .2s}
+nav.scrolled{border-bottom-color:var(--line)}
+nav .wrap{display:flex;align-items:center;gap:28px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;color:var(--text);text-decoration:none;font:700 19px var(--display)}
+nav .links{display:flex;gap:24px;margin-left:auto;font-size:14px}
+nav .links a{color:var(--muted);text-decoration:none}
+nav .links a:hover{color:var(--text)}
+nav .gh{height:36px;padding:0 14px;font-size:14px}
+@media (max-width:720px){nav .gh{margin-left:auto}}
+@media (max-width:720px){nav .links{display:none}}
+
+/* hero */
+.hero{padding:70px 0 40px;position:relative}
+.hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center}
+@media (max-width:900px){.hero .wrap{grid-template-columns:1fr}.mascot{order:-1}.mascot svg{width:200px}.speech{left:auto;right:0}}
+.hero h1{font-size:clamp(44px,6.4vw,76px);line-height:1.02;margin:18px 0 22px}
+.hero h1 .quiet{color:var(--sand);position:relative;display:inline-block}
+.hero h1 .quiet::after{content:"";position:absolute;left:0;right:0;bottom:-4px;height:5px;border-radius:3px;background:var(--blue);transform-origin:left;transform:scaleX(0);animation:underline 1s .9s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes underline{to{transform:scaleX(1)}}
+.hero .cta{display:flex;flex-wrap:wrap;gap:12px;margin:32px 0 18px}
+.hero .meta{font:13px var(--mono);color:var(--dim)}
+.mascot{position:relative;display:flex;justify-content:center}
+.mascot svg{width:min(380px,80vw);height:auto;overflow:visible}
+.mascot .ring{stroke-dasharray:240;stroke-dashoffset:240;animation:draw 1.6s .2s cubic-bezier(.6,0,.2,1) forwards}
+.mascot .body{stroke-dasharray:260;stroke-dashoffset:260;animation:draw 1.6s .7s cubic-bezier(.6,0,.2,1) forwards}
+.mascot .belly{stroke-dasharray:40;stroke-dashoffset:40;animation:draw .8s 1.6s ease forwards}
+.mascot .eye{transform-origin:64.5px 16.2px;transform:scale(0);animation:pop .4s 2.1s cubic-bezier(.3,1.6,.5,1) forwards, blink 5s 3.5s infinite}
+.mascot .figure{transform-origin:50px 80px;animation:peek 6s 3s ease-in-out infinite}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes pop{to{transform:scale(1)}}
+@keyframes blink{0%,46%,50%,100%{transform:scaleY(1)}48%{transform:scaleY(.1)}}
+@keyframes peek{0%,70%,100%{transform:translateY(0) rotate(0)}76%{transform:translateY(-3px) rotate(-2deg)}84%{transform:translateY(-3px) rotate(3deg)}90%{transform:translateY(0) rotate(0)}}
+.halo{position:absolute;inset:8% 12%;border-radius:50%;background:radial-gradient(circle,rgba(217,163,95,.16),transparent 65%);filter:blur(10px);z-index:-1}
+.speech{position:absolute;top:2%;left:-2%;padding:8px 14px;border-radius:12px 12px 2px 12px;background:var(--panel);border:1px solid var(--line2);font:13px var(--mono);color:var(--muted);opacity:0;transform:translateY(8px);transition:opacity .4s, transform .4s}
+.speech.on{opacity:1;transform:none}
+.speech b{color:var(--green);font-weight:500}
+
+/* demo */
+.demo-sec{padding-top:40px}
+.screen{position:relative;border-radius:16px;border:1px solid var(--line);background:#1e1f22;overflow:hidden;aspect-ratio:16/9;max-height:640px;width:100%;box-shadow:0 40px 100px rgba(0,0,0,.5)}
+.screen .titlebar{height:38px;background:#2b2d30;border-bottom:1px solid #393b40;display:flex;align-items:center;gap:22px;padding:0 16px;font-size:12px;color:#9ba1a8}
+.screen .titlebar .dots{display:flex;gap:7px}.screen .titlebar .dots i{width:11px;height:11px;border-radius:50%;background:#3d4046;display:block}
+.screen .ide{display:flex;height:calc(100% - 38px)}
+.screen .tree{width:18%;background:#2b2d30;border-right:1px solid #393b40}
+.screen .code{flex:1;padding:18px 0;display:flex;flex-direction:column;gap:9px}
+.screen .code div{display:flex;gap:18px;align-items:center;height:12px;font:11px var(--mono);color:#5a5d63}
+.screen .code span.n{width:34px;text-align:right}
+.screen .code span.l{height:8px;border-radius:2px;opacity:.35}
+.screen .cursor{display:inline-block;width:2px;height:12px;background:#c9cfd6;animation:caret 1s steps(1) infinite}
+@keyframes caret{50%{opacity:0}}
+
+.hud{position:absolute;top:56px;right:18px;width:min(380px,58%);display:flex;flex-direction:column;align-items:flex-end;gap:8px;z-index:3}
+.bar{display:inline-flex;align-items:center;gap:4px;height:34px;padding:0 6px 0 9px;border-radius:17px;background:rgba(17,19,23,.88);border:1px solid rgba(255,255,255,.08);font-size:12.5px;color:#c9cfd6;transition:transform .3s}
+.chip{display:inline-flex;align-items:center;gap:7px;height:25px;padding:0 9px;border-radius:13px;transition:background .35s}
+.chip .dot{width:7px;height:7px;border-radius:50%;background:var(--green);transition:background .35s, box-shadow .35s}
+.chip .v{font:11px var(--mono);color:var(--muted);transition:color .35s}
+.chip.bad{background:rgba(248,113,113,.16)}
+.chip.bad .dot{background:var(--red);box-shadow:0 0 0 4px rgba(248,113,113,.18)}
+.chip.bad .v{color:#fecaca}
+.card{width:100%;display:flex;gap:10px;padding:11px 12px;border-radius:11px;background:rgba(17,19,23,.94);border:1px solid rgba(255,255,255,.08);transform-origin:top right;opacity:0;transform:translateY(-8px) scale(.96);transition:opacity .35s, transform .35s cubic-bezier(.2,.9,.3,1.2)}
+.card.on{opacity:1;transform:none}
+.card .ic{width:22px;height:22px;flex:none;border-radius:50%;background:var(--red);display:flex;align-items:center;justify-content:center}
+.card .t{font-size:13px;font-weight:600}
+.card .d{font-size:12px;color:#b4bcc6}
+.card .when{margin-left:auto;font-size:11px;color:var(--dim);white-space:nowrap}
+
+.pal{position:absolute;left:46%;top:36%;width:min(520px,72%);transform:translate(-50%,-10px) scale(.97);opacity:0;pointer-events:none;border-radius:12px;background:var(--panel);border:1px solid var(--line2);box-shadow:0 30px 70px rgba(0,0,0,.6);transition:opacity .25s, transform .25s;z-index:4;overflow:hidden}
+.pal.on{opacity:1;transform:translate(-50%,0) scale(1)}
+.pal .in{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;border-bottom:1px solid var(--line);font-size:15px}
+.pal .in .chipsel{display:none;height:24px;padding:0 9px;border-radius:6px;background:rgba(124,196,255,.14);color:var(--blue-hi);font-size:12.5px;font-weight:500;align-items:center;white-space:nowrap}
+.pal .in .q{color:var(--text)}
+.pal .in .ph{color:var(--dim)}
+.pal ul{list-style:none;margin:0;padding:6px}
+.pal li{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:6px;font-size:13.5px;color:#d5dae0;transition:background .15s}
+.pal li.sel{background:rgba(124,196,255,.14)}
+.pal li .g{width:20px;height:20px;border-radius:5px;background:#262a31;color:var(--muted);font-size:11px;display:flex;align-items:center;justify-content:center}
+.pal li .h{color:var(--dim);font-size:12px;margin-left:6px}
+.pal li .k{margin-left:auto}
+.pal li b{color:var(--blue);font-weight:600}
+.pal li.ro{opacity:.4}
+.pal .done{display:none;align-items:center;gap:12px;padding:14px 16px;font-size:14px}
+.pal .done i{width:22px;height:22px;border-radius:50%;background:var(--green);color:#062012;font-style:normal;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center}
+
+.keyhint{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:6px;align-items:center;padding:8px 12px;border-radius:10px;background:rgba(15,17,21,.9);border:1px solid var(--line);font-size:12px;color:var(--muted);opacity:0;transition:opacity .25s;z-index:5}
+.keyhint.on{opacity:1}
+.keyhint kbd.press{animation:press .35s ease}
+@keyframes press{50%{transform:translateY(2px);border-bottom-width:1px;background:#2d323a}}
+
+.caption{display:flex;justify-content:center;gap:28px;flex-wrap:wrap;margin-top:22px;font:13px var(--mono);color:var(--dim)}
+.caption span{transition:color .3s}
+.caption span.on{color:var(--sand)}
+.caption span::before{content:"○ ";}
+.caption span.on::before{content:"● ";}
+
+/* before/after */
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:56px}
+@media (max-width:860px){.ba{grid-template-columns:1fr}}
+.ba .col{border-radius:16px;border:1px solid var(--line);background:var(--bg2);padding:26px;min-height:300px;position:relative;overflow:hidden}
+.ba .label{font:500 12px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.tabs{position:relative;height:200px;margin-top:44px}
+.tabwin{position:absolute;left:0;right:56px;height:150px;border-radius:10px;border:1px solid var(--line2);background:var(--panel);padding:12px 14px;font:12px var(--mono);color:#c9cfd6;transition:transform .5s cubic-bezier(.3,.9,.3,1), opacity .5s;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.tabwin .tt{display:flex;align-items:center;gap:8px;color:var(--muted);margin-bottom:10px}
+.tabwin .tt i{width:8px;height:8px;border-radius:50%;background:var(--dim)}
+.counter{position:absolute;right:22px;top:22px;font:600 30px var(--display);color:var(--red)}
+.counter small{display:block;font:12px var(--mono);color:var(--dim);text-align:right}
+.after{display:flex;flex-direction:column;align-items:flex-start;gap:16px;margin-top:22px}
+.after p{margin:0;color:var(--muted);font-size:15px}
+
+/* widgets */
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:52px}
+@media (max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.grid{grid-template-columns:1fr}}
+.w{border-radius:14px;border:1px solid var(--line);background:var(--bg2);padding:24px;transition:transform .25s, border-color .25s, background .25s;position:relative;overflow:hidden}
+.w:hover{transform:translateY(-4px);border-color:var(--line2);background:#171a20}
+.w .ico{width:42px;height:42px;border-radius:10px;background:rgba(217,163,95,.12);color:var(--sand);display:flex;align-items:center;justify-content:center;margin-bottom:18px;transition:transform .3s}
+.w:hover .ico{transform:rotate(-8deg) scale(1.08)}
+.w h3{font-size:19px;margin-bottom:8px}
+.w p{margin:0;color:var(--muted);font-size:14.5px}
+.w .tag{position:absolute;top:22px;right:22px;font:11px var(--mono);color:var(--dim)}
+
+/* hotkeys */
+.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:52px}
+@media (max-width:860px){.keys{grid-template-columns:1fr}}
+.key{border-radius:14px;border:1px solid var(--line);background:var(--bg2);padding:26px;cursor:default}
+.key .combo{display:flex;gap:6px;margin-bottom:18px}
+.key .combo kbd{height:38px;padding:0 13px;font-size:14px;border-bottom-width:4px;transition:transform .12s, border-bottom-width .12s}
+.key:hover .combo kbd{transform:translateY(3px);border-bottom-width:1px}
+.key:hover .combo kbd:nth-child(2){transition-delay:.05s}.key:hover .combo kbd:nth-child(3){transition-delay:.1s}
+.key h3{font-size:19px;margin-bottom:6px}
+.key p{margin:0;color:var(--muted);font-size:14.5px}
+
+/* principles */
+.princ{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;margin-top:52px}
+@media (max-width:900px){.princ{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.princ div{border-top:2px solid var(--line2);padding-top:18px}
+.princ div:hover{border-top-color:var(--sand)}
+.princ h3{font-size:17px;margin-bottom:6px}
+.princ p{margin:0;color:var(--muted);font-size:14px}
+
+/* install */
+.install{border-radius:20px;border:1px solid var(--line);background:linear-gradient(180deg,#171a1f,#121418);padding:56px;display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}
+@media (max-width:860px){.install{grid-template-columns:1fr;padding:32px}}
+.req{list-style:none;padding:0;margin:22px 0 0;display:flex;flex-direction:column;gap:10px;color:#c9cfd6;font-size:15px}
+.req li::before{content:"✓";color:var(--green);margin-right:10px}
+.term{border-radius:12px;background:#0b0d10;border:1px solid var(--line);padding:18px 20px;font:13.5px/1.8 var(--mono);color:#c9cfd6;position:relative}
+.term .p{color:var(--sand)}
+.term .c{color:var(--dim)}
+.copy{position:absolute;top:12px;right:12px;height:28px;padding:0 10px;border-radius:6px;border:1px solid var(--line2);background:transparent;color:var(--muted);font:12px var(--sans);cursor:pointer}
+.copy:hover{color:var(--text)}
+
+footer{padding:60px 0 70px;color:var(--dim);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:24px;align-items:center}
+footer .wrap .r{margin-left:auto;display:flex;gap:20px}
+footer a{color:var(--muted);text-decoration:none}footer a:hover{color:var(--text)}
+
+/* reveal */
+.rv{opacity:0;transform:translateY(24px);transition:opacity .7s ease, transform .7s cubic-bezier(.2,.8,.2,1)}
+.rv.in{opacity:1;transform:none}
+.grid .rv:nth-child(2),.keys .rv:nth-child(2),.princ .rv:nth-child(2){transition-delay:.08s}
+.grid .rv:nth-child(3),.keys .rv:nth-child(3),.princ .rv:nth-child(3){transition-delay:.16s}
+.grid .rv:nth-child(4),.princ .rv:nth-child(4){transition-delay:.1s}
+.grid .rv:nth-child(5){transition-delay:.18s}.grid .rv:nth-child(6){transition-delay:.26s}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .rv{opacity:1;transform:none}
+}
+</style>
+</head>
+<body>
+
+<nav id="nav">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Meerkat home">
+      <svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#d9a35f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M70 29.75 A33 33 0 1 1 38 25.26"/><path d="M42 78 C38 62 40 44 44 28 C45 16 50 8 57 8 C63 8 67 11 70 14 L77 17 C79 18 78 21 75 21 C69 21 63 21 60 23 C58 27 58 34 61 40 C63 44 66 46 69 46"/><path d="M62 52 C66 60 66 70 60 78"/></g></svg>
+      Meerkat
+    </a>
+    <div class="links">
+      <a href="#demo">Demo</a><a href="#widgets">Widgets</a><a href="#hotkeys">Hotkeys</a><a href="#install">Install</a>
+    </div>
+    <a class="btn btn-sec gh" href="https://github.com/dominique-boerner/meerkat" data-link="repo">GitHub</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <div>
+      <div class="eyebrow">for Windows developers · open source</div>
+      <h1>Your dev environment, kept an eye on. <span class="quiet">Quietly.</span></h1>
+      <p class="lead">Meerkat is a small status bar in the corner of your screen. It watches your Docker containers in WSL, your pipelines, servers and services, and says nothing until something breaks. No more switching between terminal, browser and SSH just to ask “is it still running?”</p>
+      <div class="cta">
+        <a class="btn btn-pri" href="https://github.com/dominique-boerner/meerkat/releases/latest" data-link="download">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+          Download for Windows
+        </a>
+        <a class="btn btn-sec" href="#demo">See it in action</a>
+      </div>
+      <div class="meta">Windows 10 / 11 · no admin rights needed · MIT licensed</div>
+    </div>
+    <div class="mascot" aria-hidden="true">
+      <div class="halo"></div>
+      <svg viewBox="0 0 100 100">
+        <g fill="none" stroke="#d9a35f" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+          <path class="ring" pathLength="240" d="M70 29.75 A33 33 0 1 1 38 25.26"/>
+          <g class="figure">
+            <path class="body" pathLength="260" d="M42 78 C38 62 40 44 44 28 C45 16 50 8 57 8 C63 8 67 11 70 14 L77 17 C79 18 78 21 75 21 C69 21 63 21 60 23 C58 27 58 34 61 40 C63 44 66 46 69 46"/>
+            <path class="belly" pathLength="40" d="M62 52 C66 60 66 70 60 78"/>
+            <circle class="eye" cx="64.5" cy="16.2" r="2.2" fill="#7cc4ff" stroke="none"/>
+          </g>
+        </g>
+      </svg>
+      <div class="speech" id="speech">all <b>6/6</b> running · nothing to see</div>
+    </div>
+  </div>
+</header>
+
+<section class="demo-sec" id="demo">
+  <div class="wrap">
+    <div class="rv" style="text-align:center;margin-bottom:40px">
+      <div class="eyebrow">30 seconds of Meerkat</div>
+      <h2 style="margin-top:12px">Quiet until it isn’t.</h2>
+    </div>
+    <div class="screen rv" id="screen" aria-label="Animated demo: a pipeline fails, a card appears, the action search runs it again.">
+      <div class="titlebar"><div class="dots"><i></i><i></i><i></i></div><span>shop-core</span><span>OrderService.java</span><span>docker-compose.yml</span></div>
+      <div class="ide"><div class="tree"></div><div class="code" id="code"></div></div>
+
+      <div class="hud">
+        <div class="bar">
+          <svg width="18" height="18" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#d9a35f" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="M70 29.75 A33 33 0 1 1 38 25.26"/><path d="M42 78 C38 62 40 44 44 28 C45 16 50 8 57 8 C63 8 67 11 70 14 L77 17 C79 18 78 21 75 21 C69 21 63 21 60 23 C58 27 58 34 61 40 C63 44 66 46 69 46"/></g></svg>
+          <span class="chip"><span class="dot"></span>Docker <span class="v">6/6</span></span>
+          <span class="chip" id="chipBad"><span class="dot"></span>Pipelines <span class="v" id="badV">5/5</span></span>
+          <span class="chip"><span class="dot"></span>Server <span class="v">2/2</span></span>
+        </div>
+        <div class="card" id="card">
+          <span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#1a0b0b" stroke-width="3" stroke-linecap="round"><path d="M12 7v6M12 17v.5"/></svg></span>
+          <div><div class="t">Pipeline failed</div><div class="d">shop-core · main · #812</div></div>
+          <span class="when" id="since">just now</span>
+        </div>
+      </div>
+
+      <div class="pal" id="pal" role="dialog" aria-label="Find action">
+        <div class="in">
+          <svg width="18" height="18" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#d9a35f" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="M70 29.75 A33 33 0 1 1 38 25.26"/><path d="M42 78 C38 62 40 44 44 28 C45 16 50 8 57 8 C63 8 67 11 70 14 L77 17 C79 18 78 21 75 21 C69 21 63 21 60 23 C58 27 58 34 61 40 C63 44 66 46 69 46"/></g></svg>
+          <span class="q" id="palQ"></span><span class="cursor"></span><span class="ph" id="palPh">Find action…</span>
+        </div>
+        <ul id="palList"></ul>
+        <div class="done" id="palDone"><i>✓</i><span>#812 of shop-core runs again</span></div>
+      </div>
+
+      <div class="keyhint" id="keyhint"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd id="keyA">A</kbd></div>
+    </div>
+    <div class="caption" id="caption"><span data-s="0">all quiet</span><span data-s="1">something breaks</span><span data-s="2">Ctrl+Alt+A</span><span data-s="3">running again, quiet again</span></div>
+  </div>
+</section>
+
+<section id="why">
+  <div class="wrap">
+    <div class="rv">
+      <div class="eyebrow">why it exists</div>
+      <h2 style="margin:12px 0 16px">Four tools for one question.</h2>
+      <p class="lead">Is my project still running? Answering that used to mean leaving the editor, every single time.</p>
+    </div>
+    <div class="ba">
+      <div class="col rv">
+        <div class="label">before</div>
+        <div class="counter"><span id="switches">0</span><small>context switches</small></div>
+        <div class="tabs" id="tabs">
+          <div class="tabwin"><div class="tt"><i></i>Terminal</div>$ wsl docker ps -a<br>CONTAINER ID   STATUS<br>3f2a…          Exited (137)</div>
+          <div class="tabwin"><div class="tt"><i></i>Browser · Actions</div>shop-core / main<br>✕ build #812 failed<br>…waiting for runner</div>
+          <div class="tabwin"><div class="tt"><i></i>SSH · test-01</div>deploy@test-01:~$ uptime<br>14:02 up 41 days, load 2.14</div>
+          <div class="tabwin"><div class="tt"><i></i>Browser · Status page</div>All systems operational<br>…or not?</div>
+        </div>
+      </div>
+      <div class="col rv">
+        <div class="label">with Meerkat</div>
+        <div class="after">
+          <div class="bar" style="font-size:13.5px">
+            <svg width="18" height="18" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#d9a35f" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="M70 29.75 A33 33 0 1 1 38 25.26"/><path d="M42 78 C38 62 40 44 44 28 C45 16 50 8 57 8 C63 8 67 11 70 14 L77 17 C79 18 78 21 75 21 C69 21 63 21 60 23 C58 27 58 34 61 40 C63 44 66 46 69 46"/></g></svg>
+            <span class="chip"><span class="dot"></span>Docker <span class="v">6/6</span></span>
+            <span class="chip"><span class="dot"></span>Pipelines <span class="v">5/5</span></span>
+            <span class="chip"><span class="dot"></span>Server <span class="v">2/2</span></span>
+          </div>
+          <p>One line in the corner. You glance, you know, you keep coding.</p>
+          <p style="color:var(--green);font:13px var(--mono)">0 context switches</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="widgets" style="padding-top:40px">
+  <div class="wrap">
+    <div class="rv">
+      <div class="eyebrow">widgets</div>
+      <h2 style="margin:12px 0 16px">Watches what you’d otherwise check by hand.</h2>
+      <p class="lead">Meerkat is a small shell that hosts widgets. These come built in, more can be added as plugins.</p>
+    </div>
+    <div class="grid">
+      <div class="w rv"><span class="tag">WSL</span><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="10" width="4" height="4"/><rect x="8" y="10" width="4" height="4"/><rect x="13" y="10" width="4" height="4"/><rect x="8" y="5" width="4" height="4"/><path d="M2 15c1 4 5 5 9 5 6 0 10-3 11-8" stroke-linecap="round"/></svg></div><h3>Docker</h3><p>Containers in WSL with CPU, RAM and live logs, plus containers on other machines over SSH. No Docker Desktop needed.</p></div>
+      <div class="w rv"><span class="tag">GitHub · GitLab</span><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="9" r="2.5"/><path d="M6 8.5v7M18 11.5c0 4-6 3-11 5"/></svg></div><h3>Pipelines</h3><p>Failed runs on your branches and reviews waiting for you. Self-managed GitLab and GitHub Enterprise work too.</p></div>
+      <div class="w rv"><span class="tag">SSH</span><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01" stroke-linecap="round"/></svg></div><h3>Servers</h3><p>Reachable or not, load, memory and disk, and the systemd services you care about. Uses your own ssh config.</p></div>
+      <div class="w rv"><span class="tag">REST</span><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg></div><h3>Services</h3><p>Status pages and your own health endpoints. Tells you whether it’s you or them.</p></div>
+      <div class="w rv"><span class="tag">Trivy</span><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/></svg></div><h3>Image scanning</h3><p>Part of the Docker widget: critical vulnerabilities in the images you actually run, only the ones with a fix available.</p></div>
+      <div class="w rv"><span class="tag">Markdown</span><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h4" stroke-linecap="round"/></svg></div><h3>Notes</h3><p>A scratchpad with tasks and quick notes from anywhere. Plain .md files you can open in your editor.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="hotkeys" style="padding-top:40px">
+  <div class="wrap">
+    <div class="rv">
+      <div class="eyebrow">hotkeys</div>
+      <h2 style="margin:12px 0 16px">Three shortcuts get you most of the way.</h2>
+      <p class="lead">Meerkat never takes the keyboard from your editor unless you ask for it. There are two more, to hide Meerkat and to add a task, and all of them can be changed.</p>
+    </div>
+    <div class="keys">
+      <div class="key rv"><div class="combo"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>A</kbd></div><h3>Find action</h3><p>Restart a container, run a failed pipeline again, check all servers. Type a few letters, press Enter.</p></div>
+      <div class="key rv"><div class="combo"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>M</kbd></div><h3>Open the panel</h3><p>Everything in detail: containers, logs, pipelines, servers and notes, slid in from the side.</p></div>
+      <div class="key rv"><div class="combo"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>N</kbd></div><h3>Quick note</h3><p>One line, Enter, gone. It lands in your scratchpad with a timestamp.</p></div>
+    </div>
+  </div>
+</section>
+
+<section style="padding-top:40px">
+  <div class="wrap">
+    <div class="rv">
+      <div class="eyebrow">principles</div>
+      <h2 style="margin-top:12px">Built to be forgotten.</h2>
+    </div>
+    <div class="princ">
+      <div class="rv"><h3>Quiet by default</h3><p>When everything works, it’s one line. Cards only appear when something needs you.</p></div>
+      <div class="rv"><h3>Never steals focus</h3><p>Clicking the bar doesn’t pull you out of your editor. Neither do updates.</p></div>
+      <div class="rv"><h3>Read-only unless you say so</h3><p>Remote machines are only watched. Changing anything there is opt-in and asks first.</p></div>
+      <div class="rv"><h3>Stays on your machine</h3><p>No account, no telemetry. Tokens live in the Windows Credential Manager.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="install" style="padding-top:20px">
+  <div class="wrap">
+    <div class="install rv">
+      <div>
+        <div class="eyebrow">get started</div>
+        <h2 style="margin:12px 0 4px">Up and running in a minute.</h2>
+        <ul class="req">
+          <li>Windows 10 or 11</li>
+          <li>For the Docker widget: WSL 2 with Docker installed in a distribution</li>
+          <li>For the others: a GitHub or GitLab token, SSH access to your servers</li>
+        </ul>
+        <div class="cta" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:28px">
+          <a class="btn btn-pri" href="https://github.com/dominique-boerner/meerkat/releases/latest" data-link="download">Download latest release</a>
+          <a class="btn btn-sec" href="https://github.com/dominique-boerner/meerkat" data-link="repo">Source on GitHub</a>
+        </div>
+      </div>
+      <div class="term" id="term">
+        <button class="copy" type="button" id="copy">Copy</button>
+        <span class="c"># 1. check that Docker is reachable in WSL</span><br>
+        <span class="p">&gt;</span> wsl docker ps<br>
+        <span class="c"># 2. download the setup from the latest release and run it</span><br>
+        <span class="c"># 3. look at the top right corner</span><br>
+        <span style="color:var(--green)">● Docker 6/6 · Pipelines 5/5 · Server 2/2</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#top" style="font-size:16px">
+      <svg width="22" height="22" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#d9a35f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M70 29.75 A33 33 0 1 1 38 25.26"/><path d="M42 78 C38 62 40 44 44 28 C45 16 50 8 57 8 C63 8 67 11 70 14 L77 17 C79 18 78 21 75 21 C69 21 63 21 60 23 C58 27 58 34 61 40 C63 44 66 46 69 46"/></g></svg>
+      Meerkat
+    </a>
+    <span>MIT licensed · made by a solo developer</span>
+    <div class="r">
+      <a href="https://github.com/dominique-boerner/meerkat" data-link="repo">GitHub</a>
+      <a href="https://github.com/dominique-boerner/meerkat/releases" data-link="releases">Changelog</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+// Set your repository once here – all links on the page follow it.
+const REPO = 'https://github.com/dominique-boerner/meerkat';
+document.querySelectorAll('[data-link]').forEach(a => {
+  const k = a.dataset.link;
+  a.href = k === 'repo' ? REPO : k === 'download' ? REPO + '/releases/latest' : REPO + '/releases';
+});
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// sticky nav border
+const nav = document.getElementById('nav');
+addEventListener('scroll', () => nav.classList.toggle('scrolled', scrollY > 10), { passive: true });
+
+// reveal on scroll
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .15 });
+document.querySelectorAll('.rv').forEach(el => io.observe(el));
+
+// mascot speech bubble
+setTimeout(() => document.getElementById('speech').classList.add('on'), reduce ? 0 : 2600);
+
+// fake code lines
+const code = document.getElementById('code');
+const widths = [38,52,0,44,61,70,48,0,33,57,66,42,0,29,55,72,40,0,36,63,50,45,0,58,31,67,49,0,41,54];
+const indents = [0,24,0,24,48,48,24,0,0,24,48,72,0,24,48,48,24,0,0,24,48,48,0,24,48,72,24,0,24,48];
+const tints = ['#c77dbb','#6aab73','#56a8f5','#bcbec4','#cf8e6d'];
+widths.forEach((w, i) => {
+  const d = document.createElement('div');
+  d.innerHTML = '<span class="n">' + (i + 1) + '</span>' + (w ? '<span class="l" style="margin-left:' + indents[i] + 'px;width:' + (w * 0.9) + '%;max-width:' + (w * 8) + 'px;background:' + tints[i % 5] + '"></span>' : '');
+  code.appendChild(d);
+});
+
+// demo timeline
+const $ = id => document.getElementById(id);
+const chip = $('chipBad'), dv = $('badV'), card = $('card'), pal = $('pal'), palQ = $('palQ'), palPh = $('palPh'),
+      palList = $('palList'), palDone = $('palDone'), keyhint = $('keyhint'), since = $('since');
+const caps = [...document.querySelectorAll('#caption span')];
+const actions = [
+  { g: '▣', t: 'Restart container', h: 'local and remote' },
+  { g: '▣', t: 'Show container logs', h: '' },
+  { g: '⑂', t: 'Run failed pipeline again', h: 'shop-core · main · #812' },
+  { g: '⑂', t: 'Open latest pipeline', h: 'shop-core · main' },
+  { g: '▤', t: 'Check all servers now', h: '' }
+];
+function hl(text, q) {
+  if (!q) return text;
+  const i = text.toLowerCase().indexOf(q.toLowerCase());
+  return i < 0 ? text : text.slice(0, i) + '<b>' + text.slice(i, i + q.length) + '</b>' + text.slice(i + q.length);
+}
+function renderList(items, q, sel) {
+  const shown = items.filter(x => !q || x.t.toLowerCase().includes(q.toLowerCase()));
+  palList.innerHTML = shown.map((x, i) => '<li class="' + (i === sel ? 'sel ' : '') + (x.ro ? 'ro' : '') + '"><span class="g">' + x.g + '</span>' + '<span>' + hl(x.t, q) + '</span><span class="h">' + x.h + '</span>' + (i === sel ? '<span class="k"><kbd>Enter</kbd></span>' : '') + '</li>').join('');
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function stage(n) { caps.forEach(c => c.classList.toggle('on', +c.dataset.s === n)); }
+async function type(str, items) {
+  for (let i = 1; i <= str.length; i++) { palQ.textContent = str.slice(0, i); palPh.style.display = 'none'; renderList(items, str.slice(0, i), 0); await wait(110); }
+}
+function resetDemo() {
+  chip.classList.remove('bad'); dv.textContent = '5/5'; card.classList.remove('on');
+  pal.classList.remove('on'); keyhint.classList.remove('on');
+  palQ.textContent = ''; palPh.style.display = ''; palPh.textContent = 'Find action…';
+  palList.style.display = ''; palDone.style.display = 'none'; renderList(actions, '', 0);
+}
+let running = false;
+async function loop() {
+  if (running) return; running = true;
+  while (true) {
+    resetDemo(); stage(0);
+    await wait(2600);
+    stage(1); chip.classList.add('bad'); dv.textContent = '4/5'; since.textContent = 'just now';
+    await wait(500); card.classList.add('on');
+    await wait(2600);
+    stage(2); keyhint.classList.add('on');
+    for (const k of keyhint.querySelectorAll('kbd')) { k.classList.remove('press'); void k.offsetWidth; k.classList.add('press'); await wait(120); }
+    await wait(250); pal.classList.add('on'); keyhint.classList.remove('on');
+    await wait(500); await type('again', actions);
+    await wait(900);
+    palList.style.display = 'none'; palDone.style.display = 'flex'; palQ.textContent = ''; palPh.textContent = '';
+    await wait(1300);
+    pal.classList.remove('on');
+    stage(3); card.classList.remove('on');
+    await wait(900); chip.classList.remove('bad'); dv.textContent = '5/5';
+    await wait(3200);
+  }
+}
+renderList(actions, '', 0);
+const demoIO = new IntersectionObserver(es => { if (es[0].isIntersecting) loop(); }, { threshold: .4 });
+demoIO.observe($('screen'));
+
+// before: tabs shuffling + counter
+const wins = [...document.querySelectorAll('.tabwin')];
+let order = [0, 1, 2, 3], switches = 0;
+function layoutTabs() {
+  order.forEach((w, i) => {
+    const el = wins[w];
+    el.style.transform = 'translate(' + (i * 14) + 'px,' + (i * 14) + 'px)';
+    el.style.zIndex = 10 - i;
+    el.style.opacity = 1 - i * 0.18;
+  });
+}
+layoutTabs();
+let tabsOn = false;
+const tabIO = new IntersectionObserver(es => {
+  if (es[0].isIntersecting && !tabsOn) {
+    tabsOn = true;
+    setInterval(() => { order.push(order.shift()); layoutTabs(); switches++; $('switches').textContent = switches; }, reduce ? 4000 : 1400);
+  }
+}, { threshold: .4 });
+tabIO.observe($('tabs'));
+
+// copy button
+$('copy').addEventListener('click', () => {
+  navigator.clipboard && navigator.clipboard.writeText('wsl docker ps');
+  $('copy').textContent = 'Copied';
+  setTimeout(() => $('copy').textContent = 'Copy', 1400);
+});
+</script>
+</body>
+</html>
