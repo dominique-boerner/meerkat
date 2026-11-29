@@ -9,7 +9,7 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
-## [1.10.0] - 2026-11-29
+## [1.11.0] - 2026-11-29
 
 ### Added
 
@@ -17,6 +17,10 @@ The section of a version becomes the text of its GitHub release and is what Meer
   user without administrator rights, adds Meerkat to the Start menu and can be removed under
   *Installed apps*. An installed Meerkat keeps updating itself and corrects the version Windows
   lists for it.
+
+## [1.10.0] - 2026-11-28
+
+### Added
 
 - Action search: `Ctrl+Alt+A` opens a search field above any window that finds what the widgets can
   do and does it without the panel. Actions that apply to one of several things ask for it in a
