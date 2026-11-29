@@ -6,6 +6,8 @@
     Produces two zip files plus a SHA-256 checksum file in the output directory:
       - Meerkat-<version>-win-x64.zip                 requires the .NET Desktop Runtime
       - Meerkat-<version>-win-x64-self-contained.zip  bundles the runtime
+    the setup, which installs the self-contained build and is what winget downloads:
+      - Meerkat-<version>-win-x64-setup.exe           needs Inno Setup 6.3 or later to be built
     and the packages a plugin is built against, which carry the version of the contract instead of
     that of the application:
       - Meerkat.Abstractions.<contract version>.nupkg
@@ -13,6 +15,10 @@
 
 .EXAMPLE
     ./build/Publish-Release.ps1 -Version 1.2.0
+
+.EXAMPLE
+    ./build/Publish-Release.ps1 -Version 1.2.0 -SkipInstaller
+    Leaves the setup out, for a computer without Inno Setup.
 #>
 [CmdletBinding()]
 param(
@@ -20,7 +26,9 @@ param(
     [ValidatePattern('^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$')]
     [string]$Version,
 
-    [string]$OutputDirectory
+    [string]$OutputDirectory,
+
+    [switch]$SkipInstaller
 )
 
 $ErrorActionPreference = 'Stop'
@@ -31,6 +39,18 @@ if (-not $OutputDirectory) {
 }
 $project = Join-Path $repositoryRoot 'src\Meerkat.App\Meerkat.App.csproj'
 $runtime = 'win-x64'
+
+$setupCompiler = $null
+if (-not $SkipInstaller) {
+    $setupCompiler = @(
+        (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+        (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe')
+        (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe')
+    ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+    if (-not $setupCompiler) {
+        throw 'Inno Setup 6 (ISCC.exe) was not found. Install it, for example with "winget install JRSoftware.InnoSetup", or pass -SkipInstaller.'
+    }
+}
 
 if (Test-Path $OutputDirectory) {
     Remove-Item $OutputDirectory -Recurse -Force
@@ -66,8 +86,24 @@ $archives = foreach ($variant in $variants) {
 
     $archive = Join-Path $OutputDirectory "$name.zip"
     Compress-Archive -Path (Join-Path $publishDirectory '*') -DestinationPath $archive
-    Remove-Item $publishDirectory -Recurse -Force
     Get-Item $archive
+
+    # The setup carries the self-contained build, so that it needs nothing else to be installed first.
+    if ($setupCompiler -and $variant.SelfContained -eq 'true') {
+        & $setupCompiler /Qp `
+            "/DAppVersion=$Version" `
+            "/DNumericVersion=$(($Version -split '-')[0])" `
+            "/DSourceDir=$publishDirectory" `
+            "/DOutputDir=$OutputDirectory" `
+            (Join-Path $PSScriptRoot 'installer\Meerkat.iss') | Out-Host
+        if ($LASTEXITCODE -ne 0) {
+            throw 'Building the setup failed.'
+        }
+
+        Get-Item (Join-Path $OutputDirectory "Meerkat-$Version-$runtime-setup.exe")
+    }
+
+    Remove-Item $publishDirectory -Recurse -Force
 }
 
 # The same contracts the archives were built with, for those who build a plugin against this release.

@@ -14,6 +14,7 @@ jobs:
     runs-on: windows-latest
     env:
       TAG: ${{ github.ref_name }}
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
     steps:
       - uses: actions/checkout@v7
 
@@ -30,6 +31,14 @@ jobs:
       - name: Test
         shell: pwsh
         run: dotnet test Meerkat.slnx --configuration Release -p:Version=$env:VERSION
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          # Not every runner image comes with it.
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --no-progress --yes
+          }
 
       - name: Publish and package
         shell: pwsh
@@ -54,3 +63,15 @@ jobs:
           if ($env:VERSION.Contains('-')) { $arguments += '--prerelease' }
           $assets = Get-ChildItem artifacts -File | ForEach-Object FullName
           gh release create @arguments @assets
+
+      # Opens the pull request that brings the new version to winget. It needs the package to exist
+      # there, which the first version is submitted for by hand, and a token that may fork and push
+      # to the fork of microsoft/winget-pkgs; without the secret the step is left out.
+      - name: Submit to winget
+        if: env.WINGET_TOKEN != '' && !contains(env.VERSION, '-')
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/Meerkat-$env:VERSION-win-x64-setup.exe"
+          ./wingetcreate.exe update DominiqueBoerner.Meerkat --version $env:VERSION --urls $url --submit --token $env:WINGET_TOKEN
+          if ($LASTEXITCODE -ne 0) { throw 'Submitting to winget failed.' }

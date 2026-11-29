@@ -35,12 +35,13 @@
 You need Windows 10 or 11. For the Docker widget, Docker Engine runs inside a WSL 2 distribution;
 Docker Desktop is not required.
 
-1. Download `Meerkat-<version>-win-x64-self-contained.zip` from the
-   [latest release](https://github.com/dominique-boerner/meerkat/releases/latest).
-2. Extract it anywhere and run `Meerkat.exe`. There is no installer.
-3. Press `Ctrl+Alt+M` for the panel and `Ctrl+Alt+A` to search actions.
+1. Download `Meerkat-<version>-win-x64-setup.exe` from the
+   [latest release](https://github.com/dominique-boerner/meerkat/releases/latest) and run it. It
+   installs for you alone and does not ask for administrator rights.
+2. Press `Ctrl+Alt+M` for the panel and `Ctrl+Alt+A` to search actions.
 
-The smaller archive without `-self-contained` needs the
+There are archives as well, for those who prefer to extract Meerkat anywhere and run it. The smaller
+one without `-self-contained` needs the
 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). More under
 [Requirements](#requirements) and [Installation](#installation).
 
@@ -175,14 +176,18 @@ The pictures show sample data.
 
 ## Installation
 
-1. Download the latest archive from the [releases page](https://github.com/dominique-boerner/meerkat/releases/latest):
-   - `Meerkat-<version>-win-x64.zip` requires the .NET 10 Desktop Runtime
-   - `Meerkat-<version>-win-x64-self-contained.zip` bundles the runtime
-2. Extract it anywhere and run `Meerkat.exe`.
+Take one of these from the [releases page](https://github.com/dominique-boerner/meerkat/releases/latest):
+
+- **The setup**, `Meerkat-<version>-win-x64-setup.exe`. It bundles the runtime, installs into your
+  own profile without administrator rights, adds Meerkat to the Start menu and to *Installed apps*,
+  from where it can be removed again. Removing it leaves your settings in place.
+- **An archive**, to extract anywhere and run `Meerkat.exe` from:
+  - `Meerkat-<version>-win-x64.zip` requires the .NET 10 Desktop Runtime
+  - `Meerkat-<version>-win-x64-self-contained.zip` bundles the runtime
 
 Meerkat shows its status bar in the top right corner, from where you can move it anywhere, and adds
-an icon to the notification area. There is no installer; to have Meerkat start with Windows, switch
-that on in the settings under *General*.
+an icon to the notification area. To have Meerkat start with Windows, switch that on in the settings
+under *General*.
 
 ## Usage
 
@@ -283,6 +288,10 @@ itself. Apart from it, Meerkat only uses the network for the Git, Server and Ser
 configured them, and only to reach the servers you entered. Updating is only available in the
 published single-file builds. Where `Meerkat.exe` lies in a folder only administrators may change,
 such as `C:\Program Files`, Windows asks for administrator rights when the update is installed.
+
+A Meerkat that was installed with the setup updates itself the same way, and then corrects the
+version Windows lists under *Installed apps*. A package manager that reads the version from there
+therefore sees what is installed, and running a newer setup over it works as well.
 
 ### Docker widget
 
@@ -458,13 +467,23 @@ widget.
 ## Releases
 
 Releases are built by GitHub Actions. Pushing a tag of the form `v<major>.<minor>.<patch>` runs the
-tests, publishes both archives and the packages for plugins with SHA-256 checksums and creates the
-GitHub release:
+tests, publishes both archives, the setup and the packages for plugins with SHA-256 checksums and
+creates the GitHub release:
 
 ```powershell
 git tag v1.0.0
 git push origin v1.0.0
 ```
+
+The setup is built from [build/installer/Meerkat.iss](build/installer/Meerkat.iss) with
+[Inno Setup](https://jrsoftware.org/isinfo.php) 6.3 or later. `./build/Publish-Release.ps1` needs it
+on your computer as well, unless you pass `-SkipInstaller`.
+
+If the repository has a secret named `WINGET_TOKEN`, a release without a version suffix also opens
+the pull request that brings it to winget as `DominiqueBoerner.Meerkat`. The token is a classic
+GitHub token with the scope `public_repo`. The package has to exist in
+[microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) first, which takes one submission
+by hand: `wingetcreate new <address of the setup>`.
 
 Before tagging, move the entries under `Unreleased` in [CHANGELOG.md](CHANGELOG.md) to a section for
 the new version. That section becomes the release text and is what the in-app updater shows.

@@ -9,6 +9,13 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Added
+
+- A setup, `Meerkat-<version>-win-x64-setup.exe`, next to the archives. It installs for the current
+  user without administrator rights, adds Meerkat to the Start menu and can be removed under
+  *Installed apps*. An installed Meerkat keeps updating itself and corrects the version Windows
+  lists for it.
+
 ## [1.10.0] - 2026-11-28
 
 ### Added

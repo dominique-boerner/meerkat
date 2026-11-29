@@ -53,6 +53,16 @@ public partial class App : Application
 
         try
         {
+            SetupRegistration.ForCurrentProcess().Refresh();
+        }
+        catch (Exception exception) when (exception is System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            // Only what Windows lists as the installed version is off then; Meerkat itself is not affected.
+            errorLog.Write("Updating the entry of the setup failed", exception);
+        }
+
+        try
+        {
             _services = ConfigureServices(errorLog);
             await _services.GetRequiredService<OverlayShell>().StartAsync();
         }
