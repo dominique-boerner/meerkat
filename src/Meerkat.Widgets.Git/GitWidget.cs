@@ -40,6 +40,10 @@ public sealed class GitWidget(GitWidgetViewModel viewModel, GitSettingsPage sett
 
     public IReadOnlyList<WidgetAction> Actions => viewModel.Actions;
 
+    public string ReportsDescription => GitWidgetViewModel.ReportsDescription;
+
+    public IReadOnlyList<WidgetReport> Reports => viewModel.Reports;
+
     public Task StartAsync(CancellationToken cancellationToken)
     {
         viewModel.Start();
@@ -60,7 +64,8 @@ public static class GitWidgetServiceCollectionExtensions
             provider.GetRequiredService<GitSettingsSource>(),
             provider.GetRequiredService<IOverlayState>(),
             provider.GetRequiredService<IOverlayCommands>(),
-            TimeProvider.System));
+            TimeProvider.System,
+            provider.GetService<IWidgetFindings>()));
         services.AddSingleton<GitSettingsPage>();
         services.AddSingleton<IOverlayWidget, GitWidget>();
         return services;

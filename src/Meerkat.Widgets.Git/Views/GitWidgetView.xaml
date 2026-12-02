@@ -131,6 +131,23 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
+        <!-- What another widget found out about a run, below the row of the run; expects an ExplanationViewModel. -->
+        <DataTemplate x:Key="Explanation">
+            <StackPanel>
+                <TextBlock Style="{DynamicResource Overlay.Hint}"
+                           Text="{Binding Note}"
+                           Margin="0,6,0,0"
+                           TextWrapping="Wrap"
+                           Visibility="{Binding HasNote, Converter={StaticResource BoolToVisibility}}" />
+                <!-- The card is the one of the theme, so a finding looks the same in every widget. -->
+                <ContentControl Content="{Binding Finding}"
+                                ContentTemplate="{DynamicResource Overlay.Finding}"
+                                Margin="0,8,0,0"
+                                Focusable="False"
+                                Visibility="{Binding HasFinding, Converter={StaticResource BoolToVisibility}}" />
+            </StackPanel>
+        </DataTemplate>
+
         <!-- One line per pipeline; failed ones are expanded with their stages and actions. -->
         <DataTemplate x:Key="PipelineRow">
             <StackPanel>
@@ -144,6 +161,13 @@
                     <StackPanel>
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                                <Button Style="{DynamicResource Overlay.PrimaryButton}"
+                                        Content="{Binding Explanation.ButtonText}"
+                                        Margin="0,0,8,0"
+                                        Command="{Binding DataContext.ExplainCommand, ElementName=Root}"
+                                        CommandParameter="{Binding Explanation}"
+                                        IsEnabled="{Binding Explanation.IsIdle}"
+                                        Visibility="{Binding Explanation.CanAsk, Converter={StaticResource BoolToVisibility}}" />
                                 <Button Content="Open job log"
                                         Command="{Binding DataContext.OpenUrlCommand, ElementName=Root}"
                                         CommandParameter="{Binding JobLogUrl}" />
@@ -177,6 +201,7 @@
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
+                        <ContentControl Content="{Binding Explanation}" ContentTemplate="{StaticResource Explanation}" Focusable="False" />
                     </StackPanel>
                 </Border>
 
@@ -215,41 +240,58 @@
 
         <!-- One line per schedule, with the state of its last run. -->
         <DataTemplate x:Key="ScheduleRow">
-            <Grid Margin="6,6,4,6">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="90" />
-                    <ColumnDefinition Width="80" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <ContentControl Grid.Column="0"
-                                Content="{Binding Status}"
-                                ContentTemplate="{StaticResource StatusBadge}"
-                                Margin="0,0,10,0"
-                                VerticalAlignment="Center"
+            <StackPanel Margin="6,6,4,6">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="90" />
+                        <ColumnDefinition Width="80" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ContentControl Grid.Column="0"
+                                    Content="{Binding Status}"
+                                    ContentTemplate="{StaticResource StatusBadge}"
+                                    Margin="0,0,10,0"
+                                    VerticalAlignment="Center"
+                                    Focusable="False" />
+                    <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                        <TextBlock TextTrimming="CharacterEllipsis">
+                            <Run Text="{Binding ProjectName, Mode=OneWay}" FontWeight="SemiBold" />
+                            <Run Text="·" />
+                            <Run Text="{Binding Name, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Text="{Binding DetailText}"
+                                   FontFamily="{DynamicResource Overlay.MonoFont}"
+                                   FontSize="10.5"
+                                   Foreground="{DynamicResource Overlay.TextMuted}"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Style="{StaticResource StatusText}" Text="{Binding StatusText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="3" Text="{Binding TimeText}" Foreground="{DynamicResource Overlay.TextMuted}" VerticalAlignment="Center" />
+                    <!-- Only a run that failed has a report, and so only its row has somebody to ask. -->
+                    <Button Grid.Column="4"
+                            Style="{StaticResource LinkButton}"
+                            Content="{Binding Explanation.ButtonText}"
+                            Margin="0,0,12,0"
+                            VerticalAlignment="Center"
+                            Command="{Binding DataContext.ExplainCommand, ElementName=Root}"
+                            CommandParameter="{Binding Explanation}"
+                            IsEnabled="{Binding Explanation.IsIdle}"
+                            Visibility="{Binding Explanation.CanAsk, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Grid.Column="5"
+                            Style="{StaticResource LinkButton}"
+                            Content="Open"
+                            VerticalAlignment="Center"
+                            Command="{Binding DataContext.OpenUrlCommand, ElementName=Root}"
+                            CommandParameter="{Binding WebUrl}" />
+                </Grid>
+                <ContentControl Content="{Binding Explanation}"
+                                ContentTemplate="{StaticResource Explanation}"
+                                Margin="26,0,0,0"
                                 Focusable="False" />
-                <StackPanel Grid.Column="1" Margin="0,0,10,0">
-                    <TextBlock TextTrimming="CharacterEllipsis">
-                        <Run Text="{Binding ProjectName, Mode=OneWay}" FontWeight="SemiBold" />
-                        <Run Text="·" />
-                        <Run Text="{Binding Name, Mode=OneWay}" />
-                    </TextBlock>
-                    <TextBlock Text="{Binding DetailText}"
-                               FontFamily="{DynamicResource Overlay.MonoFont}"
-                               FontSize="10.5"
-                               Foreground="{DynamicResource Overlay.TextMuted}"
-                               TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-                <TextBlock Grid.Column="2" Style="{StaticResource StatusText}" Text="{Binding StatusText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Column="3" Text="{Binding TimeText}" Foreground="{DynamicResource Overlay.TextMuted}" VerticalAlignment="Center" />
-                <Button Grid.Column="4"
-                        Style="{StaticResource LinkButton}"
-                        Content="Open"
-                        VerticalAlignment="Center"
-                        Command="{Binding DataContext.OpenUrlCommand, ElementName=Root}"
-                        CommandParameter="{Binding WebUrl}" />
-            </Grid>
+            </StackPanel>
         </DataTemplate>
 
         <DataTemplate x:Key="ChangeRequestRow">

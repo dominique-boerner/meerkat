@@ -17,6 +17,12 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - A widget that reads what another one shares can add to what that one shows: what it found out,
   such as the probable cause of a failure with the lines that show it, appears on the page of the
   widget that reported the problem. This, too, only happens for a widget you allowed to share.
+- Git widget: shares its pipelines or workflow runs when allowed, and for one that failed its stages
+  and the last lines of the log of the jobs that failed. The log is fetched when another widget asks
+  for it, and what looks like a token or a password in it is replaced by `[hidden]`.
+- Git widget: a pipeline or scheduled run that failed shows a button while a plugin offers to look
+  into it, such as *Why?*, and below the run what the plugin found. The button only appears while
+  the widget may share, and nothing is asked before you press it.
 - Plugins: `IOverlayWidget.ReportsDescription` and `Reports` offer reports, and the new service
   `IWidgetReports` reads those of other widgets. The new service `IWidgetFindings` attaches a
   `WidgetFinding` to a report and offers to look into reports on request; the widget the report

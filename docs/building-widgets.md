@@ -632,7 +632,8 @@ and view models covered by unit tests.
 
 `src/Meerkat.Widgets.Git` shows how to talk to a web API: two providers behind one interface, a token
 kept in the secret store, error states for expired tokens and rate limits, and tests that replace the
-HTTP layer with canned responses.
+HTTP layer with canned responses. It also offers [reports](#reports), one per run that failed with
+the end of its log, and shows the [findings](#findings) of other widgets on the rows of those runs.
 
 `src/Meerkat.Widgets.Server` monitors several independent targets: one polling loop per host with its
 own interval, alerts that keep the time a problem started, a list that sorts itself by severity, and

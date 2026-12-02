@@ -18,6 +18,7 @@ public sealed partial class GitWidgetViewModel : ObservableObject
     private readonly IOverlayState _overlayState;
     private readonly IOverlayCommands _overlayCommands;
     private readonly TimeProvider _timeProvider;
+    private readonly IWidgetFindings? _findings;
 
     private CancellationTokenSource? _cancellation;
     private Task _loops = Task.CompletedTask;
@@ -57,8 +58,10 @@ public sealed partial class GitWidgetViewModel : ObservableObject
         GitSettingsSource settingsSource,
         IOverlayState overlayState,
         IOverlayCommands overlayCommands,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        IWidgetFindings? findings = null)
     {
+        _findings = findings;
         _providerFactory = providerFactory;
         _settingsSource = settingsSource;
         _overlayState = overlayState;
@@ -115,6 +118,11 @@ public sealed partial class GitWidgetViewModel : ObservableObject
         var cancellationToken = _cancellation.Token;
 
         _settingsSource.Changed += OnSettingsChanged;
+        if (_findings is not null)
+        {
+            _findings.Changed += OnFindingsChanged;
+        }
+
         RebuildProvider();
 
         _loops = Task.WhenAll(RunPollingLoopAsync(cancellationToken), RunClockLoopAsync(cancellationToken));
@@ -128,6 +136,11 @@ public sealed partial class GitWidgetViewModel : ObservableObject
         }
 
         _settingsSource.Changed -= OnSettingsChanged;
+        if (_findings is not null)
+        {
+            _findings.Changed -= OnFindingsChanged;
+        }
+
         await _cancellation.CancelAsync();
         await _loops;
         _cancellation.Dispose();
@@ -486,6 +499,7 @@ public sealed partial class GitWidgetViewModel : ObservableObject
 
         UpdateTimes();
         UpdateStatus();
+        ApplyFindings();
     }
 
     /// <summary>Derives what the shell shows about this widget from the loaded data and the current failure.</summary>

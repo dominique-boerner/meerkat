@@ -148,6 +148,8 @@ The pictures show sample data.
   since
 - One layout for both providers; only the vocabulary changes
 - Reports failed pipelines and failed scheduled runs as an error and waiting reviews as a hint
+- Can share its pipelines with other widgets, with the end of the log of the jobs that failed, and
+  shows what they found out about a run that failed right on its row
 - Keeps the last data visible when the token expires or a rate limit is hit, and says so
 
 **Server widget**
@@ -399,6 +401,18 @@ accepted, because the token is sent with every request.
 
 The token is stored in the Windows Credential Manager under `Meerkat:git/...`, never in
 `settings.json`. The widget only talks to the server you configured.
+
+*Share with other widgets* at the end of the page lets other widgets, such as plugins, read what
+this one knows: the pipelines it shows, and for one that failed its stages and the last 40 lines of
+the log of up to three jobs that failed. The log is fetched when a widget asks for it, not before.
+It is off until you switch it on. What looks like a token or a password in a log is replaced by
+`[hidden]` before it is handed on, but a log may still hold what you would not want passed on, and a
+widget that reads it may send it elsewhere.
+
+While a plugin that explains failures runs and sharing is on, a run that failed shows a button with
+the word of that plugin, such as *Why?*. It hands the report of the run to the plugin, and what the
+plugin found is shown below the run: the probable cause, the lines that show it, and what to do
+next. Nothing is asked before you press the button.
 
 ### Server widget
 
