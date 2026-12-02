@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    A plugin that adds to what other widgets show: it attaches findings to their reports. An
+    experiment that goes with WidgetFinding; install it with
+      dotnet build samples/Meerkat.Plugins.LogHints -t:InstallPlugin
+  -->
+  <PropertyGroup>
+    <UseWPF>true</UseWPF>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Meerkat brings the contracts itself; a copy in the plugin's folder would only be ignored. -->
+    <ProjectReference Include="..\..\src\Meerkat.Abstractions\Meerkat.Abstractions.csproj" Private="false" />
+  </ItemGroup>
+
+  <Target Name="InstallPlugin" DependsOnTargets="Build">
+    <PropertyGroup>
+      <PluginFolder>$(LocalAppData)\Meerkat\plugins\$(AssemblyName)\</PluginFolder>
+    </PropertyGroup>
+    <ItemGroup>
+      <PluginFile Include="$(OutDir)**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(PluginFile)" DestinationFolder="$(PluginFolder)%(RecursiveDir)" Retries="0" ContinueOnError="true" />
+    <Error Condition="'$(MSBuildLastTaskResult)' == 'false'"
+           Text="The plugin could not be copied to $(PluginFolder). Exit Meerkat first: a loaded plugin keeps its files open." />
+    <Message Importance="high" Text="Installed to $(PluginFolder). Start Meerkat to load it." />
+  </Target>
+</Project>

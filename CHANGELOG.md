@@ -9,6 +9,20 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Added
+
+- A widget can let other widgets read what it reports. Nothing is shared until you allow it: a
+  widget that has something to share shows *Share with other widgets* on its page of the settings,
+  switched off at first, and says there what it would share.
+- A widget that reads what another one shares can add to what that one shows: what it found out,
+  such as the probable cause of a failure with the lines that show it, appears on the page of the
+  widget that reported the problem. This, too, only happens for a widget you allowed to share.
+- Plugins: `IOverlayWidget.ReportsDescription` and `Reports` offer reports, and the new service
+  `IWidgetReports` reads those of other widgets. The new service `IWidgetFindings` attaches a
+  `WidgetFinding` to a report and offers to look into reports on request; the widget the report
+  belongs to shows the finding with the template `Overlay.Finding` of the theme. With them the
+  contracts for widgets are at version 1.5; a plugin that uses them needs this version of Meerkat.
+
 ## [1.17.0] - 2026-12-01
 
 ### Added

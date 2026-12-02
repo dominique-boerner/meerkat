@@ -130,6 +130,7 @@ public sealed class DiskWidget(IOverlayState overlayState) : IOverlayWidget
 | `StatusCard` | Optional card below the status bar for something the user chose to keep in view, see [Status cards and hotkeys](#status-cards-and-hotkeys). |
 | `Hotkeys` | Optional global hotkeys, see [Status cards and hotkeys](#status-cards-and-hotkeys). |
 | `Actions` | Optional things the widget does on request, see [Actions](#actions). |
+| `ReportsDescription`, `Reports` | Optional: what the widget lets other widgets read, see [Reports](#reports). |
 | `StatusChanged` | Raise it whenever `Status`, `AdditionalStatuses`, `Alerts` or `StatusCard` changed. It may be raised from any thread. |
 | `SettingsPage` | Optional settings editor, see [Settings](#settings). |
 | `StartAsync` / `StopAsync` | Called when the widget is enabled, disabled or restarted, and on shutdown. Both run on the UI thread. |
@@ -222,7 +223,7 @@ for widgets that reach other machines. The assemblies in them are named `Meerkat
   </PropertyGroup>
   <ItemGroup>
     <!-- Meerkat brings the contracts itself, so they are built against but not copied. -->
-    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="1.4.0" ExcludeAssets="runtime" />
+    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="1.5.0" ExcludeAssets="runtime" />
   </ItemGroup>
 </Project>
 ```
@@ -267,6 +268,10 @@ A plugin is code that runs as part of Meerkat with all rights of the user: it ca
 the network and read what other widgets stored in the Credential Manager. Meerkat only loads what
 lies in the two folders and never fetches a plugin itself. Install only plugins whose source you
 trust.
+
+The switch *Share with other widgets* is not a wall against a plugin, which could look for the same
+data on its own. It is how a widget and the user say what is meant to be read, and what a plugin
+that plays by the rules gets: what a widget shares through [reports](#reports) and nothing else.
 
 ## Status and alerts
 
@@ -357,6 +362,174 @@ the state of the widget; leave out what is not possible right now, and keep the 
 Write titles as requests ("Restart container") and keep the id stable; the actions used last are
 remembered under it.
 
+## Reports
+
+A widget can let other widgets read what it knows, and read what they know. A widget that watches
+pipelines offers the ones that failed with the end of their logs this way; a plugin that explains
+failures, writes a summary or posts to a chat reads them, and neither has to know the other. What
+the reader found out can go back to where the problem is shown, as a [finding](#findings).
+
+### Offering reports
+
+Say what the widget shares, and list what there is to read right now:
+
+```csharp
+public string? ReportsDescription => "The free space of the drives it watches.";
+
+public IReadOnlyList<WidgetReport> Reports =>
+[
+    new()
+    {
+        Id = "drive:C",
+        Title = "Drive C: is almost full",
+        Severity = WidgetSeverity.Warning,
+        Since = _lowSince,
+        Read = async cancellationToken => $"C: has {await MeasureAsync(cancellationToken):0.0} GB free of 512 GB.",
+    },
+];
+```
+
+- **Nothing is shared until the user allows it.** A widget with a `ReportsDescription` gets a switch
+  *Share with other widgets* on its page of the settings, which is off at first; the description
+  tells the user what they allow. The shell enforces the switch: a widget that may not share is not
+  even asked for its reports. Without a description a widget shares nothing, whatever it lists.
+- `Reports` is read on the UI thread, and often: keep the getter cheap, like `Actions`. What takes
+  time, such as fetching a log, belongs into `Read`, which is only called when somebody wants the
+  text.
+- A report is plain text, written to be read without the widget's page next to it: say what it is
+  about before the details. Offer one report per thing that is wrong, with its severity and since
+  when, and where it helps one with `WidgetSeverity.Ok` that describes how things stand otherwise.
+- Keep the `Id` stable while a report is about the same thing; readers use it to tell what is new.
+- Leave out what must not leave the widget. Whoever reads a report may pass it on, to a file or to a
+  service on the internet, so remove tokens and passwords from logs before handing them out.
+
+### Reading reports
+
+Request `IWidgetReports` through constructor injection:
+
+```csharp
+foreach (var source in widgetReports.All())
+{
+    // source.WidgetId, source.WidgetTitle, source.Description, source.IsShared
+    foreach (var report in source.Reports.Where(report => report.Severity == WidgetSeverity.Error))
+    {
+        var text = await report.Read(cancellationToken);
+    }
+}
+```
+
+- `All()` returns the running widgets that have something to share. One that is switched off or
+  suspended is not among them. One the user did not allow to share is, with `IsShared` false and no
+  reports, so that you can say what is missing and where to switch it on instead of reporting that
+  all is well.
+- Call `All()` on the UI thread. `Changed` is raised there when a widget started or stopped sharing
+  or offers something else. Do not answer it by raising `StatusChanged` unless your status did
+  change.
+- `Read` may take a while and may throw; a report you cannot read must not take yours down.
+- Say in your own settings or on your page where what you read goes, above all if it leaves the
+  computer.
+
+## Findings
+
+A finding is what one widget found out about a report of another: why a run failed, which lines of
+its log say so, what to do next. The widget that found it attaches it to the report, and the widget
+the report belongs to shows it right where it shows the problem. Only data crosses between the two,
+a `WidgetFinding`; the card it is shown on comes from the theme, so no widget puts a view of its own
+into the page of another.
+
+Request `IWidgetFindings` through constructor injection. It is bound to the switch of
+[reports](#reports): nothing can be attached to a report of a widget the user did not allow to
+share, and a finding goes when its report does or when the user takes the permission back.
+
+### Attaching findings
+
+A widget that looks into reports on request offers that while it runs:
+
+```csharp
+public Task StartAsync(CancellationToken cancellationToken)
+{
+    _offer = findings.Offer(new WidgetExplainer("Why?", ExplainAsync));
+    return Task.CompletedTask;
+}
+
+public Task StopAsync(CancellationToken cancellationToken)
+{
+    _offer?.Dispose();
+    return Task.CompletedTask;
+}
+
+private async Task<WidgetFinding?> ExplainAsync(WidgetReportSource source, WidgetReport report, CancellationToken cancellationToken)
+{
+    var text = await report.Read(cancellationToken);
+    var lines = FindWhatStandsOut(text);
+    if (lines.Count == 0)
+    {
+        return null;
+    }
+
+    return new WidgetFinding
+    {
+        Title = "Lines that stand out",
+        Text = lines[0].Text,
+        Source = "Log hints",
+        Evidence = [new WidgetFindingEvidence(report.Title, lines)],
+        NextStep = null,
+        Actions = [new WidgetFindingAction { Label = "Dismiss", Run = () => Dismiss(source, report) }],
+        Note = "Nothing left this computer.",
+    };
+}
+```
+
+- While an explainer is offered, widgets that share show a button with its label next to what they
+  report, and the shell calls `Explain` when the user presses it. Return null when there is nothing
+  to say. Throw when it did not work: the widget that asked shows the message of the exception, so
+  write it for the user.
+- `Explain` may take as long as it needs; the button shows that it is at work. It is called with the
+  report of that moment, and what it returns is dropped if the report is gone by the time it is done.
+- One explainer is asked. Should two widgets offer one, it is the one that did so last.
+- `SetFinding(widgetId, reportId, finding)` attaches a finding without being asked, and takes it
+  away with null. Use it sparingly: a card that appears by itself has to be worth the place it takes.
+- Only state what the report shows. Evidence is there to be checked against the report, so quote its
+  lines word for word, with the number of the line as `Label`.
+- Say in `Note` what was read and where it went, above all if it left the computer, and in `Source`
+  who speaks.
+- `Run` of an action is called on the UI thread by the widget that shows the card. Catch what can go
+  wrong there and say it with another finding.
+
+### Showing findings
+
+A widget that offers reports shows what was found out about them. Ask for the finding by the id of
+the report, and hand it to the template of the theme:
+
+```xml
+<ContentControl Content="{Binding Finding}"
+                ContentTemplate="{DynamicResource Overlay.Finding}"
+                Focusable="False" />
+```
+
+```csharp
+findings.Changed += (_, _) =>
+{
+    foreach (var row in Rows)
+    {
+        row.Finding = findings.FindingFor(Id, row.ReportId);
+        row.ExplainLabel = row.Finding is null && findings.CanExplain(Id, row.ReportId) ? findings.Explainer!.Label : null;
+    }
+};
+
+// Behind the button of a row:
+await findings.ExplainAsync(Id, row.ReportId, cancellationToken);
+```
+
+- Look the findings up again whenever `Changed` is raised, and after you rebuilt your rows: the
+  shell keeps the findings, so they outlast a refresh of your list.
+- Show the button only while `CanExplain` is true, which is while an explainer is offered and the
+  user lets the widget share. Put the label of the explainer on it, not a word of your own.
+- `ExplainAsync` attaches what was found and raises `Changed`, so the card appears without further
+  ado. It returns null if nothing was found, and throws what the explainer throws; say either next
+  to the button. Keep the button busy meanwhile, by the id of the report if your rows are rebuilt.
+- A widget without reports has nothing to do here: findings are about reports.
+
 ## Services provided by the shell
 
 Request these through constructor injection.
@@ -367,6 +540,8 @@ Request these through constructor injection.
 | `IWidgetSettingsStore` | Load and save a settings object for your widget. It is stored as JSON in the user's settings file. |
 | `IWidgetSecretStore` | Keep secrets such as access tokens in the Windows Credential Manager instead of the settings file. |
 | `IOverlayCommands` | Ask the shell to open the settings window, the page of the settings on which machines are entered, a web address in the browser or the page of a widget in the panel. |
+| `IWidgetReports` | Read what other widgets share, where the user allowed it, see [Reports](#reports). |
+| `IWidgetFindings` | Attach what you found out to a report of another widget, and show what others found out about yours, see [Findings](#findings). |
 
 A widget that needs to reach other machines can reference the `Meerkat.Ssh` project and request
 `ISshClient`. It runs commands through the OpenSSH client of Windows, so the user's SSH configuration,
@@ -446,6 +621,10 @@ The panel provides the background; your view only provides the content. The page
 device-independent pixels wide.
 
 ## Reference implementations
+
+`samples/Meerkat.Plugins.Sample` is the smallest plugin there is, and
+`samples/Meerkat.Plugins.LogHints` one that adds to what other widgets show: it offers to look into
+their reports and attaches the lines that stand out as a [finding](#findings).
 
 `src/Meerkat.Widgets.Docker` is a complete widget that uses most of what is described here: status
 and alerts, a header view, a settings page, an embedded log viewer, polling that pauses while hidden,

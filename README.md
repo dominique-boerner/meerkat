@@ -64,7 +64,8 @@ your editor.
 look for its own updates, and otherwise only the servers and services you entered; the image scan
 lets Trivy fetch its vulnerability database. Tokens and passwords are kept
 in the Windows Credential Manager, never in the settings file. Other machines are read-only until you
-allow more for each of them.
+allow more for each of them. A widget hands what it knows to another widget, such as a plugin, only
+once you allowed it for that widget.
 ## A look at it
 
 **Act without leaving your editor.** `Ctrl+Alt+A` finds what the widgets can do. Actions that change
@@ -119,6 +120,8 @@ The pictures show sample data.
 - A failing widget is suspended and can be restarted without affecting the shell or other widgets
 - Updates itself from GitHub releases, with checksum verification and installation on request
 - Takes further widgets as plugins: folders in a plugins folder, built without the source of Meerkat
+- A widget can let other widgets read what it reports, and show what they found out about it, such
+  as the reason a run failed; it does so only once you switched that on for it in its settings
 
 **Docker widget**
 
@@ -488,6 +491,7 @@ figure for `main`; the workflow *Pages* measures it with every change there.
 | `src/Meerkat.Widgets.Services` | The Services widget for the status of external services |
 | `src/Meerkat.Widgets.Notes` | The Notes widget with the scratchpad |
 | `samples/Meerkat.Plugins.Sample` | A widget that is loaded as a plugin instead of being built in |
+| `samples/Meerkat.Plugins.LogHints` | A plugin that adds to what other widgets show, with findings on their reports |
 | `templates/Meerkat.Templates` | The template `dotnet new meerkat-plugin` creates a plugin from |
 | `tests/Meerkat.Tests` | Unit tests (xUnit) |
 

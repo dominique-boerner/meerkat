@@ -229,7 +229,7 @@ cd Acme.Certificates</code></pre>
 &lt;EnableDynamicLoading&gt;true&lt;/EnableDynamicLoading&gt;
 
 &lt;!-- Meerkat brings the contracts itself, so they are built against but not copied. --&gt;
-&lt;PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="1.4.0" ExcludeAssets="runtime" /&gt;</code></pre>
+&lt;PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="1.5.0" ExcludeAssets="runtime" /&gt;</code></pre>
       <p>Other NuGet packages are referenced as usual. Their libraries are copied next to the plugin and belong to it alone, so two plugins may bring different versions of the same library.</p>
       <p>In <code>CertificatesWidget.cs</code>, note the constructor: it asks for <code>IOverlayState</code>, and Meerkat hands it over. That is how a widget gets all <a href="#more">services of the shell</a>.</p>
     </section>
@@ -677,7 +677,63 @@ expired.badssl.com</code></pre>
         <tr><td><code>IWidgetSettingsStore</code></td><td>Load and save the settings of the widget</td></tr>
         <tr><td><code>IWidgetSecretStore</code></td><td>Keep secrets such as tokens in the Windows Credential Manager</td></tr>
         <tr><td><code>IOverlayCommands</code></td><td>Open the settings, the page for machines, a web address, or the page of a widget</td></tr>
+        <tr><td><code>IWidgetReports</code></td><td>Read what other widgets share, where the user allowed it</td></tr>
+        <tr><td><code>IWidgetFindings</code></td><td>Attach what you found out to a report of another widget, and show what others found out about yours</td></tr>
       </table></div>
+
+      <h3>Reports: letting other widgets read</h3>
+      <p>A widget can offer what it knows as text, for other widgets to read. Say in one line what is shared, and list what there is to read right now. <code>Read</code> is only called when somebody wants the text, so what takes time belongs there.</p>
+      <pre data-lang="cs"><code>public string? ReportsDescription =&gt; "The hosts it watches, and for each when its certificate expires.";
+
+public IReadOnlyList&lt;WidgetReport&gt; Reports =&gt;
+[
+    .. _results.Where(result =&gt; result.Severity != WidgetSeverity.Ok).Select(result =&gt; new WidgetReport
+    {
+        Id = $"host:{result.Host}",
+        Title = $"Certificate of {result.Host}",
+        Severity = result.Severity,
+        Read = _ =&gt; Task.FromResult($"{result.Host}: {result.Detail}."),
+    }),
+];</code></pre>
+      <p>Nothing is shared until the user allows it. A widget with a <code>ReportsDescription</code> gets the switch <em>Share with other widgets</em> on its page of the settings, off at first, and the shell enforces it: a widget that may not share is not even asked. Keep the <code>Id</code> of a report while it is about the same thing, and leave tokens and passwords out of the text, as whoever reads it may pass it on.</p>
+
+      <h3>Findings: adding to what another widget shows</h3>
+      <p>A widget that reads reports can give something back: a <code>WidgetFinding</code>, which the widget the report belongs to shows right where it shows the problem. Only data crosses between the two. The card comes from the theme, so no plugin puts a view of its own into the page of another widget.</p>
+      <p>Offer to look into reports while the widget runs. Widgets that share then show a button with your label next to what they report, and the shell calls you when it is pressed:</p>
+      <pre data-lang="cs"><code>public Task StartAsync(CancellationToken stop)
+{
+    _offer = findings.Offer(new WidgetExplainer("Why?", ExplainAsync));
+    return Task.CompletedTask;
+}
+
+private async Task&lt;WidgetFinding?&gt; ExplainAsync(WidgetReportSource source, WidgetReport report, CancellationToken stop)
+{
+    var text = await report.Read(stop);
+    var lines = FindWhatStandsOut(text);   // WidgetFindingLine: the number of the line, and the line
+    if (lines.Count == 0)
+    {
+        return null;   // nothing to say
+    }
+
+    return new WidgetFinding
+    {
+        Title = "Lines that stand out",
+        Text = lines[0].Text,
+        Source = "Log hints",
+        Evidence = [new WidgetFindingEvidence(report.Title, lines)],
+        Actions = [new WidgetFindingAction { Label = "Dismiss", Run = () =&gt; Dismiss(source, report) }],
+        Note = "Nothing left this computer.",
+    };
+}</code></pre>
+      <p>Dispose of what <code>Offer</code> returned in <code>StopAsync</code>. Return <code>null</code> when there is nothing to say, and throw when it did not work: the widget that asked shows the message, so write it for the user. Quote evidence word for word from the report, and say in <code>Note</code> what was read and where it went.</p>
+      <p>A widget that offers reports shows the findings about them with one element, and asks the shell again whenever <code>IWidgetFindings.Changed</code> is raised:</p>
+      <pre data-lang="xml"><code>&lt;ContentControl Content="{Binding Finding}" ContentTemplate="{DynamicResource Overlay.Finding}" Focusable="False" /&gt;</code></pre>
+      <pre data-lang="cs"><code>row.Finding = findings.FindingFor(Id, row.ReportId);
+row.ExplainLabel = row.Finding is null &amp;&amp; findings.CanExplain(Id, row.ReportId) ? findings.Explainer!.Label : null;
+
+// Behind the button of the row:
+await findings.ExplainAsync(Id, row.ReportId, stop);</code></pre>
+      <p>The <a href="https://github.com/dominique-boerner/meerkat/blob/main/docs/building-widgets.md#findings">reference</a> has the rules for both sides, and <a href="https://github.com/dominique-boerner/meerkat/tree/main/samples/Meerkat.Plugins.LogHints">Log hints</a> is a small plugin that does nothing else.</p>
 
       <h3>Secrets</h3>
       <p>A token does not belong into the settings, which are a readable file. <code>IWidgetSecretStore</code> keeps it in the Windows Credential Manager:</p>

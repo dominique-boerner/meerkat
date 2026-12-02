@@ -44,6 +44,104 @@
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
+    <!--
+        The card of a WidgetFinding. A widget shows what another one found out about its report with
+        <ContentControl Content="{Binding Finding}" ContentTemplate="{DynamicResource Overlay.Finding}" />.
+    -->
+    <DataTemplate x:Key="Overlay.Finding">
+        <StackPanel>
+            <Border Background="{StaticResource Overlay.SurfaceRaised}"
+                    BorderBrush="{StaticResource Overlay.Border}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="10,8">
+                <StackPanel>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right"
+                                   Text="{Binding Source}"
+                                   FontFamily="{StaticResource Overlay.MonoFont}"
+                                   FontSize="10.5"
+                                   Margin="10,0,0,0"
+                                   Foreground="{StaticResource Overlay.TextMuted}" />
+                        <TextBlock Text="{Binding Title}"
+                                   FontSize="10.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource Overlay.Accent}"
+                                   TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource Overlay.Text}" />
+                </StackPanel>
+            </Border>
+
+            <ItemsControl ItemsSource="{Binding Evidence}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="0,8,0,0">
+                            <TextBlock Text="{Binding Title}" Style="{StaticResource Overlay.ColumnHeader}" FontSize="10.5" Margin="0,0,0,4" />
+                            <Border BorderBrush="{StaticResource Overlay.Border}" BorderThickness="1" CornerRadius="6" Padding="10,6">
+                                <ItemsControl ItemsSource="{Binding Lines}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,2">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="44" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Label}"
+                                                           FontFamily="{StaticResource Overlay.MonoFont}"
+                                                           FontSize="10.5"
+                                                           Foreground="{StaticResource Overlay.TextMuted}" />
+                                                <TextBlock Grid.Column="1"
+                                                           Text="{Binding Text}"
+                                                           FontFamily="{StaticResource Overlay.MonoFont}"
+                                                           FontSize="10.5"
+                                                           TextWrapping="Wrap"
+                                                           Foreground="{StaticResource Overlay.Text}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <StackPanel x:Name="NextStep" Margin="0,8,0,0">
+                <TextBlock Text="Next step" Style="{StaticResource Overlay.ColumnHeader}" FontSize="10.5" Margin="0,0,0,2" />
+                <TextBlock Text="{Binding NextStep}" TextWrapping="Wrap" Foreground="{StaticResource Overlay.Text}" />
+            </StackPanel>
+
+            <ItemsControl ItemsSource="{Binding Actions}" Focusable="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Content="{Binding Label}" Command="{Binding Command}" Margin="0,8,8,0" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock x:Name="Note"
+                       Text="{Binding Note}"
+                       FontSize="10.5"
+                       TextWrapping="Wrap"
+                       Margin="0,8,0,0"
+                       Foreground="{StaticResource Overlay.TextMuted}" />
+        </StackPanel>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding NextStep}" Value="{x:Null}">
+                <Setter TargetName="NextStep" Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Note}" Value="{x:Null}">
+                <Setter TargetName="Note" Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
     <!-- Buttons -->
     <Style x:Key="Overlay.Button" TargetType="ButtonBase">
         <Setter Property="Foreground" Value="{StaticResource Overlay.Text}" />
