@@ -130,7 +130,7 @@ public sealed partial class MachinesPageViewModel : ObservableObject
         "SSH agent: uses the keys from your agent or ~/.ssh/config. Key file: the key must need no passphrase, or its passphrase must be loaded in the agent. Password: kept in the Windows Credential Manager, never in the settings file; where the machine allows it, a key is the safer choice.";
 
     public string CheckInfo =>
-        "Connects once to make sure the entries work. This first connection is also what makes SSH remember the key of the machine; afterwards Meerkat only connects while that key stays the same.";
+        "Connects once to make sure the entries work. For a machine that is not in known_hosts yet, Meerkat shows the fingerprint of its key first and connects once you confirmed it; afterwards only while that key stays the same.";
 
     [RelayCommand]
     private void AddMachine()
@@ -174,8 +174,8 @@ public sealed partial class MachinesPageViewModel : ObservableObject
         FormStatus = "Connecting …";
         try
         {
-            // Entering a machine is the explicit decision to trust it, so its key is accepted on first contact.
-            // A key that differs from a stored one is still refused.
+            // A key seen for the first time is shown to the user to confirm; one that differs from a stored
+            // one is refused.
             var password = Password.Length > 0 ? Password : null;
             var target = password is null && machine.Authentication == SshAuthentication.Password
                 ? _registry.GetTarget(machine)

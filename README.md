@@ -314,9 +314,10 @@ the machine is used for.
   pick, or with a password. A password is stored in the Windows Credential Manager under
   `Meerkat:machine/...`, never in `settings.json`; where the machine allows it, a key is the safer
   choice.
-- *Connect and check* verifies the entries with a first connection. That is also the moment the
-  machine's key is stored in `known_hosts`. Afterwards Meerkat only connects while the key stays the
-  same.
+- *Connect and check* verifies the entries with a first connection. For a machine that is not in
+  `known_hosts` yet, Meerkat first shows the fingerprint of its key and stores it only once you
+  confirmed it. Hosts already known there are connected to without a question. Meerkat only connects
+  while the key stays the same.
 - Hosts entered in earlier versions, separately for Docker and Server, are moved to this list the
   first time the new version starts; a host both widgets knew becomes one machine.
 

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading.Channels;
@@ -28,6 +29,20 @@ public sealed class OpenSshClient(string? passwordHelperPath = null) : ISshClien
 
     // Upper bound for a whole call, in case the connection stalls after it was established.
     private static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Asks the user whether a key seen for the first time is to be trusted. Without anybody to ask,
+    /// <see cref="HostKeyPolicy.AcceptNew"/> accepts nothing.
+    /// </summary>
+    internal Func<HostKeyOffer, CancellationToken, Task<bool>>? ConfirmHostKey { get; init; }
+
+    /// <summary>The file a confirmed key is added to.</summary>
+    internal string KnownHostsPath { get; init; } =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh", "known_hosts");
+
+    /// <summary>Runs a program to its end; replaced in tests.</summary>
+    internal Func<string, IReadOnlyList<string>, IReadOnlyDictionary<string, string>, CancellationToken, Task<SshResult>> RunProgram { get; init; } =
+        RunProcessAsync;
 
     /// <summary>
     /// ssh has no option to pass a password. Instead it starts a helper program and reads the password from
@@ -122,12 +137,125 @@ public sealed class OpenSshClient(string? passwordHelperPath = null) : ISshClien
         };
     }
 
-    public Task<SshResult> RunAsync(SshTarget target, string command, HostKeyPolicy policy, CancellationToken cancellationToken) =>
-        RunProcessAsync(
+    public async Task<SshResult> RunAsync(SshTarget target, string command, HostKeyPolicy policy, CancellationToken cancellationToken)
+    {
+        // ssh is never told to accept a key by itself: the first attempt is strict whatever the policy, and
+        // reaches every known host without a question.
+        var result = await RunStrictAsync(target, command, cancellationToken).ConfigureAwait(false);
+        if (policy == HostKeyPolicy.AcceptNew
+            && IsUnknownHost(result)
+            && await TrustHostAsync(target, cancellationToken).ConfigureAwait(false))
+        {
+            result = await RunStrictAsync(target, command, cancellationToken).ConfigureAwait(false);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Arguments that make ssh note the key a host presents in a file of its own, without signing in.
+    /// The connection otherwise follows ~/.ssh/config, so it reaches what a real one would reach.
+    /// </summary>
+    internal static IReadOnlyList<string> BuildKeyScanArguments(SshTarget target, string knownHostsFile)
+    {
+        target.Validate();
+
+        // Quoted, as the folder of the user may have a space in its name; ssh takes forward slashes everywhere.
+        var file = $"\"{knownHostsFile.Replace('\\', '/')}\"";
+        var arguments = new List<string>
+        {
+            "-o", "BatchMode=yes",
+            "-o", $"ConnectTimeout={ConnectTimeoutSeconds}",
+            "-o", "StrictHostKeyChecking=accept-new",
+            "-o", $"UserKnownHostsFile={file}",
+            "-o", $"GlobalKnownHostsFile={file}",
+            "-o", "UpdateHostKeys=no",
+            "-o", "ControlPath=none",
+            "-o", "PreferredAuthentications=none",
+            "-o", "PubkeyAuthentication=no",
+            "-o", "PasswordAuthentication=no",
+            "-o", "KbdInteractiveAuthentication=no",
+            "-o", "ForwardAgent=no",
+            "-o", "ClearAllForwardings=yes",
+            "-o", "PermitLocalCommand=no",
+        };
+        if (target.Port is { } port)
+        {
+            arguments.AddRange(["-p", port.ToString()]);
+        }
+
+        if (target.User is { Length: > 0 } user)
+        {
+            arguments.AddRange(["-l", user]);
+        }
+
+        arguments.AddRange([target.Address, "exit"]);
+        return arguments;
+    }
+
+    private Task<SshResult> RunStrictAsync(SshTarget target, string command, CancellationToken cancellationToken) =>
+        RunProgram(
             SshExecutable,
-            BuildArguments(target, policy, command),
+            BuildArguments(target, HostKeyPolicy.Strict, command),
             BuildEnvironment(target, passwordHelperPath ?? Environment.ProcessPath),
             cancellationToken);
+
+    private static bool IsUnknownHost(SshResult result) =>
+        result.ExitCode == SshFailure.ConnectionFailedExitCode
+        && SshFailure.Classify(result.Error).Kind == SshFailureKind.HostKeyUnknown;
+
+    /// <summary>
+    /// Shows the user the key of a host and adds it to known_hosts once confirmed. What is added is the very
+    /// key that was shown: a host that presents another one right afterwards is refused.
+    /// </summary>
+    private async Task<bool> TrustHostAsync(SshTarget target, CancellationToken cancellationToken)
+    {
+        if (ConfirmHostKey is not { } confirm)
+        {
+            return false;
+        }
+
+        var file = Path.Combine(Path.GetTempPath(), $"meerkat-hostkey-{Guid.NewGuid():N}");
+        HostKeyOffer? offer;
+        try
+        {
+            // Signing in fails on purpose, so the exit code says nothing; the key in the file does. No
+            // password is handed over, as the host is not trusted yet.
+            await RunProgram(SshExecutable, BuildKeyScanArguments(target, file), new Dictionary<string, string>(), cancellationToken)
+                .ConfigureAwait(false);
+            var host = target.Port is { } port && port != DefaultPort ? $"{target.Address}, port {port}," : target.Address;
+            offer = File.Exists(file) ? HostKeyOffer.Read(host, File.ReadAllLines(file)) : null;
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+
+        if (offer is null || !await confirm(offer, cancellationToken).ConfigureAwait(false))
+        {
+            return false;
+        }
+
+        AddKnownHost(offer.Entries);
+        return true;
+    }
+
+    private void AddKnownHost(IReadOnlyList<string> entries)
+    {
+        var directory = Path.GetDirectoryName(KnownHostsPath)!;
+        if (OperatingSystem.IsWindows())
+        {
+            Directory.CreateDirectory(directory);
+        }
+        else
+        {
+            Directory.CreateDirectory(directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        var existing = File.Exists(KnownHostsPath) ? File.ReadAllText(KnownHostsPath) : string.Empty;
+        var separator = existing.Length == 0 || existing.EndsWith('\n') ? string.Empty : "\n";
+        File.AppendAllText(KnownHostsPath, separator + string.Concat(entries.Select(entry => entry + "\n")));
+    }
 
     public async IAsyncEnumerable<SshOutputLine> StreamAsync(
         SshTarget target,
@@ -135,9 +263,15 @@ public sealed class OpenSshClient(string? passwordHelperPath = null) : ISshClien
         HostKeyPolicy policy,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
+        if (policy == HostKeyPolicy.AcceptNew)
+        {
+            // Whether the key is to be trusted is settled first, as for a single command.
+            await RunAsync(target, "exit", policy, cancellationToken).ConfigureAwait(false);
+        }
+
         using var process = Start(
             SshExecutable,
-            BuildArguments(target, policy, command),
+            BuildArguments(target, HostKeyPolicy.Strict, command),
             BuildEnvironment(target, passwordHelperPath ?? Environment.ProcessPath),
             createWindow: false);
 
@@ -172,7 +306,7 @@ public sealed class OpenSshClient(string? passwordHelperPath = null) : ISshClien
 
         // known_hosts lists a host on a non-standard port as "[host]:port".
         var entry = target.Port is { } port && port != DefaultPort ? $"[{target.Address}]:{port}" : target.Address;
-        await RunProcessAsync(KeygenExecutable, ["-R", entry], new Dictionary<string, string>(), cancellationToken).ConfigureAwait(false);
+        await RunProgram(KeygenExecutable, ["-R", entry], new Dictionary<string, string>(), cancellationToken).ConfigureAwait(false);
     }
 
     public void OpenTerminal(SshTarget target)
