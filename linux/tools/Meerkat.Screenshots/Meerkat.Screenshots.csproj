@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Renders views with demo data to PNG files on a computer without a display; see linux/THEME.md. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <Import Project="../../Linux.Views.props" />
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Every project of the Linux app, so that a new one needs no entry here. -->
+    <ProjectReference Include="../../src/*/*.csproj" />
+  </ItemGroup>
+</Project>

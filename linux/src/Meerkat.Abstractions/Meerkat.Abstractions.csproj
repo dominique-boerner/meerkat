@@ -15,4 +15,10 @@
     <!-- Everything of the Windows project that is not a view. -->
     <Compile Include="$(SharedSources)Meerkat.Abstractions/**/*.cs" Exclude="$(SharedSources)Meerkat.Abstractions/bin/**;$(SharedSources)Meerkat.Abstractions/obj/**;$(SharedSources)Meerkat.Abstractions/**/*.xaml.cs;$(SharedSources)Meerkat.Abstractions/Views/**" LinkBase="Shared" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The theme every view is written against, and the icon font it names; see linux/THEME.md. -->
+    <PackageReference Include="Avalonia.Themes.Simple" Version="$(AvaloniaVersion)" />
+    <AvaloniaResource Include="Assets/**/*" />
+  </ItemGroup>
+
 </Project>
