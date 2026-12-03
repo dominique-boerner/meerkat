@@ -289,6 +289,50 @@ public sealed class SettingsServiceTests : IDisposable
     }
 #endif
 
+    [Fact]
+    public void SettingsViewModel_SharesNothingUntilTheUserAllowsItForAWidget()
+    {
+        var service = new SettingsService(FilePath);
+        var git = new WidgetPageViewModel("git", "Git", isEnabled: true, sharedText: "Failed pipelines.");
+        var notes = new WidgetPageViewModel("notes", "Notes", isEnabled: true);
+        var viewModel = CreateViewModel(service, git, notes);
+        var applied = 0;
+        viewModel.Applied += (_, _) => applied++;
+
+        Assert.Empty(service.Current.SharingWidgets);
+        Assert.True(git.CanShare);
+        Assert.False(git.IsShared);
+        Assert.Contains("Failed pipelines.", git.SharingInfo);
+
+        git.IsShared = true;
+
+        Assert.Equal(["git"], new SettingsService(FilePath).Current.SharingWidgets);
+        Assert.Equal(1, applied);
+
+        // A widget that shares nothing has no switch, and cannot be listed by setting one anyway.
+        Assert.False(notes.CanShare);
+        notes.IsShared = true;
+        Assert.Equal(["git"], new SettingsService(FilePath).Current.SharingWidgets);
+
+        git.IsShared = false;
+        Assert.Empty(new SettingsService(FilePath).Current.SharingWidgets);
+    }
+
+    [Fact]
+    public void SettingsViewModel_ShowsWhatWasAllowedBefore()
+    {
+        var service = new SettingsService(FilePath);
+        service.Current.SharingWidgets = ["git"];
+        service.Save();
+
+        var reloaded = new SettingsService(FilePath);
+        var git = new WidgetPageViewModel("git", "Git", isEnabled: true, isShared: reloaded.Current.SharingWidgets.Contains("git"), sharedText: "Failed pipelines.");
+        CreateViewModel(reloaded, git);
+
+        Assert.True(git.IsShared);
+        Assert.Equal(["git"], reloaded.Current.SharingWidgets);
+    }
+
     private SettingsViewModel CreateViewModel(SettingsService service, params WidgetPageViewModel[] widgets) =>
         new(service, [new MonitorOption(null, "Primary monitor")], widgets, _updates.ViewModel);
 

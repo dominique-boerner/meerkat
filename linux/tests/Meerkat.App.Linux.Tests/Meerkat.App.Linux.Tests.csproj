@@ -25,7 +25,7 @@
       Left out: what tests the updater, which Linux does not have, and what needs Windows (capture exclusion,
       registry, Credential Manager). The tests of the hotkey gestures run in Meerkat.Linux.Tests.
     -->
-    <Compile Include="$(SharedTests)App/ActionPaletteTests.cs;$(SharedTests)App/PluginCatalogTests.cs;$(SharedTests)App/SettingsServiceTests.cs;$(SharedTests)App/ShellSettingsTests.cs;$(SharedTests)App/ShellViewModelTests.cs;$(SharedTests)App/SharedMachinesTests.cs;$(SharedTests)App/StatusBarDismissTests.cs;$(SharedTests)App/StatusBarPlacementTests.cs;$(SharedTests)App/WidgetMachineActionsTests.cs;$(SharedTests)App/WidgetRegistrationTests.cs" LinkBase="Shared/App" />
+    <Compile Include="$(SharedTests)App/ActionPaletteTests.cs;$(SharedTests)App/MeerkatAppsTests.cs;$(SharedTests)App/WidgetReportsTests.cs;$(SharedTests)App/PluginCatalogTests.cs;$(SharedTests)App/SettingsServiceTests.cs;$(SharedTests)App/ShellSettingsTests.cs;$(SharedTests)App/ShellViewModelTests.cs;$(SharedTests)App/SharedMachinesTests.cs;$(SharedTests)App/StatusBarDismissTests.cs;$(SharedTests)App/StatusBarPlacementTests.cs;$(SharedTests)App/WidgetMachineActionsTests.cs;$(SharedTests)App/WidgetRegistrationTests.cs" LinkBase="Shared/App" />
     <Compile Include="$(SharedTests)Docker/Fakes.cs;$(SharedTests)Git/GitFakes.cs;$(SharedTests)Server/ServerFakes.cs" LinkBase="Shared/Fakes" />
   </ItemGroup>
   <ItemGroup>
@@ -37,10 +37,13 @@
   <ItemGroup>
     <!-- Built with the tests but not referenced: it is loaded the way Meerkat loads a plugin, from a folder. -->
     <ProjectReference Include="../../samples/Meerkat.Plugins.Sample/Meerkat.Plugins.Sample.csproj" ReferenceOutputAssembly="false" OutputItemType="SamplePlugin" />
+    <ProjectReference Include="../../samples/Meerkat.Plugins.LogHints/Meerkat.Plugins.LogHints.csproj" ReferenceOutputAssembly="false" OutputItemType="SampleExtension" />
   </ItemGroup>
   <Target Name="InstallSamplePlugin" AfterTargets="ResolveProjectReferences" BeforeTargets="AssignTargetPaths">
     <ItemGroup>
       <None Include="@(SamplePlugin)" Link="plugins/%(Filename)/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+      <!-- In a folder of its own, so that the tests of the one do not find the other. -->
+      <None Include="@(SampleExtension)" Link="extensions/%(Filename)/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
   </Target>
 </Project>

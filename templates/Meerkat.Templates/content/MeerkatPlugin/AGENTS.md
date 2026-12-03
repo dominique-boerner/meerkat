@@ -22,11 +22,18 @@ for how they are meant to be used.
   changed.
 - Optional: `HeaderView`, `SettingsPage`, `StatusCard`, `Hotkeys`, and `Actions` for the action
   search. All have defaults, so only implement what the widget uses.
-- The constructor may ask for `IOverlayState`, `IWidgetSettingsStore`, `IWidgetSecretStore` and
-  `IOverlayCommands`. With the package `DominiqueBoerner.Meerkat.Ssh` also for `ISshClient` and
-  `MachineRegistry`.
+- The constructor may ask for `IOverlayState`, `IWidgetSettingsStore`, `IWidgetSecretStore`,
+  `IOverlayCommands` and `IMeerkatApp`. With the package `DominiqueBoerner.Meerkat.Ssh` also for
+  `ISshClient` and `MachineRegistry`.
 - `GetMachineActions` offers things for one of those machines, shown by the Server widget with the
   machine (contracts 1.6 or later). Keep it cheap: it is asked once per machine and often.
+- `ReportsDescription` and `Reports` let plugins read what this widget knows, as text, once the
+  user allowed it. `IMeerkatApp.Reports` reads the reports of others and adds actions to them,
+  which the widget a report belongs to shows as buttons on its own page.
+- `IMeerkatApp.Notes.NoteMenu` adds an entry to the menu of a note in the Notes widget; it gets the
+  title, the folders and the file of the note the user chose it on.
+- A plugin does not need a widget: a public class that implements `IMeerkatPlugin` gets the
+  `IMeerkatApp` in `Load` and adds what the plugin contributes there.
 
 ## Rules
 
@@ -44,6 +51,10 @@ for how they are meant to be used.
 - Reach colors, fonts and styles of the theme with `DynamicResource` and keys such as
   `Overlay.Text`, `Overlay.TextMuted`, `Overlay.MonoFont`, `Overlay.Button` and `Overlay.Hint`. Do
   not set a background on the page.
+- Never put a view of this plugin into the page of another widget. To add to what another widget
+  shows, add an action to its reports and return a `WidgetActionResult`; that widget shows it.
+  Leave tokens and passwords out of reports, and say in the result of an action what was read and
+  where it was sent.
 - Keep `ExcludeAssets="runtime"` on the references to the contracts: Meerkat brings them itself.
 - Raise the version of the contracts in the project file only when the plugin needs what was
   added: a Meerkat that brings an older contract refuses the plugin.

@@ -142,6 +142,9 @@ public sealed partial class App : Application
         services.AddSingleton(_ => new PanelViewModel());
         services.AddSingleton<OverlayCommands>();
         services.AddSingleton<IOverlayCommands>(provider => provider.GetRequiredService<OverlayCommands>());
+        services.AddSingleton<WidgetReports>();
+        services.AddSingleton<MeerkatApps>();
+        services.AddSingleton(provider => provider.GetRequiredService<MeerkatApps>().For(MeerkatApps.BuiltIn));
         services.AddSingleton<WidgetMachineActions>();
         services.AddSingleton<IWidgetMachineActions>(provider => provider.GetRequiredService<WidgetMachineActions>());
         services.AddSingleton(_ => new HotkeyService(PortalGlobalShortcuts.Create(), errorLog, action => Dispatcher.UIThread.Post(action)));

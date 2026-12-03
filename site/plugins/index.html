@@ -229,7 +229,7 @@ cd Acme.Certificates</code></pre>
 &lt;EnableDynamicLoading&gt;true&lt;/EnableDynamicLoading&gt;
 
 &lt;!-- Meerkat brings the contracts itself, so they are built against but not copied. --&gt;
-&lt;PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="1.4.0" ExcludeAssets="runtime" /&gt;</code></pre>
+&lt;PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="1.5.0" ExcludeAssets="runtime" /&gt;</code></pre>
       <p>Other NuGet packages are referenced as usual. Their libraries are copied next to the plugin and belong to it alone, so two plugins may bring different versions of the same library.</p>
       <p>In <code>CertificatesWidget.cs</code>, note the constructor: it asks for <code>IOverlayState</code>, and Meerkat hands it over. That is how a widget gets all <a href="#more">services of the shell</a>.</p>
     </section>
@@ -677,7 +677,68 @@ expired.badssl.com</code></pre>
         <tr><td><code>IWidgetSettingsStore</code></td><td>Load and save the settings of the widget</td></tr>
         <tr><td><code>IWidgetSecretStore</code></td><td>Keep secrets such as tokens in the Windows Credential Manager</td></tr>
         <tr><td><code>IOverlayCommands</code></td><td>Open the settings, the page for machines, a web address, or the page of a widget</td></tr>
+        <tr><td><code>IMeerkatApp</code></td><td>Add to what Meerkat and its widgets show, and read what widgets share</td></tr>
       </table></div>
+
+      <h3>Extensions: a plugin without a widget</h3>
+      <p>A plugin does not have to bring a widget. It can also add to what Meerkat and its widgets already show, such as an action on a failed pipeline that the Git widget shows as a button. Such a plugin is an extension, and a plugin may hold widgets, extensions or both.</p>
+      <p>Everything a plugin adds goes through one object, <code>IMeerkatApp</code>. A widget asks for it in its constructor. A plugin without a widget implements <code>IMeerkatPlugin</code> in a public class and gets it in <code>Load</code>, once when Meerkat starts:</p>
+      <pre data-lang="cs"><code>public sealed class LogHintsPlugin : IMeerkatPlugin
+{
+    public void Load(IMeerkatApp app) =&gt; app.Reports.Actions.Add(new Contribution&lt;WidgetReportContext&gt;
+    {
+        Id = "hints",
+        Label = "Why?",
+        AppliesTo = context =&gt; context.Report.Kind == "pipeline-failed",
+        Run = async (context, stop) =&gt;
+        {
+            var text = await context.Report.Read(stop);
+            var lines = FindWhatStandsOut(text);
+            return lines.Count == 0
+                ? WidgetActionResult.Success("No line stands out.")
+                : WidgetActionResult.Success(lines[0], string.Join(Environment.NewLine, lines));
+        },
+    });
+}</code></pre>
+      <p>Every addition has this shape, a <code>Contribution</code>: an id, a label, optionally <code>AppliesTo</code>, and <code>Run</code>, which returns how it went. What differs from place to place is the context, which says what the user started it on. A plugin never puts a view into the page of another widget: it hands back a result, and the widget the user clicked in shows it. Meerkat names the plugin next to what it added and lists it in the settings under <em>General</em>.</p>
+
+      <h3>The menu of a note</h3>
+      <p>The widgets that come with Meerkat belong to the product, and a plugin can add to them where they open a place for it. The Notes widget opens the menu of a note, the one behind a right click on it in the list:</p>
+      <pre data-lang="cs"><code>app.Notes.NoteMenu.Add(new Contribution&lt;NoteContext&gt;
+{
+    Id = "word-count",
+    Label = "Count words",
+    Run = async (note, stop) =&gt;
+    {
+        var text = await File.ReadAllTextAsync(note.FilePath, stop);
+        return WidgetActionResult.Success($"{text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length} words");
+    },
+});</code></pre>
+      <p>The entry gets the title of the note, the folders it is in and the full path of its file. Notes are Markdown files: read and change the file, and the widget notices the change on its own. The message of the result is shown at the top right of the page, where it otherwise says that the note was saved. The types are in the namespace <code>Meerkat.Abstractions.Notes</code>.</p>
+
+      <h3>Reports: letting plugins read</h3>
+      <p>A widget can offer what it knows as text, for plugins to read and to act on. Say in one line what is shared, and list what there is to read right now. <code>Read</code> is only called when somebody wants the text, so what takes time belongs there.</p>
+      <pre data-lang="cs"><code>public string? ReportsDescription =&gt; "The hosts it watches, and for each when its certificate expires.";
+
+public IReadOnlyList&lt;WidgetReport&gt; Reports =&gt;
+[
+    .. _results.Where(result =&gt; result.Severity != WidgetSeverity.Ok).Select(result =&gt; new WidgetReport
+    {
+        Id = $"host:{result.Host}",
+        Kind = "certificate-expiring",
+        Title = $"Certificate of {result.Host}",
+        Severity = result.Severity,
+        Read = _ =&gt; Task.FromResult($"{result.Host}: {result.Detail}."),
+    }),
+];</code></pre>
+      <p>Nothing is shared until the user allows it. A widget with a <code>ReportsDescription</code> gets the switch <em>Share with other widgets</em> on its page of the settings, off at first, and the shell enforces it: a widget that may not share is not even asked. <code>Kind</code> is a word you choose and document; whoever offers an action decides by it whether the action fits. Keep the <code>Id</code> of a report while it is about the same thing, and leave tokens and passwords out of the text, as whoever reads it may pass it on.</p>
+      <p>A widget that offers reports shows the actions plugins added to them, and asks again whenever <code>app.Reports.Changed</code> is raised:</p>
+      <pre data-lang="cs"><code>// Label, Owner, IsRunning, Result, Run, Dismiss
+row.Actions = app.Reports.ActionsFor(Id, row.ReportId);
+
+// Behind the button of an action:
+await action.Run(stop);</code></pre>
+      <p>Show a button for every action and name its <code>Owner</code> as the tooltip, so the user sees whose answer they get. Meerkat keeps what an action said until the user puts it away, so <code>Result</code> outlasts a refresh of your rows; show it below what the report is about and offer <code>Dismiss</code>. The <a href="https://github.com/dominique-boerner/meerkat/blob/main/docs/building-widgets.md#extending-meerkat">reference</a> has the rules for both sides, and <a href="https://github.com/dominique-boerner/meerkat/tree/main/samples/Meerkat.Plugins.LogHints">Log hints</a> is a small plugin that does nothing else.</p>
 
       <h3>Secrets</h3>
       <p>A token does not belong into the settings, which are a readable file. <code>IWidgetSecretStore</code> keeps it in the Windows Credential Manager:</p>
@@ -723,8 +784,8 @@ secretStore.Delete("acme-certificates/token");</code></pre>
       <div class="tbl"><table>
         <tr><th>Meerkat says</th><th>What to do</th></tr>
         <tr><td>The folder holds no <em>Name</em>.dll. A plugin's assembly is named like its folder.</td><td>Name the folder like the assembly. <code>InstallPlugin</code> does.</td></tr>
-        <tr><td>It holds no public class that implements IOverlayWidget.</td><td>Make the widget class <code>public</code> and not abstract.</td></tr>
-        <tr><td>It is not built against Meerkat.Abstractions, so it holds no widget.</td><td>Reference the package of the contracts.</td></tr>
+        <tr><td>It holds no public class that implements IOverlayWidget or IMeerkatPlugin.</td><td>Make the class of the widget or of the plugin <code>public</code> and not abstract.</td></tr>
+        <tr><td>It is not built against Meerkat.Abstractions, so it is no plugin for Meerkat.</td><td>Reference the package of the contracts.</td></tr>
         <tr><td>It needs Meerkat.Abstractions 1.5, this Meerkat brings 1.4. Update Meerkat.</td><td>Update Meerkat, or build against the older version of the contracts; see <a href="#versions">Versions</a>.</td></tr>
         <tr><td>It was built for Meerkat.Abstractions 1.4, this Meerkat brings 2.0. The plugin has to be rebuilt.</td><td>Reference the new major version, and follow what changed.</td></tr>
         <tr><td><em>Widget</em> uses the id '…', which another widget has already; it is not used.</td><td>Choose an id with a prefix of your own.</td></tr>

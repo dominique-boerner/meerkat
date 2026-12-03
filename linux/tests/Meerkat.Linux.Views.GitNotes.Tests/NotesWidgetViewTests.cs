@@ -186,9 +186,9 @@ public sealed class NotesWidgetViewTests
         page.Window.Press(Key.Up);
         Assert.Same(page.Block(0), page.Window.Focused());
 
-        // Above the first block of the scratchpad, which has no title to edit, comes the button for a new note.
+        // Above the first block of the scratchpad, which has no title to edit, comes the last row of the list.
         page.Window.Press(Key.Up);
-        Assert.Same(page.View.FindControl<Button>("NewNoteButton"), page.Window.Focused());
+        Assert.Same(page.View.Visible<Button>().Last(button => button.Classes.Contains("note")), page.Window.Focused());
     });
 
     [Fact]

@@ -24,6 +24,8 @@ public sealed class OverlayShell(
     StatusBarViewModel statusBar,
     PanelViewModel panel,
     OverlayCommands commands,
+    WidgetReports widgetReports,
+    MeerkatApps apps,
     WidgetMachineActions machineActions,
     IEnumerable<IOverlayWidget> widgets,
     HotkeyService hotkeys,
@@ -106,6 +108,14 @@ public sealed class OverlayShell(
         machineActions.Attach(() => _hostedWidgets
             .Where(hosted => hosted.IsActive && hosted.Entry.Failure is null)
             .Select(hosted => hosted.Widget));
+
+        // Only what runs and works is read, and only where the user allowed it.
+        widgetReports.Attach(() => _hostedWidgets
+            .Where(hosted => hosted.IsActive && hosted.Entry.Failure is null)
+            .Select(hosted => new RunningWidget(hosted.Widget, settings.Current.SharingWidgets.Contains(hosted.Entry.Id))));
+
+        // After the widgets, so that what a plugin adds finds them, and before any of them starts.
+        plugins.LoadExtensions(services);
 
         ReportPluginProblems();
 
@@ -239,7 +249,7 @@ public sealed class OverlayShell(
     /// <summary>Collects what every widget reports and distributes it to the status bar and the panel.</summary>
     private void RefreshStatus()
     {
-        var reports = new List<WidgetReport>();
+        var reports = new List<WidgetSnapshot>();
         foreach (var hosted in _hostedWidgets.Where(hosted => hosted.IsActive))
         {
             var report = GetReport(hosted);
@@ -252,13 +262,16 @@ public sealed class OverlayShell(
 
         // What a widget offers for a machine follows its state.
         machineActions.Refresh();
+
+        // What a widget lets others read follows its state, and so does who may read it.
+        widgetReports.Refresh();
     }
 
-    private WidgetReport GetReport(HostedWidget hosted)
+    private WidgetSnapshot GetReport(HostedWidget hosted)
     {
         if (hosted.Entry.Failure is { } failure)
         {
-            return new WidgetReport(
+            return new WidgetSnapshot(
                 new WidgetStatus(hosted.Entry.Title, "–", WidgetSeverity.Error),
                 [new WidgetAlert(WidgetSeverity.Error, $"{hosted.Entry.Title} widget was suspended", failure.Detail, hosted.FailedSince)],
                 WidgetId: hosted.Entry.Id,
@@ -267,13 +280,13 @@ public sealed class OverlayShell(
 
         try
         {
-            return new WidgetReport(hosted.Widget.Status, hosted.Widget.Alerts, hosted.Widget.StatusCard, hosted.Entry.Id, hosted.Widget.AdditionalStatuses, hosted.Entry.Icon);
+            return new WidgetSnapshot(hosted.Widget.Status, hosted.Widget.Alerts, hosted.Widget.StatusCard, hosted.Entry.Id, hosted.Widget.AdditionalStatuses, hosted.Entry.Icon);
         }
         catch (Exception exception)
         {
             // A widget that cannot even report its status must not take the status bar down with it.
             errorLog.Write($"Widget '{hosted.Entry.Id}' failed to report its status", exception);
-            return new WidgetReport(null, []);
+            return new WidgetSnapshot(null, []);
         }
     }
 
@@ -578,7 +591,9 @@ public sealed class OverlayShell(
                 hosted.Entry.Id,
                 hosted.Entry.Title,
                 !settings.Current.DisabledWidgets.Contains(hosted.Entry.Id),
-                CreateSettingsView(hosted)))],
+                CreateSettingsView(hosted),
+                settings.Current.SharingWidgets.Contains(hosted.Entry.Id),
+                DescribeReports(hosted)))],
             updateViewModel,
             new MachinesPageViewModel(machines, ssh, SshConfigFile.ReadHostAliases(SshConfigFile.DefaultPath)),
             [.. _hostedWidgets.SelectMany(hosted => hosted.Hotkeys.Select(hotkey => new WidgetHotkeyViewModel(
@@ -589,7 +604,7 @@ public sealed class OverlayShell(
                 hosted.Entry.Id)))],
             autostart,
             _hotkeyWarning,
-            [.. plugins.Plugins.Select(plugin => new PluginViewModel(plugin))],
+            [.. plugins.Plugins.Select(plugin => new PluginViewModel(plugin, apps.Describe(plugin.Name)))],
             CaptureExclusion.IsSupported)
         {
             SuspendHotkeys = hotkeys.Suspend,
@@ -611,6 +626,19 @@ public sealed class OverlayShell(
             }
         };
         return viewModel;
+    }
+
+    private string? DescribeReports(HostedWidget hosted)
+    {
+        try
+        {
+            return hosted.Widget.ReportsDescription;
+        }
+        catch (Exception exception)
+        {
+            errorLog.Write($"Widget '{hosted.Entry.Id}' failed to say what it shares", exception);
+            return null;
+        }
     }
 
     private FrameworkElement? CreateSettingsView(HostedWidget hosted)

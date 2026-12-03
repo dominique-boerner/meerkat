@@ -9,6 +9,7 @@ using Meerkat.App.SettingsUi;
 using Meerkat.App.Startup;
 using Meerkat.App.Updates;
 using Meerkat.Ssh;
+using Meerkat.Widgets.Git.ViewModels;
 
 namespace Meerkat.Screenshots.Shots;
 
@@ -54,6 +55,7 @@ internal sealed class ShellShots : IShots
         }),
         Settings("shell-settings-general", _ => { }),
         Settings("shell-settings-widget", model => model.SelectWidget("notes")),
+        Settings("shell-settings-sharing", model => model.SelectWidget("git")),
         Settings("shell-settings-machines", model => model.SelectMachines()),
         Settings("shell-settings-machine-form", model =>
         {
@@ -71,7 +73,7 @@ internal sealed class ShellShots : IShots
         var viewModel = new StatusBarViewModel();
         viewModel.Update(
             [
-                new WidgetReport(
+                new WidgetSnapshot(
                     new WidgetStatus("Docker", "3/4", WidgetSeverity.Error),
                     [
                         new WidgetAlert(WidgetSeverity.Error, "api stopped unexpectedly", "shop · exit code 137 · out of memory", Now.AddMinutes(-4))
@@ -81,13 +83,13 @@ internal sealed class ShellShots : IShots
                     ],
                     WidgetId: "docker",
                     Icon: "\ue7b8"),
-                new WidgetReport(
+                new WidgetSnapshot(
                     new WidgetStatus("Git", "2 PRs", WidgetSeverity.Warning),
                     [new WidgetAlert(WidgetSeverity.Warning, "Workflow run failed", "shop · main · build", Now.AddMinutes(-42), Prominent: true)],
                     WidgetId: "git",
                     Icon: "\ue943"),
-                new WidgetReport(new WidgetStatus("Server", "2/2", WidgetSeverity.Ok), [], WidgetId: "server"),
-                new WidgetReport(
+                new WidgetSnapshot(new WidgetStatus("Server", "2/2", WidgetSeverity.Ok), [], WidgetId: "server"),
+                new WidgetSnapshot(
                     null,
                     [],
                     new WidgetStatusCard("TODAY", [new("Review the release notes"), new("Rotate the access token", IsDone: true)]),
@@ -183,7 +185,11 @@ internal sealed class ShellShots : IShots
             var viewModel = new SettingsViewModel(
                 settings,
                 [new MonitorOption(null, "Primary monitor"), new MonitorOption("DP-1", "DP-1 – 2048 × 1152 (primary)")],
-                [new WidgetPageViewModel("docker", "Docker", true), new WidgetPageViewModel("notes", "Notes", true)],
+                [
+                    new WidgetPageViewModel("docker", "Docker", true),
+                    new WidgetPageViewModel("git", "Git", true, sharedText: GitWidgetViewModel.ReportsDescription),
+                    new WidgetPageViewModel("notes", "Notes", true),
+                ],
                 new UpdateViewModel(),
                 new MachinesPageViewModel(registry, new NoSsh(), ["build", "staging"]),
                 [new WidgetHotkeyViewModel("notes/quick-note", "Quick note", "Notes", "Ctrl+Alt+N", "notes")],

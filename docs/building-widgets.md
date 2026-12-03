@@ -131,6 +131,7 @@ public sealed class DiskWidget(IOverlayState overlayState) : IOverlayWidget
 | `Hotkeys` | Optional global hotkeys, see [Status cards and hotkeys](#status-cards-and-hotkeys). |
 | `Actions` | Optional things the widget does on request, see [Actions](#actions). |
 | `GetMachineActions` | Optional things the widget does for a machine, see [Actions for a machine](#actions-for-a-machine). |
+| `ReportsDescription`, `Reports` | Optional: what the widget lets plugins read and act on, see [Reports](#reports). |
 | `StatusChanged` | Raise it whenever `Status`, `AdditionalStatuses`, `Alerts`, `StatusCard` or what `GetMachineActions` answers changed. It may be raised from any thread. |
 | `SettingsPage` | Optional settings editor, see [Settings](#settings). |
 | `StartAsync` / `StopAsync` | Called when the widget is enabled, disabled or restarted, and on shutdown. Both run on the UI thread. |
@@ -223,7 +224,7 @@ for widgets that reach other machines. The assemblies in them are named `Meerkat
   </PropertyGroup>
   <ItemGroup>
     <!-- Meerkat brings the contracts itself, so they are built against but not copied. -->
-    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="1.4.0" ExcludeAssets="runtime" />
+    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="1.5.0" ExcludeAssets="runtime" />
   </ItemGroup>
 </Project>
 ```
@@ -268,6 +269,13 @@ A plugin is code that runs as part of Meerkat with all rights of the user: it ca
 the network and read what other widgets stored in the Credential Manager. Meerkat only loads what
 lies in the two folders and never fetches a plugin itself. Install only plugins whose source you
 trust.
+
+The switch *Share with other widgets* is not a wall against a plugin, which could look for the same
+data on its own. It is how a widget and the user say what is meant to be read, and what a plugin
+that plays by the rules gets: what a widget shares through [reports](#reports) and nothing else.
+
+A plugin without a widget has no switch of its own. The settings list under *General* what every
+plugin added, and removing its folder is how it is switched off.
 
 ## Status and alerts
 
@@ -399,6 +407,203 @@ A widget that shows machines itself can offer what others do for them: it asks f
 `IWidgetMachineActions`, calls `For` and listens to `Changed`. It runs an action only when the user
 chose it, after asking what its `Confirm` returns.
 
+## Extending Meerkat
+
+A plugin does not have to bring a widget. It can also add to what Meerkat and its widgets already
+show: an action on a failed pipeline, for example, that the Git widget shows as a button next to
+the pipeline. Such a plugin is an **extension**. A plugin may hold widgets, extensions or both.
+
+Everything a plugin adds goes through one object, `IMeerkatApp`:
+
+- A plugin without a widget implements `IMeerkatPlugin` in a public class. Meerkat creates it once
+  at its start and calls `Load` with the app. The constructor may ask for the
+  [services of the shell](#services-provided-by-the-shell).
+- A widget asks for `IMeerkatApp` in its constructor, like for any other service.
+
+```csharp
+public sealed class LogHintsPlugin : IMeerkatPlugin
+{
+    public void Load(IMeerkatApp app) => app.Reports.Actions.Add(new Contribution<WidgetReportContext>
+    {
+        Id = "hints",
+        Label = "Why?",
+        AppliesTo = context => context.Report.Kind == "pipeline-failed",
+        Run = async (context, cancellationToken) =>
+        {
+            var text = await context.Report.Read(cancellationToken);
+            var lines = FindWhatStandsOut(text);
+            return lines.Count == 0
+                ? WidgetActionResult.Success("No line stands out.")
+                : WidgetActionResult.Success(lines[0], string.Join(Environment.NewLine, lines));
+        },
+    });
+}
+```
+
+- **Every addition has the same shape**, a `Contribution<TContext>`: an id, a label, optionally
+  `AppliesTo`, and `Run`, which returns a `WidgetActionResult`. What differs from place to place is
+  the context, which says what the user started it on. Today there are two places, the
+  [actions on reports](#actions-on-reports) and the [menu of a note](#the-menu-of-a-note); further
+  ones will take the same shape.
+- **What is added belongs to the plugin.** Meerkat names the plugin where the addition shows and in
+  the settings, under *General*. Adding the same id again replaces the earlier one. `Add` returns
+  something to dispose, for a widget that takes its additions back when it stops; a plugin that
+  never does can ignore it.
+- **`Load` only adds.** It runs on the UI thread before the widgets start; what takes time belongs
+  into `Run`. An exception in `Load` is shown for the plugin in the settings and affects nothing
+  else.
+- **A plugin never puts a view into the page of another widget.** It hands back a result, and the
+  widget the user clicked in shows it.
+
+### The menu of a note
+
+The widgets that come with Meerkat belong to the product, and a plugin can add to them where they
+open a place for it. The Notes widget opens the menu of a note, the one behind a right click on it
+in the list:
+
+```csharp
+app.Notes.NoteMenu.Add(new Contribution<NoteContext>
+{
+    Id = "word-count",
+    Label = "Count words",
+    Run = async (note, cancellationToken) =>
+    {
+        var text = await File.ReadAllTextAsync(note.FilePath, cancellationToken);
+        return WidgetActionResult.Success($"{text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length} words");
+    },
+});
+```
+
+- A `NoteContext` holds the title of the note, the folders it is in, and the full path of its file.
+  Notes are Markdown files: read and change the file, and the widget notices the change on its own.
+  What the user was typing is written before `Run` is called.
+- The entries of plugins stand in a part of their own in the menu, above the one that deletes, with
+  the plugin as their tooltip. The scratchpad gets them too.
+- `AppliesTo` is asked when the menu opens, so it sees which note the user pointed at; `Run` only
+  once they chose the entry. Nothing else of the notes is handed to a plugin.
+- The message of the result is shown at the top right of the page, where it otherwise says that the note was saved; a
+  failure is shown there with its detail. Return `WidgetActionResult.Done` to say nothing.
+- These types are in the namespace `Meerkat.Abstractions.Notes`.
+
+## Reports
+
+A widget can let plugins read what it knows. A widget that watches pipelines offers the ones that
+failed with the end of their logs this way; a plugin that explains failures, writes a summary or
+posts to a chat reads them and offers actions on them, and neither has to know the other.
+
+### Offering reports
+
+Say what the widget shares, and list what there is to read right now:
+
+```csharp
+public string? ReportsDescription => "The free space of the drives it watches.";
+
+public IReadOnlyList<WidgetReport> Reports =>
+[
+    new()
+    {
+        Id = "drive:C",
+        Kind = "drive-low",
+        Title = "Drive C: is almost full",
+        Severity = WidgetSeverity.Warning,
+        Since = _lowSince,
+        Read = async cancellationToken => $"C: has {await MeasureAsync(cancellationToken):0.0} GB free of 512 GB.",
+    },
+];
+```
+
+- **Nothing is shared until the user allows it.** A widget with a `ReportsDescription` gets a switch
+  *Share with other widgets* on its page of the settings, which is off at first; the description
+  tells the user what they allow. The shell enforces the switch: a widget that may not share is not
+  even asked for its reports. Without a description a widget shares nothing, whatever it lists.
+- `Kind` says what sort of thing a report is about, as a word you choose and document, such as
+  `pipeline-failed`. Whoever offers an action decides by it whether the action fits. There is no
+  list of kinds; prefix what is not obvious with something of your own, as with the id of a widget.
+- `Reports` is read on the UI thread, and often: keep the getter cheap, like `Actions`. What takes
+  time, such as fetching a log, belongs into `Read`, which is only called when somebody wants the
+  text.
+- A report is plain text, written to be read without the widget's page next to it: say what it is
+  about before the details. Offer one report per thing that is wrong, with its severity and since
+  when, and where it helps one with `WidgetSeverity.Ok` that describes how things stand otherwise.
+- Keep the `Id` stable while a report is about the same thing; readers use it to tell what is new,
+  and what an action said stays with the report by it.
+- Leave out what must not leave the widget. Whoever reads a report may pass it on, to a file or to a
+  service on the internet, so remove tokens and passwords from logs before handing them out.
+
+### Reading reports
+
+`app.Reports` reads what the widgets share:
+
+```csharp
+foreach (var source in app.Reports.All())
+{
+    // source.WidgetId, source.WidgetTitle, source.Description, source.IsShared
+    foreach (var report in source.Reports.Where(report => report.Severity == WidgetSeverity.Error))
+    {
+        var text = await report.Read(cancellationToken);
+    }
+}
+```
+
+- `All()` returns the running widgets that have something to share. One that is switched off or
+  suspended is not among them. One the user did not allow to share is, with `IsShared` false and no
+  reports, so that you can say what is missing and where to switch it on instead of reporting that
+  all is well.
+- Call `All()` on the UI thread. `Changed` is raised there when a widget started or stopped sharing
+  or offers something else, and when an action was added, started or finished. Do not answer it by
+  raising `StatusChanged` unless your status did change.
+- `Read` may take a while and may throw; a report you cannot read must not take yours down.
+- Say in your own settings or on your page where what you read goes, above all if it leaves the
+  computer.
+
+### Actions on reports
+
+A plugin adds an action with `app.Reports.Actions.Add`, as in the example
+[above](#extending-meerkat). The widget the report belongs to shows it as a button.
+
+- An action is only ever handed a report of a widget the user allowed to share. `AppliesTo` is
+  called whenever the buttons are listed, so keep it cheap; without it the action is offered for
+  every report.
+- `Run` gets the report of the moment the user clicked, and may take as long as it needs; the
+  widget shows that it is at work. A second click meanwhile waits for the same answer.
+- Return what there is to say. `Message` is the line that says most, `Detail` what goes with it and
+  may be several lines, such as the lines of a log with their numbers. Only state what the report
+  shows, and quote it word for word, so that it can be checked.
+- Return a failure, or throw, when it did not work: the widget shows the message, so write it for
+  the user.
+- Say in the result what was read and where it went, above all if it left the computer.
+
+### Showing actions
+
+A widget that offers reports shows the actions others added to them. Ask for them by the id of the
+report:
+
+```csharp
+app.Reports.Changed += (_, _) =>
+{
+    foreach (var row in Rows)
+    {
+        // Label, Owner, IsRunning, Result, Run, Dismiss
+        row.Actions = app.Reports.ActionsFor(Id, row.ReportId);
+    }
+};
+
+// Behind the button of an action:
+await action.Run(cancellationToken);
+```
+
+- Show a button for every action, with its `Label`, in the order they come, and name the `Owner`
+  as its tooltip: the user should see whose answer they get.
+- `ActionsFor` is empty unless the user lets the widget share. A widget without reports has nothing
+  to do here.
+- Look the actions up again whenever `Changed` is raised, and after you rebuilt your rows. Meerkat
+  keeps what an action said until the user puts it away or the report is gone, so `Result` outlasts
+  a refresh of your list.
+- Show `Result` below what the report is about: the message, the detail in the font
+  `Overlay.MonoFont` if it has one, and whether it failed. Offer to put it away with `Dismiss`.
+- `Run` never throws; an action that failed says so in its result. While `IsRunning`, show that
+  instead of the button.
+
 ## Services provided by the shell
 
 Request these through constructor injection.
@@ -410,6 +615,7 @@ Request these through constructor injection.
 | `IWidgetSettingsStore` | Load and save a settings object for your widget. It is stored as JSON in the user's settings file. |
 | `IWidgetSecretStore` | Keep secrets such as access tokens in the Windows Credential Manager instead of the settings file. |
 | `IOverlayCommands` | Ask the shell to open the settings window, the page of the settings on which machines are entered, a web address in the browser or the page of a widget in the panel. |
+| `IMeerkatApp` | Add to what Meerkat and its widgets show, and read what widgets share, see [Extending Meerkat](#extending-meerkat). |
 
 A widget that needs to reach other machines can reference the `Meerkat.Ssh` project and request
 `ISshClient`. It runs commands through the OpenSSH client of Windows, so the user's SSH configuration,
@@ -490,13 +696,18 @@ device-independent pixels wide.
 
 ## Reference implementations
 
+`samples/Meerkat.Plugins.Sample` is the smallest plugin there is, and
+`samples/Meerkat.Plugins.LogHints` one without a widget: it [extends Meerkat](#extending-meerkat)
+with an action on what widgets report, which answers with the lines that stand out.
+
 `src/Meerkat.Widgets.Docker` is a complete widget that uses most of what is described here: status
 and alerts, a header view, a settings page, an embedded log viewer, polling that pauses while hidden,
 and view models covered by unit tests.
 
 `src/Meerkat.Widgets.Git` shows how to talk to a web API: two providers behind one interface, a token
 kept in the secret store, error states for expired tokens and rate limits, and tests that replace the
-HTTP layer with canned responses.
+HTTP layer with canned responses. It also offers [reports](#reports), one per run that failed with
+the end of its log, and [shows the actions](#showing-actions) of plugins on the rows of those runs.
 
 `src/Meerkat.Widgets.Server` monitors several independent targets: one polling loop per host with its
 own interval, alerts that keep the time a problem started, a list that sorts itself by severity, and
