@@ -34,7 +34,7 @@ public sealed class FileNoteStoreTests : IDisposable
         Assert.Equal("# Ideas\n\nGrüße – ß\n", _store.Read("Ideas"));
         Assert.Equal(["Ideas"], _store.List().Select(note => note.Name));
         Assert.True(File.Exists(Path.Combine(_folder, "Ideas.md")));
-        Assert.Equal(@"Notes\Ideas.md", _store.GetDisplayPath("Ideas"));
+        Assert.Equal(Path.Combine("Notes", "Ideas.md"), _store.GetDisplayPath("Ideas"));
     }
 
     [Fact]
@@ -45,11 +45,13 @@ public sealed class FileNoteStoreTests : IDisposable
         File.WriteAllText(unixFile, "a\nb\n");
 
         _store.Write("unix", "a\nb\nc\n");
-        _store.Write("windows", "a\nb\n");
+        _store.Write("new", "a\nb\n");
 
         Assert.Equal("a\nb\nc\n", File.ReadAllText(unixFile));
-        Assert.Equal("a\r\nb\r\n", File.ReadAllText(Path.Combine(_folder, "windows.md")));
-        Assert.Equal("a\nb\n", _store.Read("windows"));
+
+        // A new file gets the line breaks of the system it is written on.
+        Assert.Equal($"a{Environment.NewLine}b{Environment.NewLine}", File.ReadAllText(Path.Combine(_folder, "new.md")));
+        Assert.Equal("a\nb\n", _store.Read("new"));
     }
 
     [Fact]

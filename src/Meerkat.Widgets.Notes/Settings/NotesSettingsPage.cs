@@ -47,7 +47,9 @@ public sealed partial class NotesSettingsPageViewModel : ObservableObject
     public NotesWidgetSettings ToSettings()
     {
         // The default folder is stored as "not set", so it keeps following the user's documents folder.
-        var isDefault = string.Equals(Directory.Trim(), new NotesWidgetSettings().GetDirectory(), StringComparison.OrdinalIgnoreCase);
+        // Only on Windows do two ways of writing the case mean the same folder.
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var isDefault = string.Equals(Directory.Trim(), new NotesWidgetSettings().GetDirectory(), comparison);
         return new NotesWidgetSettings
         {
             Directory = isDefault || string.IsNullOrWhiteSpace(Directory) ? null : Directory.Trim(),

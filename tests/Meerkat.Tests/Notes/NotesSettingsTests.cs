@@ -22,12 +22,16 @@ public sealed class NotesSettingsTests : IDisposable
     public void TheDefaultFolder_IsStoredAsNotSet()
     {
         var page = new NotesSettingsPageViewModel(new NotesWidgetSettings());
-        var documents = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Meerkat", "Notes");
+        var documents = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments, Environment.SpecialFolderOption.DoNotVerify),
+            "Meerkat",
+            "Notes");
         Assert.Equal(documents, page.Directory);
 
         // Stored as a path it would stay behind when the documents folder moves, as with OneDrive.
         Assert.Null(page.ToSettings().Directory);
-        page.Directory = $"  {documents.ToUpperInvariant()}  ";
+        // On Windows the same folder may be written in any case.
+        page.Directory = $"  {(OperatingSystem.IsWindows() ? documents.ToUpperInvariant() : documents)}  ";
         Assert.Null(page.ToSettings().Directory);
         page.Directory = "   ";
         Assert.Null(page.ToSettings().Directory);
@@ -38,11 +42,13 @@ public sealed class NotesSettingsTests : IDisposable
     {
         var page = new NotesSettingsPageViewModel(new NotesWidgetSettings());
 
-        page.Directory = @"  %USERPROFILE%\Notes  ";
+        // Each system has its own way to write the home folder.
+        var entered = OperatingSystem.IsWindows() ? @"%USERPROFILE%\Notes" : "~/Notes";
+        page.Directory = $"  {entered}  ";
 
         // The variable stays in the settings, so the same file works on another computer; it is resolved when used.
         var stored = page.ToSettings();
-        Assert.Equal(@"%USERPROFILE%\Notes", stored.Directory);
+        Assert.Equal(entered, stored.Directory);
         Assert.Equal(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Notes"), stored.GetDirectory());
     }
 
@@ -90,7 +96,7 @@ public sealed class NotesSettingsTests : IDisposable
         Assert.Equal(1, changes);
         Assert.Empty(store.List());
         Assert.Null(store.Read("Ideas"));
-        Assert.Equal(@"Second\Ideas.md", store.GetDisplayPath("Ideas"));
+        Assert.Equal(Path.Combine("Second", "Ideas.md"), store.GetDisplayPath("Ideas"));
 
         // The notes of the old folder are left where they are.
         store.Write("Plans", "in the second folder");

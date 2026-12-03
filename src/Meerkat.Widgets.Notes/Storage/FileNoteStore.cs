@@ -1,6 +1,6 @@
 using System.IO;
-using System.Diagnostics;
 using System.Text;
+using Meerkat.Abstractions;
 using Meerkat.Widgets.Notes.Markdown;
 using Meerkat.Widgets.Notes.Settings;
 using Microsoft.VisualBasic.FileIO;
@@ -35,6 +35,9 @@ public sealed class FileNoteStore : INoteStore, IDisposable
 
     private string Folder => _settings.Current.GetDirectory();
 
+    /// <summary>Where deleted notes go outside Windows; tests put it elsewhere.</summary>
+    internal FreedesktopTrash? Trash { get; init; }
+
     public IReadOnlyList<NoteInfo> List()
     {
         EnsureFolder();
@@ -55,7 +58,10 @@ public sealed class FileNoteStore : INoteStore, IDisposable
         var path = GetPath(name);
 
         // Files keep the line breaks they came with, so a note edited elsewhere does not change as a whole.
-        var usesUnixLineBreaks = File.Exists(path) && File.ReadAllText(path) is { Length: > 0 } existing && !existing.Contains("\r\n", StringComparison.Ordinal);
+        // A new one gets those of the system.
+        var usesUnixLineBreaks = File.Exists(path) && File.ReadAllText(path) is { Length: > 0 } existing
+            ? !existing.Contains("\r\n", StringComparison.Ordinal)
+            : !OperatingSystem.IsWindows();
         var normalized = MarkdownDocument.Normalize(text);
         File.WriteAllText(path, usesUnixLineBreaks ? normalized : normalized.Replace("\n", "\r\n"), Utf8WithoutBom);
     }
@@ -63,6 +69,12 @@ public sealed class FileNoteStore : INoteStore, IDisposable
     public bool Rename(string name, string newName)
     {
         if (newName.Length == 0 || newName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || newName.EndsWith('.'))
+        {
+            return false;
+        }
+
+        // Folders of notes are often synchronized with Windows, so a name it could not have is refused everywhere.
+        if (!OperatingSystem.IsWindows() && (!PortableFileNames.IsAllowedOnWindows(newName, Extension) || HasNamesake(name, newName)))
         {
             return false;
         }
@@ -85,7 +97,15 @@ public sealed class FileNoteStore : INoteStore, IDisposable
         if (File.Exists(path))
         {
             // The recycle bin makes a deletion by mistake recoverable without asking for confirmation.
-            FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+            if (OperatingSystem.IsWindows())
+            {
+                FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+            }
+            else
+            {
+                // Microsoft.VisualBasic knows the recycle bin of Windows only.
+                (Trash ?? FreedesktopTrash.ForCurrentUser()).Move(path);
+            }
         }
     }
 
@@ -96,19 +116,24 @@ public sealed class FileNoteStore : INoteStore, IDisposable
         var path = GetPath(name);
         if (File.Exists(path))
         {
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
+            DesktopOpen.Open(path);
         }
     }
 
     public void OpenFolder()
     {
         EnsureFolder();
-        Process.Start(new ProcessStartInfo(Folder) { UseShellExecute = true })?.Dispose();
+        DesktopOpen.Open(Folder);
     }
 
     public void Dispose() => StopWatching();
 
     private string GetPath(string name) => Path.Combine(Folder, name + Extension);
+
+    // Where letter case tells files apart, "Ideas" and "ideas" could exist side by side, which Windows cannot hold.
+    private bool HasNamesake(string name, string newName) => List().Any(note =>
+        !string.Equals(note.Name, name, StringComparison.Ordinal)
+        && string.Equals(note.Name, newName, StringComparison.OrdinalIgnoreCase));
 
     private void EnsureFolder()
     {
