@@ -109,6 +109,17 @@
                             Padding="12,9"
                             IsVisible="{Binding IsConnectionFailure}">
                         <DockPanel>
+                            <!-- Opens what a right click on the card opens. -->
+                            <Button Classes="more"
+                                    DockPanel.Dock="Right"
+                                    Theme="{DynamicResource Overlay.IconButton}"
+                                    Content="⋯"
+                                    FontFamily="{DynamicResource Overlay.UiFont}"
+                                    ToolTip.Tip="More"
+                                    AutomationProperties.Name="More"
+                                    VerticalAlignment="Center"
+                                    Margin="6,0,0,0"
+                                    IsVisible="{Binding HasMenu}" />
                             <Button DockPanel.Dock="Right"
                                     Content="Check again"
                                     VerticalAlignment="Center"
@@ -155,7 +166,18 @@
                                            Foreground="{DynamicResource Overlay.Danger}"
                                            VerticalAlignment="Center"
                                            Margin="0,0,10,0" />
-                                <TextBlock Text="{Binding FailureTitle}" FontWeight="SemiBold" FontSize="13" />
+                                <!-- Opens what a right click on the card opens. -->
+                                <Button Classes="more"
+                                        DockPanel.Dock="Right"
+                                        Theme="{DynamicResource Overlay.IconButton}"
+                                        Content="⋯"
+                                        FontFamily="{DynamicResource Overlay.UiFont}"
+                                        ToolTip.Tip="More"
+                                        AutomationProperties.Name="More"
+                                        VerticalAlignment="Center"
+                                        Margin="6,0,0,0"
+                                        IsVisible="{Binding HasMenu}" />
+                                <TextBlock Text="{Binding FailureTitle}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
                             </DockPanel>
                             <TextBlock Text="{Binding FailureText}" TextWrapping="Wrap" Margin="24,4,0,0" />
                             <Border Background="{DynamicResource Overlay.SurfaceSolid}"
@@ -185,6 +207,17 @@
                             Padding="12,9"
                             IsVisible="{Binding IsIdle}">
                         <DockPanel>
+                            <!-- Opens what a right click on the card opens. -->
+                            <Button Classes="more"
+                                    DockPanel.Dock="Right"
+                                    Theme="{DynamicResource Overlay.IconButton}"
+                                    Content="⋯"
+                                    FontFamily="{DynamicResource Overlay.UiFont}"
+                                    ToolTip.Tip="More"
+                                    AutomationProperties.Name="More"
+                                    VerticalAlignment="Center"
+                                    Margin="6,0,0,0"
+                                    IsVisible="{Binding HasMenu}" />
                             <Button DockPanel.Dock="Right"
                                     Content="Resume"
                                     Command="{Binding #Root.DataContext.ResumeHostCommand}"
@@ -205,40 +238,53 @@
                             CornerRadius="6"
                             IsVisible="{Binding IsOnline}">
                         <StackPanel>
-                            <Button Theme="{StaticResource HostHeader}"
-                                    Command="{Binding #Root.DataContext.ToggleExpandedCommand}"
-                                    CommandParameter="{Binding}"
-                                    AutomationProperties.Name="{Binding Name}"
-                                    HorizontalAlignment="Stretch"
-                                    Cursor="Hand"
-                                    Focusable="False">
-                                <Border Background="Transparent" Padding="12,10">
-                                    <DockPanel>
-                                        <Ellipse DockPanel.Dock="Left"
-                                                 Classes="severity"
-                                                 Classes.warning="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Warning}}"
-                                                 Classes.error="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Error}}"
-                                                 Width="8"
-                                                 Height="8"
-                                                 VerticalAlignment="Center"
-                                                 Margin="0,0,10,0" />
-                                        <!-- Collapsed: the three figures that matter at a glance -->
-                                        <StackPanel Classes="compact" DockPanel.Dock="Right" Orientation="Horizontal" IsVisible="{Binding !IsExpanded}">
-                                            <TextBlock Text="{Binding CompactLoad}" Classes="monoValue" Width="90" />
-                                            <TextBlock Text="{Binding CompactRam}" Classes="monoValue" Width="80" />
-                                            <TextBlock Text="{Binding CompactDisk}" Classes="monoValue" Width="74" />
-                                        </StackPanel>
-                                        <TextBlock TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
-                                            <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" FontSize="13" />
-                                            <Run Text="{Binding Address, Mode=OneWay}"
-                                                 FontFamily="{DynamicResource Overlay.MonoFont}"
-                                                 FontSize="10.5"
-                                                 Foreground="{DynamicResource Overlay.TextMuted}" />
-                                            <Run Classes="detail" Classes.open="{Binding IsExpanded}" />
-                                        </TextBlock>
-                                    </DockPanel>
-                                </Border>
-                            </Button>
+                            <DockPanel>
+                                <!-- Opens what a right click on the card opens. -->
+                                <Button Classes="more"
+                                        DockPanel.Dock="Right"
+                                        Theme="{DynamicResource Overlay.IconButton}"
+                                        Content="⋯"
+                                        FontFamily="{DynamicResource Overlay.UiFont}"
+                                        ToolTip.Tip="More"
+                                        AutomationProperties.Name="More"
+                                        VerticalAlignment="Center"
+                                        Margin="0,0,8,0"
+                                        IsVisible="{Binding HasMenu}" />
+                                <Button Theme="{StaticResource HostHeader}"
+                                        Command="{Binding #Root.DataContext.ToggleExpandedCommand}"
+                                        CommandParameter="{Binding}"
+                                        AutomationProperties.Name="{Binding Name}"
+                                        HorizontalAlignment="Stretch"
+                                        Cursor="Hand"
+                                        Focusable="False">
+                                    <Border Classes="head" Classes.hasMenu="{Binding HasMenu}" Background="Transparent">
+                                        <DockPanel>
+                                            <Ellipse DockPanel.Dock="Left"
+                                                     Classes="severity"
+                                                     Classes.warning="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Warning}}"
+                                                     Classes.error="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Error}}"
+                                                     Width="8"
+                                                     Height="8"
+                                                     VerticalAlignment="Center"
+                                                     Margin="0,0,10,0" />
+                                            <!-- Collapsed: the three figures that matter at a glance -->
+                                            <StackPanel Classes="compact" DockPanel.Dock="Right" Orientation="Horizontal" IsVisible="{Binding !IsExpanded}">
+                                                <TextBlock Text="{Binding CompactLoad}" Classes="monoValue" Width="90" />
+                                                <TextBlock Text="{Binding CompactRam}" Classes="monoValue" Width="80" />
+                                                <TextBlock Text="{Binding CompactDisk}" Classes="monoValue" Width="74" />
+                                            </StackPanel>
+                                            <TextBlock TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                                                <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" FontSize="13" />
+                                                <Run Text="{Binding Address, Mode=OneWay}"
+                                                     FontFamily="{DynamicResource Overlay.MonoFont}"
+                                                     FontSize="10.5"
+                                                     Foreground="{DynamicResource Overlay.TextMuted}" />
+                                                <Run Classes="detail" Classes.open="{Binding IsExpanded}" />
+                                            </TextBlock>
+                                        </DockPanel>
+                                    </Border>
+                                </Button>
+                            </DockPanel>
 
                             <StackPanel Classes="details" Margin="12,0,12,10" IsVisible="{Binding IsExpanded}">
                                 <Grid ColumnDefinitions="*,170">
@@ -314,35 +360,35 @@
                     </Border>
 
                     <!-- A menu entry that asks before it runs -->
-                <Border Classes="question"
-                        Background="{DynamicResource Overlay.SurfaceRaised}"
-                        BorderBrush="{DynamicResource Overlay.Accent}"
-                        BorderThickness="1"
-                        CornerRadius="6"
-                        Padding="12,8"
-                        Margin="0,4,0,0"
-                        IsVisible="{Binding IsAsking}">
-                    <StackPanel>
-                        <TextBlock Classes="questionText" Text="{Binding Question}" TextWrapping="Wrap" />
-                        <TextBlock Classes="monoValue"
-                                   Text="{Binding QuestionDetail}"
-                                   TextWrapping="Wrap"
-                                   Margin="0,4,0,0"
-                                   Foreground="{DynamicResource Overlay.TextMuted}" />
-                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                            <Button Theme="{DynamicResource Overlay.PrimaryButton}"
-                                    Content="Run"
-                                    Command="{Binding #Root.DataContext.ConfirmEntryCommand}"
-                                    CommandParameter="{Binding}" />
-                            <Button Content="Cancel"
-                                    Margin="8,0,0,0"
-                                    Command="{Binding #Root.DataContext.CancelEntryCommand}"
-                                    CommandParameter="{Binding}" />
+                    <Border Classes="question"
+                            Background="{DynamicResource Overlay.SurfaceRaised}"
+                            BorderBrush="{DynamicResource Overlay.Accent}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="12,8"
+                            Margin="0,4,0,0"
+                            IsVisible="{Binding IsAsking}">
+                        <StackPanel>
+                            <TextBlock Classes="questionText" Text="{Binding Question}" TextWrapping="Wrap" />
+                            <TextBlock Classes="monoValue"
+                                       Text="{Binding QuestionDetail}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,4,0,0"
+                                       Foreground="{DynamicResource Overlay.TextMuted}" />
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button Theme="{DynamicResource Overlay.PrimaryButton}"
+                                        Content="Run"
+                                        Command="{Binding #Root.DataContext.ConfirmEntryCommand}"
+                                        CommandParameter="{Binding}" />
+                                <Button Content="Cancel"
+                                        Margin="8,0,0,0"
+                                        Command="{Binding #Root.DataContext.CancelEntryCommand}"
+                                        CommandParameter="{Binding}" />
+                            </StackPanel>
                         </StackPanel>
-                    </StackPanel>
-                </Border>
+                    </Border>
 
-                <ItemsControl ItemsSource="{Binding Notices}" ItemTemplate="{StaticResource Notice}" Focusable="False" />
+                    <ItemsControl ItemsSource="{Binding Notices}" ItemTemplate="{StaticResource Notice}" Focusable="False" />
                 </StackPanel>
             </Border>
         </DataTemplate>
@@ -368,6 +414,18 @@
         </Style>
         <Style Selector="ProgressBar.disk.error">
             <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+
+        <!-- The head of an online host leaves less room at the right where the button for the menu follows. -->
+        <Style Selector="Border.head">
+            <Setter Property="Padding" Value="12,10" />
+        </Style>
+        <Style Selector="Border.head.hasMenu">
+            <Setter Property="Padding" Value="12,10,4,10" />
+        </Style>
+        <Style Selector="Button.more">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Padding" Value="6,1" />
         </Style>
 
         <Style Selector="Border.notice">

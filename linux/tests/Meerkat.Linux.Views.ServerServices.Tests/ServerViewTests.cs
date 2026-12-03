@@ -108,6 +108,43 @@ public class ServerViewTests
         await viewModel.StopAsync();
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task MoreButton_OpensTheMenuOfTheCard(bool isOnline) => Headless.Run(async () =>
+    {
+        var probe = new FakeProbe { Failure = isOnline ? null : new ProbeException(ProbeFailureKind.AuthenticationFailed, "no") };
+        var use = new ServerMachineUse { MachineId = "build", MenuEntries = [new() { Title = "Play", Program = "play" }] };
+        var (viewModel, window) = ShowWidget(use, probe);
+        await viewModel.CheckAsync(viewModel.Hosts[0], CancellationToken.None);
+        Headless.Settle();
+        var menu = window.Classed<Border>("host").ContextMenu!;
+        var more = window.All<Button>().Single(button => button.Classes.Contains("more") && button.IsEffectivelyVisible);
+
+        window.Click(more);
+
+        Assert.True(menu.IsOpen);
+        Assert.Same(more, menu.PlacementTarget);
+        Assert.Equal(["Play"], menu.GetRealizedContainers().OfType<MenuItem>().Select(item => item.Header));
+        // The head of an online machine was not clicked along with the button.
+        Assert.False(viewModel.Hosts[0].IsExpanded && isOnline);
+        menu.Close();
+        Headless.Settle();
+        Assert.Null(menu.PlacementTarget);
+        await viewModel.StopAsync();
+    });
+
+    [Fact]
+    public Task WithoutAnythingToChoose_ThereIsNoMoreButton() => Headless.Run(async () =>
+    {
+        var (viewModel, window) = ShowWidget(isPaused: false);
+        await viewModel.CheckAsync(viewModel.Hosts[0], CancellationToken.None);
+        Headless.Settle();
+
+        Assert.DoesNotContain(window.All<Button>(), button => button.Classes.Contains("more") && button.IsEffectivelyVisible);
+        await viewModel.StopAsync();
+    });
+
     [Fact]
     public Task RightClickingAMachineWithoutEntries_OpensNoEmptyMenu() => Headless.Run(async () =>
     {

@@ -25,6 +25,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
   offered in the action search and, on Linux, in the context menu of the machine. The program is
   started without a shell and goes on when Meerkat quits; if it fails, the last lines of its error
   output are shown.
+- Server on Linux: a button "⋯" on every card that has menu entries; it opens the context menu of
+  the card.
 
 ## [1.17.0] - 2026-12-01
 

@@ -32,6 +32,7 @@ internal sealed class ServerShots : IShots
         Widget("server-widget-narrow", NarrowPanelWidth, demo => demo.Everyday()),
         Widget("server-widget-states", PanelWidth, demo => demo.AllStates()),
         Widget("server-widget-off", PanelWidth, demo => demo.SwitchedOff()),
+        Widget("server-widget-buttons", NarrowPanelWidth, demo => demo.SwitchedOff()),
         Menu("server-widget-menu"),
         Widget("server-widget-programs", PanelWidth, demo => demo.Programs()),
         Widget("server-widget-empty", PanelWidth, demo =>

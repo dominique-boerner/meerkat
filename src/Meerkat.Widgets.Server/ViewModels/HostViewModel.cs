@@ -149,6 +149,9 @@ public sealed partial class HostViewModel : ObservableObject
     /// <summary>The context menu of the machine, filled by the widget.</summary>
     public IReadOnlyList<HostMenuEntry> Menu { get; set; } = [];
 
+    /// <summary>Whether the menu has anything that can be chosen, so that a button for it is worth showing.</summary>
+    public bool HasMenu => Menu.Any(entry => entry.IsEnabled);
+
     public string Name => Host.Name;
 
     public string Address => Host.Address;
