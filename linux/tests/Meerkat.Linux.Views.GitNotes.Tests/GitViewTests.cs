@@ -71,7 +71,7 @@ public sealed class GitViewTests
     });
 
     [Fact]
-    public Task AFailedScheduleMarksItsTabAndOneThatIsOffIsNotDrawnAsFailed() => Run(() =>
+    public Task AFailedSchedule_MarksItsTabAndOneThatIsOffIsNotDrawnAsFailed() => Run(() =>
     {
         var provider = _factory.Providers[GitProviderKind.GitLab];
         var now = DateTimeOffset.Now;
@@ -95,7 +95,7 @@ public sealed class GitViewTests
     });
 
     [Fact]
-    public Task AFailureOfAMergedBranchIsAPlainGreyLine() => Run(() =>
+    public Task AFailureOfAMergedBranch_IsAPlainGreyLine() => Run(() =>
     {
         var now = DateTimeOffset.Now;
         _factory.Providers[GitProviderKind.GitLab].Runs.Add(
