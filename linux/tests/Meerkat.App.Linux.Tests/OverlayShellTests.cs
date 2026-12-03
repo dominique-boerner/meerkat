@@ -128,7 +128,7 @@ public sealed class OverlayShellTests : IDisposable
     });
 
     [Fact]
-    public Task SwitchingTheModeInTheSettingsTakesEffectAtOnceAndIsKept() => RunShellAsync((shell, provider) =>
+    public Task SwitchingTheModeInTheSettings_TakesEffectAtOnceAndIsKept() => RunShellAsync((shell, provider) =>
     {
         var bar = shell.StatusBarWindow!;
         var edge = shell.Edge!;
@@ -162,7 +162,7 @@ public sealed class OverlayShellTests : IDisposable
     });
 
     [Fact]
-    public Task AnEditedSettingsFileSwitchesTheModeToo() => RunShellAsync(async (shell, provider) =>
+    public Task AnEditedSettingsFile_SwitchesTheModeToo() => RunShellAsync(async (shell, provider) =>
     {
         var settings = provider.GetRequiredService<SettingsService>();
         File.WriteAllText(settings.FilePath, "{ \"StatusDisplay\": \"EdgeButton\" }");
@@ -173,7 +173,7 @@ public sealed class OverlayShellTests : IDisposable
     });
 
     [Fact]
-    public Task RestingOnTheButtonAtTheEdgeOpensThePanelAndClosingItWatchesTheEdgeAgain() => RunEdgeShellAsync((shell, provider) =>
+    public Task RestingOnTheButton_OpensThePanelAndClosingItWatchesTheEdgeAgain() => RunEdgeShellAsync((shell, provider) =>
     {
         var state = provider.GetRequiredService<OverlayState>();
         var edge = shell.Edge!;
@@ -210,7 +210,7 @@ public sealed class OverlayShellTests : IDisposable
     });
 
     [Fact]
-    public Task AClickOnTheButtonOpensThePanelAtOnceButOneOnTheStripDoesNot() => RunEdgeShellAsync((shell, provider) =>
+    public Task AClickOnTheButton_OpensThePanelAtOnceButOneOnTheStripDoesNot() => RunEdgeShellAsync((shell, provider) =>
     {
         var state = provider.GetRequiredService<OverlayState>();
         var edge = shell.Edge!;
@@ -232,7 +232,7 @@ public sealed class OverlayShellTests : IDisposable
     });
 
     [Fact]
-    public Task ShowOrHideMeerkatTakesTheWatchedEdgeAway() => RunEdgeShellAsync((shell, provider) =>
+    public Task ShowOrHideMeerkat_TakesTheWatchedEdgeAway() => RunEdgeShellAsync((shell, provider) =>
     {
         var state = provider.GetRequiredService<OverlayState>();
         var edge = shell.Edge!;
@@ -261,7 +261,7 @@ public sealed class OverlayShellTests : IDisposable
     });
 
     [Fact]
-    public Task WithTheEdgeButtonNewAlertsAreAnnouncedAndMarkTheButton() => RunEdgeShellAsync((shell, provider) =>
+    public Task WithTheEdgeButton_NewAlertsAreAnnouncedAndMarkTheButton() => RunEdgeShellAsync((shell, provider) =>
     {
         var edge = shell.Edge!;
         var dot = edge.Button.FindControl<Ellipse>("Dot")!;
@@ -290,7 +290,7 @@ public sealed class OverlayShellTests : IDisposable
     });
 
     [Fact]
-    public Task WithTheStatusBarNothingIsAnnouncedBecauseItShowsACard() => RunShellAsync((shell, provider) =>
+    public Task WithTheStatusBar_NothingIsAnnouncedBecauseItShowsACard() => RunShellAsync((shell, provider) =>
     {
         _widget.Report(WidgetSeverity.Error, new WidgetAlert(WidgetSeverity.Error, "It broke", "badly", DateTimeOffset.Now));
         Headless.Settle();

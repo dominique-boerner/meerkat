@@ -23,7 +23,7 @@ public sealed class EdgeHoverTests
     }
 
     [Fact]
-    public void PassingByTheEdgeDoesNothing()
+    public void PassingByTheEdge_DoesNothing()
     {
         _hover.StripEntered(300);
         _clock.Pass(EdgeHover.ShowDelay - Moment);
@@ -34,7 +34,7 @@ public sealed class EdgeHoverTests
     }
 
     [Fact]
-    public void RestingAtTheEdgeShowsTheButtonAtTheHeightOfThePointerButOpensNothing()
+    public void RestingAtTheEdge_ShowsTheButtonAtThatHeightButOpensNothing()
     {
         _hover.StripEntered(300);
         _hover.StripMoved(320);
@@ -54,7 +54,7 @@ public sealed class EdgeHoverTests
     }
 
     [Fact]
-    public void TheButtonOpensOnlyForAPointerThatRestsOnIt()
+    public void TheButton_OpensOnlyForAPointerThatRestsOnIt()
     {
         Show();
         _hover.ButtonEntered();
@@ -68,7 +68,7 @@ public sealed class EdgeHoverTests
     }
 
     [Fact]
-    public void LeavingTheButtonEarlyOpensNothingAndTakesItAway()
+    public void LeavingTheButtonEarly_OpensNothingAndTakesItAway()
     {
         Show();
         _hover.StripExited();
@@ -83,7 +83,7 @@ public sealed class EdgeHoverTests
     }
 
     [Fact]
-    public void APointerThatSlipsOffAndComesBackKeepsTheButton()
+    public void APointerThatSlipsOffAndComesBack_KeepsTheButton()
     {
         Show();
         _hover.StripExited();
@@ -95,7 +95,7 @@ public sealed class EdgeHoverTests
     }
 
     [Fact]
-    public void AClickOpensAtOnceAndOnlyWhileTheButtonIsThere()
+    public void AClick_OpensAtOnceAndOnlyWhileTheButtonIsThere()
     {
         _hover.Clicked();
         Assert.Empty(_events);
@@ -108,7 +108,7 @@ public sealed class EdgeHoverTests
     }
 
     [Fact]
-    public void TheButtonFollowsThePointerAlongTheEdge()
+    public void TheButton_FollowsThePointerAlongTheEdge()
     {
         Show();
         _hover.StripMoved(500);
@@ -117,7 +117,7 @@ public sealed class EdgeHoverTests
     }
 
     [Fact]
-    public void APointerAlreadyThereWhenTheEdgeStartsToBeWatchedHasToLeaveFirst()
+    public void APointerAlreadyAtTheEdge_HasToLeaveFirst()
     {
         _hover.Arm();
         _hover.StripEntered(300);
@@ -132,7 +132,7 @@ public sealed class EdgeHoverTests
     }
 
     [Fact]
-    public void PeekingShowsTheButtonForAMomentAndWhatLiesUnderThePointerThenOpensNothing()
+    public void Peeking_ShowsTheButtonForAMomentAndOpensNothingUnderThePointer()
     {
         _hover.Arm();
         _hover.Peek(600);
@@ -146,7 +146,7 @@ public sealed class EdgeHoverTests
     }
 
     [Fact]
-    public void ResettingCallsEverythingOff()
+    public void Resetting_CallsEverythingOff()
     {
         _hover.StripEntered(300);
         _hover.Reset();
@@ -171,7 +171,7 @@ public sealed class EdgeGeometryTests
     private static readonly ScreenInfo Right = Screen("right", 2560, 300, 1920, 1080, 1.0);
 
     [Fact]
-    public void TheRightmostMonitorHasTheEdgeWhicheverIsPreferred()
+    public void TheRightmostMonitor_HasTheEdgeWhicheverIsPreferred()
     {
         Assert.Equal("right", EdgeGeometry.Outermost([Left, Right], preferred: null).Name);
         Assert.Equal("right", EdgeGeometry.Outermost([Right, Left], preferred: "left").Name);
@@ -179,7 +179,7 @@ public sealed class EdgeGeometryTests
     }
 
     [Fact]
-    public void OfStackedMonitorsTheChosenOneThenThePrimaryOneThenTheTopmostHasTheEdge()
+    public void OfStackedMonitors_TheChosenThenThePrimaryThenTheTopmostHasTheEdge()
     {
         var upper = Screen("upper", 0, 0, 1920, 1080, 1.0);
         var lower = Screen("lower", 0, 1080, 1920, 1080, 1.0);
@@ -192,7 +192,7 @@ public sealed class EdgeGeometryTests
     [Theory]
     [InlineData(1.0)]
     [InlineData(1.25)]
-    public void TheStripIsThinAtTheVeryEdgeAndLeavesTheCornersFree(double scaling)
+    public void TheStrip_IsThinAtTheVeryEdgeAndLeavesTheCornersFree(double scaling)
     {
         var monitor = Screen("one", 100, 200, 1920, 1080, scaling) with { WorkingArea = new PixelRect(100, 200, 1920, 1036) };
         var strip = EdgeGeometry.Strip(monitor);
@@ -207,7 +207,7 @@ public sealed class EdgeGeometryTests
     [InlineData(0)]
     [InlineData(700)]
     [InlineData(5000)]
-    public void TheButtonStandsBesideTheStripAndStaysOnTheScreen(int pointer)
+    public void TheButton_StandsBesideTheStripAndStaysOnTheScreen(int pointer)
     {
         var strip = EdgeGeometry.Strip(Right);
         var button = EdgeGeometry.Button(strip, Right.Scaling, pointer);
@@ -222,7 +222,7 @@ public sealed class EdgeGeometryTests
     }
 
     [Fact]
-    public void TheButtonGrowsWithTheScaling()
+    public void TheButton_GrowsWithTheScaling()
     {
         var button = EdgeGeometry.Button(EdgeGeometry.Strip(Left), Left.Scaling, 500);
 
@@ -239,7 +239,7 @@ public sealed class EdgeAlertTests
     private static readonly Dictionary<string, DateTimeOffset?> NothingHidden = [];
 
     [Fact]
-    public void TheDotTakesTheColourOfTheWorstNewsAndIsOutlinedForWhatIsKnown()
+    public void TheDot_TakesTheColourOfTheWorstNewsAndIsOutlinedForWhatIsKnown()
     {
         var statusBar = new StatusBarViewModel();
         statusBar.Update([Report(WidgetSeverity.Ok)], Now, string.Empty, notice: null);
@@ -258,7 +258,7 @@ public sealed class EdgeAlertTests
     }
 
     [Fact]
-    public void AnAlertIsNewsOnceAndAgainOnlyAfterItWasGoneForAWhile()
+    public void AnAlert_IsNewsOnceAndAgainOnlyAfterItWasGoneForAWhile()
     {
         var news = new AlertNews();
         var error = new WidgetAlert(WidgetSeverity.Error, "Down", "since noon", Now);
@@ -278,7 +278,7 @@ public sealed class EdgeAlertTests
     }
 
     [Fact]
-    public void WhatWasPutAwayIsNotNewsUntilItsTimeIsOver()
+    public void WhatWasPutAway_IsNotNewsUntilItsTimeIsOver()
     {
         var news = new AlertNews();
         var error = new WidgetAlert(WidgetSeverity.Error, "Down", string.Empty, Now);
@@ -290,7 +290,7 @@ public sealed class EdgeAlertTests
     }
 
     [Fact]
-    public void ManyAlertsAtOnceMakeOneShortMessage()
+    public void ManyAlertsAtOnce_MakeOneShortMessage()
     {
         var alerts = Enumerable.Range(1, 5)
             .Select(number => new WidgetAlert(WidgetSeverity.Error, $"Down {number}", string.Empty, Now))
