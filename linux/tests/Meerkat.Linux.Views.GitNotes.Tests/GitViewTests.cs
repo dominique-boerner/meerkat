@@ -131,7 +131,7 @@ public sealed class GitViewTests
     });
 
     [Fact]
-    public Task TheCloudflareSectionStaysClosedUntilItIsNeeded() => Run(() =>
+    public Task TheCloudflareSection_StaysClosedUntilItIsNeeded() => Run(() =>
     {
         var (window, view, model) = ShowSettings(token: null);
         var fields = view.FindControl<StackPanel>("CloudflareFields")!;
