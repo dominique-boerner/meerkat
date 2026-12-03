@@ -50,6 +50,9 @@ public interface INoteStore
     /// <summary>Path of the note as shown to the user, e.g. "Notes\scratchpad.md".</summary>
     string GetDisplayPath(string name);
 
+    /// <summary>The full path of the file of a note, for whoever reads or changes it without the widget.</summary>
+    string GetFilePath(string name);
+
     void OpenInEditor(string name);
 
     /// <summary>Shows a folder in the file manager; <see cref="NotePath.Root"/> for the folder of the notes itself.</summary>

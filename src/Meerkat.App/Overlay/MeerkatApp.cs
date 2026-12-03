@@ -1,0 +1,286 @@
+using Meerkat.Abstractions;
+using Meerkat.Abstractions.Notes;
+using Meerkat.App.Diagnostics;
+
+namespace Meerkat.App.Overlay;
+
+/// <summary>
+/// Everything plugins added to Meerkat, and the <see cref="IMeerkatApp"/> each of them adds it through.
+/// Every plugin gets an app of its own, so that Meerkat knows whose every addition is.
+/// </summary>
+public sealed class MeerkatApps
+{
+    /// <summary>The owner of what Meerkat's own widgets add.</summary>
+    public const string BuiltIn = "Meerkat";
+
+    private readonly WidgetReports _reports;
+    private readonly ErrorLog _errorLog;
+    private readonly List<OfferedAction> _actions = [];
+    private readonly List<OfferedNoteEntry> _noteMenu = [];
+    private readonly Dictionary<RunKey, WidgetActionResult> _results = [];
+    private readonly Dictionary<RunKey, Task<WidgetActionResult>> _running = [];
+
+    public MeerkatApps(WidgetReports reports, ErrorLog errorLog)
+    {
+        _reports = reports;
+        _errorLog = errorLog;
+        reports.Changed += OnReportsChanged;
+    }
+
+    private event EventHandler? Changed;
+
+    /// <summary>The app of one plugin, or of Meerkat itself with <see cref="BuiltIn"/>.</summary>
+    public IMeerkatApp For(string owner) => new App(this, owner);
+
+    /// <summary>What a plugin added, as lines for the settings: "Why?" on reports.</summary>
+    public IReadOnlyList<string> Describe(string owner) =>
+    [
+        .. _actions.Where(action => action.Owner == owner).Select(action => $"\"{action.Contribution.Label}\" on reports"),
+        .. _noteMenu.Where(entry => entry.Owner == owner).Select(entry => $"\"{entry.Contribution.Label}\" in the menu of a note"),
+    ];
+
+    private IDisposable AddNoteEntry(string owner, Contribution<NoteContext> contribution)
+    {
+        ArgumentNullException.ThrowIfNull(contribution);
+        var offered = new OfferedNoteEntry(owner, contribution);
+        var known = _noteMenu.FindIndex(entry => entry.Owner == owner && entry.Contribution.Id == contribution.Id);
+        if (known >= 0)
+        {
+            _noteMenu[known] = offered;
+        }
+        else
+        {
+            _noteMenu.Add(offered);
+        }
+
+        return new Withdrawal(() => _noteMenu.Remove(offered));
+    }
+
+    private IReadOnlyList<NoteMenuEntry> NoteMenuFor(NoteContext note)
+    {
+        ArgumentNullException.ThrowIfNull(note);
+        return
+        [
+            .. _noteMenu.Where(entry => Applies(entry, note)).Select(entry => new NoteMenuEntry
+            {
+                Id = $"{entry.Owner}/{entry.Contribution.Id}",
+                Label = entry.Contribution.Label,
+                Owner = entry.Owner,
+                Run = cancellationToken => RunNoteEntryAsync(entry, note, cancellationToken),
+            }),
+        ];
+    }
+
+    private bool Applies(OfferedNoteEntry entry, NoteContext note)
+    {
+        try
+        {
+            return entry.Contribution.AppliesTo?.Invoke(note) ?? true;
+        }
+        catch (Exception exception)
+        {
+            _errorLog.Write($"Menu entry '{entry.Contribution.Id}' of '{entry.Owner}' failed to say whether it applies", exception);
+            return false;
+        }
+    }
+
+    private async Task<WidgetActionResult> RunNoteEntryAsync(OfferedNoteEntry entry, NoteContext note, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await entry.Contribution.Run(note, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return WidgetActionResult.Failure("Cancelled.");
+        }
+        catch (Exception exception)
+        {
+            // What a plugin throws is its failure, not that of the widget the menu belongs to.
+            _errorLog.Write($"Menu entry '{entry.Contribution.Id}' of '{entry.Owner}' failed", exception);
+            return WidgetActionResult.Failure($"{entry.Contribution.Label} failed", exception.Message);
+        }
+    }
+
+    private IDisposable Add(string owner, Contribution<WidgetReportContext> contribution)
+    {
+        ArgumentNullException.ThrowIfNull(contribution);
+        var offered = new OfferedAction(owner, contribution);
+        var known = _actions.FindIndex(action => action.Owner == owner && action.Contribution.Id == contribution.Id);
+        if (known >= 0)
+        {
+            // A widget adds its actions whenever it starts; the second time must not make two of them.
+            _actions[known] = offered;
+        }
+        else
+        {
+            _actions.Add(offered);
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return new Withdrawal(() =>
+        {
+            if (_actions.Remove(offered))
+            {
+                Changed?.Invoke(this, EventArgs.Empty);
+            }
+        });
+    }
+
+    private IReadOnlyList<WidgetReportAction> ActionsFor(string widgetId, string reportId)
+    {
+        // Only what the switch of the user lets out is found here, so it decides what can be acted on as well.
+        if (Find(widgetId, reportId) is not { } context)
+        {
+            return [];
+        }
+
+        return
+        [
+            .. _actions.Where(action => Applies(action, context)).Select(action =>
+            {
+                var key = new RunKey(widgetId, reportId, action.Owner, action.Contribution.Id);
+                return new WidgetReportAction
+                {
+                    // Two plugins may pick the same id; the owner tells them apart.
+                    Id = $"{action.Owner}/{action.Contribution.Id}",
+                    Label = action.Contribution.Label,
+                    Owner = action.Owner,
+                    IsRunning = _running.ContainsKey(key),
+                    Result = _results.GetValueOrDefault(key),
+                    Run = cancellationToken => RunAsync(key, action, cancellationToken),
+                    Dismiss = () =>
+                    {
+                        if (_results.Remove(key))
+                        {
+                            Changed?.Invoke(this, EventArgs.Empty);
+                        }
+                    },
+                };
+            }),
+        ];
+    }
+
+    private bool Applies(OfferedAction action, WidgetReportContext context)
+    {
+        try
+        {
+            return action.Contribution.AppliesTo?.Invoke(context) ?? true;
+        }
+        catch (Exception exception)
+        {
+            _errorLog.Write($"Action '{action.Contribution.Id}' of '{action.Owner}' failed to say whether it applies", exception);
+            return false;
+        }
+    }
+
+    private Task<WidgetActionResult> RunAsync(RunKey key, OfferedAction action, CancellationToken cancellationToken)
+    {
+        // A second click while it runs waits for the same answer instead of asking twice.
+        if (_running.TryGetValue(key, out var running))
+        {
+            return running;
+        }
+
+        // Asked anew: the report may be gone, or no longer shared, since the button was shown.
+        if (Find(key.WidgetId, key.ReportId) is not { } context)
+        {
+            return Task.FromResult(WidgetActionResult.Failure("This is no longer reported."));
+        }
+
+        var task = RunCoreAsync(key, action, context, cancellationToken);
+        if (!task.IsCompleted)
+        {
+            _running[key] = task;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+
+        return task;
+    }
+
+    private async Task<WidgetActionResult> RunCoreAsync(RunKey key, OfferedAction action, WidgetReportContext context, CancellationToken cancellationToken)
+    {
+        WidgetActionResult result;
+        try
+        {
+            result = await action.Contribution.Run(context, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            result = WidgetActionResult.Failure("Cancelled.");
+        }
+        catch (Exception exception)
+        {
+            // What a plugin throws is its failure, not that of the widget the button is shown in.
+            _errorLog.Write($"Action '{action.Contribution.Id}' of '{action.Owner}' failed", exception);
+            result = WidgetActionResult.Failure($"{action.Contribution.Label} failed", exception.Message);
+        }
+
+        _running.Remove(key);
+
+        // It took time: what is gone by now has nowhere to show an answer.
+        if (Find(key.WidgetId, key.ReportId) is not null)
+        {
+            _results[key] = result;
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return result;
+    }
+
+    private WidgetReportContext? Find(string widgetId, string reportId) =>
+        _reports.All().FirstOrDefault(source => source.WidgetId == widgetId) is { } source
+        && source.Reports.FirstOrDefault(report => report.Id == reportId) is { } report
+            ? new WidgetReportContext(source.WidgetId, source.WidgetTitle, report)
+            : null;
+
+    private void OnReportsChanged(object? sender, EventArgs e)
+    {
+        // An answer is about a report; once that is gone, or no longer shared, so is the answer.
+        var there = _reports.All().SelectMany(source => source.Reports.Select(report => (source.WidgetId, report.Id))).ToHashSet();
+        foreach (var key in _results.Keys.Where(key => !there.Contains((key.WidgetId, key.ReportId))).ToList())
+        {
+            _results.Remove(key);
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private readonly record struct RunKey(string WidgetId, string ReportId, string Owner, string ActionId);
+
+    private sealed record OfferedAction(string Owner, Contribution<WidgetReportContext> Contribution);
+
+    private sealed record OfferedNoteEntry(string Owner, Contribution<NoteContext> Contribution);
+
+    private sealed class Withdrawal(Action withdraw) : IDisposable
+    {
+        public void Dispose() => withdraw();
+    }
+
+    private sealed class App(MeerkatApps apps, string owner) : IMeerkatApp, IMeerkatReports, IContributions<WidgetReportContext>, IMeerkatNotes, IContributions<NoteContext>
+    {
+        public event EventHandler? Changed
+        {
+            add => apps.Changed += value;
+            remove => apps.Changed -= value;
+        }
+
+        public IMeerkatReports Reports => this;
+
+        public IContributions<WidgetReportContext> Actions => this;
+
+        public IReadOnlyList<WidgetReportSource> All() => apps._reports.All();
+
+        public IReadOnlyList<WidgetReportAction> ActionsFor(string widgetId, string reportId) => apps.ActionsFor(widgetId, reportId);
+
+        public IDisposable Add(Contribution<WidgetReportContext> contribution) => apps.Add(owner, contribution);
+
+        public IMeerkatNotes Notes => this;
+
+        public IContributions<NoteContext> NoteMenu => this;
+
+        public IReadOnlyList<NoteMenuEntry> NoteMenuFor(NoteContext note) => apps.NoteMenuFor(note);
+
+        public IDisposable Add(Contribution<NoteContext> contribution) => apps.AddNoteEntry(owner, contribution);
+    }
+}

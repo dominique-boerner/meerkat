@@ -26,6 +26,29 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - Notes widget: the list of the notes can be made wider or narrower by dragging the line between it
   and the note. The width is remembered; a double click on the line puts it back.
 
+- Plugins can extend Meerkat without adding a widget. Under *General*, the settings say for every
+  plugin what it added.
+- A widget can let plugins read what it reports and shows the actions they offer on it. Nothing is
+  shared until you allow it: a widget that has something to share shows *Share with other widgets*
+  on its page of the settings, switched off at first, and says there what it would share.
+- Git widget: shares its pipelines or workflow runs when allowed, and for one that failed its stages
+  and the last lines of the log of the jobs that failed. The log is fetched when a plugin asks for
+  it, and what looks like a token or a password in it is replaced by `[hidden]`.
+- Git widget: a pipeline or scheduled run that failed shows a button for every action a plugin
+  offers on it, such as *Why?*, and below the run what the plugin said, until you dismiss it. The
+  buttons only appear while the widget may share, and nothing is handed over before you press one.
+- Notes widget: plugins can add entries to the menu of a note. They stand in a part of their own,
+  name the plugin as their tooltip, and say at the top right of the page how it went.
+- Plugins: `IMeerkatApp` is where a plugin adds to what Meerkat and its widgets show; a widget asks
+  for it in its constructor, and a class that implements `IMeerkatPlugin` gets it without being a
+  widget. `IOverlayWidget.ReportsDescription` and `Reports` offer reports, each with a `Kind`;
+  `IMeerkatApp.Reports` reads them, takes actions on them as `Contribution<WidgetReportContext>`
+  and hands them to the widget that reports, which shows the buttons and what an action said. With
+  them the contracts for widgets are at version 1.5; a plugin that uses them needs this version of
+  Meerkat, and a plugin built against an earlier version works as before.
+- Plugins: `IMeerkatApp.Notes.NoteMenu` takes entries for the menu of a note in the Notes widget as
+  `Contribution<NoteContext>`, with the title, the folders and the file of the note.
+
 ### Changed
 
 - Notes widget: subfolders of the folder with the notes, which were ignored so far, now show up as
