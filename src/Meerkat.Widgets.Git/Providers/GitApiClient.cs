@@ -11,6 +11,25 @@ internal sealed class GitApiClient(HttpClient client, string providerName)
     public async Task<JsonDocument> GetAsync(string relativeUrl, CancellationToken cancellationToken)
     {
         using var response = await SendAsync(HttpMethod.Get, relativeUrl, cancellationToken).ConfigureAwait(false);
+        return await ReadAsync(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Like <see cref="GetAsync"/>, but returns null where the server says there is no such thing.</summary>
+    public async Task<JsonDocument?> FindAsync(string relativeUrl, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(HttpMethod.Get, relativeUrl, cancellationToken, mayBeMissing: true).ConfigureAwait(false);
+        return response.StatusCode == HttpStatusCode.NotFound
+            ? null
+            : await ReadAsync(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task PostAsync(string relativeUrl, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(HttpMethod.Post, relativeUrl, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<JsonDocument> ReadAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
         try
         {
             var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
@@ -22,12 +41,11 @@ internal sealed class GitApiClient(HttpClient client, string providerName)
         }
     }
 
-    public async Task PostAsync(string relativeUrl, CancellationToken cancellationToken)
-    {
-        using var response = await SendAsync(HttpMethod.Post, relativeUrl, cancellationToken).ConfigureAwait(false);
-    }
-
-    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string relativeUrl, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> SendAsync(
+        HttpMethod method,
+        string relativeUrl,
+        CancellationToken cancellationToken,
+        bool mayBeMissing = false)
     {
         HttpResponseMessage response;
         try
@@ -44,7 +62,7 @@ internal sealed class GitApiClient(HttpClient client, string providerName)
             throw new GitProviderException(GitFailureKind.Unreachable, "The request timed out.");
         }
 
-        if (response.IsSuccessStatusCode)
+        if (response.IsSuccessStatusCode || (mayBeMissing && response.StatusCode == HttpStatusCode.NotFound))
         {
             return response;
         }

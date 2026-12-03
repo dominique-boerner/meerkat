@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net.Http;
 using System.Text.Json;
 
@@ -6,12 +7,16 @@ namespace Meerkat.Widgets.Git.Providers;
 /// <summary>Talks to the GitLab REST API (v4). The client's base address must point at ".../api/v4/".</summary>
 public sealed class GitLabProvider(HttpClient client, Uri serverUrl) : IGitProvider
 {
+    private const int PipelinesSearched = 100;
     private const int PipelinesPerProject = 30;
-    private const int BranchesPerProject = 3;
-    private const int MaxPipelines = 8;
     private const int SchedulesPerProject = 20;
 
+    private const string MergeRequestRefs = "refs/merge-requests/";
+
     private readonly GitApiClient _api = new(client, "GitLab");
+
+    // Runs whose branch is gone, so that it is not asked about again on every refresh.
+    private readonly ConcurrentDictionary<(string ProjectId, string RunId), bool> _gone = new();
     private string? _userName;
 
     public GitProviderKind Kind => GitProviderKind.GitLab;
@@ -51,7 +56,7 @@ public sealed class GitLabProvider(HttpClient client, Uri serverUrl) : IGitProvi
         {
             using var pipelines = await _api
                 .GetAsync(
-                    $"projects/{Uri.EscapeDataString(project.Id)}/pipelines?per_page={PipelinesPerProject}&order_by=updated_at{filter}",
+                    $"projects/{Uri.EscapeDataString(project.Id)}/pipelines?per_page={PipelinesSearched}&order_by=updated_at{filter}",
                     cancellationToken)
                 .ConfigureAwait(false);
 
@@ -60,11 +65,11 @@ public sealed class GitLabProvider(HttpClient client, Uri serverUrl) : IGitProvi
                 .Select(pipeline => ToRun(project, pipeline))
                 .GroupBy(run => run.Ref)
                 .Select(group => group.First())
-                .Take(BranchesPerProject)
+                .Select(run => new LatestRun(run, token => RefExistsAsync(run, token)))
                 .ToList();
         })).ConfigureAwait(false);
 
-        return [.. perProject.SelectMany(runs => runs).OrderByDescending(run => run.UpdatedAt).Take(MaxPipelines)];
+        return await RunSelection.SelectAsync(perProject, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<PipelineSchedule>> ListSchedulesAsync(
@@ -166,6 +171,61 @@ public sealed class GitLabProvider(HttpClient client, Uri serverUrl) : IGitProvi
                 lastRun,
                 schedulesPage);
         })).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Whether the branch or tag a pipeline ran for still exists, or its merge request is still open. Where
+    /// the question cannot be answered the answer is yes: a failure is not to be hidden on a guess.
+    /// </summary>
+    private async Task<bool> RefExistsAsync(PipelineRun run, CancellationToken cancellationToken)
+    {
+        var key = (run.Project.Id, run.Id);
+        if (_gone.ContainsKey(key))
+        {
+            return false;
+        }
+
+        var projectUrl = $"projects/{Uri.EscapeDataString(run.Project.Id)}";
+        try
+        {
+            // "refs/merge-requests/12/head" is neither branch nor tag, and stays after the merge.
+            if (run.Ref.StartsWith(MergeRequestRefs, StringComparison.Ordinal))
+            {
+                var number = Uri.EscapeDataString(run.Ref[MergeRequestRefs.Length..].Split('/')[0]);
+                using var mergeRequest = await _api
+                    .FindAsync($"{projectUrl}/merge_requests/{number}", cancellationToken)
+                    .ConfigureAwait(false);
+                var state = mergeRequest?.RootElement.GetText("state");
+
+                // A closed merge request may be opened again, so that answer is not remembered.
+                if (state is null or "merged")
+                {
+                    _gone[key] = true;
+                }
+
+                return state is not (null or "merged" or "closed");
+            }
+
+            var name = Uri.EscapeDataString(run.Ref);
+            using var branch = await _api.FindAsync($"{projectUrl}/repository/branches/{name}", cancellationToken).ConfigureAwait(false);
+            if (branch is not null)
+            {
+                return true;
+            }
+
+            using var tag = await _api.FindAsync($"{projectUrl}/repository/tags/{name}", cancellationToken).ConfigureAwait(false);
+            if (tag is not null)
+            {
+                return true;
+            }
+
+            _gone[key] = true;
+            return false;
+        }
+        catch (GitProviderException exception) when (exception.Kind == GitFailureKind.Other)
+        {
+            return true;
+        }
     }
 
     private async Task<IReadOnlyList<ChangeRequest>> ListMergeRequestsAsync(string url, CancellationToken cancellationToken)
