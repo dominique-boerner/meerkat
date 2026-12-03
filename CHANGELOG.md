@@ -60,6 +60,11 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - Meerkat no longer forgets where the tab of a widget was, that the widget was switched off and what it
   may share while the widget is not there, such as that of a plugin that could not be loaded.
 
+### Security
+
+- The updater can require releases to be signed. A version that carries the public key of the
+  maintainer installs an update only if its checksums are signed with the matching private key.
+
 ## [1.17.0] - 2026-12-01
 
 ### Added
