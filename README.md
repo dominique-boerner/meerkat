@@ -403,7 +403,7 @@ generic credential in the Credential Manager named
 changing the server URL it is not sent to the new one. Both are sent over `https` only. There are no
 fields for them in the Windows settings window yet.
 
-The token is stored in the Windows Credential Manager under `Meerkat:git/...`, never in
+The access token is stored in the Windows Credential Manager under `Meerkat:git/...`, never in
 `settings.json`. The widget only talks to the server you configured.
 
 ### Server widget
