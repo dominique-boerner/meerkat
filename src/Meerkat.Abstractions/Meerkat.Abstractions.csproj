@@ -11,6 +11,11 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
   <ItemGroup>
+    <!-- How other programs are found and files are opened is shared with these, not with plugins. -->
+    <InternalsVisibleTo Include="Meerkat.Ssh" />
+    <InternalsVisibleTo Include="Meerkat.Widgets.Docker" />
+  </ItemGroup>
+  <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 </Project>
