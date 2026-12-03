@@ -18,7 +18,7 @@ public sealed class WindowTests
     private static readonly DateTimeOffset Now = new(2026, 3, 1, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public Task TheStatusBarIsADockInsideTheWorkingAreaAndOnlyItsBarAndCardsTakeClicks() => Headless.RunAsync(() =>
+    public Task TheStatusBar_IsADockInsideTheWorkingAreaAndOnlyBarAndCardsTakeClicks() => Headless.RunAsync(() =>
     {
         var windows = new FakeWindowSystem();
         var (window, viewModel) = CreateStatusBar(windows);
@@ -46,7 +46,7 @@ public sealed class WindowTests
     });
 
     [Fact]
-    public Task ARightClickOnACardOffersToPutItAway() => Headless.RunAsync(async () =>
+    public Task ARightClickOnACard_OffersToPutItAway() => Headless.RunAsync(async () =>
     {
         var windows = new FakeWindowSystem();
         var (window, viewModel) = CreateStatusBar(windows);
@@ -73,7 +73,7 @@ public sealed class WindowTests
     });
 
     [Fact]
-    public Task DraggingTheHandleMovesTheBarWithThePointerOfTheScreen() => Headless.RunAsync(() =>
+    public Task DraggingTheHandle_MovesTheBarWithThePointerOfTheScreen() => Headless.RunAsync(() =>
     {
         var windows = new FakeWindowSystem { Pointer = new PixelPoint(500, 300) };
         var (window, _) = CreateStatusBar(windows);
@@ -102,7 +102,7 @@ public sealed class WindowTests
     });
 
     [Fact]
-    public Task EscapeDismissesThePanelAndADoubleClickOnItsEdgeResetsTheWidth() => Headless.RunAsync(async () =>
+    public Task ThePanel_ClosesWithEscapeAndResetsItsWidthOnADoubleClickOnItsEdge() => Headless.RunAsync(async () =>
     {
         var windows = new FakeWindowSystem();
         var window = new PanelWindow(windows) { DataContext = CreatePanel() };
@@ -136,7 +136,7 @@ public sealed class WindowTests
     });
 
     [Fact]
-    public Task ATabOfTheRailCanBeDraggedToAnotherPlace() => Headless.RunAsync(async () =>
+    public Task ATabOfTheRail_CanBeDraggedToAnotherPlace() => Headless.RunAsync(async () =>
     {
         var panel = CreatePanel();
         var window = new PanelWindow { DataContext = panel };
@@ -165,7 +165,7 @@ public sealed class WindowTests
     });
 
     [Fact]
-    public Task TheActionSearchIsWorkedWithTheKeyboard() => Headless.RunAsync(() =>
+    public Task TheActionSearch_IsWorkedWithTheKeyboard() => Headless.RunAsync(() =>
     {
         var ran = new List<string>();
         var viewModel = new ActionPaletteViewModel([Action("first", "Restart container", ran), Action("second", "Open settings", ran)], []);
@@ -187,7 +187,7 @@ public sealed class WindowTests
     });
 
     [Fact]
-    public Task EscapeClosesTheActionSearch() => Headless.RunAsync(() =>
+    public Task Escape_ClosesTheActionSearch() => Headless.RunAsync(() =>
     {
         var window = new ActionPaletteWindow(new ActionPaletteViewModel([], []), new FakeWindowSystem());
         var closed = false;
@@ -202,7 +202,7 @@ public sealed class WindowTests
     });
 
     [Fact]
-    public Task TheHotkeyFieldRecordsACombination() => Headless.RunAsync(() =>
+    public Task TheHotkeyField_RecordsACombination() => Headless.RunAsync(() =>
     {
         var box = new HotkeyBox { Hotkey = "Ctrl+Alt+M" };
         var started = 0;
