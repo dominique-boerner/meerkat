@@ -256,6 +256,39 @@ public class GitWidgetViewModelTests
     }
 
     [Fact]
+    public async Task AFailureOfAMergedBranch_IsListedAtRestAndNeitherCountsNorAlarms()
+    {
+        var now = DateTimeOffset.Now;
+        GitLab.Runs.Add(Run("51", "fix/import", PipelineStatus.Failed, now.AddMinutes(-3)) with { IsMerged = true });
+        GitLab.Runs.Add(Run("52", "main", PipelineStatus.Success, now));
+        var viewModel = await LoadAsync();
+
+        var merged = viewModel.Pipelines[0];
+        Assert.Equal("failed · merged", merged.StatusText);
+        Assert.Equal(PipelineStatus.Canceled, merged.Status);
+        Assert.False(merged.IsFailed);
+        Assert.Empty(GitLab.StageRequests);
+        Assert.Equal(new WidgetStatus("Pipelines", "1/1", WidgetSeverity.Ok), viewModel.Status);
+        Assert.Empty(viewModel.Alerts);
+        Assert.DoesNotContain(viewModel.Actions, action => action.Id is "retry-failed-pipeline" or "open-failed-log");
+        await viewModel.StopAsync();
+    }
+
+    [Fact]
+    public async Task AnActiveScheduleThatFailedOnAMergedBranch_StillCounts()
+    {
+        var now = DateTimeOffset.Now;
+        var run = Run("61", "stable", PipelineStatus.Failed, now.AddMinutes(-3)) with { IsMerged = true };
+        GitLab.Runs.Add(run);
+        GitLab.Schedules.Add(Schedule("1", "Nightly build", run with { IsMerged = false }, now.AddHours(1)));
+        var viewModel = await LoadAsync();
+
+        Assert.Equal(new WidgetStatus("Pipelines", "0/1", WidgetSeverity.Error), viewModel.Status);
+        Assert.Equal("1 scheduled pipeline failed", Assert.Single(viewModel.Alerts).Title);
+        await viewModel.StopAsync();
+    }
+
+    [Fact]
     public async Task EveryListedFailureIsCounted()
     {
         var now = DateTimeOffset.Now;
