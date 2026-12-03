@@ -204,14 +204,14 @@ cd Acme.Certificates</code></pre>
       <h2><span class="n">04</span>Build and try it</h2>
       <p>Exit Meerkat from its icon in the notification area, then build the plugin and copy it to where Meerkat looks for plugins. The project brings a target that does both:</p>
       <pre data-lang="ps"><code>dotnet build -t:InstallPlugin</code></pre>
-      <p>The plugin now lies in <code>%LocalAppData%\Meerkat\plugins\Acme.Certificates</code>. Start Meerkat again, and you find the widget in three places:</p>
+      <p>The plugin now lies in <code>%LocalAppData%\Meerkat\plugins\Acme.Certificates</code>. Start Meerkat again. It does not load the plugin yet: approve it on the <em>General</em> page of the settings and restart Meerkat. Then you find the widget in three places:</p>
       <ul>
         <li>in the <strong>status bar</strong>, as a chip that says “Certificates ok”</li>
         <li>in the <strong>panel</strong>, with a page that shows when it last looked</li>
         <li>in the <strong>settings</strong>, where it can be switched off, and on the <em>General</em> page in the list of plugins</li>
       </ul>
       <div class="note warn"><p><strong>Exit Meerkat before every install.</strong> A loaded plugin keeps its files open, so they cannot be replaced while Meerkat runs. The target says so when it fails for that reason.</p></div>
-      <p>This is the loop for everything that follows: exit Meerkat, <code>dotnet build -t:InstallPlugin</code>, start Meerkat.</p>
+      <p>This is the loop for everything that follows: exit Meerkat, <code>dotnet build -t:InstallPlugin</code>, start Meerkat, approve the new build, restart. The approval holds for exactly the files you approved.</p>
     </section>
 
     <section id="tour">
