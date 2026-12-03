@@ -139,7 +139,8 @@ public static class NotesWidgetServiceCollectionExtensions
             provider.GetRequiredService<INoteStore>(),
             provider.GetRequiredService<NotesSettingsSource>(),
             TimeProvider.System,
-            provider.GetRequiredService<IOverlayCommands>()));
+            provider.GetRequiredService<IOverlayCommands>(),
+            provider.GetService<IMeerkatApp>()));
         services.AddSingleton<NotesSettingsPage>();
         services.AddSingleton<IOverlayWidget, NotesWidget>();
         return services;

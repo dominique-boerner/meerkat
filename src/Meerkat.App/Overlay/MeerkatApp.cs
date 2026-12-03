@@ -1,4 +1,5 @@
 using Meerkat.Abstractions;
+using Meerkat.Abstractions.Notes;
 using Meerkat.App.Diagnostics;
 
 namespace Meerkat.App.Overlay;
@@ -15,6 +16,7 @@ public sealed class MeerkatApps
     private readonly WidgetReports _reports;
     private readonly ErrorLog _errorLog;
     private readonly List<OfferedAction> _actions = [];
+    private readonly List<OfferedNoteEntry> _noteMenu = [];
     private readonly Dictionary<RunKey, WidgetActionResult> _results = [];
     private readonly Dictionary<RunKey, Task<WidgetActionResult>> _running = [];
 
@@ -32,7 +34,73 @@ public sealed class MeerkatApps
 
     /// <summary>What a plugin added, as lines for the settings: "Why?" on reports.</summary>
     public IReadOnlyList<string> Describe(string owner) =>
-        [.. _actions.Where(action => action.Owner == owner).Select(action => $"\"{action.Contribution.Label}\" on reports")];
+    [
+        .. _actions.Where(action => action.Owner == owner).Select(action => $"\"{action.Contribution.Label}\" on reports"),
+        .. _noteMenu.Where(entry => entry.Owner == owner).Select(entry => $"\"{entry.Contribution.Label}\" in the menu of a note"),
+    ];
+
+    private IDisposable AddNoteEntry(string owner, Contribution<NoteContext> contribution)
+    {
+        ArgumentNullException.ThrowIfNull(contribution);
+        var offered = new OfferedNoteEntry(owner, contribution);
+        var known = _noteMenu.FindIndex(entry => entry.Owner == owner && entry.Contribution.Id == contribution.Id);
+        if (known >= 0)
+        {
+            _noteMenu[known] = offered;
+        }
+        else
+        {
+            _noteMenu.Add(offered);
+        }
+
+        return new Withdrawal(() => _noteMenu.Remove(offered));
+    }
+
+    private IReadOnlyList<NoteMenuEntry> NoteMenuFor(NoteContext note)
+    {
+        ArgumentNullException.ThrowIfNull(note);
+        return
+        [
+            .. _noteMenu.Where(entry => Applies(entry, note)).Select(entry => new NoteMenuEntry
+            {
+                Id = $"{entry.Owner}/{entry.Contribution.Id}",
+                Label = entry.Contribution.Label,
+                Owner = entry.Owner,
+                Run = cancellationToken => RunNoteEntryAsync(entry, note, cancellationToken),
+            }),
+        ];
+    }
+
+    private bool Applies(OfferedNoteEntry entry, NoteContext note)
+    {
+        try
+        {
+            return entry.Contribution.AppliesTo?.Invoke(note) ?? true;
+        }
+        catch (Exception exception)
+        {
+            _errorLog.Write($"Menu entry '{entry.Contribution.Id}' of '{entry.Owner}' failed to say whether it applies", exception);
+            return false;
+        }
+    }
+
+    private async Task<WidgetActionResult> RunNoteEntryAsync(OfferedNoteEntry entry, NoteContext note, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await entry.Contribution.Run(note, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return WidgetActionResult.Failure("Cancelled.");
+        }
+        catch (Exception exception)
+        {
+            // What a plugin throws is its failure, not that of the widget the menu belongs to.
+            _errorLog.Write($"Menu entry '{entry.Contribution.Id}' of '{entry.Owner}' failed", exception);
+            return WidgetActionResult.Failure($"{entry.Contribution.Label} failed", exception.Message);
+        }
+    }
 
     private IDisposable Add(string owner, Contribution<WidgetReportContext> contribution)
     {
@@ -182,12 +250,14 @@ public sealed class MeerkatApps
 
     private sealed record OfferedAction(string Owner, Contribution<WidgetReportContext> Contribution);
 
+    private sealed record OfferedNoteEntry(string Owner, Contribution<NoteContext> Contribution);
+
     private sealed class Withdrawal(Action withdraw) : IDisposable
     {
         public void Dispose() => withdraw();
     }
 
-    private sealed class App(MeerkatApps apps, string owner) : IMeerkatApp, IMeerkatReports, IContributions<WidgetReportContext>
+    private sealed class App(MeerkatApps apps, string owner) : IMeerkatApp, IMeerkatReports, IContributions<WidgetReportContext>, IMeerkatNotes, IContributions<NoteContext>
     {
         public event EventHandler? Changed
         {
@@ -204,5 +274,13 @@ public sealed class MeerkatApps
         public IReadOnlyList<WidgetReportAction> ActionsFor(string widgetId, string reportId) => apps.ActionsFor(widgetId, reportId);
 
         public IDisposable Add(Contribution<WidgetReportContext> contribution) => apps.Add(owner, contribution);
+
+        public IMeerkatNotes Notes => this;
+
+        public IContributions<NoteContext> NoteMenu => this;
+
+        public IReadOnlyList<NoteMenuEntry> NoteMenuFor(NoteContext note) => apps.NoteMenuFor(note);
+
+        public IDisposable Add(Contribution<NoteContext> contribution) => apps.AddNoteEntry(owner, contribution);
     }
 }

@@ -31,6 +31,10 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - A widget can let plugins read what it reports and shows the actions they offer on it. Nothing is
   shared until you allow it: a widget that has something to share shows *Share with other widgets*
   on its page of the settings, switched off at first, and says there what it would share.
+- Notes widget: plugins can add entries to the menu of a note. They stand in a part of their own,
+  name the plugin as their tooltip, and say at the top right of the page how it went. Plugins:
+  `IMeerkatApp.Notes.NoteMenu` takes them as `Contribution<NoteContext>`, with the title, the
+  folders and the file of the note.
 - Plugins: `IMeerkatApp` is where a plugin adds to what Meerkat and its widgets show; a widget asks
   for it in its constructor, and a class that implements `IMeerkatPlugin` gets it without being a
   widget. `IOverlayWidget.ReportsDescription` and `Reports` offer reports, each with a `Kind`;

@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using Meerkat.Abstractions;
+using Meerkat.Abstractions.Notes;
 using Meerkat.App.Diagnostics;
 using Meerkat.App.Overlay;
 
@@ -186,6 +187,38 @@ public sealed class MeerkatAppsTests : IDisposable
         var source = Assert.Single(_plugin.Reports.All());
 
         Assert.Equal(("git", true, "pipeline-failed"), (source.WidgetId, source.IsShared, Assert.Single(source.Reports).Kind));
+    }
+
+    [Fact]
+    public async Task TheMenuOfANote_TakesTheEntriesThatApply_AndAFailureStaysWithThePlugin()
+    {
+        var note = new NoteContext("Acme", "Work/Clients", @"C:\Notes\Work\Clients\Acme.md");
+        NoteContext? seen = null;
+        _plugin.Notes.NoteMenu.Add(new Contribution<NoteContext>
+        {
+            Id = "summarize",
+            Label = "Summarize",
+            AppliesTo = context => context.Folder.StartsWith("Work", StringComparison.Ordinal),
+            Run = (context, _) =>
+            {
+                seen = context;
+                return Task.FromResult(WidgetActionResult.Success("Summary added"));
+            },
+        });
+        var broken = _plugin.Notes.NoteMenu.Add(new Contribution<NoteContext> { Id = "post", Label = "Post", Run = (_, _) => throw new InvalidOperationException("no server") });
+
+        var entries = _widget.Notes.NoteMenuFor(note);
+
+        Assert.Equal([("Acme.Hints/summarize", "Summarize", "Acme.Hints"), ("Acme.Hints/post", "Post", "Acme.Hints")], entries.Select(entry => (entry.Id, entry.Label, entry.Owner)));
+        Assert.Equal("Summary added", (await entries[0].Run(CancellationToken.None)).Message);
+        Assert.Same(note, seen);
+        var failed = await entries[1].Run(CancellationToken.None);
+        Assert.Equal((false, "Post failed", "no server"), (failed.Succeeded, failed.Message, failed.Detail));
+
+        // Another note, another menu; and what was taken back is gone.
+        Assert.Equal(["Post"], _widget.Notes.NoteMenuFor(note with { Folder = "Private" }).Select(entry => entry.Label));
+        broken.Dispose();
+        Assert.Equal(["\"Summarize\" in the menu of a note"], _apps.Describe("Acme.Hints"));
     }
 
     private static Contribution<WidgetReportContext> Action(

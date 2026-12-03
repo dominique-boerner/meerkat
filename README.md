@@ -122,7 +122,8 @@ The pictures show sample data.
 - Takes further widgets as plugins: folders in a plugins folder, built without the source of Meerkat
 - Plugins can also extend what is there instead of adding a widget: a widget can let them read what
   it reports and shows the actions they offer on it, such as finding the reason a run failed; it
-  does so only once you switched that on for it in its settings
+  does so only once you switched that on for it in its settings. A plugin can also add entries to
+  the menu of a note
 
 **Docker widget**
 
@@ -444,7 +445,8 @@ Notes can be sorted into folders, and folders into folders. A folder is a subfol
 with the notes, so it is the same order in every other tool; hidden folders and those starting with a
 dot, such as `.git`, are left out. Click a folder in the list to show or hide what is in it; the
 number next to it says how many notes it holds. The buttons above the list add a note or a folder at
-the top level and close all folders at once. The menu of a folder, behind *⋯* or a right click, adds a note or a subfolder inside it, renames
+the top level and close all folders at once. What a plugin added to the menu of a note stands in a
+part of its own there; it gets the note you chose it on, and says at the top right of the page how it went. The menu of a folder, behind *⋯* or a right click, adds a note or a subfolder inside it, renames
 it, opens it in Explorer, moves it or deletes it. A folder that is not empty asks first; it goes to the
 recycle bin with everything in it. While a folder has the keyboard focus, `Ctrl+N` adds a note to it,
 `F2` renames it and `Del` deletes it.

@@ -702,6 +702,20 @@ expired.badssl.com</code></pre>
 }</code></pre>
       <p>Every addition has this shape, a <code>Contribution</code>: an id, a label, optionally <code>AppliesTo</code>, and <code>Run</code>, which returns how it went. What differs from place to place is the context, which says what the user started it on. A plugin never puts a view into the page of another widget: it hands back a result, and the widget the user clicked in shows it. Meerkat names the plugin next to what it added and lists it in the settings under <em>General</em>.</p>
 
+      <h3>The menu of a note</h3>
+      <p>The widgets that come with Meerkat belong to the product, and a plugin can add to them where they open a place for it. The Notes widget opens the menu of a note, the one behind a right click on it in the list:</p>
+      <pre data-lang="cs"><code>app.Notes.NoteMenu.Add(new Contribution&lt;NoteContext&gt;
+{
+    Id = "word-count",
+    Label = "Count words",
+    Run = async (note, stop) =&gt;
+    {
+        var text = await File.ReadAllTextAsync(note.FilePath, stop);
+        return WidgetActionResult.Success($"{text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length} words");
+    },
+});</code></pre>
+      <p>The entry gets the title of the note, the folders it is in and the full path of its file. Notes are Markdown files: read and change the file, and the widget notices the change on its own. The message of the result is shown at the top right of the page, where it otherwise says that the note was saved. The types are in the namespace <code>Meerkat.Abstractions.Notes</code>.</p>
+
       <h3>Reports: letting plugins read</h3>
       <p>A widget can offer what it knows as text, for plugins to read and to act on. Say in one line what is shared, and list what there is to read right now. <code>Read</code> is only called when somebody wants the text, so what takes time belongs there.</p>
       <pre data-lang="cs"><code>public string? ReportsDescription =&gt; "The hosts it watches, and for each when its certificate expires.";

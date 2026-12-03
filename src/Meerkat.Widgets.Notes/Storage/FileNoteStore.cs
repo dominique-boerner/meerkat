@@ -169,6 +169,8 @@ public sealed class FileNoteStore : INoteStore, IDisposable
 
     public string GetDisplayPath(string name) => Path.Combine(Path.GetFileName(Path.TrimEndingDirectorySeparator(Folder)), ToFileSystem(name) + Extension);
 
+    public string GetFilePath(string name) => GetPath(name);
+
     public void OpenInEditor(string name)
     {
         var path = GetPath(name);

@@ -1,3 +1,5 @@
+using Meerkat.Abstractions.Notes;
+
 namespace Meerkat.Abstractions;
 
 /// <summary>
@@ -11,6 +13,9 @@ public interface IMeerkatApp
 {
     /// <summary>What widgets report, and the actions plugins offer on it.</summary>
     IMeerkatReports Reports { get; }
+
+    /// <summary>What the Notes widget opens to plugins: the menu of a note.</summary>
+    IMeerkatNotes Notes { get; }
 }
 
 /// <summary>

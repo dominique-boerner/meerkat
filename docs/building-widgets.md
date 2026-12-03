@@ -400,8 +400,9 @@ public sealed class LogHintsPlugin : IMeerkatPlugin
 
 - **Every addition has the same shape**, a `Contribution<TContext>`: an id, a label, optionally
   `AppliesTo`, and `Run`, which returns a `WidgetActionResult`. What differs from place to place is
-  the context, which says what the user started it on. Today there is one place, the
-  [actions on reports](#actions-on-reports); further ones will take the same shape.
+  the context, which says what the user started it on. Today there are two places, the
+  [actions on reports](#actions-on-reports) and the [menu of a note](#the-menu-of-a-note); further
+  ones will take the same shape.
 - **What is added belongs to the plugin.** Meerkat names the plugin where the addition shows and in
   the settings, under *General*. Adding the same id again replaces the earlier one. `Add` returns
   something to dispose, for a widget that takes its additions back when it stops; a plugin that
@@ -411,6 +412,36 @@ public sealed class LogHintsPlugin : IMeerkatPlugin
   else.
 - **A plugin never puts a view into the page of another widget.** It hands back a result, and the
   widget the user clicked in shows it.
+
+### The menu of a note
+
+The widgets that come with Meerkat belong to the product, and a plugin can add to them where they
+open a place for it. The Notes widget opens the menu of a note, the one behind a right click on it
+in the list:
+
+```csharp
+app.Notes.NoteMenu.Add(new Contribution<NoteContext>
+{
+    Id = "word-count",
+    Label = "Count words",
+    Run = async (note, cancellationToken) =>
+    {
+        var text = await File.ReadAllTextAsync(note.FilePath, cancellationToken);
+        return WidgetActionResult.Success($"{text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length} words");
+    },
+});
+```
+
+- A `NoteContext` holds the title of the note, the folders it is in, and the full path of its file.
+  Notes are Markdown files: read and change the file, and the widget notices the change on its own.
+  What the user was typing is written before `Run` is called.
+- The entries of plugins stand in a part of their own in the menu, above the one that deletes, with
+  the plugin as their tooltip. The scratchpad gets them too.
+- `AppliesTo` is asked when the menu opens, so it sees which note the user pointed at; `Run` only
+  once they chose the entry. Nothing else of the notes is handed to a plugin.
+- The message of the result is shown at the top right of the page, where it otherwise says that the note was saved; a
+  failure is shown there with its detail. Return `WidgetActionResult.Done` to say nothing.
+- These types are in the namespace `Meerkat.Abstractions.Notes`.
 
 ## Reports
 

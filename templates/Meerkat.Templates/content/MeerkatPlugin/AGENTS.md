@@ -28,6 +28,8 @@ for how they are meant to be used.
 - `ReportsDescription` and `Reports` let plugins read what this widget knows, as text, once the
   user allowed it. `IMeerkatApp.Reports` reads the reports of others and adds actions to them,
   which the widget a report belongs to shows as buttons on its own page.
+- `IMeerkatApp.Notes.NoteMenu` adds an entry to the menu of a note in the Notes widget; it gets the
+  title, the folders and the file of the note the user chose it on.
 - A plugin does not need a widget: a public class that implements `IMeerkatPlugin` gets the
   `IMeerkatApp` in `Load` and adds what the plugin contributes there.
 
