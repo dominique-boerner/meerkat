@@ -76,6 +76,21 @@ public sealed class GitRedirectTests
     }
 
     [Fact]
+    public async Task ALogThatLiesElsewhere_GetsNoServiceTokenOfCloudflareEither()
+    {
+        _server.Answer = request => LogServer(request, "https://logs.example.net/job/1");
+        using var provider = new GitProviderFactory(() => _server).Create(
+            new GitWidgetSettings { Provider = GitProviderKind.GitLab, ServerUrl = "https://git.example.com" },
+            Token,
+            new CloudflareAccessCredentials("id.access", "service-secret"))!;
+
+        await provider.GetFailedJobsAsync(Run(), CancellationToken.None);
+
+        Assert.Contains("CF-Access-Client-Secret", _server.Requests[0].Headers.Keys);
+        Assert.Equal(["User-Agent"], _server.Requests[^1].Headers.Keys);
+    }
+
+    [Fact]
     public async Task ALogThatLiesBehindPlainHttp_IsNotLoaded()
     {
         _server.Answer = request => LogServer(request, "http://logs.example.net/job/1");
