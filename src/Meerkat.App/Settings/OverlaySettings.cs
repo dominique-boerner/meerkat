@@ -3,6 +3,20 @@ using System.Text.Json.Serialization;
 
 namespace Meerkat.App.Settings;
 
+/// <summary>What Meerkat keeps on the screen while the panel is closed.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<StatusDisplayMode>))]
+public enum StatusDisplayMode
+{
+    /// <summary>The status bar, floating above the other windows.</summary>
+    StatusBar,
+
+    /// <summary>
+    /// No status bar: a button appears when the pointer reaches the right edge of the desktop. Offered by
+    /// the Linux app only.
+    /// </summary>
+    EdgeButton,
+}
+
 public sealed class OverlaySettings
 {
     public const double DefaultPanelWidth = 680;
@@ -27,6 +41,8 @@ public sealed class OverlaySettings
     public double StatusBarX { get; set; } = 1;
 
     public double StatusBarY { get; set; }
+
+    public StatusDisplayMode StatusDisplay { get; set; }
 
     /// <summary>Opacity of the status bar; the panel is always opaque.</summary>
     public double Opacity { get; set; } = 0.9;
