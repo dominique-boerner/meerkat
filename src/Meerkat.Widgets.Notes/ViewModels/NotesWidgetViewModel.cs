@@ -46,7 +46,7 @@ public sealed record NoteListItemViewModel(
 }
 
 /// <summary>A folder the user asked to delete, until they confirmed that or thought better of it.</summary>
-/// <param name="Text">What goes with it: "1 subfolder and 2 notes go to the Windows recycle bin."</param>
+/// <param name="Text">What goes with it, such as "1 subfolder and 2 notes go to the Windows recycle bin."</param>
 public sealed record FolderDeletion(string Path, string Title, string Text);
 
 /// <summary>A place a note or a folder can be moved to.</summary>
@@ -90,7 +90,7 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
     private string _selectedName = ScratchpadName;
 
     // The folders whose content is listed; kept in the settings so the list looks the same after a restart.
-    private HashSet<string> _expanded = new(StringComparer.OrdinalIgnoreCase);
+    private HashSet<string> _expanded = new(NotePath.Comparer);
     private string? _renamingFolder;
 
     // The text of the open note as last read or written; a different text on disk means someone else changed it.
@@ -165,7 +165,7 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
         _settings.Changed += OnSettingsChanged;
         _timer = _time.CreateTimer(_ => Post(Refresh), null, CleanupInterval, CleanupInterval);
         IsPinned = _settings.Current.PinTasks;
-        _expanded = new HashSet<string>(_settings.Current.ExpandedFolders, StringComparer.OrdinalIgnoreCase);
+        _expanded = new HashSet<string>(_settings.Current.ExpandedFolders, NotePath.Comparer);
         Guard(LoadSelected);
         Refresh();
     }
@@ -508,7 +508,7 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
     /// </summary>
     public bool RenameFolder(string path, string? newName)
     {
-        if (!string.Equals(path, _renamingFolder, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(path, _renamingFolder, NotePath.Comparison))
         {
             return true;
         }
@@ -566,7 +566,7 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
     /// </summary>
     public void RequestDeleteFolder(string path) => Guard(() =>
     {
-        var folders = _store.ListFolders().Count(folder => !string.Equals(folder, path, StringComparison.OrdinalIgnoreCase) && NotePath.IsWithin(folder, path));
+        var folders = _store.ListFolders().Count(folder => !string.Equals(folder, path, NotePath.Comparison) && NotePath.IsWithin(folder, path));
         var notes = _store.List().Count(note => NotePath.IsWithin(NotePath.Folder(note.Name), path));
         if (folders + notes == 0)
         {
@@ -578,7 +578,7 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
         PendingDeletion = new FolderDeletion(
             path,
             NotePath.Leaf(path),
-            $"{string.Join(" and ", parts.Where(part => part is not null))} {(folders + notes == 1 ? "goes" : "go")} to the Windows recycle bin.");
+            $"{string.Join(" and ", parts.Where(part => part is not null))} {(folders + notes == 1 ? "goes" : "go")} to {(OperatingSystem.IsWindows() ? "the Windows recycle bin" : "the trash")}.");
 
         static string Count(int count, string what) => count == 1 ? $"1 {what}" : $"{count} {what}s";
     });
@@ -649,7 +649,7 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
     /// </summary>
     public bool Move(string path, bool isFolder, string targetFolder)
     {
-        if (string.Equals(NotePath.Folder(path), targetFolder, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(NotePath.Folder(path), targetFolder, NotePath.Comparison))
         {
             return true;
         }
@@ -712,7 +712,7 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
             }
 
             targets.AddRange(_store.ListFolders()
-                .Where(folder => !string.Equals(folder, current, StringComparison.OrdinalIgnoreCase) && !(item.IsFolder && NotePath.IsWithin(folder, item.Name)))
+                .Where(folder => !string.Equals(folder, current, NotePath.Comparison) && !(item.IsFolder && NotePath.IsWithin(folder, item.Name)))
                 .Order(StringComparer.CurrentCultureIgnoreCase)
                 .Select(folder => new NoteMoveTarget(folder, FormatFolder(folder))));
         });
@@ -1056,7 +1056,7 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
         void AddLevel(string parent, int depth)
         {
             foreach (var folder in folders
-                         .Where(folder => string.Equals(NotePath.Folder(folder), parent, StringComparison.OrdinalIgnoreCase))
+                         .Where(folder => string.Equals(NotePath.Folder(folder), parent, NotePath.Comparison))
                          .OrderBy(NotePath.Leaf, StringComparer.CurrentCultureIgnoreCase))
             {
                 var isExpanded = _expanded.Contains(folder);
@@ -1070,7 +1070,7 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
                     Depth: depth,
                     IsFolder: true,
                     IsExpanded: isExpanded,
-                    IsRenaming: string.Equals(folder, _renamingFolder, StringComparison.OrdinalIgnoreCase)));
+                    IsRenaming: string.Equals(folder, _renamingFolder, NotePath.Comparison)));
                 if (isExpanded)
                 {
                     AddLevel(folder, depth + 1);
@@ -1078,7 +1078,7 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
             }
 
             foreach (var note in others
-                         .Where(note => string.Equals(NotePath.Folder(note.Name), parent, StringComparison.OrdinalIgnoreCase))
+                         .Where(note => string.Equals(NotePath.Folder(note.Name), parent, NotePath.Comparison))
                          .OrderByDescending(note => note.LastModified))
             {
                 items.Add(new NoteListItemViewModel(note.Name, NotePath.Leaf(note.Name), FormatDate(note.LastModified, now), IsScratchpad: false, note.Name == _selectedName, Depth: depth));
@@ -1233,7 +1233,7 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
     private void OnSettingsChanged(object? sender, EventArgs e) => Post(() =>
     {
         IsPinned = _settings.Current.PinTasks;
-        _expanded = new HashSet<string>(_settings.Current.ExpandedFolders, StringComparer.OrdinalIgnoreCase);
+        _expanded = new HashSet<string>(_settings.Current.ExpandedFolders, NotePath.Comparer);
         Guard(LoadSelected);
         Refresh();
     });

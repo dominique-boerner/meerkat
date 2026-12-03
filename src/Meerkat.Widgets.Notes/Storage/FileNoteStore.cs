@@ -99,7 +99,7 @@ public sealed class FileNoteStore : INoteStore, IDisposable
         }
 
         // Folders of notes are often synchronized with Windows, so a name it could not have is refused everywhere.
-        if (!OperatingSystem.IsWindows() && (!PortableFileNames.IsAllowedOnWindows(newName, Extension) || HasNamesake(name, newName)))
+        if (!OperatingSystem.IsWindows() && (!CanBeNamedOnWindows(name, newName, Extension) || HasNamesake(name, newName)))
         {
             return false;
         }
@@ -142,6 +142,11 @@ public sealed class FileNoteStore : INoteStore, IDisposable
             return false;
         }
 
+        if (!OperatingSystem.IsWindows() && (!CanBeNamedOnWindows(null, path, string.Empty) || HasNamesakeFolder(null, path)))
+        {
+            return false;
+        }
+
         EnsureFolder();
         Directory.CreateDirectory(GetFolderPath(path));
         return true;
@@ -149,8 +154,15 @@ public sealed class FileNoteStore : INoteStore, IDisposable
 
     public bool RenameFolder(string path, string newPath)
     {
-        var isSameFolder = string.Equals(path, newPath, StringComparison.OrdinalIgnoreCase);
+        // The same folder in other letters; where the case tells folders apart, only its own name may differ.
+        var isSameFolder = string.Equals(path, newPath, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(NotePath.Folder(path), NotePath.Folder(newPath), NotePath.Comparison);
         if (!NotePath.IsValid(newPath) || (!isSameFolder && NotePath.IsWithin(newPath, path)))
+        {
+            return false;
+        }
+
+        if (!OperatingSystem.IsWindows() && (!CanBeNamedOnWindows(path, newPath, string.Empty) || HasNamesakeFolder(path, newPath)))
         {
             return false;
         }
@@ -183,7 +195,14 @@ public sealed class FileNoteStore : INoteStore, IDisposable
         if (NotePath.IsValid(path) && Directory.Exists(folder))
         {
             // As with a note: the recycle bin gives back what was deleted by mistake, with all that was in it.
-            FileSystem.DeleteDirectory(folder, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+            if (OperatingSystem.IsWindows())
+            {
+                FileSystem.DeleteDirectory(folder, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+            }
+            else
+            {
+                (Trash ?? FreedesktopTrash.ForCurrentUser()).Move(folder);
+            }
         }
     }
 
@@ -239,6 +258,26 @@ public sealed class FileNoteStore : INoteStore, IDisposable
     private bool HasNamesake(string name, string newName) => List().Any(note =>
         !string.Equals(note.Name, name, StringComparison.Ordinal)
         && string.Equals(note.Name, newName, StringComparison.OrdinalIgnoreCase));
+
+    private bool HasNamesakeFolder(string? path, string newPath) => ListFolders().Any(folder =>
+        !string.Equals(folder, path, StringComparison.Ordinal)
+        && string.Equals(folder, newPath, StringComparison.OrdinalIgnoreCase));
+
+    // What is given a name or created has to be possible on Windows. What is there already is taken as it
+    // is, so that it can still be moved around: folders on the way, and a name that stays what it was.
+    private bool CanBeNamedOnWindows(string? path, string newPath, string extension)
+    {
+        for (var folder = NotePath.Folder(newPath); folder.Length > 0 && !Directory.Exists(GetFolderPath(folder)); folder = NotePath.Folder(folder))
+        {
+            if (!PortableFileNames.IsAllowedOnWindows(NotePath.Leaf(folder), string.Empty))
+            {
+                return false;
+            }
+        }
+
+        var leaf = NotePath.Leaf(newPath);
+        return (path is not null && leaf == NotePath.Leaf(path)) || PortableFileNames.IsAllowedOnWindows(leaf, extension);
+    }
 
     private void EnsureFolder()
     {
