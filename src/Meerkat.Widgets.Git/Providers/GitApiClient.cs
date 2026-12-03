@@ -8,6 +8,8 @@ namespace Meerkat.Widgets.Git.Providers;
 /// <summary>Sends API requests and translates transport and HTTP failures into <see cref="GitProviderException"/>.</summary>
 internal sealed class GitApiClient(HttpClient client, string providerName)
 {
+    private const int MaxRedirects = 5;
+
     public async Task<JsonDocument> GetAsync(string relativeUrl, CancellationToken cancellationToken)
     {
         using var response = await SendAsync(HttpMethod.Get, relativeUrl, cancellationToken).ConfigureAwait(false);
@@ -29,19 +31,18 @@ internal sealed class GitApiClient(HttpClient client, string providerName)
 
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string relativeUrl, CancellationToken cancellationToken)
     {
-        HttpResponseMessage response;
-        try
+        var target = new Uri(client.BaseAddress!, relativeUrl);
+        var response = await SendOnceAsync(method, target, cancellationToken).ConfigureAwait(false);
+
+        // Redirects are followed here, one at a time, and only within the configured server.
+        for (var redirects = 0; IsRedirect(response.StatusCode); redirects++)
         {
-            using var request = new HttpRequestMessage(method, relativeUrl);
-            response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        }
-        catch (HttpRequestException exception)
-        {
-            throw new GitProviderException(GitFailureKind.Unreachable, exception.Message);
-        }
-        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            throw new GitProviderException(GitFailureKind.Unreachable, "The request timed out.");
+            using (response)
+            {
+                target = GetRedirectTarget(method, target, response, redirects);
+            }
+
+            response = await SendOnceAsync(method, target, cancellationToken).ConfigureAwait(false);
         }
 
         if (response.IsSuccessStatusCode)
@@ -72,6 +73,59 @@ internal sealed class GitApiClient(HttpClient client, string providerName)
                     : $"{providerName} responded with {status}.");
         }
     }
+
+    private async Task<HttpResponseMessage> SendOnceAsync(HttpMethod method, Uri target, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(method, target);
+            return await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new GitProviderException(GitFailureKind.Unreachable, exception.Message);
+        }
+        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new GitProviderException(GitFailureKind.Unreachable, "The request timed out.");
+        }
+    }
+
+    /// <summary>
+    /// Returns where to go on, which is only ever the same server: GitHub sends requests for a renamed
+    /// repository on like that. Everything else ends the request here.
+    /// </summary>
+    private Uri GetRedirectTarget(HttpMethod method, Uri target, HttpResponseMessage response, int redirects)
+    {
+        var status = (int)response.StatusCode;
+        if (response.Headers.Location is not { } header)
+        {
+            throw new GitProviderException(GitFailureKind.Other, $"{providerName} responded with {status}.");
+        }
+
+        var location = new Uri(target, header);
+        var isSameServer = location.Scheme == target.Scheme
+            && location.Port == target.Port
+            && string.Equals(location.Host, target.Host, StringComparison.OrdinalIgnoreCase);
+        var keepsMethod = method == HttpMethod.Get
+            || response.StatusCode is HttpStatusCode.TemporaryRedirect or HttpStatusCode.PermanentRedirect;
+        if (!isSameServer || !keepsMethod || redirects >= MaxRedirects)
+        {
+            // Only the server is named: the rest of the address can hold things that belong in no message.
+            throw new GitProviderException(
+                GitFailureKind.Other,
+                $"{providerName} redirected to {location.Authority}, which was not followed. Check the server URL.");
+        }
+
+        return location;
+    }
+
+    private static bool IsRedirect(HttpStatusCode status) => status is
+        HttpStatusCode.MovedPermanently
+        or HttpStatusCode.Found
+        or HttpStatusCode.SeeOther
+        or HttpStatusCode.TemporaryRedirect
+        or HttpStatusCode.PermanentRedirect;
 
     private static bool IsRateLimited(HttpResponseMessage response) =>
         response.StatusCode == HttpStatusCode.TooManyRequests

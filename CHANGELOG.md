@@ -16,6 +16,11 @@ The section of a version becomes the text of its GitHub release and is what Meer
   no download yet: build it with `linux/publish.sh` and install it with `linux/install.sh`. The README
   says what it needs and what differs.
 
+### Changed
+
+- Git widget: requests no longer follow a redirect to another server. The widget says where the server
+  wanted to send it instead.
+
 ## [1.17.0] - 2026-12-01
 
 ### Added
