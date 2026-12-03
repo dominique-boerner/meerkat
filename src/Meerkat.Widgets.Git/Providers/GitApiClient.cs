@@ -6,7 +6,11 @@ using System.Text.Json;
 namespace Meerkat.Widgets.Git.Providers;
 
 /// <summary>Sends API requests and translates transport and HTTP failures into <see cref="GitProviderException"/>.</summary>
-internal sealed class GitApiClient(HttpClient client, string providerName)
+/// <param name="downloads">
+/// Fetches files that lie on another server, such as the log of a job. It has to carry no credentials and
+/// must not follow redirects; without it, such a redirect is not followed either.
+/// </param>
+internal sealed class GitApiClient(HttpClient client, string providerName, HttpClient? downloads = null)
 {
     private const int MaxRedirects = 5;
 
@@ -24,10 +28,13 @@ internal sealed class GitApiClient(HttpClient client, string providerName)
         }
     }
 
-    /// <summary>Returns what the address answers as text, for what is no JSON, such as the log of a job.</summary>
+    /// <summary>
+    /// Returns what the address answers as text, for what is no JSON, such as the log of a job. Such a file
+    /// may lie on another server, which is then asked without anything the configured one is given.
+    /// </summary>
     public async Task<string> GetTextAsync(string relativeUrl, CancellationToken cancellationToken)
     {
-        using var response = await SendAsync(HttpMethod.Get, relativeUrl, cancellationToken).ConfigureAwait(false);
+        using var response = await SendAsync(HttpMethod.Get, relativeUrl, cancellationToken, isDownload: true).ConfigureAwait(false);
         try
         {
             return await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
@@ -43,20 +50,29 @@ internal sealed class GitApiClient(HttpClient client, string providerName)
         using var response = await SendAsync(HttpMethod.Post, relativeUrl, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string relativeUrl, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> SendAsync(
+        HttpMethod method,
+        string relativeUrl,
+        CancellationToken cancellationToken,
+        bool isDownload = false)
     {
         var target = new Uri(client.BaseAddress!, relativeUrl);
-        var response = await SendOnceAsync(method, target, cancellationToken).ConfigureAwait(false);
+        var response = await SendOnceAsync(client, method, target, cancellationToken).ConfigureAwait(false);
 
         // Redirects are followed here, one at a time, and only within the configured server.
         for (var redirects = 0; IsRedirect(response.StatusCode); redirects++)
         {
             using (response)
             {
+                if (isDownload && downloads is not null && FindFileElsewhere(target, response) is { } file)
+                {
+                    return await DownloadAsync(downloads, file, cancellationToken).ConfigureAwait(false);
+                }
+
                 target = GetRedirectTarget(method, target, response, redirects);
             }
 
-            response = await SendOnceAsync(method, target, cancellationToken).ConfigureAwait(false);
+            response = await SendOnceAsync(client, method, target, cancellationToken).ConfigureAwait(false);
         }
 
         if (response.IsSuccessStatusCode)
@@ -93,12 +109,16 @@ internal sealed class GitApiClient(HttpClient client, string providerName)
         }
     }
 
-    private async Task<HttpResponseMessage> SendOnceAsync(HttpMethod method, Uri target, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> SendOnceAsync(
+        HttpClient sender,
+        HttpMethod method,
+        Uri target,
+        CancellationToken cancellationToken)
     {
         try
         {
             using var request = new HttpRequestMessage(method, target);
-            return await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            return await sender.SendAsync(request, cancellationToken).ConfigureAwait(false);
         }
         catch (HttpRequestException exception)
         {
@@ -107,6 +127,30 @@ internal sealed class GitApiClient(HttpClient client, string providerName)
         catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             throw new GitProviderException(GitFailureKind.Unreachable, "The request timed out.");
+        }
+    }
+
+    /// <summary>Returns where a redirect leads if that is another server that is reached over https.</summary>
+    private static Uri? FindFileElsewhere(Uri target, HttpResponseMessage response) =>
+        response.Headers.Location is { } header
+        && new Uri(target, header) is { } location
+        && location.Scheme == Uri.UriSchemeHttps
+        && !string.Equals(location.Authority, target.Authority, StringComparison.OrdinalIgnoreCase)
+            ? location
+            : null;
+
+    // The answer of that server says nothing about the access token, which it never saw.
+    private async Task<HttpResponseMessage> DownloadAsync(HttpClient sender, Uri file, CancellationToken cancellationToken)
+    {
+        var response = await SendOnceAsync(sender, HttpMethod.Get, file, cancellationToken).ConfigureAwait(false);
+        if (response.IsSuccessStatusCode)
+        {
+            return response;
+        }
+
+        using (response)
+        {
+            throw new GitProviderException(GitFailureKind.Other, $"{file.Authority} responded with {(int)response.StatusCode}.");
         }
     }
 

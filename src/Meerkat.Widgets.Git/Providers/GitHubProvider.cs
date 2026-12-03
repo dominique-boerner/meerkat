@@ -7,14 +7,14 @@ namespace Meerkat.Widgets.Git.Providers;
 /// Talks to the GitHub REST API. The client's base address must point at the API root, i.e.
 /// "https://api.github.com/" or ".../api/v3/" on GitHub Enterprise Server.
 /// </summary>
-public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvider
+public sealed class GitHubProvider(HttpClient client, Uri serverUrl, HttpClient? downloads = null) : IGitProvider
 {
     private const int RunsPerRepository = 30;
     private const int RunsShownPerRepository = 3;
     private const int MaxRuns = 8;
     private const int FailedJobsRead = 3;
 
-    private readonly GitApiClient _api = new(client, "GitHub");
+    private readonly GitApiClient _api = new(client, "GitHub", downloads);
     private string? _userName;
 
     public GitProviderKind Kind => GitProviderKind.GitHub;
@@ -136,7 +136,11 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvi
     public Task RetryAsync(PipelineRun run, CancellationToken cancellationToken) =>
         _api.PostAsync($"repos/{run.Project.Id}/actions/runs/{run.Id}/rerun-failed-jobs", cancellationToken);
 
-    public void Dispose() => client.Dispose();
+    public void Dispose()
+    {
+        client.Dispose();
+        downloads?.Dispose();
+    }
 
     private async Task<IReadOnlyList<ChangeRequest>> SearchPullRequestsAsync(string query, CancellationToken cancellationToken)
     {
