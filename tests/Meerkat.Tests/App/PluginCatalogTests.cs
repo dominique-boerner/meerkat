@@ -287,9 +287,21 @@ public sealed class PluginCatalogTests : IDisposable
     }
 
     [Fact]
+    public void PluginWithoutWidget_ThatWasNotApproved_ExtendsNothing()
+    {
+        var catalog = new PluginCatalog([InstalledExtensions], approvals: Approvals());
+        using var services = Services();
+
+        catalog.LoadExtensions(services);
+
+        Assert.Equal(PluginApproval.Waiting, Assert.Single(catalog.Plugins).Approval);
+        Assert.Empty(services.GetRequiredService<MeerkatApps>().Describe("Meerkat.Plugins.LogHints"));
+    }
+
+    [Fact]
     public void PluginWithoutWidget_ExtendsMeerkat()
     {
-        var catalog = new PluginCatalog([InstalledExtensions]);
+        var catalog = Approved(InstalledExtensions);
         using var services = Services();
 
         var widgets = catalog.CreateWidgets(services, []);
@@ -307,7 +319,7 @@ public sealed class PluginCatalogTests : IDisposable
     [Fact]
     public void LoadExtensions_LeavesAPluginThatOnlyAddsAWidgetAlone()
     {
-        var catalog = new PluginCatalog([InstalledPlugins]);
+        var catalog = Approved(InstalledPlugins);
         using var services = Services();
 
         catalog.CreateWidgets(services, []);
