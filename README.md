@@ -394,9 +394,6 @@ Open the settings, choose *Git*, pick the provider and enter a personal access t
 GitLab or GitHub Enterprise Server, enter its address as server URL. Only `https` addresses are
 accepted, because the token is sent with every request.
 
-The token is stored in the Windows Credential Manager under `Meerkat:git/...`, never in
-`settings.json`. The widget only talks to the server you configured.
-
 **Behind Cloudflare Access.** A server that sits behind Cloudflare Access also needs a service
 token, which a policy of the application has to allow (action *Service Auth*). Its client id goes
 into the Git settings in `settings.json` as `CloudflareAccessClientId`. The client secret is a
@@ -405,6 +402,9 @@ generic credential in the Credential Manager named
 `Meerkat:git/cloudflare-access/git.example.com:443`. The name binds the secret to that server: after
 changing the server URL it is not sent to the new one. Both are sent over `https` only. There are no
 fields for them in the Windows settings window yet.
+
+The token is stored in the Windows Credential Manager under `Meerkat:git/...`, never in
+`settings.json`. The widget only talks to the server you configured.
 
 ### Server widget
 
