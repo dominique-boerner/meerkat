@@ -18,6 +18,12 @@ public static class AppPaths
         "Meerkat",
         "plugins");
 
+    /// <summary>Which plugins may be loaded, with the files that were approved.</summary>
+    public static string PluginApprovalsFile { get; } = Path.Combine(
+        Folder(Environment.SpecialFolder.LocalApplicationData),
+        "Meerkat",
+        "plugin-approvals.json");
+
     /// <summary>The user's own folder for plugins, and one next to the program for everybody who uses the computer.</summary>
     public static IReadOnlyList<string> PluginDirectories { get; } = [UserPluginDirectory, Path.Combine(AppContext.BaseDirectory, "plugins")];
 

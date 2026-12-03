@@ -157,7 +157,7 @@ public sealed partial class App : Application
         services.AddNotesWidget();
 
         // Loaded before anything is shown, but only created by the shell, which keeps a failing one apart.
-        services.AddSingleton(_ => new PluginCatalog(AppPaths.PluginDirectories, errorLog));
+        services.AddSingleton(_ => new PluginCatalog(AppPaths.PluginDirectories, errorLog, new PluginApprovals(AppPaths.PluginApprovalsFile, errorLog)));
 
         return services;
     }

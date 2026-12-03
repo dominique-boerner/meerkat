@@ -268,7 +268,7 @@
                                 <ItemsControl ItemsSource="{Binding Plugins}" Focusable="False">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate DataType="local:PluginViewModel">
-                                            <DockPanel Margin="0,0,0,8" Background="Transparent" ToolTip.Tip="{Binding Directory}">
+                                            <DockPanel Margin="0,0,0,8" Background="Transparent" ToolTip.Tip="{Binding Files}">
                                                 <TextBlock Classes="state"
                                                            Classes.problem="{Binding HasProblem}"
                                                            DockPanel.Dock="Left"
@@ -288,6 +288,23 @@
                                                                Text="{Binding Detail}"
                                                                TextWrapping="Wrap"
                                                                TextTrimming="None" />
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Button Name="ApprovePlugin"
+                                                                Content="Approve"
+                                                                Margin="0,4,8,0"
+                                                                Command="{Binding ApproveCommand}"
+                                                                IsVisible="{Binding CanApprove}" />
+                                                        <Button Name="RevokePlugin"
+                                                                Content="Revoke approval"
+                                                                Margin="0,4,8,0"
+                                                                Command="{Binding RevokeCommand}"
+                                                                IsVisible="{Binding CanRevoke}" />
+                                                        <Button Name="RestartForPlugin"
+                                                                Content="Restart Meerkat"
+                                                                Margin="0,4,0,0"
+                                                                Command="{Binding $parent[Window].DataContext.RestartCommand}"
+                                                                IsVisible="{Binding NeedsRestart}" />
+                                                    </StackPanel>
                                                 </StackPanel>
                                             </DockPanel>
                                         </DataTemplate>

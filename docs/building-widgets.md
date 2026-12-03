@@ -272,7 +272,8 @@ does. Meerkat loads a plugin built against the same major version and a minor ve
 A plugin is code that runs as part of Meerkat with all rights of the user: it can read files and
 reach the network. Meerkat only loads what lies in the two folders and what the user approved, and
 never fetches a plugin itself. Which files are approved is kept in
-`%LocalAppData%\Meerkat\plugin-approvals.json`.
+`%LocalAppData%\Meerkat\plugin-approvals.json`, on Linux in
+`~/.local/share/Meerkat/plugin-approvals.json`.
 
 The `IWidgetSecretStore` a widget of a plugin receives does not hand out the keys Meerkat keeps its
 own secrets under: those starting with `git/`, `machine/`, `server/` or `docker/` read as absent and
