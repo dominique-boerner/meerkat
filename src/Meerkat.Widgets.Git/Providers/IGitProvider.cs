@@ -15,7 +15,10 @@ public interface IGitProvider : IDisposable
 
     Task<IReadOnlyList<GitProject>> ListProjectsAsync(CancellationToken cancellationToken);
 
-    /// <summary>Returns the latest run per branch of the given projects, newest first.</summary>
+    /// <summary>
+    /// Returns the latest run per branch of the given projects, newest first. Not all of them: the newest of
+    /// every project and every one that failed, filled up with the newest of the rest.
+    /// </summary>
     Task<IReadOnlyList<PipelineRun>> ListPipelinesAsync(
         IReadOnlyList<GitProject> projects,
         bool onlyMine,

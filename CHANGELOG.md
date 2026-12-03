@@ -9,6 +9,18 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Changed
+
+- Git widget: failures are no longer cut off. Every branch whose latest run failed is listed and
+  counted, and every chosen project shows at least its newest run, so that the list can get longer
+  than before. A failure of a branch that was deleted meanwhile does not come back this way.
+
+### Fixed
+
+- Git widget: a failed scheduled run marks the *Schedules* tab, and the button of its card opens that
+  tab. Schedules that are switched off no longer count in the status bar, raise no card and are not
+  drawn as failed.
+
 ## [1.17.0] - 2026-12-01
 
 ### Added

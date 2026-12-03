@@ -89,8 +89,11 @@ public sealed partial class ScheduleRowViewModel : ObservableObject
 
     public PipelineSchedule Schedule { get; }
 
-    /// <summary>The state of the last run. A schedule that has not run yet is waiting for its first one.</summary>
-    public PipelineStatus Status => Schedule.LastRun?.Status ?? PipelineStatus.Waiting;
+    /// <summary>
+    /// The state the row is drawn in: that of the last run. A schedule that has not run yet is waiting for
+    /// its first one; one that is switched off is at rest, whatever its last run did.
+    /// </summary>
+    public PipelineStatus Status => Schedule.IsActive ? Schedule.LastRun?.Status ?? PipelineStatus.Waiting : PipelineStatus.Canceled;
 
     public bool IsFailed => Status == PipelineStatus.Failed;
 
@@ -167,7 +170,7 @@ public sealed partial class GitTabViewModel(GitTab tab) : ObservableObject
     [ObservableProperty]
     private bool _isSelected;
 
-    /// <summary>Highlights the count, used for reviews that are waiting for the user.</summary>
+    /// <summary>Highlights the count, used for reviews that are waiting for the user and for failed schedules.</summary>
     [ObservableProperty]
     private bool _needsAttention;
 

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net.Http;
 using System.Text.Json;
 
@@ -9,11 +10,13 @@ namespace Meerkat.Widgets.Git.Providers;
 /// </summary>
 public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvider
 {
+    private const int RunsSearched = 100;
     private const int RunsPerRepository = 30;
-    private const int RunsShownPerRepository = 3;
-    private const int MaxRuns = 8;
 
     private readonly GitApiClient _api = new(client, "GitHub");
+
+    // Runs whose branch is gone, so that it is not asked about again on every refresh.
+    private readonly ConcurrentDictionary<(string Repository, string RunId), bool> _gone = new();
     private string? _userName;
 
     public GitProviderKind Kind => GitProviderKind.GitHub;
@@ -51,19 +54,19 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvi
         var perRepository = await Task.WhenAll(projects.Select(async project =>
         {
             using var runs = await _api
-                .GetAsync($"repos/{project.Id}/actions/runs?per_page={RunsPerRepository}{filter}", cancellationToken)
+                .GetAsync($"repos/{project.Id}/actions/runs?per_page={RunsSearched}{filter}", cancellationToken)
                 .ConfigureAwait(false);
 
             // A branch can have several workflows; each one has its own current state.
             return runs.RootElement.GetObject("workflow_runs").Items()
-                .Select(run => ToRun(project, run))
-                .GroupBy(run => (run.Ref, run.WorkflowName))
+                .Select(json => (Run: ToRun(project, json), BranchRepository: json.GetObject("head_repository").GetText("full_name")))
+                .GroupBy(found => (found.Run.Ref, found.Run.WorkflowName))
                 .Select(group => group.First())
-                .Take(RunsShownPerRepository)
+                .Select(found => new LatestRun(found.Run, token => RefExistsAsync(found.Run, found.BranchRepository, token)))
                 .ToList();
         })).ConfigureAwait(false);
 
-        return [.. perRepository.SelectMany(runs => runs).OrderByDescending(run => run.UpdatedAt).Take(MaxRuns)];
+        return await RunSelection.SelectAsync(perRepository, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<PipelineSchedule>> ListSchedulesAsync(
@@ -117,6 +120,52 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvi
         _api.PostAsync($"repos/{run.Project.Id}/actions/runs/{run.Id}/rerun-failed-jobs", cancellationToken);
 
     public void Dispose() => client.Dispose();
+
+    /// <summary>
+    /// Whether the branch or tag a run was started for still exists. Where the question cannot be answered
+    /// the answer is yes: a failure is not to be hidden on a guess.
+    /// </summary>
+    /// <param name="branchRepository">The repository the branch is in; a fork for a pull request from one.</param>
+    private async Task<bool> RefExistsAsync(PipelineRun run, string branchRepository, CancellationToken cancellationToken)
+    {
+        var key = (run.Project.Id, run.Id);
+        if (_gone.ContainsKey(key))
+        {
+            return false;
+        }
+
+        if (run.Ref.Length == 0)
+        {
+            return true;
+        }
+
+        var repository = branchRepository.Length > 0 ? branchRepository : run.Project.Id;
+        try
+        {
+            using var branch = await _api
+                .FindAsync($"repos/{repository}/branches/{Uri.EscapeDataString(run.Ref)}", cancellationToken)
+                .ConfigureAwait(false);
+            if (branch is not null)
+            {
+                return true;
+            }
+
+            // The slashes of a ref are part of the path here.
+            var tagPath = string.Join('/', run.Ref.Split('/').Select(Uri.EscapeDataString));
+            using var tag = await _api.FindAsync($"repos/{run.Project.Id}/git/ref/tags/{tagPath}", cancellationToken).ConfigureAwait(false);
+            if (tag is not null)
+            {
+                return true;
+            }
+
+            _gone[key] = true;
+            return false;
+        }
+        catch (GitProviderException exception) when (exception.Kind == GitFailureKind.Other)
+        {
+            return true;
+        }
+    }
 
     private async Task<IReadOnlyList<ChangeRequest>> SearchPullRequestsAsync(string query, CancellationToken cancellationToken)
     {

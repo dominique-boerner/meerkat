@@ -198,6 +198,77 @@ public class GitWidgetViewModelTests
     }
 
     [Fact]
+    public async Task AFailedScheduledRun_MarksItsTabAndItsCardLeadsThere()
+    {
+        var now = DateTimeOffset.Now;
+        GitLab.Runs.Add(Run("41", "main", PipelineStatus.Success, now));
+        GitLab.Schedules.Add(Schedule("1", "Nightly build", Run("31", "main", PipelineStatus.Failed, now.AddHours(-7)), now.AddHours(17)));
+        var viewModel = await LoadAsync();
+
+        Assert.True(viewModel.Tabs[3].NeedsAttention);
+        var alert = Assert.Single(viewModel.Alerts);
+        Assert.Equal(new WidgetAlertAction("Show", "show-failed-schedules"), alert.Action);
+        var action = viewModel.Actions.Single(found => found.Id == alert.Action!.ActionId);
+        Assert.Null(action.Targets);
+        Assert.Equal("1 failed", action.Hint);
+
+        var result = await action.Run(null, CancellationToken.None);
+
+        Assert.Same(WidgetActionResult.Done, result);
+        Assert.True(viewModel.ShowSchedules);
+        Assert.True(viewModel.Tabs[3].IsSelected);
+        Assert.Equal([GitWidget.WidgetId], _overlayCommands.ShownWidgets);
+
+        // The mark goes with the failure.
+        GitLab.Schedules[0] = Schedule("1", "Nightly build", Run("32", "main", PipelineStatus.Success, now), now.AddHours(24));
+        await viewModel.RefreshAsync(CancellationToken.None);
+
+        Assert.False(viewModel.Tabs[3].NeedsAttention);
+        Assert.Empty(viewModel.Alerts);
+        Assert.DoesNotContain(viewModel.Actions, found => found.Id == "show-failed-schedules");
+        await viewModel.StopAsync();
+    }
+
+    [Fact]
+    public async Task SchedulesThatAreSwitchedOff_NeitherCountNorAlarm()
+    {
+        var now = DateTimeOffset.Now;
+        GitLab.Runs.Add(Run("41", "main", PipelineStatus.Success, now));
+        GitLab.Schedules.AddRange(
+        [
+            Schedule("1", "Old import", Run("31", "main", PipelineStatus.Failed, now.AddDays(-30)), null) with { IsActive = false },
+            Schedule("2", "Old export", Run("32", "main", PipelineStatus.Success, now.AddDays(-30)), null) with { IsActive = false },
+        ]);
+        var viewModel = await LoadAsync();
+
+        Assert.Equal(new WidgetStatus("Pipelines", "1/1", WidgetSeverity.Ok), viewModel.Status);
+        Assert.Empty(viewModel.Alerts);
+        Assert.False(viewModel.Tabs[3].NeedsAttention);
+        Assert.DoesNotContain(viewModel.Actions, found => found.Id == "show-failed-schedules");
+
+        // They stay listed, with what their last run did, but drawn as at rest.
+        Assert.Equal(2, viewModel.Tabs[3].Count);
+        Assert.Equal(["main · inactive", "main · inactive"], viewModel.Schedules.Select(row => row.DetailText));
+        Assert.Equal(["failed", "successful"], viewModel.Schedules.Select(row => row.StatusText));
+        Assert.All(viewModel.Schedules, row => Assert.Equal(PipelineStatus.Canceled, row.Status));
+        Assert.All(viewModel.Schedules, row => Assert.False(row.IsFailed));
+        await viewModel.StopAsync();
+    }
+
+    [Fact]
+    public async Task EveryListedFailureIsCounted()
+    {
+        var now = DateTimeOffset.Now;
+        GitLab.Runs.AddRange(Enumerable.Range(1, 12).Select(id => Run($"{id}", $"feature-{id}", PipelineStatus.Failed, now.AddMinutes(-id))));
+        var viewModel = await LoadAsync();
+
+        Assert.Equal(12, viewModel.Tabs[0].Count);
+        Assert.Equal(new WidgetStatus("Pipelines", "0/12", WidgetSeverity.Error), viewModel.Status);
+        Assert.Equal("12 pipelines failed", Assert.Single(viewModel.Alerts).Title);
+        await viewModel.StopAsync();
+    }
+
+    [Fact]
     public async Task GitHub_UsesItsOwnVocabularyOnTheSameLayout()
     {
         var settings = new GitWidgetSettings { Provider = GitProviderKind.GitHub, ServerUrl = GitWidgetSettings.DefaultGitHubUrl };

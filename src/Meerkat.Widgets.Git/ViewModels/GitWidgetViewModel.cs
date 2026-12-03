@@ -10,6 +10,7 @@ namespace Meerkat.Widgets.Git.ViewModels;
 public sealed partial class GitWidgetViewModel : ObservableObject
 {
     public const string RetryActionId = "retry-failed-pipeline";
+    public const string ShowFailedSchedulesActionId = "show-failed-schedules";
 
     private static readonly TimeSpan ClockInterval = TimeSpan.FromSeconds(5);
 
@@ -270,6 +271,23 @@ public sealed partial class GitWidgetViewModel : ObservableObject
                 });
             }
 
+            var failedSchedules = Schedules.Count(row => row.IsFailed);
+            if (failedSchedules > 0)
+            {
+                actions.Add(new WidgetAction
+                {
+                    Id = ShowFailedSchedulesActionId,
+                    Title = "Show failed schedules",
+                    Hint = $"{failedSchedules} failed",
+                    Run = (_, _) =>
+                    {
+                        SelectTab(Tabs.First(tab => tab.Tab == GitTab.Schedules));
+                        _overlayCommands.ShowWidget(GitWidget.WidgetId);
+                        return Task.FromResult(WidgetActionResult.Done);
+                    },
+                });
+            }
+
             if (ReviewRequests.Count > 0)
             {
                 actions.Add(new WidgetAction
@@ -476,6 +494,7 @@ public sealed partial class GitWidgetViewModel : ObservableObject
         Tabs[1].NeedsAttention = ReviewRequests.Count > 0;
         Tabs[2].Count = MyChangeRequests.Count;
         Tabs[3].Count = Schedules.Count;
+        Tabs[3].NeedsAttention = Schedules.Any(row => row.IsFailed);
 
         // Most projects have no schedules, and an empty tab would only take room from the others.
         Tabs[3].IsVisible = Schedules.Count > 0;
@@ -514,7 +533,7 @@ public sealed partial class GitWidgetViewModel : ObservableObject
             // A scheduled run that is also the latest of its branch is in the list of pipelines already.
             var listed = Pipelines.Select(row => (row.Run.Project.Id, row.Run.Id)).ToHashSet();
             var scheduled = Schedules
-                .Where(row => row.Schedule.LastRun is { } run && !listed.Contains((run.Project.Id, run.Id)))
+                .Where(row => row.Schedule is { IsActive: true, LastRun: { } run } && !listed.Contains((run.Project.Id, run.Id)))
                 .ToList();
             var failedSchedules = scheduled.Where(row => row.IsFailed).ToList();
 
@@ -548,7 +567,11 @@ public sealed partial class GitWidgetViewModel : ObservableObject
                     WidgetSeverity.Error,
                     $"{failedSchedules.Count} scheduled {noun.ToLowerInvariant()} failed",
                     string.Join(" · ", failedSchedules.Select(row => $"{row.ProjectName} · {row.Name}")),
-                    failedSchedules.Min(row => row.Schedule.LastRun!.UpdatedAt)));
+                    failedSchedules.Min(row => row.Schedule.LastRun!.UpdatedAt))
+                {
+                    // Opening a card leads to the page of the widget only; the button goes on to the schedules.
+                    Action = new WidgetAlertAction("Show", ShowFailedSchedulesActionId),
+                });
             }
         }
 
