@@ -60,6 +60,11 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - Meerkat no longer forgets where the tab of a widget was, that the widget was switched off and what it
   may share while the widget is not there, such as that of a plugin that could not be loaded.
 
+### Security
+
+- A stored SSH password is now kept only for the address, port and user it was entered for. After
+  changing one of them, on the *Machines* page or in the settings file, enter the password again.
+
 ## [1.17.0] - 2026-12-01
 
 ### Added
