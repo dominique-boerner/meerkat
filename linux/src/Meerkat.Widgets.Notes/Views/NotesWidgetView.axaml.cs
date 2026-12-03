@@ -1,16 +1,38 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Presenters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Meerkat.Abstractions.Notes;
+using Meerkat.Widgets.Notes.Storage;
 using Meerkat.Widgets.Notes.ViewModels;
 
 namespace Meerkat.Widgets.Notes.Views;
 
 public partial class NotesWidgetView : UserControl
 {
+    // How far the pointer has to go with the button held down to tell dragging from a click.
+    private const double DragDistance = 4;
+
+    // The rows are dragged within the page only.
+    private static readonly DataFormat<NoteListItemViewModel> RowFormat = DataFormat.CreateInProcessFormat<NoteListItemViewModel>("meerkat.note-row");
+
+    // Where the pointer went down on a row that can be moved, until it is released or the row is dragged away.
+    private PointerPressedEventArgs? _dragPress;
+    private Point _dragStart;
+    private NoteListItemViewModel? _dragCandidate;
+
+    // The row marked as the place of a drop, and the closed folder something is being held over.
+    private Grid? _markedRow;
+    private readonly DispatcherTimer _expandTimer = new() { Interval = TimeSpan.FromMilliseconds(600) };
+    private string? _expandingFolder;
+
     private NotesWidgetViewModel? _subscribed;
     private WindowBase? _window;
     private bool _nextCaretAtStart;
@@ -22,6 +44,25 @@ public partial class NotesWidgetView : UserControl
         // Both have to come before the controls themselves react, as the preview events of Windows do.
         AddHandler(PointerPressedEvent, OnPreviewPointerPressed, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+
+        // The button of a row keeps these to itself.
+        AddHandler(PointerMovedEvent, OnDragPointerMoved, handledEventsToo: true);
+        AddHandler(PointerReleasedEvent, (_, _) => _dragCandidate = null, handledEventsToo: true);
+
+        AddHandler(DragDrop.DragEnterEvent, OnDragOver);
+        AddHandler(DragDrop.DragOverEvent, OnDragOver);
+        AddHandler(DragDrop.DragLeaveEvent, OnDragLeave);
+        AddHandler(DragDrop.DropEvent, OnDrop);
+        _expandTimer.Tick += OnExpandTimerTick;
+
+        // Enter and Space go to the button that has the focus, and that is the one that deletes nothing.
+        Question.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty && Question.IsVisible)
+            {
+                Dispatcher.UIThread.Post(() => CancelButton.Focus(NavigationMethod.Directional), DispatcherPriority.Input);
+            }
+        };
     }
 
     private NotesWidgetViewModel? ViewModel => DataContext as NotesWidgetViewModel;
@@ -40,8 +81,11 @@ public partial class NotesWidgetView : UserControl
         if (_subscribed is not null)
         {
             _subscribed.TitleEditRequested += OnTitleEditRequested;
+            ListColumn.Width = new GridLength(_subscribed.ListWidth);
         }
     }
+
+    private ColumnDefinition ListColumn => Layout.ColumnDefinitions[0];
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -78,6 +122,10 @@ public partial class NotesWidgetView : UserControl
         {
             CommitTitle();
         }
+        else if (focused is TextBox box && box.Classes.Contains("folderName"))
+        {
+            EndFolderName(box, keep: true);
+        }
     }
 
     // Clicking a block does not necessarily move the keyboard focus, so the block being edited would stay open.
@@ -92,12 +140,42 @@ public partial class NotesWidgetView : UserControl
             // Nothing happens if no block is being edited.
             ViewModel?.CommitEditing();
         }
+
+        _dragCandidate = null;
+        if (e.Source is Visual pressed
+            && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
+            && pressed.FindAncestorOfType<Button>(includeSelf: true) is { DataContext: NoteListItemViewModel { CanMove: true, IsRenaming: false } item } button
+            && button.Classes.Contains("note"))
+        {
+            _dragCandidate = item;
+            _dragPress = e;
+            _dragStart = e.GetPosition(this);
+        }
     }
 
-    // The keys of the two kinds of text fields are looked at before the fields use them.
+    // The keys of the text fields and of the rows are looked at before they use them.
     private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Source == TitleBox)
+        if (e.Key == Key.Escape && ViewModel is { HasPendingDeletion: true } asking)
+        {
+            // Handled here so that Escape answers the question instead of closing the panel.
+            e.Handled = true;
+            asking.CancelDeletionCommand.Execute(null);
+        }
+        else if (e.Source is TextBox name && name.Classes.Contains("folderName"))
+        {
+            // Handled here so that Escape discards the name instead of closing the panel.
+            if (e.Key is Key.Enter or Key.Escape)
+            {
+                e.Handled = true;
+                EndFolderName(name, keep: e.Key == Key.Enter);
+            }
+        }
+        else if (e.Source is Button { DataContext: NoteListItemViewModel { IsFolder: true } folder })
+        {
+            OnFolderKeyDown(folder, e);
+        }
+        else if (e.Source == TitleBox)
         {
             OnTitleKeyDown(e);
         }
@@ -169,9 +247,11 @@ public partial class NotesWidgetView : UserControl
     // (FocusManager.TryMoveFocus is no help: going forward it jumps over the blocks of a list.)
     private void MoveFocus(Control from, int step)
     {
+        // The scratchpad has no title to edit; there it is the last row of the list.
+        List<Control?> before = [TitleBox.IsVisible ? TitleBox : NoteList.GetVisualDescendants().OfType<Button>().LastOrDefault(button => button.Classes.Contains("note"))];
         List<Control> stops =
         [
-            TitleBox.IsVisible ? TitleBox : NewNoteButton,
+            .. before.OfType<Control>(),
             .. Enumerable.Range(0, BlockList.ItemCount).Select(BlockAt).OfType<Control>(),
             AddArea,
         ];
@@ -334,6 +414,342 @@ public partial class NotesWidgetView : UserControl
         {
             viewModel.Rename(TitleBox.Text ?? string.Empty);
             ResetTitle();
+        }
+    }
+
+    // The keys the menu of a folder names, while its row has the keyboard focus. A note has none: it would
+    // be gone at a slip of a finger, where a folder asks first.
+    private void OnFolderKeyDown(NoteListItemViewModel folder, KeyEventArgs e)
+    {
+        if (ViewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case Key.F2:
+                viewModel.BeginRenameFolder(folder.Name);
+                break;
+            case Key.Delete:
+                viewModel.RequestDeleteFolder(folder.Name);
+                break;
+            case Key.N when e.KeyModifiers == KeyModifiers.Control:
+                viewModel.NewNoteIn(folder.Name);
+                break;
+            default:
+                return;
+        }
+
+        e.Handled = true;
+    }
+
+    // Runs before the menu of the row opens; without anything to offer, there is no empty box.
+    private void OnRowMenuRequested(object? sender, ContextRequestedEventArgs e) =>
+        e.Handled = sender is not Grid { ContextMenu: { } menu } row || !FillMenu(row, menu);
+
+    private void OnRowMoreClicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Parent: Grid { ContextMenu: { } menu } row } button || !FillMenu(row, menu))
+        {
+            return;
+        }
+
+        e.Handled = true;
+        menu.PlacementTarget = button;
+        menu.Placement = PlacementMode.BottomEdgeAlignedRight;
+        menu.Closed += Restore;
+        menu.Open(row);
+
+        // The next right click opens it at the pointer again.
+        void Restore(object? closed, RoutedEventArgs args)
+        {
+            menu.Closed -= Restore;
+            menu.PlacementTarget = null;
+            menu.Placement = PlacementMode.Pointer;
+        }
+    }
+
+    // What the menu of a row offers depends on the row, and the folders to move to on what is there right now.
+    private bool FillMenu(Control row, ContextMenu menu)
+    {
+        menu.Items.Clear();
+        if (row.DataContext is not NoteListItemViewModel item || ViewModel is not { } viewModel)
+        {
+            return false;
+        }
+
+        // The scratchpad stays where it is, so its menu only holds what plugins added.
+        var added = viewModel.GetMenuEntries(item);
+        if (!item.CanMove)
+        {
+            AddEntries(menu, viewModel, added);
+            return menu.Items.Count > 0;
+        }
+
+        if (item.IsFolder)
+        {
+            menu.Items.Add(CreateMenuItem("New note here", () => viewModel.NewNoteIn(item.Name), "Ctrl+N"));
+            menu.Items.Add(CreateMenuItem("New subfolder", () => viewModel.NewFolderIn(item.Name)));
+            menu.Items.Add(CreateMenuItem("Rename", () => viewModel.BeginRenameFolder(item.Name), "F2"));
+            menu.Items.Add(CreateMenuItem("Open in file manager", () => viewModel.OpenFolderExternally(item.Name)));
+        }
+
+        if (viewModel.GetMoveTargets(item) is { Count: > 0 } targets)
+        {
+            var move = CreateMenuItem("Move to", null);
+            foreach (var target in targets)
+            {
+                move.Items.Add(CreateMenuItem(target.Title, () => viewModel.Move(item.Name, item.IsFolder, target.Folder)));
+            }
+
+            menu.Items.Add(move);
+        }
+
+        if (added.Count > 0)
+        {
+            // In a part of their own, so that it stays plain what is the widget's and what a plugin's.
+            menu.Items.Add(new Separator { Margin = new Thickness(6, 4) });
+            AddEntries(menu, viewModel, added);
+        }
+
+        menu.Items.Add(new Separator { Margin = new Thickness(6, 4) });
+        menu.Items.Add(item.IsFolder
+            ? CreateMenuItem("Delete …", () => viewModel.RequestDeleteFolder(item.Name), "Del", isDestructive: true)
+            : CreateMenuItem("Move to the trash", () => viewModel.Delete(item.Name), isDestructive: true));
+        return true;
+    }
+
+    private void AddEntries(ContextMenu menu, NotesWidgetViewModel viewModel, IReadOnlyList<NoteMenuEntry> entries)
+    {
+        foreach (var entry in entries)
+        {
+            var item = CreateMenuItem(entry.Label, () => _ = viewModel.RunMenuEntryAsync(entry));
+            ToolTip.SetTip(item, $"From the plugin {entry.Owner}");
+            menu.Items.Add(item);
+        }
+    }
+
+    private MenuItem CreateMenuItem(string header, Action? run, string? gesture = null, bool isDestructive = false)
+    {
+        // A text is shown as it is: an underscore in the name of a folder is not an access key.
+        var item = new MenuItem { Header = header, Tag = gesture };
+        if (this.TryFindResource("RowMenuEntry", out var theme))
+        {
+            item.Theme = theme as ControlTheme;
+        }
+
+        if (isDestructive)
+        {
+            // What takes something away is told apart from the rest before it is clicked.
+            item.Bind(TextElement.ForegroundProperty, this.GetResourceObservable("Overlay.Danger"));
+        }
+
+        if (run is not null)
+        {
+            // After the menu has closed, so that a field it asks for can take the focus.
+            item.Click += (_, _) => Dispatcher.UIThread.Post(run, DispatcherPriority.Input);
+        }
+
+        return item;
+    }
+
+    private void OnListResized(object? sender, VectorEventArgs e) => ViewModel?.SaveListWidth(ListColumn.ActualWidth);
+
+    private void OnListWidthReset(object? sender, TappedEventArgs e)
+    {
+        e.Handled = true;
+        ViewModel?.SaveListWidth(null);
+        ListColumn.Width = new GridLength(NotesWidgetViewModel.DefaultListWidth);
+    }
+
+    // A row that is dragged far enough to tell it from a click is carried along, to be dropped on a folder.
+    private async void OnDragPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_dragCandidate is not { } item || _dragPress is not { } press)
+        {
+            return;
+        }
+
+        var moved = e.GetPosition(this) - _dragStart;
+        if (Math.Abs(moved.X) < DragDistance && Math.Abs(moved.Y) < DragDistance)
+        {
+            return;
+        }
+
+        _dragCandidate = null;
+
+        // The button of the row holds the pointer since it was pressed; let go of, it does not take the drag for a click.
+        e.Pointer.Capture(null);
+        DragChipText.Text = item.Title;
+        var data = new DataTransfer();
+        data.Add(DataTransferItem.Create(RowFormat, item));
+        try
+        {
+            await DragDrop.DoDragDropAsync(press, data, DragDropEffects.Move);
+        }
+        finally
+        {
+            DragChip.IsVisible = false;
+            Mark(null, null);
+            StopExpanding();
+        }
+    }
+
+    private void OnDragOver(object? sender, DragEventArgs e)
+    {
+        if (GetDragged(e) is not { } dragged)
+        {
+            return;
+        }
+
+        // Wherever on the page the pointer is, what is dragged stays next to it.
+        var position = e.GetPosition(this);
+        Canvas.SetLeft(DragChip, position.X + 14);
+        Canvas.SetTop(DragChip, position.Y + 12);
+        DragChip.IsVisible = true;
+
+        e.Handled = true;
+        if (RowAt(e) is not ({ DataContext: NoteListItemViewModel item } row))
+        {
+            Mark(null, null);
+            StopExpanding();
+            e.DragEffects = IsOverList(e) && CanDropInto(dragged, NotePath.Root) ? DragDropEffects.Move : DragDropEffects.None;
+            return;
+        }
+
+        var canDrop = CanDropInto(dragged, FolderOf(item));
+        e.DragEffects = canDrop ? DragDropEffects.Move : DragDropEffects.None;
+
+        // A folder is marked as a whole: what is dropped on it goes into it. A note is not a place to drop
+        // into; the line next to it says that the row is sorted in there.
+        var mark = !canDrop ? null
+            : item.IsFolder ? "drop"
+            : !item.IsScratchpad && e.GetPosition(row).Y < row.Bounds.Height / 2 ? "above" : "below";
+        Mark(row, mark);
+
+        // Held over a closed folder for a moment, the folder opens, so that a folder in it can be reached.
+        if (item is { IsFolder: true, IsExpanded: false } && !(dragged.IsFolder && NotePath.IsWithin(item.Name, dragged.Name)))
+        {
+            if (!string.Equals(_expandingFolder, item.Name, NotePath.Comparison))
+            {
+                StopExpanding();
+                _expandingFolder = item.Name;
+                _expandTimer.Start();
+            }
+        }
+        else
+        {
+            StopExpanding();
+        }
+    }
+
+    private void OnDragLeave(object? sender, DragEventArgs e)
+    {
+        Mark(null, null);
+        StopExpanding();
+    }
+
+    private void OnDrop(object? sender, DragEventArgs e)
+    {
+        if (GetDragged(e) is not { } dragged)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        Mark(null, null);
+        StopExpanding();
+        var folder = RowAt(e) is { DataContext: NoteListItemViewModel item } ? FolderOf(item) : IsOverList(e) ? NotePath.Root : null;
+        if (folder is not null && CanDropInto(dragged, folder))
+        {
+            ViewModel?.Move(dragged.Name, dragged.IsFolder, folder);
+        }
+    }
+
+    private static Grid? RowAt(DragEventArgs e) =>
+        (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<Grid>().FirstOrDefault(grid => grid.Classes.Contains("row"));
+
+    private bool IsOverList(DragEventArgs e) => e.Source is Visual source && (source == ListSide || ListSide.IsVisualAncestorOf(source));
+
+    private void Mark(Grid? row, string? mark)
+    {
+        if (_markedRow is not null && _markedRow != row)
+        {
+            _markedRow.Classes.RemoveAll(["drop", "above", "below"]);
+        }
+
+        _markedRow = row;
+        foreach (var name in (string[])["drop", "above", "below"])
+        {
+            row?.Classes.Set(name, name == mark);
+        }
+    }
+
+    private void OnExpandTimerTick(object? sender, EventArgs e)
+    {
+        var folder = _expandingFolder;
+        StopExpanding();
+        if (folder is not null)
+        {
+            ViewModel?.ExpandFolder(folder);
+        }
+    }
+
+    private void StopExpanding()
+    {
+        _expandTimer.Stop();
+        _expandingFolder = null;
+    }
+
+    private static NoteListItemViewModel? GetDragged(DragEventArgs e) => e.DataTransfer.TryGetValue(RowFormat);
+
+    /// <summary>The folder a drop on a row leads to: the folder itself, or the one a note is in.</summary>
+    private static string FolderOf(NoteListItemViewModel target) =>
+        target.IsFolder ? target.Name : target.IsScratchpad ? NotePath.Root : NotePath.Folder(target.Name);
+
+    // Not where it is already, and a folder neither into itself nor into what it holds.
+    private static bool CanDropInto(NoteListItemViewModel dragged, string folder) =>
+        !string.Equals(NotePath.Folder(dragged.Name), folder, NotePath.Comparison)
+        && !(dragged.IsFolder && NotePath.IsWithin(folder, dragged.Name));
+
+    private void OnFolderNameShown(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not TextBox { DataContext: NoteListItemViewModel { IsRenaming: true } } box)
+        {
+            return;
+        }
+
+        // The field has only just become visible; it can take the focus once the layout has caught up.
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (box.IsEffectivelyVisible)
+                {
+                    box.Focus();
+                    box.SelectAll();
+                    box.BringIntoView();
+                }
+            },
+            DispatcherPriority.Input);
+    }
+
+    private void OnFolderNameLostFocus(object? sender, RoutedEventArgs e)
+    {
+        // The menu of the field takes the focus while it is open; the typing goes on behind it.
+        if (sender is TextBox { ContextFlyout: not { IsOpen: true } } box)
+        {
+            EndFolderName(box, keep: true);
+        }
+    }
+
+    // Ending the typing rebuilds the list, which may take the focus from the field once more; the widget
+    // ignores that second call, as the folder is no longer being renamed by then.
+    private void EndFolderName(TextBox box, bool keep)
+    {
+        if (box.DataContext is NoteListItemViewModel { IsRenaming: true } item)
+        {
+            ViewModel?.RenameFolder(item.Name, keep ? box.Text ?? string.Empty : null);
         }
     }
 

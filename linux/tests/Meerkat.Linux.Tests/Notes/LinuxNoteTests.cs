@@ -1,6 +1,8 @@
 using Meerkat.Tests.Docker;
+using Meerkat.Tests.Notes;
 using Meerkat.Widgets.Notes.Settings;
 using Meerkat.Widgets.Notes.Storage;
+using Meerkat.Widgets.Notes.ViewModels;
 
 namespace Meerkat.Linux.Tests.Notes;
 
@@ -29,7 +31,6 @@ public sealed class LinuxNoteTests : IDisposable
     [InlineData("<a>")]
     [InlineData("a|b")]
     [InlineData("say \"x\"")]
-    [InlineData("sub/folder")]
     [InlineData("tab\there")]
     [InlineData("ends with dot.")]
     [InlineData("ends with space ")]
@@ -97,6 +98,123 @@ public sealed class LinuxNoteTests : IDisposable
         Assert.Throws<FileNotFoundException>(() => trash.Move(_directory.File("gone.md")));
 
         Assert.Empty(Directory.EnumerateFileSystemEntries(_directory.File("Trash/info")));
+    }
+
+    [Theory]
+    [InlineData("a:b")]
+    [InlineData("what?")]
+    [InlineData("CON")]
+    [InlineData("ends with space ")]
+    public void FolderNamesWindowsCannotHave_AreRefused(string name)
+    {
+        _store.CreateFolder("Work");
+
+        Assert.False(_store.CreateFolder(name));
+        Assert.False(_store.CreateFolder($"Work/{name}"));
+        Assert.False(_store.RenameFolder("Work", name));
+        Assert.False(_store.Rename("Ideas", $"{name}/Ideas"));
+        Assert.Equal(["Work"], _store.ListFolders());
+    }
+
+    [Fact]
+    public void WhatIsNamedSoAlready_CanStillBeMovedAround()
+    {
+        Directory.CreateDirectory(_directory.File("Notes/a:b"));
+        Directory.CreateDirectory(_directory.File("Notes/Archive of 2025"));
+        _store.Write("what?", "text");
+
+        Assert.True(_store.Rename("what?", "a:b/what?"));
+        Assert.True(_store.RenameFolder("a:b", "Archive of 2025/a:b"));
+        Assert.Equal(["Archive of 2025/a:b/what?"], _store.List().Select(note => note.Name));
+    }
+
+    [Fact]
+    public void Folders_ThatDifferOnlyInCase_AreNotCreated()
+    {
+        Assert.True(_store.CreateFolder("Work"));
+        Assert.True(_store.CreateFolder("Private"));
+
+        Assert.False(_store.CreateFolder("work"));
+        Assert.False(_store.RenameFolder("Private", "WORK"));
+
+        // Its own name in other letters is a rename like any other.
+        Assert.True(_store.RenameFolder("Work", "work"));
+        Assert.Equal(["Private", "work"], _store.ListFolders().Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void FoldersOfAnotherProgram_ThatDifferOnlyInCase_AreListedApart()
+    {
+        // Written past the checks, as a synchronization may do.
+        _store.Write("Work/Upper", "text");
+        _store.Write("work/Lower", "text");
+        var settings = new InMemoryWidgetSettingsStore();
+        var model = new NotesWidgetViewModel(_store, new NotesSettingsSource(settings), new ManualTimeProvider(new DateTime(2026, 11, 27, 15, 42, 0)));
+        model.Start();
+
+        model.SelectCommand.Execute(model.Notes.Single(item => item.Name == "work"));
+
+        Assert.Equal(["Lower"], model.Notes.Where(item => item.Depth == 1).Select(item => item.Title));
+        model.RequestDeleteFolder("work");
+        Assert.Equal("1 note goes to the trash.", model.PendingDeletion?.Text);
+        model.Stop();
+    }
+
+    [Fact]
+    public void ADeletedFolder_GoesToTheTrashWithAllThatIsInIt()
+    {
+        _store.Write("Work/Clients/Acme", "notes");
+        File.WriteAllText(_directory.File("Notes/Work/.hidden"), "of another program");
+
+        _store.DeleteFolder("Work");
+
+        Assert.Empty(_store.ListFolders());
+        Assert.True(File.Exists(_directory.File("Trash/files/Work/Clients/Acme.md")));
+        Assert.True(File.Exists(_directory.File("Trash/files/Work/.hidden")));
+        Assert.Equal($"Path={_directory.Path}/Notes/Work", File.ReadAllLines(_directory.File("Trash/info/Work.trashinfo"))[1]);
+    }
+
+    // What a folder from another file system takes, where renaming it into the trash is not possible.
+    [Fact]
+    public void AFolderThatIsCopied_ArrivesWholeAndKeepsItsLinks()
+    {
+        Directory.CreateDirectory(_directory.File("outside"));
+        File.WriteAllText(_directory.File("outside/kept"), "kept");
+        Directory.CreateDirectory(_directory.File("folder/nested"));
+        File.WriteAllText(_directory.File("folder/nested/.hidden"), "hidden");
+        Directory.CreateSymbolicLink(_directory.File("folder/link"), _directory.File("outside"));
+
+        FreedesktopTrash.CopyThenRemove(_directory.File("folder"), _directory.File("copy"));
+
+        Assert.False(Directory.Exists(_directory.File("folder")));
+        Assert.Equal("hidden", File.ReadAllText(_directory.File("copy/nested/.hidden")));
+        Assert.Equal(_directory.File("outside"), new DirectoryInfo(_directory.File("copy/link")).LinkTarget);
+        Assert.Equal("kept", File.ReadAllText(_directory.File("outside/kept")));
+    }
+
+    [Fact]
+    public void AFolderThatCannotBeCopiedWhole_StaysWhereItIs()
+    {
+        // Whoever may read everything cannot be kept from it.
+        if (OperatingSystem.IsWindows() || Environment.UserName == "root")
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(_directory.File("folder/closed"));
+        File.WriteAllText(_directory.File("folder/open"), "open");
+        File.SetUnixFileMode(_directory.File("folder/closed"), UnixFileMode.None);
+        try
+        {
+            Assert.ThrowsAny<Exception>(() => FreedesktopTrash.CopyThenRemove(_directory.File("folder"), _directory.File("copy")));
+
+            Assert.True(File.Exists(_directory.File("folder/open")));
+            Assert.False(Directory.Exists(_directory.File("copy")));
+        }
+        finally
+        {
+            File.SetUnixFileMode(_directory.File("folder/closed"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
     }
 
     [Theory]

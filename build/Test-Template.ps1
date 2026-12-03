@@ -4,8 +4,9 @@
 
 .DESCRIPTION
     Packs templates/Meerkat.Templates, creates a plugin from the package the way "dotnet new
-    meerkat-plugin" does, and builds it. The plugin is built against the contracts from nuget.org,
-    as a plugin outside this repository is.
+    meerkat-plugin" does, and builds it. The plugin is built against the contracts as a package, as
+    a plugin outside this repository is: from nuget.org, or packed from this repository where their
+    version is not published yet, as on the way to a release that raises ContractVersion.
 
     The template is installed into a folder of its own, so the templates of the user are left alone.
 
@@ -53,7 +54,28 @@ try {
         }
     }
 
-    Invoke-Dotnet build $plugin --configuration Release --nologo -warnaserror
+    # The template names the contracts in the version of ContractVersion. Until a release brought that
+    # version to nuget.org it only exists here, so the packages of this repository are offered as well.
+    $contracts = Join-Path $work 'contracts'
+    foreach ($project in 'Meerkat.Abstractions', 'Meerkat.Ssh') {
+        Invoke-Dotnet pack (Join-Path $repositoryRoot "src\$project\$project.csproj") `
+            --configuration Release --output $contracts --nologo
+    }
+
+    # Found by the plugin as it lies in the folder above it, and adds to the sources of the user.
+    Set-Content -Path (Join-Path $work 'nuget.config') -Encoding utf8 -Value @'
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <packageSources>
+    <add key="contracts-of-this-repository" value="contracts" />
+  </packageSources>
+</configuration>
+'@
+
+    # Packages are kept in a folder of this run: a version packed here must not stay in the cache of
+    # the user, where it would later be taken for the one that was published under the same number.
+    Invoke-Dotnet build $plugin --configuration Release --nologo -warnaserror `
+        "-p:RestorePackagesPath=$(Join-Path $work 'packages')"
 
     $output = Join-Path $plugin 'bin\Release\net10.0-windows'
     if (-not (Test-Path (Join-Path $output "$name.dll"))) {
