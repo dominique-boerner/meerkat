@@ -95,6 +95,21 @@ public sealed class GitViewTests
     });
 
     [Fact]
+    public Task AFailureOfAMergedBranchIsAPlainGreyLine() => Run(() =>
+    {
+        var now = DateTimeOffset.Now;
+        _factory.Providers[GitProviderKind.GitLab].Runs.Add(
+            new PipelineRun(Project, "9", "#9", "fix", null, PipelineStatus.Failed, now, now, "https://example.com/9") { IsMerged = true });
+        var (_, view, _) = ShowWidget();
+        var list = view.FindControl<ScrollViewer>("PipelineList")!;
+
+        // Only the failure of the open branch has its card with the buttons.
+        Assert.Single(list.Visible<Button>(), button => Equals(button.Content, "Retry"));
+        var state = list.Visible<TextBlock>().Single(text => text.Text == "failed · merged");
+        Assert.DoesNotContain("failed", state.Classes);
+    });
+
+    [Fact]
     public Task AFailureShowsItsCardAndGreysTheDataOut() => Run(() =>
     {
         var (window, view, model) = ShowWidget();
