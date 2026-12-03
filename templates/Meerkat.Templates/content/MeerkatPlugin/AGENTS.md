@@ -36,7 +36,10 @@ for how they are meant to be used.
   widget, says so and offers a restart.
 - Do not change the `Id` of the widget, of an action or of a hotkey: what the user stored is kept
   under it.
-- Secrets such as tokens go into `IWidgetSecretStore`, never into the settings.
+- Secrets such as tokens go into `IWidgetSecretStore`, never into the settings, under keys that
+  start with the id of the widget.
+- Do not write into the plugin's own folder: Meerkat asks the user to approve the plugin again after
+  any change to its files.
 - `Error` is for what is broken and cannot wait, `Warning` for what can. No alert for a state the
   user chose or for a widget that is not set up yet; return a null `Status` then.
 - Reach colors, fonts and styles of the theme with `DynamicResource` and keys such as

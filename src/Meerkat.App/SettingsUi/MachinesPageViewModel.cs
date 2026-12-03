@@ -41,16 +41,19 @@ public sealed partial class MachinesPageViewModel : ObservableObject
     private string _name = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowStoredPasswordPlaceholder), nameof(NeedsPasswordAgain))]
     private string _hostname = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowStoredPasswordPlaceholder), nameof(NeedsPasswordAgain))]
     private string _user = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowStoredPasswordPlaceholder), nameof(NeedsPasswordAgain))]
     private string _port = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(UsesAgent), nameof(UsesKeyFile), nameof(UsesPassword))]
+    [NotifyPropertyChangedFor(nameof(UsesAgent), nameof(UsesKeyFile), nameof(UsesPassword), nameof(NeedsPasswordAgain))]
     private SshAuthentication _authentication;
 
     [ObservableProperty]
@@ -62,7 +65,7 @@ public sealed partial class MachinesPageViewModel : ObservableObject
     private string _password = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowStoredPasswordPlaceholder))]
+    [NotifyPropertyChangedFor(nameof(ShowStoredPasswordPlaceholder), nameof(NeedsPasswordAgain))]
     private bool _hasStoredPassword;
 
     [ObservableProperty]
@@ -119,7 +122,16 @@ public sealed partial class MachinesPageViewModel : ObservableObject
     }
 
     /// <summary>The stored password is never read back into the page; dots stand in for it.</summary>
-    public bool ShowStoredPasswordPlaceholder => HasStoredPassword && Password.Length == 0;
+    public bool ShowStoredPasswordPlaceholder => HasStoredPassword && KeepsDestination && Password.Length == 0;
+
+    /// <summary>True once the form leads somewhere else than the stored password was entered for.</summary>
+    public bool NeedsPasswordAgain => UsesPassword && HasStoredPassword && !KeepsDestination;
+
+    private bool KeepsDestination =>
+        _edited is { } edited
+        && string.Equals(Hostname.Trim(), edited.Address.Trim(), StringComparison.OrdinalIgnoreCase)
+        && string.Equals(User.Trim(), edited.User?.Trim() ?? string.Empty, StringComparison.Ordinal)
+        && string.Equals(Port.Trim(), edited.Port?.ToString(CultureInfo.InvariantCulture) ?? string.Empty, StringComparison.Ordinal);
 
     public string FormTitle => !IsEditing ? "Add machine" : $"Edit {(Name.Trim().Length > 0 ? Name.Trim() : "machine")}";
 
@@ -130,7 +142,7 @@ public sealed partial class MachinesPageViewModel : ObservableObject
         $"SSH agent: uses the keys from your agent or ~/.ssh/config. Key file: the key must need no passphrase, or its passphrase must be loaded in the agent. Password: kept in {(OperatingSystem.IsWindows() ? "the Windows Credential Manager" : "the keyring of your desktop")}, never in the settings file; where the machine allows it, a key is the safer choice.";
 
     public string CheckInfo =>
-        "Connects once to make sure the entries work. This first connection is also what makes SSH remember the key of the machine; afterwards Meerkat only connects while that key stays the same.";
+        "Connects once to make sure the entries work. For a machine that is not in known_hosts yet, Meerkat shows the fingerprint of its key first and connects once you confirmed it; afterwards only while that key stays the same.";
 
     [RelayCommand]
     private void AddMachine()
@@ -174,8 +186,8 @@ public sealed partial class MachinesPageViewModel : ObservableObject
         FormStatus = "Connecting …";
         try
         {
-            // Entering a machine is the explicit decision to trust it, so its key is accepted on first contact.
-            // A key that differs from a stored one is still refused.
+            // A key seen for the first time is shown to the user to confirm; one that differs from a stored
+            // one is refused.
             var password = Password.Length > 0 ? Password : null;
             var target = password is null && machine.Authentication == SshAuthentication.Password
                 ? _registry.GetTarget(machine)
@@ -287,9 +299,11 @@ public sealed partial class MachinesPageViewModel : ObservableObject
             error = "The port must be a number.";
         }
 
-        if (error is null && UsesPassword && Password.Length == 0 && !HasStoredPassword)
+        if (error is null && UsesPassword && Password.Length == 0 && !(HasStoredPassword && KeepsDestination))
         {
-            error = "Enter the password.";
+            error = HasStoredPassword
+                ? "Address, port or user changed, so enter the password again."
+                : "Enter the password.";
         }
 
         if (error is null)

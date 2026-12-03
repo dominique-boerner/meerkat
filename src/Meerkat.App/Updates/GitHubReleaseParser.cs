@@ -6,6 +6,7 @@ public static class GitHubReleaseParser
 {
     public const string Repository = "dominique-boerner/meerkat";
     public const string ChecksumsFileName = "SHA256SUMS.txt";
+    public const string SignatureFileName = ChecksumsFileName + ".sig";
 
     // Downloads are only accepted from the project's own release storage.
     private const string TrustedDownloadPrefix = "https://github.com/" + Repository + "/releases/download/";
@@ -44,6 +45,7 @@ public static class GitHubReleaseParser
             return null;
         }
 
+        var signature = FindAsset(assets, SignatureFileName);
         return new ReleaseInfo(
             version,
             GetString(release, "body"),
@@ -51,7 +53,8 @@ public static class GitHubReleaseParser
             assetName,
             GetString(archive, "browser_download_url"),
             archive.TryGetProperty("size", out var size) && size.TryGetInt64(out var bytes) ? bytes : 0,
-            GetString(checksumFile, "browser_download_url"));
+            GetString(checksumFile, "browser_download_url"),
+            signature is { } signatureFile ? GetString(signatureFile, "browser_download_url") : null);
     }
 
     private static JsonElement? FindAsset(JsonElement assets, string name)

@@ -403,7 +403,7 @@
                             <ItemsControl ItemsSource="{Binding Plugins}" Focusable="False">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <DockPanel Margin="0,0,0,8" ToolTip="{Binding Directory}">
+                                        <DockPanel Margin="0,0,0,8" Background="Transparent" ToolTip="{Binding Files}">
                                             <TextBlock x:Name="State"
                                                        DockPanel.Dock="Left"
                                                        Text="&#xE73E;"
@@ -419,6 +419,20 @@
                                                                Foreground="{StaticResource Overlay.TextMuted}" />
                                                 </StackPanel>
                                                 <TextBlock x:Name="Detail" Text="{Binding Detail}" Style="{StaticResource Overlay.Hint}" TextWrapping="Wrap" TextTrimming="None" />
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Button Content="Approve"
+                                                            Margin="0,4,8,0"
+                                                            Command="{Binding ApproveCommand}"
+                                                            Visibility="{Binding CanApprove, Converter={StaticResource BoolToVisibility}}" />
+                                                    <Button Content="Revoke approval"
+                                                            Margin="0,4,8,0"
+                                                            Command="{Binding RevokeCommand}"
+                                                            Visibility="{Binding CanRevoke, Converter={StaticResource BoolToVisibility}}" />
+                                                    <Button Content="Restart Meerkat"
+                                                            Margin="0,4,0,0"
+                                                            Command="{Binding DataContext.RestartCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            Visibility="{Binding NeedsRestart, Converter={StaticResource BoolToVisibility}}" />
+                                                </StackPanel>
                                             </StackPanel>
                                         </DockPanel>
                                         <DataTemplate.Triggers>

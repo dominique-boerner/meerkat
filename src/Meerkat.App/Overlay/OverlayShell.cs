@@ -146,13 +146,28 @@ public sealed class OverlayShell(
         }
     }
 
-    /// <summary>Says once, at the start, that a plugin does not work; the settings tell which one and why.</summary>
+    /// <summary>
+    /// Says once, at the start, that a plugin does not work or waits to be approved; the settings tell
+    /// which one and why.
+    /// </summary>
     private void ReportPluginProblems()
     {
+        var messages = new List<string>();
+        var waiting = plugins.Plugins.Where(plugin => plugin.Approval is PluginApproval.Waiting or PluginApproval.Changed).Select(plugin => plugin.Name).ToList();
+        if (waiting.Count > 0)
+        {
+            messages.Add($"{string.Join(", ", waiting)}: not loaded until you approve {(waiting.Count == 1 ? "it" : "them")} in the settings.");
+        }
+
         var failed = plugins.Plugins.Where(plugin => plugin.Problems.Count > 0).Select(plugin => plugin.Name).ToList();
         if (failed.Count > 0)
         {
-            tray.ShowWarning($"{string.Join(", ", failed)}: {(failed.Count == 1 ? "this plugin does" : "these plugins do")} not work. The settings tell why.");
+            messages.Add($"{string.Join(", ", failed)}: {(failed.Count == 1 ? "this plugin does" : "these plugins do")} not work. The settings tell why.");
+        }
+
+        if (messages.Count > 0)
+        {
+            tray.ShowWarning(string.Join(Environment.NewLine, messages));
         }
     }
 
@@ -580,12 +595,13 @@ public sealed class OverlayShell(
                 hosted.Entry.Id)))],
             autostart,
             _hotkeyWarning,
-            [.. plugins.Plugins.Select(plugin => new PluginViewModel(plugin))],
+            [.. plugins.Plugins.Select(plugin => new PluginViewModel(plugin, plugins, errorLog))],
             CaptureExclusion.IsSupported)
         {
             SuspendHotkeys = hotkeys.Suspend,
             OpenSettingsFile = OpenSettingsFile,
             OpenPluginsFolder = OpenPluginsFolder,
+            RestartApplication = () => _ = ExitAsync(restart: true),
         };
         viewModel.Applied += async (_, _) =>
         {

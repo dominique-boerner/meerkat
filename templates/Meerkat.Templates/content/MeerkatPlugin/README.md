@@ -12,7 +12,9 @@ dotnet build -t:InstallPlugin
 
 This builds the plugin and copies it to `%LocalAppData%\Meerkat\plugins\Acme.Plugin`, where Meerkat
 looks for plugins when it starts. Exit Meerkat before: a loaded plugin keeps its files open. Start
-it afterwards, and the widget is in the status bar, the panel and the settings.
+it afterwards, approve the plugin on the *General* page of the settings and restart Meerkat: the
+widget is then in the status bar, the panel and the settings. Meerkat asks for this approval again
+whenever a file of the plugin changed, so after every new build.
 
 If it is not, the *General* page of the settings lists the plugins that were found, and says why
 one does not work.

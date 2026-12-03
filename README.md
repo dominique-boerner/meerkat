@@ -306,10 +306,12 @@ the machine is used for.
 - Meerkat signs in with the keys your SSH agent or configuration provides, with a key file you
   pick, or with a password. A password is stored in the Windows Credential Manager under
   `Meerkat:machine/...`, never in `settings.json`; where the machine allows it, a key is the safer
-  choice.
-- *Connect and check* verifies the entries with a first connection. That is also the moment the
-  machine's key is stored in `known_hosts`. Afterwards Meerkat only connects while the key stays the
-  same.
+  choice. It is kept for the address, port and user it was entered for: change one of them and
+  Meerkat asks for it again.
+- *Connect and check* verifies the entries with a first connection. For a machine that is not in
+  `known_hosts` yet, Meerkat first shows the fingerprint of its key and stores it only once you
+  confirmed it. Hosts already known there are connected to without a question. Meerkat only connects
+  while the key stays the same.
 - Hosts entered in earlier versions, separately for Docker and Server, are moved to this list the
   first time the new version starts; a host both widgets knew becomes one machine.
 
@@ -317,7 +319,8 @@ the machine is used for.
 
 Meerkat keeps itself up to date. At startup and once a day it asks the GitHub API for the releases of
 this repository, downloads a newer version in the background and verifies it against the published
-SHA-256 checksum. Nothing is installed without your consent:
+SHA-256 checksum. A version that carries a [signing key](docs/signing-updates.md) also requires that
+checksum file to be signed with it. Nothing is installed without your consent:
 
 - A hint below the status bar and a dot on the tray icon show that an update is ready.
 - A card in the panel offers to restart and install now, or to install when Meerkat exits.
@@ -554,8 +557,9 @@ on the layout or taking screenshots.
 Widgets implement a small interface. A widget of your own does not have to become part of Meerkat:
 build it as a plugin against the package
 [`DominiqueBoerner.Meerkat.Abstractions`](https://www.nuget.org/packages/DominiqueBoerner.Meerkat.Abstractions)
-from nuget.org, copy the result into `%LocalAppData%\Meerkat\plugins\<name>`, and Meerkat loads it at its next start. The
-*General* page of the settings lists the plugins it found and opens that folder.
+from nuget.org, copy the result into `%LocalAppData%\Meerkat\plugins\<name>`, and Meerkat finds it at its next start. The
+*General* page of the settings lists the plugins it found and opens that folder. A plugin is loaded
+once you approved it there, and has to be approved again whenever one of its files changed.
 
 A template creates such a plugin, ready to be built and tried:
 
@@ -564,7 +568,8 @@ dotnet new install DominiqueBoerner.Meerkat.Templates
 dotnet new meerkat-plugin -n Acme.Deploys
 ```
 
-Plugins run with all your rights, like any program you start. Only install those you trust.
+Plugins run with all your rights, like any program you start. Approval does not confine them: only
+approve those you trust.
 
 [Build a widget for Meerkat](https://dominique-boerner.github.io/meerkat/plugins/) on the website
 goes step by step from the template to a complete widget. [Building widgets](docs/building-widgets.md)

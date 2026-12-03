@@ -18,6 +18,12 @@ public static class AppPaths
         "Meerkat",
         "plugins");
 
+    /// <summary>Which plugins may be loaded. Beside the plugins, as the approval holds for this computer only.</summary>
+    public static string PluginApprovalsFile { get; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Meerkat",
+        "plugin-approvals.json");
+
     /// <summary>
     /// The folders plugins are looked for in: the user's own, and one next to the program, where an
     /// administrator can install plugins for everybody who uses the computer.
