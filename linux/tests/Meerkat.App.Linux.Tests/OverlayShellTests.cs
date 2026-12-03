@@ -1,6 +1,10 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Meerkat.Abstractions;
 using Meerkat.App.Diagnostics;
+using Meerkat.App.Edge;
 using Meerkat.App.Hotkeys;
 using Meerkat.App.Interop;
 using Meerkat.App.Overlay;
@@ -20,6 +24,8 @@ public sealed class OverlayShellTests : IDisposable
     private readonly FakeWindowSystem _windows = new();
     private readonly FakeShortcuts _desktop = new();
     private readonly FakeWidget _widget = new();
+    private readonly FakeClock _clock = new();
+    private readonly List<string> _announced = [];
     private bool _isShutDown;
 
     public void Dispose() => _folder.Dispose();
@@ -121,6 +127,191 @@ public sealed class OverlayShellTests : IDisposable
         Assert.False(shell.PanelWindow!.IsVisible);
     });
 
+    [Fact]
+    public Task SwitchingTheModeInTheSettingsTakesEffectAtOnceAndIsKept() => RunShellAsync((shell, provider) =>
+    {
+        var bar = shell.StatusBarWindow!;
+        var edge = shell.Edge!;
+        Assert.True(bar.IsVisible);
+        Assert.False(edge.Strip.IsVisible);
+
+        provider.GetRequiredService<OverlayCommands>().OpenSettings();
+        Headless.Settle(shell.SettingsWindow);
+        var viewModel = (SettingsViewModel)shell.SettingsWindow!.DataContext!;
+        Assert.True(viewModel.UsesStatusBar);
+
+        viewModel.UsesEdgeButton = true;
+        Headless.Settle();
+        Assert.False(bar.IsVisible);
+        Assert.True(edge.Strip.IsVisible);
+        Assert.False(viewModel.UsesStatusBar);
+
+        // The button shows itself once, to say where it is.
+        Assert.True(edge.Button.IsVisible);
+        _clock.Pass(EdgeHover.PeekDuration);
+        Assert.False(edge.Button.IsVisible);
+        Assert.Contains("\"StatusDisplay\": \"EdgeButton\"", File.ReadAllText(_folder.Combine("settings.json")), StringComparison.Ordinal);
+
+        viewModel.UsesStatusBar = true;
+        Headless.Settle();
+        Assert.True(bar.IsVisible);
+        Assert.False(edge.Strip.IsVisible);
+        Assert.False(edge.Button.IsVisible);
+        shell.SettingsWindow.Close();
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task AnEditedSettingsFileSwitchesTheModeToo() => RunShellAsync(async (shell, provider) =>
+    {
+        var settings = provider.GetRequiredService<SettingsService>();
+        File.WriteAllText(settings.FilePath, "{ \"StatusDisplay\": \"EdgeButton\" }");
+        settings.ReloadIfChanged();
+
+        await UntilAsync(() => shell.Edge!.Strip.IsVisible);
+        Assert.False(shell.StatusBarWindow!.IsVisible);
+    });
+
+    [Fact]
+    public Task RestingOnTheButtonAtTheEdgeOpensThePanelAndClosingItWatchesTheEdgeAgain() => RunEdgeShellAsync((shell, provider) =>
+    {
+        var state = provider.GetRequiredService<OverlayState>();
+        var edge = shell.Edge!;
+        Assert.False(shell.StatusBarWindow!.IsVisible);
+        Assert.True(edge.Strip.IsVisible);
+        Assert.False(edge.Button.IsVisible);
+        Assert.Contains((edge.Strip, OverlayWindowKind.StatusBar), _windows.Configured);
+        Assert.False(edge.Strip.ShowActivated);
+        Assert.False(edge.Strip.ShowInTaskbar);
+        Assert.True(edge.Strip.Topmost);
+        _clock.Pass(EdgeHover.SettleTime);
+
+        PointAt(edge.Strip, new Avalonia.Point(1, 100));
+        Assert.False(edge.Button.IsVisible);
+        _clock.Pass(EdgeHover.ShowDelay);
+        Assert.True(edge.Button.IsVisible);
+        Assert.False(edge.Button.ShowActivated);
+        Assert.False(edge.Button.ShowInTaskbar);
+        Assert.False(state.IsPanelOpen);
+
+        PointAt(edge.Button, new Avalonia.Point(20, 20));
+        _clock.Pass(EdgeHover.OpenDelay);
+        Assert.True(state.IsPanelOpen);
+        Assert.True(shell.PanelWindow!.IsVisible);
+        Assert.False(edge.Button.IsVisible);
+        Assert.False(edge.Strip.IsVisible);
+
+        shell.Execute(RemoteCommand.TogglePanel);
+        Headless.Settle();
+        Assert.False(state.IsPanelOpen);
+        Assert.True(edge.Strip.IsVisible);
+        Assert.False(shell.StatusBarWindow.IsVisible);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task AClickOnTheButtonOpensThePanelAtOnceButOneOnTheStripDoesNot() => RunEdgeShellAsync((shell, provider) =>
+    {
+        var state = provider.GetRequiredService<OverlayState>();
+        var edge = shell.Edge!;
+        _clock.Pass(EdgeHover.SettleTime);
+        PointAt(edge.Strip, new Avalonia.Point(1, 100));
+        _clock.Pass(EdgeHover.ShowDelay);
+
+        edge.Strip.MouseDown(new Avalonia.Point(1, 100), MouseButton.Left);
+        edge.Strip.MouseUp(new Avalonia.Point(1, 100), MouseButton.Left);
+        Headless.Settle();
+        Assert.False(state.IsPanelOpen);
+
+        PointAt(edge.Button, new Avalonia.Point(20, 20));
+        edge.Button.MouseDown(new Avalonia.Point(20, 20), MouseButton.Left);
+        edge.Button.MouseUp(new Avalonia.Point(20, 20), MouseButton.Left);
+        Headless.Settle();
+        Assert.True(state.IsPanelOpen);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ShowOrHideMeerkatTakesTheWatchedEdgeAway() => RunEdgeShellAsync((shell, provider) =>
+    {
+        var state = provider.GetRequiredService<OverlayState>();
+        var edge = shell.Edge!;
+
+        shell.Execute(RemoteCommand.ToggleVisibility);
+        Headless.Settle();
+        Assert.False(state.IsVisible);
+        Assert.False(edge.Strip.IsVisible);
+        Assert.False(edge.Button.IsVisible);
+
+        // The panel can still be asked for, and leaves nothing behind.
+        shell.Execute(RemoteCommand.TogglePanel);
+        shell.Execute(RemoteCommand.TogglePanel);
+        Headless.Settle();
+        Assert.False(edge.Strip.IsVisible);
+        Assert.False(shell.StatusBarWindow!.IsVisible);
+
+        shell.Execute(RemoteCommand.ToggleVisibility);
+        Headless.Settle();
+        Assert.True(edge.Strip.IsVisible);
+        Assert.True(edge.Button.IsVisible);
+        Assert.False(shell.StatusBarWindow.IsVisible);
+
+        shell.Execute(RemoteCommand.Quit);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task WithTheEdgeButtonNewAlertsAreAnnouncedAndMarkTheButton() => RunEdgeShellAsync((shell, provider) =>
+    {
+        var edge = shell.Edge!;
+        var dot = edge.Button.FindControl<Ellipse>("Dot")!;
+        var broken = new WidgetAlert(WidgetSeverity.Error, "It broke", "badly", DateTimeOffset.Now);
+
+        _widget.Report(WidgetSeverity.Error, broken);
+        Headless.Settle();
+        Assert.Equal("It broke \u2013 badly", Assert.Single(_announced));
+        Assert.Contains("error", dot.Classes);
+        Assert.DoesNotContain("known", dot.Classes);
+
+        _widget.Report(WidgetSeverity.Error, broken);
+        Headless.Settle();
+        Assert.Single(_announced);
+
+        // Put away, it stays marked, but as known.
+        provider.GetRequiredService<StatusBarViewModel>().DismissAllAlerts();
+        Assert.Contains("error", dot.Classes);
+        Assert.Contains("known", dot.Classes);
+
+        _widget.Report(WidgetSeverity.Ok);
+        Headless.Settle();
+        Assert.DoesNotContain("error", dot.Classes);
+        Assert.DoesNotContain("known", dot.Classes);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task WithTheStatusBarNothingIsAnnouncedBecauseItShowsACard() => RunShellAsync((shell, provider) =>
+    {
+        _widget.Report(WidgetSeverity.Error, new WidgetAlert(WidgetSeverity.Error, "It broke", "badly", DateTimeOffset.Now));
+        Headless.Settle();
+
+        Assert.Single(provider.GetRequiredService<StatusBarViewModel>().Alerts);
+        Assert.Empty(_announced);
+        return Task.CompletedTask;
+    });
+
+    private static void PointAt(Window window, Avalonia.Point point)
+    {
+        window.MouseMove(point);
+        Headless.Settle(window);
+    }
+
+    private Task RunEdgeShellAsync(Func<OverlayShell, IServiceProvider, Task> test)
+    {
+        File.WriteAllText(_folder.Combine("settings.json"), "{ \"StatusDisplay\": \"EdgeButton\" }");
+        return RunShellAsync(test);
+    }
+
     private static async Task UntilAsync(Func<bool> isThere)
     {
         for (var attempt = 0; attempt < 500 && !isThere(); attempt++)
@@ -139,6 +330,8 @@ public sealed class OverlayShellTests : IDisposable
         services.AddSingleton<IOverlayWidget>(_widget);
         await using var provider = services.BuildServiceProvider();
         var shell = provider.GetRequiredService<OverlayShell>();
+        shell.EdgeClock = _clock.After;
+        shell.Announce = _announced.Add;
         _desktop.Triggers["toggle-panel"] = "Meta+M";
 
         await shell.StartAsync();
@@ -186,7 +379,20 @@ public sealed class OverlayShellTests : IDisposable
 
         public int Pokes { get; private set; }
 
+        public event EventHandler? StatusChanged;
+
+        public WidgetStatus? Status { get; private set; }
+
+        public IReadOnlyList<WidgetAlert> Alerts { get; private set; } = [];
+
         public IReadOnlyList<WidgetHotkey> Hotkeys => [new("poke", "Poke", "Ctrl+Alt+P", () => Pokes++)];
+
+        public void Report(WidgetSeverity severity, params WidgetAlert[] alerts)
+        {
+            Status = new WidgetStatus("Fake", "1", severity);
+            Alerts = alerts;
+            StatusChanged?.Invoke(this, EventArgs.Empty);
+        }
 
         public Task StartAsync(CancellationToken cancellationToken)
         {

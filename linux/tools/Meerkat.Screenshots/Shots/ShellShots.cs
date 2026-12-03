@@ -3,6 +3,7 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using Meerkat.Abstractions;
 using Meerkat.App.Actions;
+using Meerkat.App.Edge;
 using Meerkat.App.Overlay;
 using Meerkat.App.Settings;
 using Meerkat.App.SettingsUi;
@@ -53,6 +54,17 @@ internal sealed class ShellShots : IShots
             await model.AcceptAsync();
         }),
         Settings("shell-settings-general", _ => { }),
+        Settings("shell-settings-edge-button", model => model.UsesEdgeButton = true),
+        new("shell-edge-button", () => EdgeButtons(EdgeAttention.None)) { Width = 120, Height = 90, Margin = 0 },
+        new("shell-edge-button-attention", () => EdgeButtons(
+            new EdgeAttention(WidgetSeverity.Error),
+            new EdgeAttention(WidgetSeverity.Warning),
+            new EdgeAttention(WidgetSeverity.Error, IsKnown: true)))
+        {
+            Width = 250,
+            Height = 90,
+            Margin = 0,
+        },
         Settings("shell-settings-widget", model => model.SelectWidget("notes")),
         Settings("shell-settings-machines", model => model.SelectMachines()),
         Settings("shell-settings-machine-form", model =>
@@ -65,6 +77,30 @@ internal sealed class ShellShots : IShots
         }),
         new("shell-startup-error", () => new Meerkat.App.Startup.StartupErrorWindow("The settings folder cannot be written to.")) { Width = 460 },
     ];
+
+    // The button as it stands at the edge of the screen, on the grey of a desktop; side by side for several states.
+    private static Border EdgeButtons(params EdgeAttention[] states)
+    {
+        var row = new StackPanel
+        {
+            Orientation = Avalonia.Layout.Orientation.Horizontal,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            Spacing = 32,
+        };
+        foreach (var attention in states)
+        {
+            var window = new EdgeButtonWindow();
+            window.SetAttention(attention);
+            var content = (Control)window.Content!;
+            window.Content = null;
+            content.Width = EdgeGeometry.ButtonSize;
+            content.Height = EdgeGeometry.ButtonSize;
+            row.Children.Add(content);
+        }
+
+        return new Border { Background = new SolidColorBrush(Color.Parse("#5A6270")), Child = row };
+    }
 
     private static StatusBarWindow StatusBar()
     {

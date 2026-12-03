@@ -99,3 +99,36 @@ internal sealed class TemporaryFolder : IDisposable
 
     public void Dispose() => Directory.Delete(Path, recursive: true);
 }
+
+/// <summary>Time that passes only when a test says so.</summary>
+internal sealed class FakeClock
+{
+    private readonly List<Pending> _pending = [];
+    private TimeSpan _now;
+
+    public IDisposable After(TimeSpan delay, Action action)
+    {
+        var pending = new Pending(this, _now + delay, action);
+        _pending.Add(pending);
+        return pending;
+    }
+
+    public void Pass(TimeSpan time)
+    {
+        var end = _now + time;
+        while (_pending.Where(pending => pending.Due <= end).MinBy(pending => pending.Due) is { } next)
+        {
+            _pending.Remove(next);
+            _now = next.Due;
+            next.Action();
+            Headless.Settle();
+        }
+
+        _now = end;
+    }
+
+    private sealed record Pending(FakeClock Clock, TimeSpan Due, Action Action) : IDisposable
+    {
+        public void Dispose() => Clock._pending.Remove(this);
+    }
+}

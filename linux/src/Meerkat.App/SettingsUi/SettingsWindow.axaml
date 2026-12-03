@@ -178,6 +178,22 @@
                                     <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="STATUS BAR" />
                                     <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding MonitorInfo}" />
                                 </StackPanel>
+                                <!-- What stays on the screen while the panel is closed. -->
+                                <Grid ColumnDefinitions="170,*" Margin="0,0,0,4">
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,6,0,0">
+                                        <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="Show as" />
+                                        <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding StatusDisplayInfo}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Spacing="2">
+                                        <RadioButton GroupName="StatusDisplay" Content="Floating status bar" IsChecked="{Binding UsesStatusBar}" />
+                                        <RadioButton GroupName="StatusDisplay" Content="Button at the right screen edge" IsChecked="{Binding UsesEdgeButton}" />
+                                        <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,2,0,4"
+                                                   IsVisible="{Binding UsesEdgeButton}"
+                                                   Text="Move the pointer to the right edge of the desktop, on the rightmost monitor. The monitor below only decides between monitors stacked there." />
+                                    </StackPanel>
+                                </Grid>
                                 <Grid ColumnDefinitions="170,190,*" RowDefinitions="Auto,Auto">
                                     <TextBlock Grid.Row="0" Grid.Column="0" Theme="{DynamicResource Overlay.FormLabel}" Text="Opacity" />
                                     <Slider Grid.Row="0" Grid.Column="1" Margin="0,8"

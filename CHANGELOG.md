@@ -15,6 +15,10 @@ The section of a version becomes the text of its GitHub release and is what Meer
   with the status bar, the side panel, the action search, the settings and all five widgets. There is
   no download yet: build it with `linux/publish.sh` and install it with `linux/install.sh`. The README
   says what it needs and what differs.
+- Linux: instead of the floating status bar Meerkat can show a button at the right edge of the desktop
+  (Settings, General, "Show as"; `StatusDisplay` in the settings file). It appears when the pointer
+  rests at that edge, carries a dot when something needs attention, and opens the panel when pointed at
+  or clicked. As no cards appear in this mode, new alerts are announced as desktop notifications.
 
 ## [1.17.0] - 2026-12-01
 

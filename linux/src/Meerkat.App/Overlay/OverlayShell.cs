@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Meerkat.Abstractions;
 using Meerkat.App.Actions;
 using Meerkat.App.Diagnostics;
+using Meerkat.App.Edge;
 using Meerkat.App.Hotkeys;
 using Meerkat.App.Interop;
 using Meerkat.App.Plugins;
@@ -52,11 +53,14 @@ public sealed class OverlayShell(
     private static readonly TimeSpan AgeRefreshInterval = TimeSpan.FromSeconds(30);
 
     private readonly List<HostedWidget> _hostedWidgets = [];
+    private readonly AlertNews _news = new();
 
     private StatusBarWindow? _statusBarWindow;
     private PanelWindow? _panelWindow;
     private SettingsWindow? _settingsWindow;
     private ActionPaletteWindow? _paletteWindow;
+    private EdgeDock? _edge;
+    private StatusDisplayMode _appliedDisplay;
     private DispatcherTimer? _ageTimer;
     private List<HotkeyRegistration> _registrations = [];
     private string? _hotkeyWarning;
@@ -72,6 +76,16 @@ public sealed class OverlayShell(
 
     internal ActionPaletteWindow? PaletteWindow => _paletteWindow;
 
+    internal EdgeDock? Edge => _edge;
+
+    /// <summary>The clock of the edge button; tests set their own before the start.</summary>
+    internal Func<TimeSpan, Action, IDisposable>? EdgeClock { get; set; }
+
+    /// <summary>How new alerts are told in the edge button mode; a notification of the desktop.</summary>
+    internal Action<string>? Announce { get; set; }
+
+    private bool IsEdgeMode => settings.Current.StatusDisplay == StatusDisplayMode.EdgeButton;
+
     public async Task StartAsync()
     {
         _statusBarWindow = new StatusBarWindow(windowSystem) { DataContext = statusBar };
@@ -82,13 +96,20 @@ public sealed class OverlayShell(
         _panelWindow.Closing += (_, e) => KeepOpen(e, () => SetPanelOpen(false));
         _panelWindow.WidthRequested += (_, width) => ResizePanel(width);
         _panelWindow.WidthCommitted += (_, _) => SavePanelWidth();
+        _edge = new EdgeDock(windowSystem, EdgeClock);
+        _edge.OpenRequested += (_, _) => SetPanelOpen(true);
+        _appliedDisplay = settings.Current.StatusDisplay;
 
         panel.CloseRequested += (_, _) => SetPanelOpen(false);
         statusBar.PanelToggleRequested += (_, _) => TogglePanel();
         statusBar.WidgetRequested += (_, widgetId) => ShowWidget(widgetId);
         statusBar.ActionRequested += (_, card) => RunAlertAction(card);
         statusBar.SetHiddenAlerts(settings.Current.HiddenAlerts);
-        statusBar.HiddenAlertsChanged += (_, _) => SaveHiddenAlerts();
+        statusBar.HiddenAlertsChanged += (_, _) =>
+        {
+            SaveHiddenAlerts();
+            _edge.SetAttention(EdgeAttention.From(statusBar));
+        };
         panel.SettingsRequested += (_, _) => OpenSettings();
         tray.ToggleVisibilityRequested += (_, _) => ToggleVisibility();
         tray.TogglePanelRequested += (_, _) => TogglePanel();
@@ -117,13 +138,13 @@ public sealed class OverlayShell(
         panel.OrderChanged += (_, _) => SaveWidgetOrder();
 
         ApplySettings();
-        _statusBarWindow.Reveal();
 
         // The settings file may be edited by hand; what is saved there counts as much as a change in the window.
         settings.Reloaded += async (_, _) => await OnSettingsReloadedAsync();
         settings.Watch(reload => Dispatcher.UIThread.Post(reload));
 
         state.SetVisible(true);
+        UpdateSurfaces();
 
         // Ages such as "4 min ago" move on even when no widget reports anything new.
         _ageTimer = new DispatcherTimer(AgeRefreshInterval, DispatcherPriority.Background, (_, _) => RefreshStatus());
@@ -287,6 +308,21 @@ public sealed class OverlayShell(
 
         statusBar.Update(reports, DateTimeOffset.Now, state.PanelHotkeyText, notice: null);
         panel.SetAttentionCount(reports.Sum(report => report.Alerts.Count));
+        _edge?.SetAttention(EdgeAttention.From(statusBar));
+        AnnounceNews(reports);
+    }
+
+    // The status bar brings a card for what is new; without it a notification does.
+    private void AnnounceNews(IReadOnlyList<WidgetReport> reports)
+    {
+        // Taken in either mode, so that switching does not announce what is long known.
+        var news = _news.Take(reports, statusBar.HiddenAlerts, DateTimeOffset.Now);
+
+        // With the panel open the user sees the alerts there.
+        if (news.Count > 0 && IsEdgeMode && state.IsVisible && !state.IsPanelOpen)
+        {
+            (Announce ?? tray.ShowWarning)(AlertNews.Describe(news));
+        }
     }
 
     private WidgetReport GetReport(HostedWidget hosted)
@@ -514,6 +550,9 @@ public sealed class OverlayShell(
 
         // The state is set first: hiding the window deactivates it, which would otherwise ask to close it again.
         state.SetPanelOpen(isOpen);
+
+        // The strip at the edge would lie over the open panel, which has its scroll bar there.
+        UpdateSurfaces();
         if (isOpen)
         {
             _panelWindow.MoveToBounds(ResolvePanelBounds());
@@ -529,7 +568,10 @@ public sealed class OverlayShell(
 
     private Avalonia.PixelRect ResolvePanelBounds()
     {
-        var monitor = MonitorLocator.Resolve(GetScreens(), settings.Current.Monitor);
+        // With the edge button the panel belongs next to it, whatever monitor the status bar would be on.
+        var monitor = IsEdgeMode
+            ? EdgeGeometry.Outermost(GetScreens(), settings.Current.Monitor)
+            : MonitorLocator.Resolve(GetScreens(), settings.Current.Monitor);
         return ScreenGeometry.DockRight(monitor.WorkingArea, monitor.Scaling, settings.Current.EffectivePanelWidth);
     }
 
@@ -585,14 +627,43 @@ public sealed class OverlayShell(
         {
             // Everything disappears at once; a panel still sliding out would look like a glitch.
             SetPanelOpen(false, animated: false);
+        }
+
+        state.SetVisible(!state.IsVisible);
+        UpdateSurfaces();
+
+        // With the edge button there is otherwise nothing to see of having been shown again.
+        if (state.IsVisible)
+        {
+            _edge?.Peek();
+        }
+    }
+
+    /// <summary>Puts on the screen what belongs there: the status bar, or the watched edge, or neither.</summary>
+    private void UpdateSurfaces()
+    {
+        if (_statusBarWindow is null || _edge is null || _isExiting)
+        {
+            return;
+        }
+
+        if (!state.IsVisible || IsEdgeMode)
+        {
             _statusBarWindow.Conceal();
         }
-        else
+        else if (!_statusBarWindow.IsVisible)
         {
             _statusBarWindow.Reveal();
         }
 
-        state.SetVisible(!state.IsVisible);
+        if (IsEdgeMode && state.IsVisible && !state.IsPanelOpen)
+        {
+            _edge.Arm();
+        }
+        else
+        {
+            _edge.Disarm();
+        }
     }
 
     private void OpenSettings(bool onMachines = false)
@@ -745,7 +816,21 @@ public sealed class OverlayShell(
         var current = settings.Current;
         _statusBarWindow.BarOpacity = Math.Clamp(current.Opacity, MinimumOpacity, 1.0);
         _statusBarWindow.SetPosition(current.StatusBarX, current.StatusBarY);
+        if (_edge is not null)
+        {
+            _edge.Opacity = _statusBarWindow.BarOpacity;
+        }
+
         ApplyBounds();
+        var isSwitched = _appliedDisplay != current.StatusDisplay;
+        _appliedDisplay = current.StatusDisplay;
+        UpdateSurfaces();
+
+        // Shows once where the button of the mode just chosen is.
+        if (isSwitched)
+        {
+            _edge?.Peek();
+        }
 
         ApplyHotkeys();
         RefreshStatus();
@@ -842,6 +927,7 @@ public sealed class OverlayShell(
         }
 
         _statusBarWindow.SetWorkingArea(MonitorLocator.Resolve(GetScreens(), settings.Current.Monitor).WorkingArea);
+        _edge?.SetMonitor(EdgeGeometry.Outermost(GetScreens(), settings.Current.Monitor));
         if (state.IsPanelOpen)
         {
             _panelWindow?.MoveToBounds(ResolvePanelBounds());
@@ -878,6 +964,7 @@ public sealed class OverlayShell(
         _settingsWindow?.Close();
         _panelWindow?.Close();
         _statusBarWindow?.Close();
+        _edge?.Close();
         shutdown();
     }
 
