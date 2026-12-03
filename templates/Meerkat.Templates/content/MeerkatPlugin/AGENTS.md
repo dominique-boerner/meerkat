@@ -25,6 +25,8 @@ for how they are meant to be used.
 - The constructor may ask for `IOverlayState`, `IWidgetSettingsStore`, `IWidgetSecretStore` and
   `IOverlayCommands`. With the package `DominiqueBoerner.Meerkat.Ssh` also for `ISshClient` and
   `MachineRegistry`.
+- `GetMachineActions` offers things for one of those machines, shown by the Server widget with the
+  machine (contracts 1.6 or later). Keep it cheap: it is asked once per machine and often.
 
 ## Rules
 

@@ -25,7 +25,7 @@
       Left out: what tests the updater, which Linux does not have, and what needs Windows (capture exclusion,
       registry, Credential Manager). The tests of the hotkey gestures run in Meerkat.Linux.Tests.
     -->
-    <Compile Include="$(SharedTests)App/ActionPaletteTests.cs;$(SharedTests)App/PluginCatalogTests.cs;$(SharedTests)App/SettingsServiceTests.cs;$(SharedTests)App/ShellSettingsTests.cs;$(SharedTests)App/ShellViewModelTests.cs;$(SharedTests)App/SharedMachinesTests.cs;$(SharedTests)App/StatusBarDismissTests.cs;$(SharedTests)App/StatusBarPlacementTests.cs;$(SharedTests)App/WidgetRegistrationTests.cs" LinkBase="Shared/App" />
+    <Compile Include="$(SharedTests)App/ActionPaletteTests.cs;$(SharedTests)App/PluginCatalogTests.cs;$(SharedTests)App/SettingsServiceTests.cs;$(SharedTests)App/ShellSettingsTests.cs;$(SharedTests)App/ShellViewModelTests.cs;$(SharedTests)App/SharedMachinesTests.cs;$(SharedTests)App/StatusBarDismissTests.cs;$(SharedTests)App/StatusBarPlacementTests.cs;$(SharedTests)App/WidgetMachineActionsTests.cs;$(SharedTests)App/WidgetRegistrationTests.cs" LinkBase="Shared/App" />
     <Compile Include="$(SharedTests)Docker/Fakes.cs;$(SharedTests)Git/GitFakes.cs;$(SharedTests)Server/ServerFakes.cs" LinkBase="Shared/Fakes" />
   </ItemGroup>
   <ItemGroup>

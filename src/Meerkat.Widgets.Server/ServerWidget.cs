@@ -69,7 +69,8 @@ public static class ServerWidgetServiceCollectionExtensions
             provider.GetRequiredService<IOverlayState>(),
             provider.GetRequiredService<IOverlayCommands>(),
             TimeProvider.System,
-            provider.GetRequiredService<IProgramLauncher>()));
+            provider.GetRequiredService<IProgramLauncher>(),
+            provider.GetService<IWidgetMachineActions>()));
         services.AddSingleton<ServerSettingsPage>();
         services.AddSingleton<IOverlayWidget, ServerWidget>();
         return services;

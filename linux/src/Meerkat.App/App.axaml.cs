@@ -142,6 +142,8 @@ public sealed partial class App : Application
         services.AddSingleton(_ => new PanelViewModel());
         services.AddSingleton<OverlayCommands>();
         services.AddSingleton<IOverlayCommands>(provider => provider.GetRequiredService<OverlayCommands>());
+        services.AddSingleton<WidgetMachineActions>();
+        services.AddSingleton<IWidgetMachineActions>(provider => provider.GetRequiredService<WidgetMachineActions>());
         services.AddSingleton(_ => new HotkeyService(PortalGlobalShortcuts.Create(), errorLog, action => Dispatcher.UIThread.Post(action)));
         services.AddSingleton<IWindowSystem>(_ => X11WindowSystem.Create(errorLog));
         services.AddSingleton<TrayIconService>();

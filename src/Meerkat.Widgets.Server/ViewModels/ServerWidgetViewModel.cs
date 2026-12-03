@@ -15,7 +15,8 @@ public sealed partial class ServerWidgetViewModel(
     IOverlayState overlayState,
     IOverlayCommands overlayCommands,
     TimeProvider timeProvider,
-    IProgramLauncher? programLauncher = null) : ObservableObject
+    IProgramLauncher? programLauncher = null,
+    IWidgetMachineActions? machineActions = null) : ObservableObject
 {
     public const string TerminalActionId = "open-terminal";
     public const string CheckActionId = "check-servers";
@@ -66,6 +67,11 @@ public sealed partial class ServerWidgetViewModel(
 
         _cancellation = new CancellationTokenSource();
         settingsSource.Changed += OnSettingsChanged;
+        if (machineActions is not null)
+        {
+            machineActions.Changed += OnMachineActionsChanged;
+        }
+
         LoadHosts();
         _clockLoop = RunClockLoopAsync(_cancellation.Token);
     }
@@ -78,6 +84,11 @@ public sealed partial class ServerWidgetViewModel(
         }
 
         settingsSource.Changed -= OnSettingsChanged;
+        if (machineActions is not null)
+        {
+            machineActions.Changed -= OnMachineActionsChanged;
+        }
+
         await _cancellation.CancelAsync();
         await StopHostLoopsAsync();
         await _clockLoop;
@@ -114,6 +125,7 @@ public sealed partial class ServerWidgetViewModel(
     /// <summary>What the widget offers in the action search, for the servers watched right now.</summary>
     public IReadOnlyList<WidgetAction> Actions => Hosts.Count == 0 ? [] :
     [
+        .. MachineSearchActions(),
         .. Hosts.SelectMany(ProgramActions),
         new()
         {
@@ -184,6 +196,7 @@ public sealed partial class ServerWidgetViewModel(
 
     private IReadOnlyList<HostMenuEntry> BuildMenu(HostViewModel host) =>
     [
+        .. MachineMenuEntries(host),
         .. host.Host.MenuEntries.Select(entry => new HostMenuEntry(
             entry.AskFirst ? $"{entry.DisplayName} …" : entry.DisplayName,
             new RelayCommand(() => ChooseEntry(host, entry)))),
@@ -514,6 +527,9 @@ public sealed partial class ServerWidgetViewModel(
     /// <summary>Derives what the shell shows about this widget and keeps hosts with problems at the top.</summary>
     private void UpdateStatus()
     {
+        // A machine that came or went offline may be offered something else.
+        ShowMachineActions();
+
         var monitored = Hosts.Where(host => !host.IsPaused).ToList();
 
         // A program that failed is worth a card, but nothing is broken that would turn the status red.

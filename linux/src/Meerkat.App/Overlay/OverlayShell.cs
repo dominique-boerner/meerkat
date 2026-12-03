@@ -28,6 +28,7 @@ public sealed class OverlayShell(
     StatusBarViewModel statusBar,
     PanelViewModel panel,
     OverlayCommands commands,
+    WidgetMachineActions machineActions,
     IEnumerable<IOverlayWidget> widgets,
     HotkeyService hotkeys,
     TrayIconService tray,
@@ -110,6 +111,11 @@ public sealed class OverlayShell(
         {
             RegisterWidget(widget);
         }
+
+        // Only what runs and works is asked for its actions for a machine.
+        machineActions.Attach(() => _hostedWidgets
+            .Where(hosted => hosted.IsActive && hosted.Entry.Failure is null)
+            .Select(hosted => hosted.Widget));
 
         ReportPluginProblems();
 
@@ -287,6 +293,9 @@ public sealed class OverlayShell(
 
         statusBar.Update(reports, DateTimeOffset.Now, state.PanelHotkeyText, notice: null);
         panel.SetAttentionCount(reports.Sum(report => report.Alerts.Count));
+
+        // What a widget offers for a machine follows its state.
+        machineActions.Refresh();
     }
 
     private WidgetReport GetReport(HostedWidget hosted)

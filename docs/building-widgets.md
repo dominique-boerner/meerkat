@@ -130,7 +130,8 @@ public sealed class DiskWidget(IOverlayState overlayState) : IOverlayWidget
 | `StatusCard` | Optional card below the status bar for something the user chose to keep in view, see [Status cards and hotkeys](#status-cards-and-hotkeys). |
 | `Hotkeys` | Optional global hotkeys, see [Status cards and hotkeys](#status-cards-and-hotkeys). |
 | `Actions` | Optional things the widget does on request, see [Actions](#actions). |
-| `StatusChanged` | Raise it whenever `Status`, `AdditionalStatuses`, `Alerts` or `StatusCard` changed. It may be raised from any thread. |
+| `GetMachineActions` | Optional things the widget does for a machine, see [Actions for a machine](#actions-for-a-machine). |
+| `StatusChanged` | Raise it whenever `Status`, `AdditionalStatuses`, `Alerts`, `StatusCard` or what `GetMachineActions` answers changed. It may be raised from any thread. |
 | `SettingsPage` | Optional settings editor, see [Settings](#settings). |
 | `StartAsync` / `StopAsync` | Called when the widget is enabled, disabled or restarted, and on shutdown. Both run on the UI thread. |
 
@@ -357,12 +358,51 @@ the state of the widget; leave out what is not possible right now, and keep the 
 Write titles as requests ("Restart container") and keep the id stable; the actions used last are
 remembered under it.
 
+## Actions for a machine
+
+Some of what a widget does belongs to one of the machines that are shared between the widgets. Such an
+action is offered where the machine is shown: the Server widget puts it into the menu of the machine's
+card and into the action search, without knowing anything about the widget behind it.
+
+```csharp
+public IReadOnlyList<WidgetMachineAction> GetMachineActions(WidgetMachine machine) =>
+    !machine.IsOnline || !IsSetUpFor(machine.Id) ? [] :
+    [
+        new()
+        {
+            Id = "restart-service",
+            Title = "Restart service …",
+            SearchTitle = "Restart the service on a server",
+            Confirm = _ => new WidgetActionConfirmation($"Restart the service on {machine.Name}?", "Everyone is signed out.", "Restart"),
+            RunningText = _ => "Restarting the service …",
+            Run = (_, cancellationToken) => RestartAsync(machine.Id, cancellationToken),
+        },
+    ];
+```
+
+- `GetMachineActions` is called on the UI thread, once per machine and often. Answer from what the
+  widget already knows; do not reach the machine there. Return nothing for a machine the widget is not
+  set up for, and raise `StatusChanged` when that changes.
+- `Run` shows its result with the machine: `Message`, and `Detail` below it. A failure stays until the
+  user dismisses it.
+- For something that is chosen first, set `Chooser`: it loads the choices when the user picked the
+  action, the card lists them, and `Confirm` and `Run` get the chosen one. Asked from the action search,
+  the card is shown for it.
+- Keep `Id` stable, and the same for every machine: the action search lists the action once and lets
+  the user pick the machine.
+- A widget that is switched off or suspended offers nothing.
+
+A widget that shows machines itself can offer what others do for them: it asks for
+`IWidgetMachineActions`, calls `For` and listens to `Changed`. It runs an action only when the user
+chose it, after asking what its `Confirm` returns.
+
 ## Services provided by the shell
 
 Request these through constructor injection.
 
 | Service | Use it to |
 |---|---|
+| `IWidgetMachineActions` | Read what other widgets offer for a machine, for a widget that shows machines. |
 | `IOverlayState` | Read whether Meerkat is visible and whether the panel is open, and react to changes through `Changed`. |
 | `IWidgetSettingsStore` | Load and save a settings object for your widget. It is stored as JSON in the user's settings file. |
 | `IWidgetSecretStore` | Keep secrets such as access tokens in the Windows Credential Manager instead of the settings file. |

@@ -92,6 +92,19 @@ internal sealed class FakeLauncher : IProgramLauncher
     }
 }
 
+// Offers the same actions for every machine.
+internal sealed class FakeMachineActions(params WidgetMachineAction[] actions) : IWidgetMachineActions
+{
+    public event EventHandler? Changed
+    {
+        add { }
+        remove { }
+    }
+
+    public IReadOnlyList<WidgetMachineActionOffer> For(WidgetMachine machine) =>
+        [.. actions.Select(action => new WidgetMachineActionOffer("demo", action))];
+}
+
 internal sealed class FakeChecker : IServiceChecker
 {
     public Task<ServiceCheck> CheckAsync(ServiceEndpoint endpoint, CancellationToken cancellationToken) =>

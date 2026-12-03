@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
+using Meerkat.Abstractions;
 using Meerkat.Ssh;
 using Meerkat.Widgets.Server.Monitoring;
 using Meerkat.Widgets.Server.Settings;
@@ -219,6 +220,52 @@ public class ServerViewTests
     });
 
     [Fact]
+    public Task ActionOfAnotherWidget_IsChosenAskedAndRunOnTheCard() => Headless.Run(async () =>
+    {
+        var ran = new List<string>();
+        var actions = new FakeMachineActions(new WidgetMachineAction
+        {
+            Id = "switch",
+            Title = "Switch to …",
+            Chooser = new WidgetMachineChooser
+            {
+                LoadingText = "Looking …",
+                ChooseText = "Switch",
+                Load = _ => Task.FromResult(new WidgetMachineChoices("Running Green. Switch to:", [new("a", "Blue", "0001")])),
+            },
+            Confirm = choice => new WidgetActionConfirmation($"Switch build-01 to {choice!.Title}?", "It takes a moment.", "Switch now"),
+            Run = (choice, _) =>
+            {
+                ran.Add(choice!.Id);
+                return Task.FromResult(WidgetActionResult.Success("build-01 runs Blue."));
+            },
+        });
+        var (viewModel, window) = ShowWidget(new ServerMachineUse { MachineId = "build" }, new FakeProbe(), machineActions: actions);
+        var host = viewModel.Hosts[0];
+        await viewModel.CheckAsync(host, CancellationToken.None);
+        Headless.Settle();
+        Assert.Single(window.All<Button>(), button => button.Classes.Contains("more") && button.IsEffectivelyVisible);
+
+        host.Menu.Single(entry => entry.Title == "Switch to …").Command.Execute(null);
+        Headless.Settle();
+
+        Assert.Equal("Running Green. Switch to:", window.Classed<TextBlock>("promptText").Text);
+        window.Click(window.ButtonWith("Switch"));
+        Assert.Equal(
+            "Switch build-01 to Blue?",
+            window.All<TextBlock>().Single(text => text.Classes.Contains("questionText") && text.IsEffectivelyVisible).Text);
+        Assert.False(window.Classed<TextBlock>("promptText").IsVisible);
+        Assert.Empty(ran);
+
+        window.Click(window.ButtonWith("Switch now"));
+
+        Assert.Equal(["a"], ran);
+        Assert.Null(host.Prompt);
+        Assert.Equal("build-01 runs Blue.", Assert.Single(host.Notices).Text);
+        await viewModel.StopAsync();
+    });
+
+    [Fact]
     public Task Sparkline_DrawsItsValuesAndNothingForASingleOne() => Headless.Run(() =>
     {
         var sparkline = new Sparkline { Stroke = Brushes.Red, Values = [50] };
@@ -326,7 +373,11 @@ public class ServerViewTests
     private static (ServerWidgetViewModel ViewModel, Window Window) ShowWidget(bool isPaused) =>
         ShowWidget(new ServerMachineUse { MachineId = "build", IsPaused = isPaused }, new FakeProbe());
 
-    private static (ServerWidgetViewModel ViewModel, Window Window) ShowWidget(ServerMachineUse use, FakeProbe probe, FakeLauncher? launcher = null)
+    private static (ServerWidgetViewModel ViewModel, Window Window) ShowWidget(
+        ServerMachineUse use,
+        FakeProbe probe,
+        FakeLauncher? launcher = null,
+        IWidgetMachineActions? machineActions = null)
     {
         var store = new FakeStore();
         var machines = new MachineRegistry(store, store);
@@ -334,7 +385,7 @@ public class ServerViewTests
         store.Save("server", new ServerWidgetSettings { Machines = [use] });
         var overlay = new FakeOverlay();
         var viewModel = new ServerWidgetViewModel(
-            probe, new ServerSettingsSource(store, machines), overlay, overlay, TimeProvider.System, launcher ?? new FakeLauncher());
+            probe, new ServerSettingsSource(store, machines), overlay, overlay, TimeProvider.System, launcher ?? new FakeLauncher(), machineActions);
         viewModel.Start();
         return (viewModel, Headless.Show(new ServerWidgetView { DataContext = viewModel }));
     }

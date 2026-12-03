@@ -38,12 +38,23 @@ public interface IOverlayWidget
     IReadOnlyList<WidgetHotkey> Hotkeys => [];
 
     /// <summary>
+    /// What the widget offers for a machine of the shared list, shown by widgets that show the machine,
+    /// such as in the menu of its card. Read on the UI thread whenever somebody asks, which is often: keep
+    /// it cheap and leave what reaches the machine to the action. Raise <see cref="StatusChanged"/> when
+    /// the answer changed for another reason than the machine itself.
+    /// </summary>
+    IReadOnlyList<WidgetMachineAction> GetMachineActions(WidgetMachine machine) => [];
+
+    /// <summary>
     /// What the widget does on request, offered in the action search of the shell. Read on the UI thread
     /// every time the search opens, so the list may follow the widget's state; keep it cheap.
     /// </summary>
     IReadOnlyList<WidgetAction> Actions => [];
 
-    /// <summary>Raise whenever <see cref="Status"/>, <see cref="AdditionalStatuses"/>, <see cref="Alerts"/> or <see cref="StatusCard"/> changed.</summary>
+    /// <summary>
+    /// Raise whenever <see cref="Status"/>, <see cref="AdditionalStatuses"/>, <see cref="Alerts"/>,
+    /// <see cref="StatusCard"/> or what <see cref="GetMachineActions"/> answers changed.
+    /// </summary>
     event EventHandler? StatusChanged
     {
         add { }

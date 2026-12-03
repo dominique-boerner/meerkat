@@ -113,6 +113,8 @@ public partial class App : Application
         services.AddSingleton(provider => new PanelViewModel { Update = provider.GetRequiredService<UpdateViewModel>() });
         services.AddSingleton<OverlayCommands>();
         services.AddSingleton<IOverlayCommands>(provider => provider.GetRequiredService<OverlayCommands>());
+        services.AddSingleton<WidgetMachineActions>();
+        services.AddSingleton<IWidgetMachineActions>(provider => provider.GetRequiredService<WidgetMachineActions>());
         services.AddSingleton<HotkeyService>();
         services.AddSingleton<ICaptureWindows, ProcessCaptureWindows>();
         services.AddSingleton<CaptureExclusion>();

@@ -147,7 +147,16 @@ public sealed partial class HostViewModel : ObservableObject
     public string QuestionDetail => PendingEntry?.CommandText ?? string.Empty;
 
     /// <summary>The context menu of the machine, filled by the widget.</summary>
-    public IReadOnlyList<HostMenuEntry> Menu { get; set; } = [];
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMenu))]
+    private IReadOnlyList<HostMenuEntry> _menu = [];
+
+    /// <summary>What other widgets offer for the machine right now.</summary>
+    public IReadOnlyList<WidgetMachineActionOffer> Offers { get; set; } = [];
+
+    /// <summary>An action of another widget that waits for a choice or an answer on the card.</summary>
+    [ObservableProperty]
+    private MachineActionPrompt? _prompt;
 
     /// <summary>Whether the menu has anything that can be chosen, so that a button for it is worth showing.</summary>
     public bool HasMenu => Menu.Any(entry => entry.IsEnabled);

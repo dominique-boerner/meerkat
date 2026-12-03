@@ -34,6 +34,9 @@ internal sealed class ServerShots : IShots
         Widget("server-widget-off", PanelWidth, demo => demo.SwitchedOff()),
         Widget("server-widget-buttons", NarrowPanelWidth, demo => demo.SwitchedOff()),
         Menu("server-widget-menu"),
+        MachineAction("server-widget-action-menu", openChooser: false, choose: false),
+        MachineAction("server-widget-action-choose", openChooser: true, choose: false),
+        MachineAction("server-widget-action-confirm", openChooser: true, choose: true),
         Widget("server-widget-programs", PanelWidth, demo => demo.Programs()),
         Widget("server-widget-empty", PanelWidth, demo =>
         {
@@ -142,6 +145,41 @@ internal sealed class ServerShots : IShots
         };
     }
 
+    // What another widget offers for a machine: in its menu, then chosen and asked about on its card.
+    private static Shot MachineAction(string name, bool openChooser, bool choose)
+    {
+        var demo = new Lazy<ServerDemo>(() => new ServerDemo { MachineActions = new DemoMachineActions() });
+        var widget = Widget(demo, name, PanelWidth, scene => scene.Everyday());
+        return widget with
+        {
+            Height = 620,
+            Prepare = async window =>
+            {
+                await demo.Value.Everyday();
+                var host = demo.Value.ViewModel.Hosts.Single(machine => machine.Name == "build-01");
+                if (openChooser)
+                {
+                    host.Menu.Single(entry => entry.Title == "Switch release …").Command.Execute(null);
+                    Dispatcher.UIThread.RunJobs();
+                    if (choose)
+                    {
+                        demo.Value.ViewModel.ChooseMachineChoiceCommand.Execute(host.Prompt!.Choices[0]);
+                    }
+
+                    return;
+                }
+
+                Dispatcher.UIThread.RunJobs();
+                var card = window.GetVisualDescendants().OfType<Border>()
+                    .Single(border => border.Classes.Contains("host") && border.DataContext == host);
+                var point = card.TranslatePoint(new Point(180, 18), window)!.Value;
+                window.MouseMove(point, RawInputModifiers.None);
+                window.MouseDown(point, MouseButton.Right, RawInputModifiers.None);
+                window.MouseUp(point, MouseButton.Right, RawInputModifiers.None);
+            },
+        };
+    }
+
     private static Shot Settings(
         string name,
         Func<ServerSettingsPageViewModel> create,
@@ -173,9 +211,11 @@ internal sealed class ServerShots : IShots
 
         public ServerDemo() => _machines = new MachineRegistry(_store, new DemoSecrets());
 
+        public IWidgetMachineActions? MachineActions { get; init; }
+
         // Built on first use, so that the machines of a scene are entered before the widget loads them.
         public ServerWidgetViewModel ViewModel => _viewModel ??= new ServerWidgetViewModel(
-            _probe, new ServerSettingsSource(_store, _machines), new DemoOverlay(), new DemoOverlay(), _clock, _launcher);
+            _probe, new ServerSettingsSource(_store, _machines), new DemoOverlay(), new DemoOverlay(), _clock, _launcher, MachineActions);
 
         public static ServerSettingsPageViewModel SettingsPage(int machines = 3, int chosen = 2)
         {
@@ -367,6 +407,35 @@ internal sealed class ServerShots : IShots
                 throw TerminalFailure;
             }
         }
+    }
+
+    // Something a plugin might offer for every machine that answers.
+    private sealed class DemoMachineActions : IWidgetMachineActions
+    {
+        public event EventHandler? Changed
+        {
+            add { }
+            remove { }
+        }
+
+        public IReadOnlyList<WidgetMachineActionOffer> For(WidgetMachine machine) => !machine.IsOnline ? [] :
+        [
+            new("releases", new WidgetMachineAction
+            {
+                Id = "switch",
+                Title = "Switch release …",
+                Chooser = new WidgetMachineChooser
+                {
+                    LoadingText = "Reading the releases …",
+                    ChooseText = "Switch to",
+                    Load = _ => Task.FromResult(new WidgetMachineChoices(
+                        "Running 2.4.0. Switch to:",
+                        [new("1", "2.3.2, the last stable one", "2.3.2"), new("2", "2.5.0 release candidate", "2.5.0")])),
+                },
+                Confirm = choice => new WidgetActionConfirmation($"Switch {machine.Name} to {choice!.Title}?", "The service restarts and is away for a moment.", "Switch"),
+                Run = (_, _) => Task.FromResult(WidgetActionResult.Success("Switched.")),
+            }),
+        ];
     }
 
     // Starts nothing: a program runs until the scene ends it.
