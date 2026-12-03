@@ -79,13 +79,18 @@ public sealed class FileNoteStoreTests : IDisposable
         // What other tools keep next to the notes is none of the widget's business.
         Directory.CreateDirectory(Path.Combine(_folder, ".obsidian"));
         File.WriteAllText(Path.Combine(_folder, ".obsidian", "workspace.md"), "not a note");
-        File.SetAttributes(Directory.CreateDirectory(Path.Combine(_folder, "Hidden")).FullName, FileAttributes.Directory | FileAttributes.Hidden);
+
+        // Elsewhere a folder is hidden by the dot in front of its name only.
+        if (OperatingSystem.IsWindows())
+        {
+            File.SetAttributes(Directory.CreateDirectory(Path.Combine(_folder, "Hidden")).FullName, FileAttributes.Directory | FileAttributes.Hidden);
+        }
 
         Assert.Equal(["Ideas", "Work/Clients/Acme"], _store.List().Select(note => note.Name).Order());
         Assert.Equal(["Private", "Work", "Work/Clients"], _store.ListFolders().Order());
         Assert.Equal("notes", _store.Read("Work/Clients/Acme"));
         Assert.True(File.Exists(Path.Combine(_folder, "Work", "Clients", "Acme.md")));
-        Assert.Equal(@"Notes\Work\Clients\Acme.md", _store.GetDisplayPath("Work/Clients/Acme"));
+        Assert.Equal(Path.Combine("Notes", "Work", "Clients", "Acme.md"), _store.GetDisplayPath("Work/Clients/Acme"));
 
         Assert.False(_store.CreateFolder("Private"));
         Assert.False(_store.CreateFolder("../Outside"));
