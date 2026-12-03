@@ -450,13 +450,16 @@ public class NotesFoldersTests
     public void NotePath_TellsWhatIsWithinAFolderAndWhatCanBeAName()
     {
         Assert.True(NotePath.IsWithin("Work/Ideas", "Work"));
-        Assert.True(NotePath.IsWithin("work", "Work"));
+        Assert.Equal(OperatingSystem.IsWindows(), NotePath.IsWithin("work", "Work"));
         Assert.True(NotePath.IsWithin("Ideas", NotePath.Root));
         Assert.False(NotePath.IsWithin("Workshop/Ideas", "Work"));
         Assert.Equal("Job/Clients/Acme", NotePath.Rebase("Work/Clients/Acme", "Work", "Job"));
 
         Assert.True(NotePath.IsValid("Work/Sprint review"));
-        Assert.All(["", "Work/", "/Work", "Work//Ideas", "../Ideas", "Work/.git", "Work/Ideas.", " Work", "a:b", @"a\b"], path => Assert.False(NotePath.IsValid(path), path));
+        Assert.All(["", "Work/", "/Work", "Work//Ideas", "../Ideas", "Work/.git", "Work/Ideas.", " Work"], path => Assert.False(NotePath.IsValid(path), path));
+
+        // What another system could not hold is a name all the same where such a file can exist.
+        Assert.All(["a:b", @"a\b"], path => Assert.Equal(!OperatingSystem.IsWindows(), NotePath.IsValid(path)));
     }
 
     private static void Toggle(NotesWidgetViewModel viewModel, string folder) =>
