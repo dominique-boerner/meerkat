@@ -22,7 +22,7 @@ public sealed class PluginApprovalViewTests : IDisposable
     public void Dispose() => _folder.Dispose();
 
     [Fact]
-    public Task APluginIsApprovedAndMeerkatRestartedFromTheSettings() => Headless.RunAsync(async () =>
+    public Task APlugin_IsApprovedAndMeerkatRestartedFromTheSettings() => Headless.RunAsync(async () =>
     {
         var plugins = _folder.Combine("plugins");
         var plugin = Directory.CreateDirectory(Path.Combine(plugins, "Acme.Deploys")).FullName;
@@ -78,7 +78,7 @@ public sealed class PluginApprovalViewTests : IDisposable
     });
 
     [Fact]
-    public Task TheApplicationKeepsApprovals() => Headless.RunAsync(() =>
+    public Task TheApplication_KeepsApprovals() => Headless.RunAsync(() =>
     {
         var errorLog = new ErrorLog(_folder.Combine("error.log"));
         var services = App.CreateServices(new AppHost(errorLog, new ApplicationRestart(), new RemoteCommandQueue()), () => { });
