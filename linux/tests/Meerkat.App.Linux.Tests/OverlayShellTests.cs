@@ -31,7 +31,7 @@ public sealed class OverlayShellTests : IDisposable
     public void Dispose() => _folder.Dispose();
 
     [Fact]
-    public Task EveryPartOfTheApplicationCanBeBuilt() => Headless.RunAsync(() =>
+    public Task EveryPartOfTheApplication_CanBeBuilt() => Headless.RunAsync(() =>
     {
         var services = CreateServices();
         using var provider = services.BuildServiceProvider();
@@ -41,7 +41,7 @@ public sealed class OverlayShellTests : IDisposable
     });
 
     [Fact]
-    public Task TheShellShowsTheBarAndAnswersTheCommandsOfASecondStart() => RunShellAsync(async (shell, provider) =>
+    public Task TheShell_ShowsTheBarAndAnswersTheCommandsOfASecondStart() => RunShellAsync(async (shell, provider) =>
     {
         var state = provider.GetRequiredService<OverlayState>();
         Assert.True(state.IsVisible);
@@ -78,7 +78,7 @@ public sealed class OverlayShellTests : IDisposable
     });
 
     [Fact]
-    public Task TheHotkeysOfShellAndWidgetsAreAskedForAndWork() => RunShellAsync(async (shell, provider) =>
+    public Task TheHotkeysOfShellAndWidgets_AreAskedForAndWork() => RunShellAsync(async (shell, provider) =>
     {
         var state = provider.GetRequiredService<OverlayState>();
         await UntilAsync(() => state.PanelHotkeyText.Length > 0);
@@ -96,7 +96,7 @@ public sealed class OverlayShellTests : IDisposable
     });
 
     [Fact]
-    public Task TheSettingsOpenOnceAndShowWhatTheDesktopAssigned() => RunShellAsync(async (shell, provider) =>
+    public Task TheSettings_OpenOnceAndShowWhatTheDesktopAssigned() => RunShellAsync(async (shell, provider) =>
     {
         var state = provider.GetRequiredService<OverlayState>();
         await UntilAsync(() => state.PanelHotkeyText.Length > 0);
@@ -116,7 +116,7 @@ public sealed class OverlayShellTests : IDisposable
     });
 
     [Fact]
-    public Task QuittingStopsTheWidgetsAndEndsTheApplication() => RunShellAsync(async (shell, provider) =>
+    public Task Quitting_StopsTheWidgetsAndEndsTheApplication() => RunShellAsync(async (shell, provider) =>
     {
         shell.Execute(RemoteCommand.TogglePanel);
         shell.Execute(RemoteCommand.Quit);
