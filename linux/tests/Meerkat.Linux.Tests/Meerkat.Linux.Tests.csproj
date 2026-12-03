@@ -17,6 +17,8 @@
     <!-- The tests of the shared logic run unchanged; what tests the shell of Windows stays there. -->
     <Compile Include="$(SharedTests)Docker/**/*.cs;$(SharedTests)Git/**/*.cs;$(SharedTests)Notes/**/*.cs;$(SharedTests)Server/**/*.cs;$(SharedTests)Services/**/*.cs" LinkBase="Shared" />
     <Compile Include="$(SharedTests)App/HotkeyGestureTests.cs" Link="Shared/App/HotkeyGestureTests.cs" />
+    <!-- The reader of settings.json, to test what a settings file written by hand turns into. -->
+    <Compile Include="$(SharedSources)Meerkat.App/Settings/*.cs" LinkBase="Shared/App/Settings" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Meerkat.Abstractions/Meerkat.Abstractions.csproj" />

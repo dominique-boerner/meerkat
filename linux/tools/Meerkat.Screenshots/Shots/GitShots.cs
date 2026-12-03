@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.VisualTree;
 using Meerkat.Abstractions;
 using Meerkat.Widgets.Git.Providers;
 using Meerkat.Widgets.Git.Settings;
@@ -13,6 +15,8 @@ internal sealed class GitShots : IShots
 {
     // The panel at its default width, without the rail and the margins around a page.
     private const double PageWidth = 584;
+
+    private const string DemoClientId = "4f2a9c1d7e8b45a0b6c3d2e1f0a98765.access";
 
     public IEnumerable<Shot> Shots() =>
     [
@@ -33,6 +37,16 @@ internal sealed class GitShots : IShots
         Settings("git-settings", hasToken: true, null),
         Settings("git-settings-empty", hasToken: false, null, hasProjects: false),
         Settings("git-settings-failed", hasToken: true, new GitProviderException(GitFailureKind.Unauthorized, "GitLab rejected the access token.")),
+
+        // The section for a server behind Cloudflare Access: set up, being filled in, and refused.
+        Settings("git-settings-cloudflare", hasToken: true, null, cloudflareClientId: DemoClientId, hasCloudflareSecret: true),
+        Settings("git-settings-cloudflare-empty", hasToken: false, null, hasProjects: false, openCloudflare: true),
+        Settings(
+            "git-settings-cloudflare-blocked",
+            hasToken: true,
+            new GitProviderException(GitFailureKind.Other, "Blocked by Cloudflare Access: check the service token."),
+            cloudflareClientId: DemoClientId,
+            hasCloudflareSecret: true),
     ];
 
     private static Shot Widget(string name, GitTab tab, double width = PageWidth)
@@ -86,15 +100,32 @@ internal sealed class GitShots : IShots
         };
     }
 
-    private static Shot Settings(string name, bool hasToken, Exception? failure, bool hasProjects = true) =>
+    private static Shot Settings(
+        string name,
+        bool hasToken,
+        Exception? failure,
+        bool hasProjects = true,
+        string cloudflareClientId = "",
+        bool hasCloudflareSecret = false,
+        bool openCloudflare = false) =>
         new(name, () =>
         {
-            var secrets = new DemoSecrets { Token = hasToken ? "demo" : null };
-            var source = new GitSettingsSource(new DemoSettings { HasProjects = hasProjects }, secrets);
+            var secrets = new DemoSecrets { Token = hasToken ? "demo" : null, CloudflareSecret = hasCloudflareSecret ? "demo" : null };
+            var settings = new DemoSettings { HasProjects = hasProjects, CloudflareClientId = cloudflareClientId };
+            var source = new GitSettingsSource(settings, secrets);
             return new GitSettingsPage(source, new DemoFactory { Failure = failure }).CreateView();
         })
         {
             Width = 620,
+            Prepare = window =>
+            {
+                if (openCloudflare && window.GetVisualDescendants().OfType<ToggleButton>().FirstOrDefault(toggle => toggle.Name == "CloudflareToggle") is { } toggle)
+                {
+                    toggle.IsChecked = true;
+                }
+
+                return Task.CompletedTask;
+            },
         };
 
     private static GitWidgetViewModel CreateWidget(DemoFactory factory)
@@ -117,9 +148,15 @@ internal sealed class GitShots : IShots
     {
         public bool HasProjects { get; init; } = true;
 
+        public string CloudflareClientId { get; init; } = string.Empty;
+
         public T Load<T>(string widgetId)
             where T : class, new() =>
-            (T)(object)new GitWidgetSettings { Projects = HasProjects ? [new("1", "acme/shop-core"), new("2", "acme/shop-portal")] : [] };
+            (T)(object)new GitWidgetSettings
+            {
+                Projects = HasProjects ? [new("1", "acme/shop-core"), new("2", "acme/shop-portal")] : [],
+                CloudflareAccessClientId = CloudflareClientId,
+            };
 
         public void Save<T>(string widgetId, T settings)
             where T : class
@@ -131,11 +168,27 @@ internal sealed class GitShots : IShots
     {
         public string? Token { get; set; }
 
-        public string? Read(string key) => Token;
+        public string? CloudflareSecret { get; set; }
 
-        public void Write(string key, string secret) => Token = secret;
+        public string? Read(string key) => IsCloudflare(key) ? CloudflareSecret : Token;
 
-        public void Delete(string key) => Token = null;
+        public void Write(string key, string secret) => Set(key, secret);
+
+        public void Delete(string key) => Set(key, null);
+
+        private static bool IsCloudflare(string key) => key.StartsWith("git/cloudflare-access/", StringComparison.Ordinal);
+
+        private void Set(string key, string? secret)
+        {
+            if (IsCloudflare(key))
+            {
+                CloudflareSecret = secret;
+            }
+            else
+            {
+                Token = secret;
+            }
+        }
     }
 
     private sealed class Visible : IOverlayState
@@ -171,7 +224,7 @@ internal sealed class GitShots : IShots
 
         public Exception? Failure { get; set; }
 
-        public IGitProvider? Create(GitWidgetSettings settings, string? token) =>
+        public IGitProvider? Create(GitWidgetSettings settings, string? token, CloudflareAccessCredentials? cloudflareAccess = null) =>
             HasProvider && token is not null ? new DemoProvider(this, new DemoGitProvider(settings.Provider)) : null;
     }
 

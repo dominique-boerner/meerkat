@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Meerkat.Abstractions;
 using Meerkat.Tests.Git;
@@ -130,6 +131,60 @@ public sealed class GitViewTests
     });
 
     [Fact]
+    public Task TheCloudflareSectionStaysClosedUntilItIsNeeded() => Run(() =>
+    {
+        var (window, view, model) = ShowSettings(token: null);
+        var fields = view.FindControl<StackPanel>("CloudflareFields")!;
+        var secretBox = view.FindControl<TextBox>("CloudflareSecretBox")!;
+        Assert.False(fields.IsVisible);
+
+        window.Click(view.FindControl<ToggleButton>("CloudflareToggle")!);
+        Assert.True(fields.IsVisible);
+        view.FindControl<TextBox>("CloudflareClientIdBox")!.Focus();
+        window.Type("0123.access");
+        secretBox.Focus();
+        window.Type("cf-secret");
+        Assert.Equal("0123.access", model.CloudflareClientId);
+        Assert.Equal("cf-secret", model.CloudflareSecret);
+        view.FindControl<TextBox>("TokenBox")!.Focus();
+        window.Type("secret");
+
+        // Another server URL takes what was typed for the last one away.
+        var url = view.FindControl<TextBox>("ServerUrlBox")!;
+        url.Focus();
+        url.SelectAll();
+        window.Type("https://git.example.com");
+        secretBox.Focus();
+        Settle();
+        Assert.True(string.IsNullOrEmpty(secretBox.Text));
+        Assert.Empty(model.CloudflareSecret);
+
+        window.Type("cf-secret");
+        window.Click(view.FindControl<Button>("TestButton")!);
+
+        Assert.Equal("cf-secret", _secrets.Secrets["git/cloudflare-access/git.example.com:443"]);
+        Assert.True(string.IsNullOrEmpty(secretBox.Text));
+        Assert.True(view.FindControl<TextBlock>("StoredCloudflareSecretPlaceholder")!.IsVisible);
+
+        window.Click(view.FindControl<Button>("RemoveCloudflareSecretButton")!);
+
+        Assert.DoesNotContain("git/cloudflare-access/git.example.com:443", _secrets.Secrets.Keys);
+        Assert.False(view.FindControl<Button>("RemoveCloudflareSecretButton")!.IsVisible);
+    });
+
+    [Fact]
+    public Task TheCloudflareSectionIsOpenForAConnectionThatUsesIt_AndAbsentForGitHubCom() => Run(() =>
+    {
+        _store.Git.CloudflareAccessClientId = "0123.access";
+        var (window, view, _) = ShowSettings(token: null);
+        Assert.True(view.FindControl<StackPanel>("CloudflareFields")!.IsVisible);
+
+        window.Click(view.FindControl<RadioButton>("GitHubChoice")!);
+
+        Assert.False(view.FindControl<StackPanel>("CloudflareSection")!.IsVisible);
+    });
+
+    [Fact]
     public Task ServerAndIntervalAreTakenOverWhenTheirFieldIsLeft() => Run(() =>
     {
         var (window, view, model) = ShowSettings(token: null);
@@ -181,7 +236,7 @@ public sealed class GitViewTests
         }
 
         var view = (GitSettingsView)new GitSettingsPage(new GitSettingsSource(_store, _secrets), _factory).CreateView();
-        return (Show(view, 620, 400), view, (GitSettingsPageViewModel)view.DataContext!);
+        return (Show(view, 620, 520), view, (GitSettingsPageViewModel)view.DataContext!);
     }
 
     private sealed class Hidden : IOverlayState

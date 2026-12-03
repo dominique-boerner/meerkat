@@ -18,6 +18,7 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - Git widget: servers behind Cloudflare Access. A connection can have the client id and client secret
   of a service token, which are sent along with every request to its server. The secret is kept where
   the access token is and belongs to the host and port it was entered for.
+- Linux: the Git settings have fields for the client id and the client secret of Cloudflare Access.
 
 ### Changed
 
