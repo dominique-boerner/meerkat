@@ -54,6 +54,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - Notes widget: subfolders of the folder with the notes, which were ignored so far, now show up as
   folders with the notes in them. Hidden folders and those starting with a dot, such as `.git` or
   `.obsidian`, stay out.
+- Git widget: requests no longer follow a redirect to another server. The widget says where the server
+  wanted to send it instead.
 
 ### Fixed
 
