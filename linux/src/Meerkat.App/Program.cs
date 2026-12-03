@@ -56,7 +56,9 @@ public static class Program
                 exitCode = AppBuilder.Configure(() => new App(new AppHost(errorLog, restart, commands)))
                     .UsePlatformDetect()
                     // The class of the windows names the desktop entry, so the desktop knows whose they are.
-                    .With(new X11PlatformOptions { WmClass = LinuxApplication.Id })
+                    // The file dialog of the desktop portal belongs to another process and opens below the panel. The
+                    // GTK dialog is a window of Meerkat itself and stays above the window that asked for it.
+                    .With(new X11PlatformOptions { WmClass = LinuxApplication.Id, UseDBusFilePicker = false })
                     .LogToTrace()
                     .StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
             }
