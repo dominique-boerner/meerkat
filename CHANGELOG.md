@@ -14,6 +14,11 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - Git widget: requests no longer follow a redirect to another server. The widget says where the server
   wanted to send it instead.
 
+### Security
+
+- A stored SSH password is now kept only for the address, port and user it was entered for. After
+  changing one of them, on the *Machines* page or in the settings file, enter the password again.
+
 ## [1.17.0] - 2026-12-01
 
 ### Added
