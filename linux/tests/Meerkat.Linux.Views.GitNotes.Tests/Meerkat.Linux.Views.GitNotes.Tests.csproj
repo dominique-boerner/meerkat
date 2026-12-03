@@ -18,6 +18,8 @@
   <ItemGroup>
     <!-- The fakes of the shared tests. -->
     <Compile Include="$(SharedTests)Notes/NotesFakes.cs;$(SharedTests)Git/GitFakes.cs" LinkBase="Shared" />
+    <!-- The shell side of what plugins add: plain code, so the views are tested against the real one. -->
+    <Compile Include="$(SharedSources)Meerkat.App/Diagnostics/ErrorLog.cs;$(SharedSources)Meerkat.App/Overlay/MeerkatApp.cs;$(SharedSources)Meerkat.App/Overlay/WidgetReports.cs" LinkBase="Shell" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Meerkat.Abstractions/Meerkat.Abstractions.csproj" />

@@ -32,7 +32,7 @@ public sealed record StatusCardViewModel(WidgetStatusCard Card, string? WidgetId
 /// <summary>What one widget currently reports to the shell.</summary>
 /// <param name="AdditionalStatuses">Further entries of the widget in the status bar, shown right after <paramref name="Status"/>.</param>
 /// <param name="Icon">The glyph of the widget, used for alerts that bring none of their own.</param>
-public sealed record WidgetReport(
+public sealed record WidgetSnapshot(
     WidgetStatus? Status,
     IReadOnlyList<WidgetAlert> Alerts,
     WidgetStatusCard? Card = null,
@@ -54,7 +54,7 @@ public sealed partial class StatusBarViewModel : ObservableObject
     // Cards the user put away, with the time they return on their own; null keeps a card away for as long
     // as its alert says the same thing.
     private readonly Dictionary<string, DateTimeOffset?> _hidden = [];
-    private (IReadOnlyList<WidgetReport> Reports, DateTimeOffset Now, string PanelHotkeyText, string? Notice)? _lastUpdate;
+    private (IReadOnlyList<WidgetSnapshot> Reports, DateTimeOffset Now, string PanelHotkeyText, string? Notice)? _lastUpdate;
 
     [ObservableProperty]
     private string? _moreHintsCount;
@@ -107,7 +107,7 @@ public sealed partial class StatusBarViewModel : ObservableObject
         }
     }
 
-    public void Update(IReadOnlyList<WidgetReport> reports, DateTimeOffset now, string panelHotkeyText, string? notice)
+    public void Update(IReadOnlyList<WidgetSnapshot> reports, DateTimeOffset now, string panelHotkeyText, string? notice)
     {
         _lastUpdate = (reports, now, panelHotkeyText, notice);
         ForgetWhatIsOver(reports, now);
@@ -235,7 +235,7 @@ public sealed partial class StatusBarViewModel : ObservableObject
     private static bool IsCardWorthy(WidgetAlert alert) => alert.Severity == WidgetSeverity.Error || alert.Prominent;
 
     /// <summary>Whether the widget has cards to show and the user has put every one of them away.</summary>
-    private bool IsAcknowledged(WidgetReport report)
+    private bool IsAcknowledged(WidgetSnapshot report)
     {
         var cards = report.Alerts.Where(IsCardWorthy).ToList();
         return cards.Count > 0 && cards.All(alert => _hidden.ContainsKey(GetAlertKey(report.WidgetId, alert)));
@@ -257,7 +257,7 @@ public sealed partial class StatusBarViewModel : ObservableObject
     /// should it come back. Only widgets that have reported are judged: right after the start none has,
     /// and nothing may be forgotten then.
     /// </summary>
-    private void ForgetWhatIsOver(IReadOnlyList<WidgetReport> reports, DateTimeOffset now)
+    private void ForgetWhatIsOver(IReadOnlyList<WidgetSnapshot> reports, DateTimeOffset now)
     {
         var reporting = reports.Where(report => report.Status is not null || report.Alerts.Count > 0).ToList();
         var current = reporting.SelectMany(report => report.Alerts.Select(alert => GetAlertKey(report.WidgetId, alert))).ToHashSet();

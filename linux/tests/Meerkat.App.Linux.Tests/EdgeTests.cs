@@ -299,6 +299,6 @@ public sealed class EdgeAlertTests
         Assert.Equal("Down 1\nDown 2\nDown 3\n+2 more", AlertNews.Describe(alerts));
     }
 
-    private static WidgetReport Report(WidgetSeverity severity, params WidgetAlert[] alerts) =>
+    private static WidgetSnapshot Report(WidgetSeverity severity, params WidgetAlert[] alerts) =>
         new(new WidgetStatus("Fake", "1", severity), alerts, WidgetId: "fake");
 }

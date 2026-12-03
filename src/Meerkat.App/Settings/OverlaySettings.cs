@@ -64,6 +64,12 @@ public sealed class OverlaySettings
 
     public List<string> DisabledWidgets { get; set; } = [];
 
+    /// <summary>
+    /// Ids of the widgets the user allowed to share what they report with other widgets, such as
+    /// plugins. None does until it is listed here.
+    /// </summary>
+    public List<string> SharingWidgets { get; set; } = [];
+
     /// <summary>Ids of the widgets in the order the user arranged their tabs; widgets not listed follow in their built-in order.</summary>
     public List<string> WidgetOrder { get; set; } = [];
 

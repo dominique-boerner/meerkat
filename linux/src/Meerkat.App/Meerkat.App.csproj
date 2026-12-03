@@ -24,7 +24,7 @@
     <Compile Include="$(SharedApp)Actions/ActionPaletteViewModel.cs;$(SharedApp)Actions/ActionSearch.cs" LinkBase="Shared/Actions" />
     <Compile Include="$(SharedApp)ApplicationRestart.cs" Link="Shared/ApplicationRestart.cs" />
     <Compile Include="$(SharedApp)Diagnostics/ErrorLog.cs" Link="Shared/Diagnostics/ErrorLog.cs" />
-    <Compile Include="$(SharedApp)Overlay/OverlayCommands.cs;$(SharedApp)Overlay/OverlayState.cs;$(SharedApp)Overlay/PanelViewModel.cs;$(SharedApp)Overlay/StatusBarPlacement.cs;$(SharedApp)Overlay/StatusBarViewModel.cs" LinkBase="Shared/Overlay" />
+    <Compile Include="$(SharedApp)Overlay/MeerkatApp.cs;$(SharedApp)Overlay/WidgetReports.cs;$(SharedApp)Overlay/OverlayCommands.cs;$(SharedApp)Overlay/OverlayState.cs;$(SharedApp)Overlay/PanelViewModel.cs;$(SharedApp)Overlay/StatusBarPlacement.cs;$(SharedApp)Overlay/StatusBarViewModel.cs" LinkBase="Shared/Overlay" />
     <Compile Include="$(SharedApp)Plugins/*.cs" LinkBase="Shared/Plugins" />
     <Compile Include="$(SharedApp)Settings/*.cs" LinkBase="Shared/Settings" />
     <Compile Include="$(SharedApp)SettingsUi/MachinesPageViewModel.cs;$(SharedApp)SettingsUi/SettingsViewModel.cs" LinkBase="Shared/SettingsUi" />

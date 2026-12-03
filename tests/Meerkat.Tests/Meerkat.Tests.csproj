@@ -25,10 +25,13 @@
   <ItemGroup>
     <!-- Built with the tests but not referenced: it is loaded the way Meerkat loads a plugin, from a folder. -->
     <ProjectReference Include="..\..\samples\Meerkat.Plugins.Sample\Meerkat.Plugins.Sample.csproj" ReferenceOutputAssembly="false" OutputItemType="SamplePlugin" />
+    <ProjectReference Include="..\..\samples\Meerkat.Plugins.LogHints\Meerkat.Plugins.LogHints.csproj" ReferenceOutputAssembly="false" OutputItemType="SampleExtension" />
   </ItemGroup>
   <Target Name="InstallSamplePlugin" AfterTargets="ResolveProjectReferences" BeforeTargets="AssignTargetPaths">
     <ItemGroup>
       <None Include="@(SamplePlugin)" Link="plugins\%(Filename)\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+      <!-- In a folder of its own, so that the tests of the one do not find the other. -->
+      <None Include="@(SampleExtension)" Link="extensions\%(Filename)\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
   </Target>
 </Project>

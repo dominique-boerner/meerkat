@@ -20,7 +20,7 @@ internal sealed class AlertNews
     /// Takes what the widgets report now and returns the alerts that would have brought a new card to the
     /// status bar: errors, and warnings that ask for it, that were not put away.
     /// </summary>
-    public IReadOnlyList<WidgetAlert> Take(IEnumerable<WidgetReport> reports, IReadOnlyDictionary<string, DateTimeOffset?> hidden, DateTimeOffset now)
+    public IReadOnlyList<WidgetAlert> Take(IEnumerable<WidgetSnapshot> reports, IReadOnlyDictionary<string, DateTimeOffset?> hidden, DateTimeOffset now)
     {
         foreach (var key in _seen.Where(entry => now - entry.Value >= Quiet).Select(entry => entry.Key).ToList())
         {

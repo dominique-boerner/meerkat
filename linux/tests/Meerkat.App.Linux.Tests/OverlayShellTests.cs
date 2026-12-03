@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using Meerkat.Abstractions;
 using Meerkat.App.Diagnostics;
 using Meerkat.App.Edge;
@@ -312,6 +313,36 @@ public sealed class OverlayShellTests : IDisposable
         return RunShellAsync(test);
     }
 
+    [Fact]
+    public Task WhatAWidgetReports_IsReadOnlyOnceSharingIsSwitchedOnAndPluginsActOnIt() => RunShellAsync(
+        async (shell, provider) =>
+        {
+            var reports = provider.GetRequiredService<WidgetReports>();
+            var unshared = Assert.Single(reports.All());
+            Assert.False(unshared.IsShared);
+            Assert.Empty(unshared.Reports);
+
+            // The plugin without a widget was loaded by the shell.
+            var apps = provider.GetRequiredService<MeerkatApps>();
+            Assert.Equal(["\"Why?\" on reports"], apps.Describe("Meerkat.Plugins.LogHints"));
+
+            provider.GetRequiredService<OverlayCommands>().OpenSettings();
+            Headless.Settle(shell.SettingsWindow);
+            var viewModel = Assert.IsType<SettingsViewModel>(shell.SettingsWindow!.DataContext);
+            viewModel.SelectWidget("fake");
+            Headless.Settle(shell.SettingsWindow);
+            var box = shell.SettingsWindow.GetVisualDescendants().OfType<CheckBox>()
+                .Single(candidate => candidate.IsEffectivelyVisible && Equals(candidate.Content, "Share with other widgets"));
+
+            box.IsChecked = true;
+            await UntilAsync(() => reports.All().Single().IsShared);
+
+            Assert.Single(reports.All().Single().Reports);
+            Assert.Equal(["fake"], provider.GetRequiredService<SettingsService>().Current.SharingWidgets);
+            Assert.Equal("Why?", Assert.Single(apps.For(MeerkatApps.BuiltIn).Reports.ActionsFor("fake", "broken")).Label);
+        },
+        System.IO.Path.Combine(AppContext.BaseDirectory, "extensions"));
+
     private static async Task UntilAsync(Func<bool> isThere)
     {
         for (var attempt = 0; attempt < 500 && !isThere(); attempt++)
@@ -323,9 +354,9 @@ public sealed class OverlayShellTests : IDisposable
         Assert.True(isThere());
     }
 
-    private Task RunShellAsync(Func<OverlayShell, IServiceProvider, Task> test) => Headless.RunAsync(async () =>
+    private Task RunShellAsync(Func<OverlayShell, IServiceProvider, Task> test, params string[] pluginDirectories) => Headless.RunAsync(async () =>
     {
-        var services = CreateServices();
+        var services = CreateServices(pluginDirectories);
         services.RemoveAll<IOverlayWidget>();
         services.AddSingleton<IOverlayWidget>(_widget);
         await using var provider = services.BuildServiceProvider();
@@ -350,7 +381,7 @@ public sealed class OverlayShellTests : IDisposable
         }
     });
 
-    private IServiceCollection CreateServices()
+    private IServiceCollection CreateServices(params string[] pluginDirectories)
     {
         var errorLog = new ErrorLog(_folder.Combine("error.log"));
         var services = App.CreateServices(new AppHost(errorLog, new ApplicationRestart(), new RemoteCommandQueue()), () => _isShutDown = true);
@@ -360,7 +391,7 @@ public sealed class OverlayShellTests : IDisposable
         services.AddSingleton(_ => new HotkeyService(_desktop, errorLog, action => Avalonia.Threading.Dispatcher.UIThread.Post(action)));
         services.AddSingleton<IAutostart>(new FakeAutostartSwitch());
         services.AddSingleton<IWidgetSecretStore>(new Meerkat.Tests.Git.InMemorySecretStore());
-        services.AddSingleton(_ => new Meerkat.App.Plugins.PluginCatalog([], errorLog));
+        services.AddSingleton(_ => new Meerkat.App.Plugins.PluginCatalog(pluginDirectories, errorLog));
         return services;
     }
 
@@ -371,6 +402,13 @@ public sealed class OverlayShellTests : IDisposable
         public string Id => "fake";
 
         public string Title => "Fake";
+
+        public string ReportsDescription => "What broke.";
+
+        public IReadOnlyList<WidgetReport> Reports =>
+        [
+            new() { Id = "broken", Kind = "fake-broken", Title = "Broken", Severity = WidgetSeverity.Error, Read = _ => Task.FromResult("error: broken") },
+        ];
 
         // Created on first use, on the UI thread.
         public Control View => _view ??= new TextBlock();
