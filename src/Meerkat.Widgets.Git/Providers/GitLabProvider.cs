@@ -15,8 +15,10 @@ public sealed class GitLabProvider(HttpClient client, Uri serverUrl) : IGitProvi
 
     private readonly GitApiClient _api = new(client, "GitLab");
 
-    // Runs whose branch is gone, so that it is not asked about again on every refresh.
-    private readonly ConcurrentDictionary<(string ProjectId, string RunId), bool> _gone = new();
+    // Answers that will not change, so that they are not asked for again on every refresh: runs whose branch
+    // is merged or gone, and which branches are the default ones.
+    private readonly ConcurrentDictionary<(string ProjectId, string RunId), RefState> _settled = new();
+    private readonly ConcurrentDictionary<(string ProjectId, string Branch), bool> _defaultBranches = new();
     private string? _userName;
 
     public GitProviderKind Kind => GitProviderKind.GitLab;
@@ -65,7 +67,7 @@ public sealed class GitLabProvider(HttpClient client, Uri serverUrl) : IGitProvi
                 .Select(pipeline => ToRun(project, pipeline))
                 .GroupBy(run => run.Ref)
                 .Select(group => group.First())
-                .Select(run => new LatestRun(run, token => RefExistsAsync(run, token)))
+                .Select(run => new LatestRun(run, token => GetRefStateAsync(run, token)))
                 .ToList();
         })).ConfigureAwait(false);
 
@@ -174,15 +176,20 @@ public sealed class GitLabProvider(HttpClient client, Uri serverUrl) : IGitProvi
     }
 
     /// <summary>
-    /// Whether the branch or tag a pipeline ran for still exists, or its merge request is still open. Where
-    /// the question cannot be answered the answer is yes: a failure is not to be hidden on a guess.
+    /// What became of the branch, tag or merge request a pipeline ran for. Where the question cannot be
+    /// answered it counts as open: a failure is not to be hidden on a guess.
     /// </summary>
-    private async Task<bool> RefExistsAsync(PipelineRun run, CancellationToken cancellationToken)
+    private async Task<RefState> GetRefStateAsync(PipelineRun run, CancellationToken cancellationToken)
     {
         var key = (run.Project.Id, run.Id);
-        if (_gone.ContainsKey(key))
+        if (_settled.TryGetValue(key, out var known))
         {
-            return false;
+            return known;
+        }
+
+        if (_defaultBranches.ContainsKey((run.Project.Id, run.Ref)))
+        {
+            return RefState.Open;
         }
 
         var projectUrl = $"projects/{Uri.EscapeDataString(run.Project.Id)}";
@@ -195,36 +202,38 @@ public sealed class GitLabProvider(HttpClient client, Uri serverUrl) : IGitProvi
                 using var mergeRequest = await _api
                     .FindAsync($"{projectUrl}/merge_requests/{number}", cancellationToken)
                     .ConfigureAwait(false);
-                var state = mergeRequest?.RootElement.GetText("state");
-
-                // A closed merge request may be opened again, so that answer is not remembered.
-                if (state is null or "merged")
+                return mergeRequest?.RootElement.GetText("state") switch
                 {
-                    _gone[key] = true;
-                }
+                    "merged" => _settled[key] = RefState.Merged,
+                    null => _settled[key] = RefState.Gone,
 
-                return state is not (null or "merged" or "closed");
+                    // A closed merge request may be opened again, so that answer is not remembered.
+                    "closed" => RefState.Gone,
+                    _ => RefState.Open,
+                };
             }
 
             var name = Uri.EscapeDataString(run.Ref);
             using var branch = await _api.FindAsync($"{projectUrl}/repository/branches/{name}", cancellationToken).ConfigureAwait(false);
             if (branch is not null)
             {
-                return true;
+                if (branch.RootElement.GetObject("default").ValueKind == JsonValueKind.True)
+                {
+                    _defaultBranches[(run.Project.Id, run.Ref)] = true;
+                    return RefState.Open;
+                }
+
+                return branch.RootElement.GetObject("merged").ValueKind == JsonValueKind.True
+                    ? _settled[key] = RefState.Merged
+                    : RefState.Open;
             }
 
             using var tag = await _api.FindAsync($"{projectUrl}/repository/tags/{name}", cancellationToken).ConfigureAwait(false);
-            if (tag is not null)
-            {
-                return true;
-            }
-
-            _gone[key] = true;
-            return false;
+            return tag is not null ? RefState.Open : _settled[key] = RefState.Gone;
         }
         catch (GitProviderException exception) when (exception.Kind == GitFailureKind.Other)
         {
-            return true;
+            return RefState.Open;
         }
     }
 

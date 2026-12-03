@@ -35,7 +35,14 @@ public sealed record PipelineRun(
     PipelineStatus Status,
     DateTimeOffset UpdatedAt,
     DateTimeOffset? StartedAt,
-    string WebUrl);
+    string WebUrl)
+{
+    /// <summary>
+    /// Set on a failed run whose branch is merged into the default branch meanwhile, or whose merge request
+    /// is merged: nothing is left to act on.
+    /// </summary>
+    public bool IsMerged { get; init; }
+}
 
 /// <summary>A pipeline schedule on GitLab or a workflow that runs on a schedule on GitHub.</summary>
 /// <param name="NextRunAt">Null where the provider does not tell, or the schedule is switched off.</param>

@@ -1,11 +1,24 @@
 namespace Meerkat.Widgets.Git.Providers;
 
-/// <summary>The latest run of a branch, and the way to ask whether that branch is still there.</summary>
-internal sealed class LatestRun(PipelineRun run, Func<CancellationToken, Task<bool>> refExistsAsync)
+/// <summary>What became of the branch, tag or merge request a run was started for.</summary>
+internal enum RefState
+{
+    /// <summary>Still there and not merged, or the default branch; also where that cannot be told.</summary>
+    Open,
+
+    /// <summary>Merged into the default branch.</summary>
+    Merged,
+
+    /// <summary>Deleted or closed.</summary>
+    Gone,
+}
+
+/// <summary>The latest run of a branch, and the way to ask what became of that branch.</summary>
+internal sealed class LatestRun(PipelineRun run, Func<CancellationToken, Task<RefState>> getRefStateAsync)
 {
     public PipelineRun Run => run;
 
-    public Task<bool> RefExistsAsync(CancellationToken cancellationToken) => refExistsAsync(cancellationToken);
+    public Task<RefState> GetRefStateAsync(CancellationToken cancellationToken) => getRefStateAsync(cancellationToken);
 }
 
 /// <summary>
@@ -19,8 +32,8 @@ internal static class RunSelection
 
     /// <param name="projects">Per project, the latest run of each branch, newest first.</param>
     /// <returns>
-    /// The newest run of every project and every failed run, however many these are, filled up with the
-    /// newest of the others; newest first.
+    /// The newest run of every project and every failed run that still matters, however many these are,
+    /// filled up with the newest of the others; newest first.
     /// </returns>
     public static async Task<IReadOnlyList<PipelineRun>> SelectAsync(
         IReadOnlyList<IReadOnlyList<LatestRun>> projects,
@@ -29,17 +42,23 @@ internal static class RunSelection
         var newestPerProject = projects.Where(runs => runs.Count > 0).Select(runs => runs[0]).ToList();
         var all = projects.SelectMany(runs => runs).OrderByDescending(latest => latest.Run.UpdatedAt).ToList();
 
-        // A branch keeps its last run after it was deleted. A failure that is too old to be listed anyway
-        // is only listed while its branch exists, or old failures would pile up for good.
+        // A branch keeps its last run after it was merged or deleted, so every failure is looked into.
         var recent = Fill(newestPerProject, all);
-        var older = all.Where(latest => latest.Run.Status == PipelineStatus.Failed && !recent.Contains(latest)).ToList();
-        var exists = await Task.WhenAll(older.Select(latest => latest.RefExistsAsync(cancellationToken))).ConfigureAwait(false);
-        var gone = older.Where((_, index) => !exists[index]).ToHashSet();
+        var failed = all.Where(latest => latest.Run.Status == PipelineStatus.Failed).ToList();
+        var states = await Task.WhenAll(failed.Select(latest => latest.GetRefStateAsync(cancellationToken))).ConfigureAwait(false);
+        var settled = failed.Zip(states).Where(found => found.Second != RefState.Open).ToDictionary(found => found.First, found => found.Second);
 
-        var remaining = all.Where(latest => !gone.Contains(latest)).ToList();
-        var failed = remaining.Where(latest => latest.Run.Status == PipelineStatus.Failed);
-        var listed = Fill(newestPerProject.Concat(failed), remaining);
-        return [.. all.Where(listed.Contains).Select(latest => latest.Run)];
+        // A merged or deleted branch needs nothing done any more. Its failure is only listed where it is recent
+        // enough to be listed anyway, or old failures would pile up for good.
+        var remaining = all.Where(latest => recent.Contains(latest) || !settled.ContainsKey(latest)).ToList();
+
+        // A recent failure of a deleted branch stays a failure: it may be the news that something broke.
+        var stillFailing = remaining.Where(latest =>
+            latest.Run.Status == PipelineStatus.Failed && settled.GetValueOrDefault(latest) != RefState.Merged);
+        var listed = Fill(newestPerProject.Concat(stillFailing), remaining);
+        return [.. all
+            .Where(listed.Contains)
+            .Select(latest => settled.GetValueOrDefault(latest) == RefState.Merged ? latest.Run with { IsMerged = true } : latest.Run)];
     }
 
     /// <summary>Adds the newest of the others to the runs that are listed in any case, as long as there is room.</summary>

@@ -120,15 +120,71 @@ public class GitListedRunsTests
     }
 
     [Fact]
-    public async Task GitLab_DoesNotAskAboutAFailureThatIsRecentEnoughToBeListedAnyway()
+    public async Task GitLab_KeepsARecentFailureOfADeletedBranchAndAsksAboutItOnce()
     {
-        Pipelines("7", (5, "just-merged", "failed", 1), (4, "main", "success", 2));
+        Pipelines("7", (5, "just-deleted", "failed", 1), (4, "main", "success", 2));
+        using var provider = GitLab();
+
+        var runs = await provider.ListPipelinesAsync([Core], onlyMine: false, CancellationToken.None);
+        _http.Requests.Clear();
+        var again = await provider.ListPipelinesAsync([Core], onlyMine: false, CancellationToken.None);
+
+        Assert.Equal(["5", "4"], runs.Select(run => run.Id));
+        Assert.Equal(["5", "4"], again.Select(run => run.Id));
+        Assert.All(again, run => Assert.False(run.IsMerged));
+        Assert.Single(_http.Requests);
+    }
+
+    [Fact]
+    public async Task GitLab_LeavesOutAnOldFailureOfAMergedBranch()
+    {
+        Pipelines("7", (5, "a", "success", 1), (4, "b", "success", 2), (3, "c", "success", 3), (2, "fix/import", "failed", 4), (1, "open", "failed", 5));
+        Branch("fix/import", merged: true);
+        Branch("open", merged: false);
         using var provider = GitLab();
 
         var runs = await provider.ListPipelinesAsync([Core], onlyMine: false, CancellationToken.None);
 
-        Assert.Equal(["5", "4"], runs.Select(run => run.Id));
-        Assert.Single(_http.Requests);
+        // The open branch keeps its failure; the merged one gives its place to a newer run.
+        Assert.Equal(["5", "4", "1"], runs.Select(run => run.Id));
+        Assert.All(runs, run => Assert.False(run.IsMerged));
+
+        // Merged is remembered, open is asked about again, as it may be merged at any time.
+        _http.Requests.Clear();
+        await provider.ListPipelinesAsync([Core], onlyMine: false, CancellationToken.None);
+
+        Assert.DoesNotContain(_http.Requests, request => request.Contains("fix/import"));
+        Assert.Contains(_http.Requests, request => request.EndsWith("branches/open"));
+    }
+
+    [Fact]
+    public async Task GitLab_MarksARecentFailureOfAMergedBranchOrMergeRequest()
+    {
+        Pipelines("7", (5, "refs/merge-requests/3/head", "failed", 1), (4, "fix", "failed", 2), (3, "open", "failed", 3), (2, "main", "success", 4));
+        _http.Respond("/api/v4/projects/7/merge_requests/3", """{"iid":3,"state":"merged"}""");
+        Branch("fix", merged: true);
+        Branch("open", merged: false);
+        using var provider = GitLab();
+
+        var runs = await provider.ListPipelinesAsync([Core], onlyMine: false, CancellationToken.None);
+
+        // The three newest are listed as they would be anyway, the merged ones marked as such.
+        Assert.Equal(["5", "4", "3"], runs.Select(run => run.Id));
+        Assert.Equal([true, true, false], runs.Select(run => run.IsMerged));
+    }
+
+    [Fact]
+    public async Task GitLab_NeverTakesTheDefaultBranchForMergedAndAsksWhichItIsOnce()
+    {
+        Pipelines("7", (5, "main", "failed", 1));
+        _http.Respond("/api/v4/projects/7/repository/branches/main", """{"name":"main","default":true,"merged":false}""");
+        using var provider = GitLab();
+
+        var run = Assert.Single(await provider.ListPipelinesAsync([Core], onlyMine: false, CancellationToken.None));
+        await provider.ListPipelinesAsync([Core], onlyMine: false, CancellationToken.None);
+
+        Assert.False(run.IsMerged);
+        Assert.Single(_http.Requests, request => request.EndsWith("branches/main"));
     }
 
     [Fact]
@@ -199,6 +255,44 @@ public class GitListedRunsTests
         Assert.DoesNotContain(_http.Requests, request => request.Contains("deleted"));
     }
 
+    [Fact]
+    public async Task GitHub_TakesABranchThatIsOnlyBehindTheDefaultBranchForMerged()
+    {
+        _http.Respond("/repos/acme/shop/actions/runs?", Runs(
+            (9, "main", "failure", "acme/shop", 1),
+            (8, "a", "success", "acme/shop", 2),
+            (7, "b", "success", "acme/shop", 3),
+            (6, "fix/import", "failure", "acme/shop", 4),
+            (5, "open", "failure", "acme/shop", 5),
+            (4, "even", "failure", "acme/shop", 6),
+            (3, "from-a-fork", "failure", "robin/shop", 7)));
+        _http.Respond("/repos/acme/shop", """{"default_branch":"main"}""");
+        foreach (var branch in new[] { "fix/import", "open", "even" })
+        {
+            Exists($"/repos/acme/shop/branches/{branch}");
+        }
+
+        Exists("/repos/robin/shop/branches/from-a-fork");
+        Compared("fix/import", "behind");
+        Compared("open", "diverged");
+        Compared("even", "identical");
+        Compared("robin:from-a-fork", "behind");
+        using var provider = new GitHubProvider(_http.CreateClient(GitHubApi), new Uri("https://github.com"));
+
+        var runs = await provider.ListPipelinesAsync([Shop], onlyMine: false, CancellationToken.None);
+
+        // The default branch, the open one and one that is no different yet stay; the merged ones are left out.
+        Assert.Equal(["9", "5", "4"], runs.Select(run => run.Id));
+        Assert.All(runs, run => Assert.False(run.IsMerged));
+        Assert.DoesNotContain(_http.Requests, request => request.Contains("compare/main...main"));
+
+        _http.Requests.Clear();
+        await provider.ListPipelinesAsync([Shop], onlyMine: false, CancellationToken.None);
+
+        Assert.DoesNotContain(_http.Requests, request => request.Contains("fix/import") || request.Contains("from-a-fork"));
+        Assert.DoesNotContain(_http.Requests, request => request == "GET /repos/acme/shop");
+    }
+
     private static string Runs(params (int Id, string Branch, string Conclusion, string Repository, int MinutesAgo)[] runs) =>
         JsonSerializer.Serialize(new
         {
@@ -229,6 +323,12 @@ public class GitListedRunsTests
         })));
 
     private void Exists(string path) => _http.Respond(path, "{}");
+
+    private void Branch(string name, bool merged) =>
+        _http.Respond($"/api/v4/projects/7/repository/branches/{name}", JsonSerializer.Serialize(new { name, merged, @default = false }));
+
+    private void Compared(string head, string status) =>
+        _http.Respond($"/repos/acme/shop/compare/main...{head}", JsonSerializer.Serialize(new { status }));
 
     /// <summary>Keeps the paths as they went out, still escaped.</summary>
     private sealed class PathRecorder(List<string> paths, HttpMessageHandler inner) : DelegatingHandler(inner)

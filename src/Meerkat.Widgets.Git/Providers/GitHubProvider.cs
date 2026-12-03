@@ -15,8 +15,10 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvi
 
     private readonly GitApiClient _api = new(client, "GitHub");
 
-    // Runs whose branch is gone, so that it is not asked about again on every refresh.
-    private readonly ConcurrentDictionary<(string Repository, string RunId), bool> _gone = new();
+    // Answers that will not change, so that they are not asked for again on every refresh: runs whose branch
+    // is merged or gone, and the default branch of each repository.
+    private readonly ConcurrentDictionary<(string Repository, string RunId), RefState> _settled = new();
+    private readonly ConcurrentDictionary<string, string> _defaultBranches = new();
     private string? _userName;
 
     public GitProviderKind Kind => GitProviderKind.GitHub;
@@ -58,11 +60,20 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvi
                 .ConfigureAwait(false);
 
             // A branch can have several workflows; each one has its own current state.
-            return runs.RootElement.GetObject("workflow_runs").Items()
+            var latest = runs.RootElement.GetObject("workflow_runs").Items()
                 .Select(json => (Run: ToRun(project, json), BranchRepository: json.GetObject("head_repository").GetText("full_name")))
                 .GroupBy(found => (found.Run.Ref, found.Run.WorkflowName))
                 .Select(group => group.First())
-                .Select(found => new LatestRun(found.Run, token => RefExistsAsync(found.Run, found.BranchRepository, token)))
+                .ToList();
+
+            // Only a failure raises the question whether its branch is merged, and into which one.
+            var defaultBranch = latest.Any(found => found.Run.Status == PipelineStatus.Failed)
+                ? await GetDefaultBranchAsync(project, cancellationToken).ConfigureAwait(false)
+                : null;
+            return latest
+                .Select(found => new LatestRun(
+                    found.Run,
+                    token => GetRefStateAsync(found.Run, found.BranchRepository, defaultBranch, token)))
                 .ToList();
         })).ConfigureAwait(false);
 
@@ -121,51 +132,85 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvi
 
     public void Dispose() => client.Dispose();
 
-    /// <summary>
-    /// Whether the branch or tag a run was started for still exists. Where the question cannot be answered
-    /// the answer is yes: a failure is not to be hidden on a guess.
-    /// </summary>
-    /// <param name="branchRepository">The repository the branch is in; a fork for a pull request from one.</param>
-    private async Task<bool> RefExistsAsync(PipelineRun run, string branchRepository, CancellationToken cancellationToken)
+    /// <summary>Returns null where the repository does not tell.</summary>
+    private async Task<string?> GetDefaultBranchAsync(GitProject project, CancellationToken cancellationToken)
     {
-        var key = (run.Project.Id, run.Id);
-        if (_gone.ContainsKey(key))
+        if (_defaultBranches.TryGetValue(project.Id, out var known))
         {
-            return false;
+            return known;
         }
 
-        if (run.Ref.Length == 0)
+        try
         {
-            return true;
+            using var repository = await _api.GetAsync($"repos/{project.Id}", cancellationToken).ConfigureAwait(false);
+            var name = repository.RootElement.GetText("default_branch");
+            return name.Length > 0 ? _defaultBranches[project.Id] = name : null;
+        }
+        catch (GitProviderException exception) when (exception.Kind == GitFailureKind.Other)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// What became of the branch or tag a run was started for. Where the question cannot be answered it
+    /// counts as open: a failure is not to be hidden on a guess.
+    /// </summary>
+    /// <param name="branchRepository">The repository the branch is in; a fork for a pull request from one.</param>
+    /// <param name="defaultBranch">Of the project; null if unknown, and then nothing counts as merged.</param>
+    private async Task<RefState> GetRefStateAsync(
+        PipelineRun run,
+        string branchRepository,
+        string? defaultBranch,
+        CancellationToken cancellationToken)
+    {
+        var key = (run.Project.Id, run.Id);
+        if (_settled.TryGetValue(key, out var known))
+        {
+            return known;
         }
 
         var repository = branchRepository.Length > 0 ? branchRepository : run.Project.Id;
+        var isOwn = string.Equals(repository, run.Project.Id, StringComparison.OrdinalIgnoreCase);
+        if (run.Ref.Length == 0 || (isOwn && run.Ref == defaultBranch))
+        {
+            return RefState.Open;
+        }
+
         try
         {
             using var branch = await _api
                 .FindAsync($"repos/{repository}/branches/{Uri.EscapeDataString(run.Ref)}", cancellationToken)
                 .ConfigureAwait(false);
-            if (branch is not null)
+            if (branch is null)
             {
-                return true;
+                using var tag = await _api
+                    .FindAsync($"repos/{run.Project.Id}/git/ref/tags/{ToPath(run.Ref)}", cancellationToken)
+                    .ConfigureAwait(false);
+                return tag is not null ? RefState.Open : _settled[key] = RefState.Gone;
             }
 
-            // The slashes of a ref are part of the path here.
-            var tagPath = string.Join('/', run.Ref.Split('/').Select(Uri.EscapeDataString));
-            using var tag = await _api.FindAsync($"repos/{run.Project.Id}/git/ref/tags/{tagPath}", cancellationToken).ConfigureAwait(false);
-            if (tag is not null)
+            if (defaultBranch is null)
             {
-                return true;
+                return RefState.Open;
             }
 
-            _gone[key] = true;
-            return false;
+            // GitHub has no "merged" for a branch. A branch that is only behind the default branch has nothing
+            // the default branch lacks; "owner:branch" names the branch of a fork.
+            var head = isOwn ? ToPath(run.Ref) : $"{Uri.EscapeDataString(repository.Split('/')[0])}:{ToPath(run.Ref)}";
+            using var comparison = await _api
+                .FindAsync($"repos/{run.Project.Id}/compare/{ToPath(defaultBranch)}...{head}?per_page=1", cancellationToken)
+                .ConfigureAwait(false);
+            return comparison?.RootElement.GetText("status") == "behind" ? _settled[key] = RefState.Merged : RefState.Open;
         }
         catch (GitProviderException exception) when (exception.Kind == GitFailureKind.Other)
         {
-            return true;
+            return RefState.Open;
         }
     }
+
+    // The slashes of a ref are part of the path.
+    private static string ToPath(string name) => string.Join('/', name.Split('/').Select(Uri.EscapeDataString));
 
     private async Task<IReadOnlyList<ChangeRequest>> SearchPullRequestsAsync(string query, CancellationToken cancellationToken)
     {
