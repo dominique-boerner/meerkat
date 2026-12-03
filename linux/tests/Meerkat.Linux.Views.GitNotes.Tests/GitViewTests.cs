@@ -71,6 +71,30 @@ public sealed class GitViewTests
     });
 
     [Fact]
+    public Task AFailedScheduleMarksItsTabAndOneThatIsOffIsNotDrawnAsFailed() => Run(() =>
+    {
+        var provider = _factory.Providers[GitProviderKind.GitLab];
+        var now = DateTimeOffset.Now;
+        var failed = new PipelineRun(Project, "5", "#5", "main", null, PipelineStatus.Failed, now, now, "https://example.com/5");
+        provider.Schedules.Add(new PipelineSchedule(Project, "1", "Nightly", "main", true, null, failed, "https://example.com/s"));
+        provider.Schedules.Add(new PipelineSchedule(Project, "2", "Old import", "main", false, null, failed with { Id = "4" }, "https://example.com/s"));
+        var (window, view, model) = ShowWidget();
+        var tab = view.Visible<Button>().Where(button => button.Classes.Contains("tab")).Last();
+
+        Assert.Contains("attention", tab.Classes);
+        window.Click(tab);
+        Assert.Equal(GitTab.Schedules, model.SelectedTab);
+
+        var list = view.FindControl<ScrollViewer>("ScheduleList")!;
+        var badges = list.Visible<Grid>().Where(grid => grid.Classes.Contains("badge"));
+        var states = list.Visible<TextBlock>().Where(text => text.Classes.Contains("statusText"));
+        Assert.Equal([true, false], badges.Select(badge => badge.Classes.Contains("failed")));
+        Assert.Equal([false, true], badges.Select(badge => badge.Classes.Contains("canceled")));
+        Assert.Equal([true, false], states.Select(state => state.Classes.Contains("failed")));
+        Assert.Contains(list.Visible<TextBlock>(), text => text.Text == "main · inactive");
+    });
+
+    [Fact]
     public Task AFailureShowsItsCardAndGreysTheDataOut() => Run(() =>
     {
         var (window, view, model) = ShowWidget();
