@@ -24,6 +24,20 @@ internal sealed class GitApiClient(HttpClient client, string providerName)
         }
     }
 
+    /// <summary>Returns what the address answers as text, for what is no JSON, such as the log of a job.</summary>
+    public async Task<string> GetTextAsync(string relativeUrl, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(HttpMethod.Get, relativeUrl, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new GitProviderException(GitFailureKind.Unreachable, exception.Message);
+        }
+    }
+
     public async Task PostAsync(string relativeUrl, CancellationToken cancellationToken)
     {
         using var response = await SendAsync(HttpMethod.Post, relativeUrl, cancellationToken).ConfigureAwait(false);

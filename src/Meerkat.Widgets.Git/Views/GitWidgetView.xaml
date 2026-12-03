@@ -131,6 +131,53 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
+        <!-- What the actions of plugins said about a run, below the row of the run; expects a ReportActionsViewModel. -->
+        <DataTemplate x:Key="ReportResults">
+            <ItemsControl ItemsSource="{Binding Results}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border x:Name="Card"
+                                Background="{DynamicResource Overlay.SurfaceRaised}"
+                                BorderBrush="{DynamicResource Overlay.Border}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="10,8"
+                                Margin="0,8,0,0">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right"
+                                            Style="{StaticResource LinkButton}"
+                                            Content="Dismiss"
+                                            Margin="10,0,0,0"
+                                            Command="{Binding DismissCommand}" />
+                                    <!-- Whose answer this is: the label of the action and the plugin it comes from. -->
+                                    <TextBlock x:Name="Source"
+                                               Text="{Binding SourceText}"
+                                               FontSize="10.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource Overlay.Accent}"
+                                               TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                <TextBlock Text="{Binding Detail}"
+                                           FontFamily="{DynamicResource Overlay.MonoFont}"
+                                           FontSize="10.5"
+                                           TextWrapping="Wrap"
+                                           Margin="0,6,0,0"
+                                           Foreground="{DynamicResource Overlay.TextMuted}"
+                                           Visibility="{Binding HasDetail, Converter={StaticResource BoolToVisibility}}" />
+                            </StackPanel>
+                        </Border>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsFailure}" Value="True">
+                                <Setter TargetName="Source" Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </DataTemplate>
+
         <!-- One line per pipeline; failed ones are expanded with their stages and actions. -->
         <DataTemplate x:Key="PipelineRow">
             <StackPanel>
@@ -144,6 +191,23 @@
                     <StackPanel>
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                                <!-- One button per action a plugin offers on the run, in the order they were added. -->
+                                <ItemsControl ItemsSource="{Binding ReportActions.Actions}" Focusable="False" VerticalAlignment="Center">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Content="{Binding ButtonText}"
+                                                    ToolTip="{Binding OwnerText}"
+                                                    Margin="0,0,8,0"
+                                                    Command="{Binding RunCommand}"
+                                                    IsEnabled="{Binding IsIdle}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                                 <Button Content="Open job log"
                                         Command="{Binding DataContext.OpenUrlCommand, ElementName=Root}"
                                         CommandParameter="{Binding JobLogUrl}" />
@@ -177,6 +241,7 @@
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
+                        <ContentControl Content="{Binding ReportActions}" ContentTemplate="{StaticResource ReportResults}" Focusable="False" />
                     </StackPanel>
                 </Border>
 
@@ -215,41 +280,66 @@
 
         <!-- One line per schedule, with the state of its last run. -->
         <DataTemplate x:Key="ScheduleRow">
-            <Grid Margin="6,6,4,6">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="90" />
-                    <ColumnDefinition Width="80" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <ContentControl Grid.Column="0"
-                                Content="{Binding Status}"
-                                ContentTemplate="{StaticResource StatusBadge}"
-                                Margin="0,0,10,0"
-                                VerticalAlignment="Center"
+            <StackPanel Margin="6,6,4,6">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="90" />
+                        <ColumnDefinition Width="80" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ContentControl Grid.Column="0"
+                                    Content="{Binding Status}"
+                                    ContentTemplate="{StaticResource StatusBadge}"
+                                    Margin="0,0,10,0"
+                                    VerticalAlignment="Center"
+                                    Focusable="False" />
+                    <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                        <TextBlock TextTrimming="CharacterEllipsis">
+                            <Run Text="{Binding ProjectName, Mode=OneWay}" FontWeight="SemiBold" />
+                            <Run Text="·" />
+                            <Run Text="{Binding Name, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Text="{Binding DetailText}"
+                                   FontFamily="{DynamicResource Overlay.MonoFont}"
+                                   FontSize="10.5"
+                                   Foreground="{DynamicResource Overlay.TextMuted}"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Style="{StaticResource StatusText}" Text="{Binding StatusText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="3" Text="{Binding TimeText}" Foreground="{DynamicResource Overlay.TextMuted}" VerticalAlignment="Center" />
+                    <!-- Only a run that failed has a report, and so only its row has actions. -->
+                    <ItemsControl Grid.Column="4" ItemsSource="{Binding ReportActions.Actions}" Focusable="False" VerticalAlignment="Center">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource LinkButton}"
+                                        Content="{Binding ButtonText}"
+                                        ToolTip="{Binding OwnerText}"
+                                        Margin="0,0,12,0"
+                                        Command="{Binding RunCommand}"
+                                        IsEnabled="{Binding IsIdle}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Grid.Column="5"
+                            Style="{StaticResource LinkButton}"
+                            Content="Open"
+                            VerticalAlignment="Center"
+                            Command="{Binding DataContext.OpenUrlCommand, ElementName=Root}"
+                            CommandParameter="{Binding WebUrl}" />
+                </Grid>
+                <ContentControl Content="{Binding ReportActions}"
+                                ContentTemplate="{StaticResource ReportResults}"
+                                Margin="26,0,0,0"
                                 Focusable="False" />
-                <StackPanel Grid.Column="1" Margin="0,0,10,0">
-                    <TextBlock TextTrimming="CharacterEllipsis">
-                        <Run Text="{Binding ProjectName, Mode=OneWay}" FontWeight="SemiBold" />
-                        <Run Text="·" />
-                        <Run Text="{Binding Name, Mode=OneWay}" />
-                    </TextBlock>
-                    <TextBlock Text="{Binding DetailText}"
-                               FontFamily="{DynamicResource Overlay.MonoFont}"
-                               FontSize="10.5"
-                               Foreground="{DynamicResource Overlay.TextMuted}"
-                               TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-                <TextBlock Grid.Column="2" Style="{StaticResource StatusText}" Text="{Binding StatusText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Column="3" Text="{Binding TimeText}" Foreground="{DynamicResource Overlay.TextMuted}" VerticalAlignment="Center" />
-                <Button Grid.Column="4"
-                        Style="{StaticResource LinkButton}"
-                        Content="Open"
-                        VerticalAlignment="Center"
-                        Command="{Binding DataContext.OpenUrlCommand, ElementName=Root}"
-                        CommandParameter="{Binding WebUrl}" />
-            </Grid>
+            </StackPanel>
         </DataTemplate>
 
         <DataTemplate x:Key="ChangeRequestRow">

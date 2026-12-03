@@ -265,7 +265,7 @@ public sealed class WindowTests
     {
         var viewModel = new StatusBarViewModel();
         viewModel.Update(
-            [new WidgetReport(new WidgetStatus("Docker", "2/3", WidgetSeverity.Error), [new WidgetAlert(WidgetSeverity.Error, "api stopped", "exit 1", Now)], WidgetId: "docker")],
+            [new WidgetSnapshot(new WidgetStatus("Docker", "2/3", WidgetSeverity.Error), [new WidgetAlert(WidgetSeverity.Error, "api stopped", "exit 1", Now)], WidgetId: "docker")],
             Now,
             "Meta+M",
             notice: null);

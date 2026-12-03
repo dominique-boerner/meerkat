@@ -64,7 +64,8 @@ your editor.
 look for its own updates, and otherwise only the servers and services you entered; the image scan
 lets Trivy fetch its vulnerability database. Tokens and passwords are kept
 in the Windows Credential Manager, never in the settings file. Other machines are read-only until you
-allow more for each of them.
+allow more for each of them. A widget hands what it knows to plugins only once you allowed it for
+that widget.
 ## A look at it
 
 **Act without leaving your editor.** `Ctrl+Alt+A` finds what the widgets can do. Actions that change
@@ -120,6 +121,10 @@ The pictures show sample data.
 - A failing widget is suspended and can be restarted without affecting the shell or other widgets
 - Updates itself from GitHub releases, with checksum verification and installation on request
 - Takes further widgets as plugins: folders in a plugins folder, built without the source of Meerkat
+- Plugins can also extend what is there instead of adding a widget: a widget can let them read what
+  it reports and shows the actions they offer on it, such as finding the reason a run failed; it
+  does so only once you switched that on for it in its settings. A plugin can also add entries to
+  the menu of a note
 
 **Docker widget**
 
@@ -146,6 +151,8 @@ The pictures show sample data.
   since
 - One layout for both providers; only the vocabulary changes
 - Reports failed pipelines and failed scheduled runs as an error and waiting reviews as a hint
+- Can share its pipelines with plugins, with the end of the log of the jobs that failed, and shows
+  the actions they offer on a run that failed, and what these said, right on its row
 - Keeps the last data visible when the token expires or a rate limit is hit, and says so
 
 **Server widget**
@@ -168,6 +175,7 @@ The pictures show sample data.
 **Notes widget**
 
 - Notes as plain Markdown files in a folder of your choice, shown rendered and edited block by block
+- Folders, as deep as you like, to sort the notes into: subfolders on disk, moved by dragging
 - A search over the titles and the text of all notes that shows the line it found, on the page and
   in the action search
 - A scratchpad that collects tasks and quick notes; a global hotkey opens a small input field above
@@ -407,6 +415,22 @@ fields for them in the Windows settings window yet.
 The access token is stored in the Windows Credential Manager under `Meerkat:git/...`, never in
 `settings.json`. The widget only talks to the server you configured.
 
+*Share with other widgets* at the end of the page lets plugins read what this widget knows: the
+pipelines it shows, and for one that failed its stages and the last 40 lines of the log of up to
+three jobs that failed. The log is fetched when a plugin asks for it, not before. It is off until
+you switch it on. What looks like a token or a password in a log is replaced by `[hidden]` before
+it is handed on, but a log may still hold what you would not want passed on, and a plugin that
+reads it may send it elsewhere.
+
+While sharing is on, a run that failed shows a button for every action a plugin offers on it, such
+as *Why?*; the tooltip of the button names the plugin. The button hands the report of the run to
+the plugin, and what the plugin said is shown below the run until you dismiss it or the run passes.
+Nothing is handed over before you press a button.
+
+For plugins: a run that failed is reported with the kind `pipeline-failed`, the list of all runs
+with `pipelines`, and a server that cannot be reached or refuses the token with
+`git-connection-failed`.
+
 ### Server widget
 
 Enter the machine under [Machines](#other-machines), then open the *Server* page of the settings
@@ -444,6 +468,27 @@ Every note is a Markdown file in `Documents\Meerkat\Notes`; the folder can be ch
 settings. The page in the panel shows a note rendered. Click a block to edit its Markdown, click
 elsewhere or press `Esc` to finish; check boxes can be ticked directly. Changes are saved right away,
 and changes made to the files by other programs show up on their own.
+
+Notes can be sorted into folders, and folders into folders. A folder is a subfolder of the folder
+with the notes, so it is the same order in every other tool; hidden folders and those starting with a
+dot, such as `.git`, are left out. Click a folder in the list to show or hide what is in it; the
+number next to it says how many notes it holds. The buttons above the list add a note or a folder at
+the top level and close all folders at once. What a plugin added to the menu of a note stands in a
+part of its own there; it gets the note you chose it on, and says at the top right of the page how it went. The menu of a folder, behind *⋯* or a right click, adds a note or a subfolder inside it, renames
+it, opens it in Explorer, moves it or deletes it. A folder that is not empty asks first; it goes to the
+recycle bin with everything in it. While a folder has the keyboard focus, `Ctrl+N` adds a note to it,
+`F2` renames it and `Del` deletes it.
+
+To move a note or a folder, drag it onto a folder, next to a note to sort it in where that note is, or
+beside the list to bring it back to the top level. A closed folder opens when something is held over
+it for a moment. *Move to* in the menu does the same without dragging. The order within a folder is
+not yours to set: folders are listed by name, notes with the one changed last first.
+
+Drag the line between the list and the note to give long names more room; the width is remembered,
+and a double click on the line puts it back.
+
+The folders a note is in are shown next to its title. The search looks through the notes of all
+folders, marks what it found and says which folder the note is in.
 
 The page can be used with the keyboard alone. While editing, `Ctrl+Enter` saves the block and starts
 a new one right below it, `Tab` and `Shift+Tab` move to the next and the previous block, and so do the
@@ -537,6 +582,7 @@ figure for `main`; the workflow *Pages* measures it with every change there.
 | `src/Meerkat.Widgets.Services` | The Services widget for the status of external services |
 | `src/Meerkat.Widgets.Notes` | The Notes widget with the scratchpad |
 | `samples/Meerkat.Plugins.Sample` | A widget that is loaded as a plugin instead of being built in |
+| `samples/Meerkat.Plugins.LogHints` | A plugin without a widget, which extends Meerkat with an action on what widgets report |
 | `templates/Meerkat.Templates` | The template `dotnet new meerkat-plugin` creates a plugin from |
 | `tests/Meerkat.Tests` | Unit tests (xUnit) |
 

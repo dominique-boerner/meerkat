@@ -19,6 +19,8 @@
     <Compile Include="$(SharedTests)App/HotkeyGestureTests.cs" Link="Shared/App/HotkeyGestureTests.cs" />
     <!-- The reader of settings.json, to test what a settings file written by hand turns into. -->
     <Compile Include="$(SharedSources)Meerkat.App/Settings/*.cs" LinkBase="Shared/App/Settings" />
+    <!-- Some of them let a widget talk to the real shell side of reports and note menus, which is plain code. -->
+    <Compile Include="$(SharedSources)Meerkat.App/Diagnostics/ErrorLog.cs;$(SharedSources)Meerkat.App/Overlay/MeerkatApp.cs;$(SharedSources)Meerkat.App/Overlay/WidgetReports.cs" LinkBase="Shared/Shell" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Meerkat.Abstractions/Meerkat.Abstractions.csproj" />
