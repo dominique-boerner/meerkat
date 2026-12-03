@@ -28,7 +28,7 @@ public sealed class GitCloudflareAccessTests
         new GitProviderFactory(() => _server).Create(settings, Token, access)!;
 
     [Fact]
-    public async Task TheServiceTokenGoesToTheConfiguredServer()
+    public async Task TheServiceToken_GoesToTheConfiguredServer()
     {
         using var provider = CreateProvider(Settings("https://git.example.com:8443"), new($" {ClientId} ", $"{Secret}\n"));
 
