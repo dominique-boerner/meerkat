@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json.Serialization;
 
 namespace Meerkat.Widgets.Git.Providers;
@@ -87,4 +88,7 @@ public sealed class GitProviderException(GitFailureKind kind, string message, Da
 
     /// <summary>For rate limits: when the provider accepts requests again.</summary>
     public DateTimeOffset? RetryAt { get; } = retryAt;
+
+    /// <summary>What the server answered with, where the failure is of no kind of its own; null otherwise.</summary>
+    public HttpStatusCode? Status { get; init; }
 }

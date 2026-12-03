@@ -12,6 +12,8 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvi
 {
     private const int RunsSearched = 100;
     private const int RunsPerRepository = 30;
+    private const int RunsShownPerRepository = 3;
+    private const int MaxRuns = 8;
 
     private readonly GitApiClient _api = new(client, "GitHub");
 
@@ -77,7 +79,7 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvi
                 .ToList();
         })).ConfigureAwait(false);
 
-        return await RunSelection.SelectAsync(perRepository, cancellationToken).ConfigureAwait(false);
+        return await RunSelection.SelectAsync(perRepository, RunsShownPerRepository, MaxRuns, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<PipelineSchedule>> ListSchedulesAsync(
