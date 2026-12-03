@@ -4,6 +4,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Meerkat.Abstractions;
+using Meerkat.Abstractions.Notes;
 using Meerkat.Widgets.Notes.Markdown;
 using Meerkat.Widgets.Notes.Scratchpad;
 using Meerkat.Widgets.Notes.Settings;
@@ -90,6 +91,7 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
     private string _selectedName = ScratchpadName;
 
     // The folders whose content is listed; kept in the settings so the list looks the same after a restart.
+    private readonly IMeerkatApp? _app;
     private HashSet<string> _expanded = new(NotePath.Comparer);
     private string? _renamingFolder;
 
@@ -133,8 +135,9 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
     private string _summary = string.Empty;
 
     /// <param name="commands">Lets the page open the settings; without it that button does nothing.</param>
-    public NotesWidgetViewModel(INoteStore store, NotesSettingsSource settings, TimeProvider time, IOverlayCommands? commands = null)
+    public NotesWidgetViewModel(INoteStore store, NotesSettingsSource settings, TimeProvider time, IOverlayCommands? commands = null, IMeerkatApp? app = null)
     {
+        _app = app;
         _store = store;
         _settings = settings;
         _time = time;
@@ -545,6 +548,51 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
         Expand(path);
         RefreshList();
     });
+
+    /// <summary>
+    /// The entries plugins added to the menu of a note; empty for a folder. Asked when the menu opens,
+    /// so a plugin learns of the note the user pointed at, and of nothing else.
+    /// </summary>
+    public IReadOnlyList<NoteMenuEntry> GetMenuEntries(NoteListItemViewModel item)
+    {
+        if (_app is null || item.IsFolder)
+        {
+            return [];
+        }
+
+        var entries = new List<NoteMenuEntry>();
+        Guard(() => entries.AddRange(_app.Notes.NoteMenuFor(CreateContext(item.Name))));
+        return entries;
+    }
+
+    /// <summary>
+    /// Runs an entry a plugin added to the menu of a note, and says next to the note how it went. What
+    /// is being edited is written first, so the plugin finds in the file what the user sees.
+    /// </summary>
+    public async Task RunMenuEntryAsync(NoteMenuEntry entry)
+    {
+        CommitEditing();
+        ShowMessage($"{entry.Label} …");
+        var result = await entry.Run(CancellationToken.None);
+
+        // A plugin may have changed the note, which the list and the open note should show right away.
+        Refresh();
+        if (!result.Succeeded)
+        {
+            ShowError(result.Detail is null ? result.Message ?? $"{entry.Label} failed" : $"{result.Message}: {result.Detail}");
+        }
+        else if (result.Message is { } message)
+        {
+            ShowMessage(message);
+        }
+        else
+        {
+            ShowSaved();
+        }
+    }
+
+    private NoteContext CreateContext(string name) =>
+        new(name == ScratchpadName ? ScratchpadTitle : NotePath.Leaf(name), NotePath.Folder(name), _store.GetFilePath(name));
 
     /// <summary>Keeps the width the user dragged the list to; null puts it back to the width it has to begin with.</summary>
     public void SaveListWidth(double? width) => Guard(() =>
@@ -1198,6 +1246,13 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
     private void ShowSaved()
     {
         SaveState = SavedText;
+        HasError = false;
+    }
+
+    /// <summary>Says something that is neither that the note was saved nor that something went wrong, such as what a plugin answered.</summary>
+    private void ShowMessage(string message)
+    {
+        SaveState = message;
         HasError = false;
     }
 

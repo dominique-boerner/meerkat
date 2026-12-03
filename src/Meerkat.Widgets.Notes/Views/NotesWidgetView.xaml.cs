@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Meerkat.Abstractions.Notes;
 using Meerkat.Widgets.Notes.Storage;
 using Meerkat.Widgets.Notes.ViewModels;
 
@@ -210,7 +211,7 @@ public partial class NotesWidgetView : UserControl
         }
         else
         {
-            // The scratchpad stays where it is, and nothing else can be done to it from here.
+            // The scratchpad stays where it is; unless a plugin added to its menu, there is nothing to offer.
             e.Handled = true;
         }
     }
@@ -228,9 +229,17 @@ public partial class NotesWidgetView : UserControl
     private bool FillMenu(FrameworkElement row, ContextMenu menu)
     {
         menu.Items.Clear();
-        if (row.DataContext is not NoteListItemViewModel { CanMove: true } item || ViewModel is not { } viewModel)
+        if (row.DataContext is not NoteListItemViewModel item || ViewModel is not { } viewModel)
         {
             return false;
+        }
+
+        // The scratchpad stays where it is, so its menu only holds what plugins added.
+        var added = viewModel.GetMenuEntries(item);
+        if (!item.CanMove)
+        {
+            AddEntries(menu, viewModel, added);
+            return menu.Items.Count > 0;
         }
 
         if (item.IsFolder)
@@ -252,11 +261,28 @@ public partial class NotesWidgetView : UserControl
             menu.Items.Add(move);
         }
 
+        if (added.Count > 0)
+        {
+            // In a part of their own, so that it stays plain what is the widget's and what a plugin's.
+            menu.Items.Add(new Separator { Style = (Style)FindResource("RowMenuSeparatorStyle") });
+            AddEntries(menu, viewModel, added);
+        }
+
         menu.Items.Add(new Separator { Style = (Style)FindResource("RowMenuSeparatorStyle") });
         menu.Items.Add(item.IsFolder
             ? CreateMenuItem("Delete …", () => viewModel.RequestDeleteFolder(item.Name), "Del", isDestructive: true)
             : CreateMenuItem("Move to the recycle bin", () => viewModel.Delete(item.Name), isDestructive: true));
         return true;
+    }
+
+    private void AddEntries(ContextMenu menu, NotesWidgetViewModel viewModel, IReadOnlyList<NoteMenuEntry> entries)
+    {
+        foreach (var entry in entries)
+        {
+            var item = CreateMenuItem(entry.Label, () => _ = viewModel.RunMenuEntryAsync(entry));
+            item.ToolTip = $"From the plugin {entry.Owner}";
+            menu.Items.Add(item);
+        }
     }
 
     private MenuItem CreateMenuItem(string header, Action? run, string? gesture = null, bool isDestructive = false)

@@ -109,6 +109,8 @@ internal sealed class InMemoryNoteStore : INoteStore
 
     public string GetDisplayPath(string name) => $@"Notes\{name}.md";
 
+    public string GetFilePath(string name) => $@"C:\Notes\{name.Replace('/', '\\')}.md";
+
     public void OpenInEditor(string name) => OpenedInEditor = name;
 
     public string? OpenedFolder { get; private set; }

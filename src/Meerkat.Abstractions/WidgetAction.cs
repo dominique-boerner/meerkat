@@ -73,13 +73,15 @@ public sealed record WidgetActionConfirmation(string Question, string Detail, st
 
 /// <summary>How an action ended.</summary>
 /// <param name="Message">What to tell the user; null closes the search without a word, as after opening something.</param>
-/// <param name="Detail">On failure, the reason.</param>
+/// <param name="Detail">On failure, the reason. Where the result stays on a page, as that of an action on a report: what there is to say beyond the message, which may be several lines.</param>
 public sealed record WidgetActionResult(bool Succeeded, string? Message = null, string? Detail = null)
 {
     /// <summary>The action did what it says and the result shows itself, as a page that opened.</summary>
     public static WidgetActionResult Done { get; } = new(true);
 
     public static WidgetActionResult Success(string message) => new(true, message);
+
+    public static WidgetActionResult Success(string message, string detail) => new(true, message, detail);
 
     public static WidgetActionResult Failure(string message, string? detail = null) => new(false, message, detail);
 }
