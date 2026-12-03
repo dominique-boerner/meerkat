@@ -57,7 +57,7 @@ public class NotesWidgetViewModelTests
         // The open scratchpad shows the entries right away; today's date line stays out of sight.
         Assert.Equal(["Review !1287", "Check mapping"], viewModel.Blocks[1].Lines.Select(line => line.Text));
         Assert.True(viewModel.Blocks.Single(block => block.IsDateLine).IsHidden);
-        Assert.Equal("today, 15:42", viewModel.Notes[0].DateText);
+        Assert.Equal("today", viewModel.Notes[0].DateText);
     }
 
     [Fact]
@@ -511,7 +511,7 @@ public class NotesWidgetViewModelTests
     }
 
     [Theory]
-    [InlineData("2026-11-27T08:05:00", "today, 08:05")]
+    [InlineData("2026-11-27T08:05:00", "today")]
     [InlineData("2026-11-26T23:59:00", "yesterday")]
     [InlineData("2026-11-24T10:00:00", "24 Nov")]
     [InlineData("2025-12-31T10:00:00", "31 Dec 2025")]

@@ -29,6 +29,12 @@ public interface IGitProvider : IDisposable
 
     Task<IReadOnlyList<PipelineStage>> GetStagesAsync(PipelineRun run, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Returns the jobs of the run that failed, each with the end of its log. Not more than a few of
+    /// them: where everything fails, the first ones tell why.
+    /// </summary>
+    Task<IReadOnlyList<FailedJob>> GetFailedJobsAsync(PipelineRun run, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<ChangeRequest>> ListReviewRequestsAsync(CancellationToken cancellationToken);
 
     Task<IReadOnlyList<ChangeRequest>> ListMyChangeRequestsAsync(CancellationToken cancellationToken);

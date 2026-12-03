@@ -8,8 +8,8 @@ using Microsoft.VisualBasic.FileIO;
 namespace Meerkat.Widgets.Notes.Storage;
 
 /// <summary>
-/// Keeps every note as a Markdown file in one folder, so the notes can be read, edited, synchronized and
-/// backed up with any other tool.
+/// Keeps every note as a Markdown file in one folder and its subfolders, so the notes can be read, edited,
+/// synchronized and backed up with any other tool.
 /// </summary>
 public sealed class FileNoteStore : INoteStore, IDisposable
 {
@@ -17,8 +17,23 @@ public sealed class FileNoteStore : INoteStore, IDisposable
 
     private static readonly UTF8Encoding Utf8WithoutBom = new(encoderShouldEmitUTF8Identifier: false);
 
+    // Hidden folders belong to other tools. Links to other folders are left out as well: one that leads
+    // back up would never end.
+    private static readonly EnumerationOptions ShownFolders = new()
+    {
+        IgnoreInaccessible = true,
+        AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint,
+    };
+
+    private static readonly EnumerationOptions AllFiles = new()
+    {
+        IgnoreInaccessible = true,
+        AttributesToSkip = 0,
+    };
+
     private readonly NotesSettingsSource _settings;
     private FileSystemWatcher? _watcher;
+    private FileSystemWatcher? _folderWatcher;
 
     public FileNoteStore(NotesSettingsSource settings)
     {
@@ -38,9 +53,18 @@ public sealed class FileNoteStore : INoteStore, IDisposable
     public IReadOnlyList<NoteInfo> List()
     {
         EnsureFolder();
-        return [.. new DirectoryInfo(Folder)
-            .EnumerateFiles("*" + Extension)
-            .Select(file => new NoteInfo(Path.GetFileNameWithoutExtension(file.Name), file.LastWriteTime))];
+        var root = new DirectoryInfo(Folder);
+        return [.. EnumerateFolders(root, NotePath.Root)
+            .Prepend((Directory: root, Path: NotePath.Root))
+            .SelectMany(folder => folder.Directory
+                .EnumerateFiles("*" + Extension, AllFiles)
+                .Select(file => new NoteInfo(NotePath.Combine(folder.Path, Path.GetFileNameWithoutExtension(file.Name)), file.LastWriteTime)))];
+    }
+
+    public IReadOnlyList<string> ListFolders()
+    {
+        EnsureFolder();
+        return [.. EnumerateFolders(new DirectoryInfo(Folder), NotePath.Root).Select(folder => folder.Path)];
     }
 
     public string? Read(string name)
@@ -53,6 +77,7 @@ public sealed class FileNoteStore : INoteStore, IDisposable
     {
         EnsureFolder();
         var path = GetPath(name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 
         // Files keep the line breaks they came with, so a note edited elsewhere does not change as a whole.
         var usesUnixLineBreaks = File.Exists(path) && File.ReadAllText(path) is { Length: > 0 } existing && !existing.Contains("\r\n", StringComparison.Ordinal);
@@ -62,7 +87,7 @@ public sealed class FileNoteStore : INoteStore, IDisposable
 
     public bool Rename(string name, string newName)
     {
-        if (newName.Length == 0 || newName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || newName.EndsWith('.'))
+        if (!NotePath.IsValid(newName))
         {
             return false;
         }
@@ -75,6 +100,7 @@ public sealed class FileNoteStore : INoteStore, IDisposable
             return false;
         }
 
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         File.Move(GetPath(name), target);
         return true;
     }
@@ -89,7 +115,61 @@ public sealed class FileNoteStore : INoteStore, IDisposable
         }
     }
 
-    public string GetDisplayPath(string name) => Path.Combine(Path.GetFileName(Path.TrimEndingDirectorySeparator(Folder)), name + Extension);
+    public bool CreateFolder(string path)
+    {
+        if (!NotePath.IsValid(path) || Directory.Exists(GetFolderPath(path)) || File.Exists(GetFolderPath(path)))
+        {
+            return false;
+        }
+
+        EnsureFolder();
+        Directory.CreateDirectory(GetFolderPath(path));
+        return true;
+    }
+
+    public bool RenameFolder(string path, string newPath)
+    {
+        var isSameFolder = string.Equals(path, newPath, StringComparison.OrdinalIgnoreCase);
+        if (!NotePath.IsValid(newPath) || (!isSameFolder && NotePath.IsWithin(newPath, path)))
+        {
+            return false;
+        }
+
+        var source = GetFolderPath(path);
+        var target = GetFolderPath(newPath);
+        if (isSameFolder)
+        {
+            // Changing only the letter case addresses the same folder on Windows, which may refuse to move
+            // a folder onto itself; by way of a name in between it is two moves it accepts.
+            var between = source + "~" + Guid.NewGuid().ToString("N")[..8];
+            Directory.Move(source, between);
+            Directory.Move(between, target);
+            return true;
+        }
+
+        if (Directory.Exists(target) || File.Exists(target))
+        {
+            return false;
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        Directory.Move(source, target);
+        return true;
+    }
+
+    public void DeleteFolder(string path)
+    {
+        var folder = GetFolderPath(path);
+        if (NotePath.IsValid(path) && Directory.Exists(folder))
+        {
+            // As with a note: the recycle bin gives back what was deleted by mistake, with all that was in it.
+            FileSystem.DeleteDirectory(folder, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+        }
+    }
+
+    public string GetDisplayPath(string name) => Path.Combine(Path.GetFileName(Path.TrimEndingDirectorySeparator(Folder)), ToFileSystem(name) + Extension);
+
+    public string GetFilePath(string name) => GetPath(name);
 
     public void OpenInEditor(string name)
     {
@@ -100,15 +180,42 @@ public sealed class FileNoteStore : INoteStore, IDisposable
         }
     }
 
-    public void OpenFolder()
+    public void OpenFolder(string path)
     {
         EnsureFolder();
-        Process.Start(new ProcessStartInfo(Folder) { UseShellExecute = true })?.Dispose();
+        var folder = path.Length == 0 ? Folder : GetFolderPath(path);
+        if ((path.Length == 0 || NotePath.IsValid(path)) && Directory.Exists(folder))
+        {
+            Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true })?.Dispose();
+        }
     }
 
     public void Dispose() => StopWatching();
 
-    private string GetPath(string name) => Path.Combine(Folder, name + Extension);
+    private static IEnumerable<(DirectoryInfo Directory, string Path)> EnumerateFolders(DirectoryInfo parent, string parentPath)
+    {
+        foreach (var directory in parent.EnumerateDirectories("*", ShownFolders))
+        {
+            // What starts with a dot is hidden by convention and belongs to other tools, such as ".git" or ".obsidian".
+            if (directory.Name.StartsWith('.'))
+            {
+                continue;
+            }
+
+            var path = NotePath.Combine(parentPath, directory.Name);
+            yield return (directory, path);
+            foreach (var nested in EnumerateFolders(directory, path))
+            {
+                yield return nested;
+            }
+        }
+    }
+
+    private static string ToFileSystem(string path) => path.Replace(NotePath.Separator, Path.DirectorySeparatorChar);
+
+    private string GetPath(string name) => Path.Combine(Folder, ToFileSystem(name) + Extension);
+
+    private string GetFolderPath(string path) => Path.Combine(Folder, ToFileSystem(path));
 
     private void EnsureFolder()
     {
@@ -121,18 +228,32 @@ public sealed class FileNoteStore : INoteStore, IDisposable
         _watcher = new FileSystemWatcher(Folder, "*" + Extension)
         {
             NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite,
+            IncludeSubdirectories = true,
         };
         _watcher.Changed += OnFileEvent;
         _watcher.Created += OnFileEvent;
         _watcher.Deleted += OnFileEvent;
         _watcher.Renamed += OnFileEvent;
         _watcher.EnableRaisingEvents = true;
+
+        // Folders have no extension to filter by, so they are watched on their own, by their names only.
+        _folderWatcher = new FileSystemWatcher(Folder)
+        {
+            NotifyFilter = NotifyFilters.DirectoryName,
+            IncludeSubdirectories = true,
+        };
+        _folderWatcher.Created += OnFileEvent;
+        _folderWatcher.Deleted += OnFileEvent;
+        _folderWatcher.Renamed += OnFileEvent;
+        _folderWatcher.EnableRaisingEvents = true;
     }
 
     private void StopWatching()
     {
         _watcher?.Dispose();
         _watcher = null;
+        _folderWatcher?.Dispose();
+        _folderWatcher = null;
     }
 
     private void OnFileEvent(object sender, FileSystemEventArgs e) => Changed?.Invoke(this, EventArgs.Empty);
