@@ -22,7 +22,7 @@ public sealed class HostKeyWindowTests : IDisposable
     public void Dispose() => _folder.Dispose();
 
     [Fact]
-    public Task TrustingTakesTheTrustButton() => Answering(
+    public Task Trusting_TakesTheTrustButton() => Answering(
         window => Headless.Click(window, Button(window, "TrustHostKey")),
         trusted: true);
 
