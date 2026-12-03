@@ -80,6 +80,14 @@ internal sealed class FakeGitProvider(GitProviderKind kind) : IGitProvider
 
     public List<string> StageRequests { get; } = [];
 
+    /// <summary>The jobs that failed, by the id of their run.</summary>
+    public Dictionary<string, IReadOnlyList<FailedJob>> FailedJobs { get; } = [];
+
+    public List<string> LogRequests { get; } = [];
+
+    /// <summary>Thrown when the logs of a run are asked for, as where the token may not read them.</summary>
+    public Exception? LogFailure { get; set; }
+
     public Exception? Failure { get; set; }
 
     public bool IsDisposed { get; private set; }
@@ -99,6 +107,12 @@ internal sealed class FakeGitProvider(GitProviderKind kind) : IGitProvider
     {
         StageRequests.Add(run.Id);
         return Result(Stages.GetValueOrDefault(run.Id, []));
+    }
+
+    public Task<IReadOnlyList<FailedJob>> GetFailedJobsAsync(PipelineRun run, CancellationToken cancellationToken)
+    {
+        LogRequests.Add(run.Id);
+        return LogFailure is null ? Result(FailedJobs.GetValueOrDefault(run.Id, [])) : Task.FromException<IReadOnlyList<FailedJob>>(LogFailure);
     }
 
     public Task<IReadOnlyList<ChangeRequest>> ListReviewRequestsAsync(CancellationToken cancellationToken) =>

@@ -22,10 +22,15 @@ public sealed record ChannelOption(UpdateChannel Channel, string DisplayName);
 /// <param name="title">The name of the widget, which is also what its entry is called.</param>
 /// <param name="isEnabled">Whether the widget is switched on.</param>
 /// <param name="view">The settings page of the widget; null for a widget that has nothing to configure.</param>
-public sealed partial class WidgetPageViewModel(string id, string title, bool isEnabled, FrameworkElement? view = null) : ObservableObject
+/// <param name="isShared">Whether other widgets may read what this one reports.</param>
+/// <param name="sharedText">What the widget shares when it may; null for a widget that shares nothing.</param>
+public sealed partial class WidgetPageViewModel(string id, string title, bool isEnabled, FrameworkElement? view = null, bool isShared = false, string? sharedText = null) : ObservableObject
 {
     [ObservableProperty]
     private bool _isEnabled = isEnabled;
+
+    [ObservableProperty]
+    private bool _isShared = isShared;
 
     public string Id { get; } = id;
 
@@ -34,6 +39,13 @@ public sealed partial class WidgetPageViewModel(string id, string title, bool is
     public FrameworkElement? View { get; } = view;
 
     public bool HasView => View is not null;
+
+    public string? SharedText { get; } = sharedText;
+
+    /// <summary>False for a widget that shares nothing; the page offers no switch for it then.</summary>
+    public bool CanShare => SharedText is not null;
+
+    public string SharingInfo => $"Lets other widgets and plugins read what this one reports: {SharedText} Whoever reads it may pass it on, for example to a service on the internet, and may add actions to what this one shows. Nothing is shared until you switch this on.";
 }
 
 /// <summary>An entry of the settings navigation and the page it opens.</summary>
@@ -75,7 +87,8 @@ public sealed partial class WidgetHotkeyViewModel(string settingsKey, string tit
 
 /// <summary>A plugin as the settings list it: what it added, why it does not work, or that it waits to be approved.</summary>
 /// <param name="catalog">Where it is approved; left out, it is only shown.</param>
-public sealed partial class PluginViewModel(PluginInfo plugin, PluginCatalog? catalog = null, ErrorLog? errorLog = null) : ObservableObject
+/// <param name="extensions">What the plugin added to Meerkat besides widgets, a line each.</param>
+public sealed partial class PluginViewModel(PluginInfo plugin, PluginCatalog? catalog = null, ErrorLog? errorLog = null, IReadOnlyList<string>? extensions = null) : ObservableObject
 {
     private const int ListedFiles = 20;
 
@@ -98,10 +111,16 @@ public sealed partial class PluginViewModel(PluginInfo plugin, PluginCatalog? ca
     /// <summary>What runs differs from what is approved now.</summary>
     public bool NeedsRestart => plugin.Approval != PluginApproval.NotApplicable && IsApproved != (plugin.Approval == PluginApproval.Approved);
 
-    /// <summary>The widgets the plugin added, and below them whatever there is to say about it.</summary>
+    /// <summary>The widgets the plugin added and what else it extends, and below them whatever there is to say about it.</summary>
     public string Detail => string.Join(
         Environment.NewLine,
-        new[] { plugin.Widgets.Count > 0 ? $"Adds {string.Join(", ", plugin.Widgets)}" : null, State(), _failure }
+        new[]
+            {
+                plugin.Widgets.Count > 0 ? $"Adds {string.Join(", ", plugin.Widgets)}" : null,
+                extensions is { Count: > 0 } ? $"Extends Meerkat with {string.Join(", ", extensions)}" : null,
+                State(),
+                _failure,
+            }
             .Concat(plugin.Problems)
             .Where(line => line is not null));
 
@@ -295,7 +314,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public bool HasPlugins => Plugins.Count > 0;
 
-    public string PluginInfo => "Plugins add widgets that are not part of Meerkat. A plugin is a folder that is copied into the plugins folder; Meerkat finds it at its next start and loads it once you approved it. Approval holds for exactly these files: after any change it is asked for again. An approved plugin can do whatever you can do on this computer, including reading what Meerkat stores, so only approve those you trust.";
+    public string PluginInfo => "Plugins add widgets that are not part of Meerkat, or extend those that are. A plugin is a folder that is copied into the plugins folder; Meerkat finds it at its next start and loads it once you approved it. Approval holds for exactly these files: after any change it is asked for again. An approved plugin can do whatever you can do on this computer, including reading what Meerkat stores, so only approve those you trust.";
 
     public IReadOnlyList<MonitorOption> Monitors { get; }
 
@@ -455,6 +474,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             current.HideFromScreenCapture = HideFromScreenCapture;
             current.Monitor = SelectedMonitor.DeviceName;
             current.DisabledWidgets = [.. Widgets.Where(widget => !widget.IsEnabled).Select(widget => widget.Id)];
+            current.SharingWidgets = [.. Widgets.Where(widget => widget.CanShare && widget.IsShared).Select(widget => widget.Id)];
             current.Updates.CheckAutomatically = CheckForUpdatesAutomatically;
             current.Updates.DownloadInBackground = DownloadUpdatesInBackground;
             current.Updates.Channel = SelectedChannel.Channel;

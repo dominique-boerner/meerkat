@@ -461,6 +461,18 @@
                                 <DataTemplate>
                                     <StackPanel Visibility="{Binding IsSelected, Converter={StaticResource BoolToVisibility}}">
                                         <ContentPresenter x:Name="Page" Content="{Binding Widget.View}" />
+
+                                        <!-- Only for a widget that has something to share; the shell enforces the switch. -->
+                                        <Border x:Name="Sharing"
+                                                BorderBrush="{StaticResource Overlay.Border}"
+                                                BorderThickness="0,1,0,0"
+                                                Margin="0,18,0,0"
+                                                Padding="0,14,0,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <CheckBox Content="Share with other widgets" IsChecked="{Binding Widget.IsShared}" VerticalAlignment="Center" />
+                                                <ContentControl Style="{StaticResource Overlay.Info}" ToolTip="{Binding Widget.SharingInfo}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Border>
                                         <TextBlock x:Name="SwitchedOff" Style="{StaticResource Overlay.Hint}" Visibility="Collapsed"
                                                    Text="The widget is switched off. Its settings are kept and return when you switch it on." />
                                         <TextBlock x:Name="NothingToSet" Style="{StaticResource Overlay.Hint}" Visibility="Collapsed"
@@ -470,7 +482,11 @@
                                         <DataTrigger Binding="{Binding Widget.HasView}" Value="False">
                                             <Setter TargetName="NothingToSet" Property="Visibility" Value="Visible" />
                                         </DataTrigger>
+                                        <DataTrigger Binding="{Binding Widget.CanShare}" Value="False">
+                                            <Setter TargetName="Sharing" Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
                                         <DataTrigger Binding="{Binding Widget.IsEnabled}" Value="False">
+                                            <Setter TargetName="Sharing" Property="Visibility" Value="Collapsed" />
                                             <Setter TargetName="Page" Property="Visibility" Value="Collapsed" />
                                             <Setter TargetName="NothingToSet" Property="Visibility" Value="Collapsed" />
                                             <Setter TargetName="SwitchedOff" Property="Visibility" Value="Visible" />

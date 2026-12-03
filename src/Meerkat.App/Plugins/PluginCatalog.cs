@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Runtime.Loader;
 using Meerkat.Abstractions;
 using Meerkat.App.Diagnostics;
+using Meerkat.App.Overlay;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Meerkat.App.Plugins;
@@ -51,13 +52,17 @@ public sealed class PluginInfo(string name, string directory)
 
     internal IReadOnlyList<Type> WidgetTypes { get; set; } = [];
 
+    /// <summary>The classes that extend Meerkat without being a widget.</summary>
+    internal IReadOnlyList<Type> EntryTypes { get; set; } = [];
+
     internal void Report(string problem) => _problems.Add(problem);
 }
 
 /// <summary>
-/// Finds the plugins the user installed and loads their widgets. A plugin is a folder that holds an
+/// Finds the plugins the user installed and loads what they bring. A plugin is a folder that holds an
 /// assembly of the same name; every public class in it that implements <see cref="IOverlayWidget"/>
-/// becomes a widget. Plugins run with all rights of the user, so only folders the user or an
+/// becomes a widget, and every one that implements <see cref="IMeerkatPlugin"/> is asked to extend
+/// what is there. Plugins run with all rights of the user, so only folders the user or an
 /// administrator filled are searched, nothing is ever fetched from elsewhere, and a plugin is loaded
 /// only once the user approved the files it consists of.
 /// </summary>
@@ -119,12 +124,16 @@ public sealed class PluginCatalog
 
     public void Revoke(PluginInfo plugin) => _approvals?.Revoke(plugin.Directory);
 
-    /// <summary>Creates the widgets of all plugins. A widget may ask for the same services in its constructor as a built-in one.</summary>
+    /// <summary>
+    /// Creates the widgets of all plugins. A widget may ask for the same services in its constructor as
+    /// a built-in one; the <see cref="IMeerkatApp"/> it gets is that of its plugin.
+    /// </summary>
     /// <param name="services">Where the services for the widgets come from.</param>
     /// <param name="takenIds">Ids of the widgets that exist already; a plugin cannot replace one of them.</param>
     public IReadOnlyList<IOverlayWidget> CreateWidgets(IServiceProvider services, IEnumerable<string> takenIds)
     {
         var taken = new HashSet<string>(takenIds, StringComparer.Ordinal);
+        var apps = services.GetService<MeerkatApps>();
         var created = new List<IOverlayWidget>();
         var narrowed = new PluginServices(services);
         foreach (var plugin in Plugins)
@@ -134,7 +143,7 @@ public sealed class PluginCatalog
             {
                 try
                 {
-                    var widget = (IOverlayWidget)ActivatorUtilities.CreateInstance(narrowed, type);
+                    var widget = (IOverlayWidget)Create(narrowed, type, apps?.For(plugin.Name));
                     if (!taken.Add(widget.Id))
                     {
                         plugin.Report($"{type.Name} uses the id '{widget.Id}', which another widget has already; it is not used.");
@@ -158,6 +167,40 @@ public sealed class PluginCatalog
 
         return created;
     }
+
+    /// <summary>
+    /// Lets the plugins extend Meerkat: creates every <see cref="IMeerkatPlugin"/> they hold and hands
+    /// it the app of its plugin. Call it once, after the widgets were created and before they start.
+    /// </summary>
+    public void LoadExtensions(IServiceProvider services)
+    {
+        var apps = services.GetRequiredService<MeerkatApps>();
+        var narrowed = new PluginServices(services);
+        foreach (var plugin in Plugins)
+        {
+            foreach (var type in plugin.EntryTypes)
+            {
+                try
+                {
+                    var app = apps.For(plugin.Name);
+                    ((IMeerkatPlugin)Create(narrowed, type, app)).Load(app);
+                }
+                catch (Exception exception)
+                {
+                    // One plugin that cannot extend Meerkat takes neither the others nor Meerkat down with it.
+                    var cause = exception is TargetInvocationException { InnerException: { } inner } ? inner : exception;
+                    plugin.Report($"{type.Name} could not extend Meerkat: {cause.Message}");
+                    _errorLog?.Write($"{type.FullName} of plugin '{plugin.Name}' could not extend Meerkat", exception);
+                }
+            }
+        }
+    }
+
+    /// <summary>Creates a class of a plugin with the services it asks for, and with the app of its plugin where it asks for one.</summary>
+    private static object Create(IServiceProvider services, Type type, IMeerkatApp? app) =>
+        app is not null && type.GetConstructors().Any(constructor => constructor.GetParameters().Any(parameter => parameter.ParameterType == typeof(IMeerkatApp)))
+            ? ActivatorUtilities.CreateInstance(services, type, app)
+            : ActivatorUtilities.CreateInstance(services, type);
 
     private void Load(PluginInfo plugin)
     {
@@ -189,10 +232,14 @@ public sealed class PluginCatalog
                 return;
             }
 
-            plugin.WidgetTypes = [.. assembly.GetExportedTypes().Where(type => type is { IsClass: true, IsAbstract: false } && typeof(IOverlayWidget).IsAssignableFrom(type))];
-            if (plugin.WidgetTypes.Count == 0)
+            var classes = assembly.GetExportedTypes().Where(type => type is { IsClass: true, IsAbstract: false }).ToList();
+            plugin.WidgetTypes = [.. classes.Where(typeof(IOverlayWidget).IsAssignableFrom)];
+
+            // A widget gets the app in its constructor; it is not loaded a second time as an extension.
+            plugin.EntryTypes = [.. classes.Where(type => typeof(IMeerkatPlugin).IsAssignableFrom(type) && !typeof(IOverlayWidget).IsAssignableFrom(type))];
+            if (plugin.WidgetTypes.Count == 0 && plugin.EntryTypes.Count == 0)
             {
-                plugin.Report($"It holds no public class that implements {nameof(IOverlayWidget)}.");
+                plugin.Report($"It holds no public class that implements {nameof(IOverlayWidget)} or {nameof(IMeerkatPlugin)}.");
                 return;
             }
 

@@ -10,6 +10,7 @@ public sealed class GitLabProvider(HttpClient client, Uri serverUrl) : IGitProvi
     private const int BranchesPerProject = 3;
     private const int MaxPipelines = 8;
     private const int SchedulesPerProject = 20;
+    private const int FailedJobsRead = 3;
 
     private readonly GitApiClient _api = new(client, "GitLab");
     private string? _userName;
@@ -101,6 +102,26 @@ public sealed class GitLabProvider(HttpClient client, Uri serverUrl) : IGitProvi
             .OrderBy(job => long.TryParse(job.GetText("id"), out var id) ? id : 0)
             .GroupBy(job => job.GetText("stage"))
             .Select(stage => ToStage(stage.Key, [.. stage]))];
+    }
+
+    public async Task<IReadOnlyList<FailedJob>> GetFailedJobsAsync(PipelineRun run, CancellationToken cancellationToken)
+    {
+        var projectUrl = $"projects/{Uri.EscapeDataString(run.Project.Id)}";
+        using var jobs = await _api
+            .GetAsync($"{projectUrl}/pipelines/{run.Id}/jobs?scope[]=failed&per_page=20", cancellationToken)
+            .ConfigureAwait(false);
+
+        // The job that failed first comes first: what fails after it often only follows from it.
+        var failed = jobs.RootElement.Items()
+            .OrderBy(job => long.TryParse(job.GetText("id"), out var id) ? id : 0)
+            .Take(FailedJobsRead)
+            .Select(job => (Id: job.GetText("id"), Name: $"{job.GetText("stage")} · {job.GetText("name")}"))
+            .ToList();
+        return await Task.WhenAll(failed.Select(async job =>
+        {
+            var log = await _api.GetTextAsync($"{projectUrl}/jobs/{job.Id}/trace", cancellationToken).ConfigureAwait(false);
+            return new FailedJob(job.Name, JobLog.Tail(log));
+        })).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<ChangeRequest>> ListReviewRequestsAsync(CancellationToken cancellationToken)
