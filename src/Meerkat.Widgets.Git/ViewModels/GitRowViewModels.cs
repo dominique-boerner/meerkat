@@ -15,6 +15,8 @@ public sealed partial class PipelineRowViewModel : ObservableObject
     public PipelineRowViewModel(PipelineRun run, IReadOnlyList<PipelineStage> stages, GitTerminology terminology, DateTimeOffset now)
     {
         Run = run;
+        // Only a run that failed is reported, so only its row has actions to show.
+        ReportActions = new ReportActionsViewModel(run.Status == PipelineStatus.Failed ? GitWidgetViewModel.GetReportId(run) : null);
         Stages = stages;
         _terminology = terminology;
         _failedStage = stages.FirstOrDefault(stage => stage.Status == PipelineStatus.Failed);
@@ -22,6 +24,9 @@ public sealed partial class PipelineRowViewModel : ObservableObject
     }
 
     public PipelineRun Run { get; }
+
+    /// <summary>The actions plugins offer on the run, and what they said.</summary>
+    public ReportActionsViewModel ReportActions { get; }
 
     public IReadOnlyList<PipelineStage> Stages { get; }
 
@@ -84,10 +89,14 @@ public sealed partial class ScheduleRowViewModel : ObservableObject
     public ScheduleRowViewModel(PipelineSchedule schedule, DateTimeOffset now)
     {
         Schedule = schedule;
+        ReportActions = new ReportActionsViewModel(schedule.LastRun is { Status: PipelineStatus.Failed } run ? GitWidgetViewModel.GetReportId(run) : null);
         UpdateTime(now);
     }
 
     public PipelineSchedule Schedule { get; }
+
+    /// <summary>The actions plugins offer on the last run, and what they said.</summary>
+    public ReportActionsViewModel ReportActions { get; }
 
     /// <summary>The state of the last run. A schedule that has not run yet is waiting for its first one.</summary>
     public PipelineStatus Status => Schedule.LastRun?.Status ?? PipelineStatus.Waiting;
