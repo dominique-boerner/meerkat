@@ -1,6 +1,9 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Meerkat.Abstractions;
+using Meerkat.App.Diagnostics;
+using Meerkat.App.Overlay;
+using Meerkat.Widgets.Git;
 using Meerkat.Tests.Git;
 using Meerkat.Widgets.Git.Providers;
 using Meerkat.Widgets.Git.Settings;
@@ -39,6 +42,37 @@ public sealed class GitViewTests
         model.ActionError = "Retry failed: no";
         Settle();
         Assert.True(view.FindControl<TextBlock>("ActionErrorText")!.IsVisible);
+    });
+
+    [Fact]
+    public Task AnActionOfAPlugin_IsAButtonOnAFailedRunAndItsAnswerCanBeDismissed() => Run(() =>
+    {
+        var errorLog = new ErrorLog(Path.Combine(Path.GetTempPath(), "meerkat-tests", "reports.log"));
+        var reports = new WidgetReports(errorLog);
+        var apps = new MeerkatApps(reports, errorLog);
+        apps.For("Acme.Hints").Reports.Actions.Add(new Contribution<WidgetReportContext>
+        {
+            Id = "why",
+            Label = "Why?",
+            Run = (_, _) => Task.FromResult(WidgetActionResult.Success("The database was down.", "refused")),
+        });
+        var (window, view, model) = ShowWidget(apps.For(MeerkatApps.BuiltIn));
+        var widget = new GitWidget(model, new GitSettingsPage(new GitSettingsSource(_store, _secrets), _factory));
+        reports.Attach(() => [new RunningWidget(widget, IsShared: true)]);
+        reports.Refresh();
+        Settle();
+
+        var button = Button(view, "Why?");
+        Assert.Equal("From the plugin Acme.Hints", ToolTip.GetTip(button));
+        window.Click(button);
+
+        var answer = view.Visible<Border>().Single(border => border.Classes.Contains("reportResult"));
+        Assert.Equal(
+            ["Why? · Acme.Hints", "The database was down.", "refused"],
+            answer.Visible<TextBlock>().Where(text => text.Classes.Count > 0).Select(text => text.Text));
+
+        window.Click(Button(view, "Dismiss"));
+        Assert.DoesNotContain(view.Visible<Border>(), border => border.Classes.Contains("reportResult"));
     });
 
     [Fact]
@@ -194,7 +228,7 @@ public sealed class GitViewTests
 
     private static Button Button(Control view, string content) => view.Visible<Button>().Single(button => Equals(button.Content, content));
 
-    private (Window, GitWidgetView, GitWidgetViewModel) ShowWidget()
+    private (Window, GitWidgetView, GitWidgetViewModel) ShowWidget(IMeerkatApp? app = null)
     {
         var provider = _factory.Providers[GitProviderKind.GitLab];
         var now = DateTimeOffset.Now;
@@ -203,7 +237,7 @@ public sealed class GitViewTests
         provider.Stages["7"] = [new("build", PipelineStatus.Success, null), new("test", PipelineStatus.Failed, "https://example.com/log")];
         provider.ReviewRequests.Add(new ChangeRequest("acme/core", "!1", "Fix it", "Kim", now, "https://example.com/mr"));
         _secrets.Write(_store.Git.SecretKey, "token");
-        var model = new GitWidgetViewModel(_factory, new GitSettingsSource(_store, _secrets), new Hidden(), _commands, TimeProvider.System);
+        var model = new GitWidgetViewModel(_factory, new GitSettingsSource(_store, _secrets), new Hidden(), _commands, TimeProvider.System, app);
         var view = new GitWidgetView { DataContext = model };
         var window = Show(view);
         model.Start();

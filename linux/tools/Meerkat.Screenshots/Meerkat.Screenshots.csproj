@@ -12,4 +12,8 @@
     <!-- Every project of the Linux app, so that a new one needs no entry here. -->
     <ProjectReference Include="../../src/*/*.csproj" />
   </ItemGroup>
+  <!-- The shell side of what plugins add, for shots that show it; it is part of the app where there is one. -->
+  <ItemGroup Condition="!Exists('$(MSBuildThisFileDirectory)../../src/Meerkat.App/Meerkat.App.csproj')">
+    <Compile Include="$(SharedSources)Meerkat.App/Diagnostics/ErrorLog.cs;$(SharedSources)Meerkat.App/Overlay/MeerkatApp.cs;$(SharedSources)Meerkat.App/Overlay/WidgetReports.cs" LinkBase="Shell" />
+  </ItemGroup>
 </Project>
