@@ -151,7 +151,8 @@ public sealed partial class StatusBarViewModel : ObservableObject
         };
 
         HasAlerts = alerts.Count > 0;
-        DetailsToolTip = $"Details ({panelHotkeyText})";
+        // Where a desktop hands out the hotkeys, there may be none to name.
+        DetailsToolTip = panelHotkeyText.Length > 0 ? $"Details ({panelHotkeyText})" : "Details";
         Notice = notice;
     }
 

@@ -267,11 +267,15 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public string OpacityText => $"{Math.Round(Opacity * 100).ToString(CultureInfo.CurrentCulture)} %";
 
-    public string HotkeyInfo => "Click a field and press the new key combination. Esc keeps the current one. While Meerkat is hidden with its hotkey, nothing is polled.";
+    public string HotkeyInfo => OperatingSystem.IsWindows()
+        ? "Click a field and press the new key combination. Esc keeps the current one. While Meerkat is hidden with its hotkey, nothing is polled."
+        : "The desktop hands out global hotkeys: it asks you when Meerkat first wants one, and you change the keys in the system settings. A field holds the keys Meerkat asks for; beside it stands what the desktop assigned. While Meerkat is hidden with its hotkey, nothing is polled.";
 
     public string MonitorInfo => "Status bar and panel appear on this monitor. To move the status bar, drag it by the handle at its end; its place is remembered relative to the screen, so it fits every monitor.";
 
-    public string AutostartInfo => "Adds Meerkat to your startup apps. If you move Meerkat.exe afterwards, switch this off and on again.";
+    public string AutostartInfo => OperatingSystem.IsWindows()
+        ? "Adds Meerkat to your startup apps. If you move Meerkat.exe afterwards, switch this off and on again."
+        : "Starts Meerkat with your desktop. If you move the program afterwards, switch this off and on again.";
 
     public string ScreenCaptureInfo => "Others do not see Meerkat when you share your screen or record it: not the status bar, the panel or any other of its windows. You go on seeing all of it. Your own screenshots leave Meerkat out as well while this is on.";
 
