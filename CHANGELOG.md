@@ -36,6 +36,10 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - Server on Windows: right-clicking the card of a machine opens its menu, with your own menu
   entries and what other widgets offer; questions and results are shown below the card.
 
+### Fixed
+
+- A tab whose title is too long for the rail of the panel wraps instead of being cut off.
+
 ## [1.17.0] - 2026-12-01
 
 ### Added
