@@ -67,8 +67,9 @@ public sealed partial class GitWidgetViewModel
                 });
             }
 
-            // A scheduled run that is also the latest of its branch is among the pipelines already.
-            var listed = Pipelines.Select(row => (row.Run.Project.Id, row.Run.Id)).ToHashSet();
+            // A scheduled run that is also the latest of its branch is among the pipelines already, unless
+            // its branch is merged: there is no report about it there.
+            var listed = Pipelines.Where(row => row.IsFailed).Select(row => (row.Run.Project.Id, row.Run.Id)).ToHashSet();
             foreach (var row in Schedules.Where(row => row.IsFailed))
             {
                 if (row.Schedule.LastRun is not { } run || listed.Contains((run.Project.Id, run.Id)))
@@ -87,14 +88,16 @@ public sealed partial class GitWidgetViewModel
                 });
             }
 
-            if (Pipelines.Count > 0)
+            // As in the status bar, a failure of a merged branch counts neither way.
+            var counted = Pipelines.Where(row => !row.Run.IsMerged).ToList();
+            if (counted.Count > 0)
             {
                 var overview = DescribePipelines();
                 reports.Add(new WidgetReport
                 {
                     Id = OverviewReportId,
                     Kind = PipelinesKind,
-                    Title = $"{Terminology.PipelinesTitle} · {Pipelines.Count(row => !row.IsFailed)} of {Pipelines.Count} not failed",
+                    Title = $"{Terminology.PipelinesTitle} · {counted.Count(row => !row.IsFailed)} of {counted.Count} not failed",
                     Read = _ => Task.FromResult(overview),
                 });
             }
@@ -120,7 +123,7 @@ public sealed partial class GitWidgetViewModel
         text.AppendLine(CultureInfo.InvariantCulture, $"{Terminology.PipelinesTitle} on {Terminology.ProviderName}, the latest of each branch:");
         foreach (var row in Pipelines)
         {
-            text.AppendLine(CultureInfo.InvariantCulture, $"- {row.Run.Project.Name} · {row.RefText} · {row.Run.Number}: {Word(row.Status)}, last change {Time(row.Run.UpdatedAt)}");
+            text.AppendLine(CultureInfo.InvariantCulture, $"- {row.Run.Project.Name} · {row.RefText} · {row.Run.Number}: {(row.Run.IsMerged ? "failed, merged since" : Word(row.Status))}, last change {Time(row.Run.UpdatedAt)}");
         }
 
         return text.ToString().TrimEnd();
