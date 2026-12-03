@@ -20,6 +20,14 @@ public sealed class WidgetMachineAction
     public required string Title { get; init; }
 
     /// <summary>
+    /// For what a machine that does not answer needs, such as waking it: the card of such a machine shows
+    /// the action as a button of its own with the <see cref="Title"/>, and menus list it before others.
+    /// Offer it whether the machine answers or not; the widget that shows the machine knows when the button
+    /// is of use.
+    /// </summary>
+    public bool ShowOnOfflineCard { get; init; }
+
+    /// <summary>
     /// The title in the action search, where the machine is chosen afterwards: "Restart service on a
     /// server". Null keeps the action to the menu of the machine.
     /// </summary>

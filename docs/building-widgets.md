@@ -390,6 +390,9 @@ public IReadOnlyList<WidgetMachineAction> GetMachineActions(WidgetMachine machin
   the card is shown for it.
 - Keep `Id` stable, and the same for every machine: the action search lists the action once and lets
   the user pick the machine.
+- For what a machine that does not answer needs, such as switching it on, set `ShowOnOfflineCard`: the
+  card of such a machine then has a button with the `Title`, and menus list the action first. Offer it
+  whether the machine answers or not; the widget that shows the machine decides when the button is of use.
 - A widget that is switched off or suspended offers nothing.
 
 A widget that shows machines itself can offer what others do for them: it asks for

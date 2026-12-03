@@ -30,8 +30,9 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - Plugins: a widget can offer actions for a machine with `IOverlayWidget.GetMachineActions`. The Server
   widget shows them in the context menu of the machine, on Linux also behind "⋯", and in the action
   search; what an action is applied to is chosen and confirmed on the card of the machine, and how it
-  went is shown there. With it the contracts for widgets are at version 1.6; a plugin that offers such
-  actions needs this version of Meerkat.
+  went is shown there. With `ShowOnOfflineCard` an action is also a button on the card of a machine
+  that is off or not reachable. With it the contracts for widgets are at version 1.6; a plugin that
+  offers such actions needs this version of Meerkat.
 - Server on Windows: right-clicking the card of a machine opens its menu, with your own menu
   entries and what other widgets offer; questions and results are shown below the card.
 

@@ -110,6 +110,35 @@ public class ServerViewTests
     });
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task MachineThatDoesNotAnswer_HasAButtonForWhatItNeeds(bool mayBeOff) => Headless.Run(async () =>
+    {
+        var probe = new FakeProbe { Failure = new ProbeException(ProbeFailureKind.Unreachable, "SSH timeout") { IsNoAnswer = true } };
+        var actions = new FakeOfflineActions();
+        var (viewModel, window) = ShowWidget(new ServerMachineUse { MachineId = "build", MayBeOff = mayBeOff }, probe, machineActions: actions);
+        Assert.Empty(OfflineButtons(window));
+
+        await viewModel.CheckAsync(viewModel.Hosts[0], CancellationToken.None);
+        Headless.Settle();
+        var button = Assert.Single(OfflineButtons(window));
+        Assert.Equal("Switch on", button.Content);
+        window.Click(button);
+
+        Assert.Equal(1, actions.Runs);
+
+        // Awake again, there is nothing to switch on.
+        probe.Failure = null;
+        await viewModel.CheckAsync(viewModel.Hosts[0], CancellationToken.None);
+        Headless.Settle();
+        Assert.Empty(OfflineButtons(window));
+        await viewModel.StopAsync();
+    });
+
+    private static List<Button> OfflineButtons(Window window) =>
+        [.. window.All<Button>().Where(button => button.Classes.Contains("offlineAction") && button.IsEffectivelyVisible)];
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public Task MoreButton_OpensTheMenuOfTheCard(bool isOnline) => Headless.Run(async () =>

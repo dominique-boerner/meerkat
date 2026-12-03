@@ -74,6 +74,33 @@ internal sealed class FakeProbe : IServerProbe
     }
 }
 
+// Offers one action for machines that are off, as a plugin that wakes them would.
+internal sealed class FakeOfflineActions : IWidgetMachineActions
+{
+    public int Runs { get; private set; }
+
+    public event EventHandler? Changed
+    {
+        add { }
+        remove { }
+    }
+
+    public IReadOnlyList<WidgetMachineActionOffer> For(WidgetMachine machine) =>
+    [
+        new("power", new WidgetMachineAction
+        {
+            Id = "on",
+            Title = "Switch on",
+            ShowOnOfflineCard = true,
+            Run = (_, _) =>
+            {
+                Runs++;
+                return Task.FromResult(WidgetActionResult.Success("Switched on."));
+            },
+        }),
+    ];
+}
+
 // Starts nothing; what it was asked to start runs forever.
 internal sealed class FakeLauncher : IProgramLauncher
 {

@@ -1,5 +1,6 @@
 using Meerkat.Abstractions;
 using Meerkat.Tests.Docker;
+using Meerkat.Widgets.Server.Monitoring;
 using Meerkat.Widgets.Server.Settings;
 using Meerkat.Widgets.Server.ViewModels;
 
@@ -44,6 +45,44 @@ public class ServerMachineActionTests
 
         Assert.Equal(new WidgetMachine("nas", "My NAS", true), _offered.Asked[^1]);
         Assert.Contains(host.Menu, entry => entry.Title == "Restart service");
+        await viewModel.StopAsync();
+    }
+
+    [Fact]
+    public async Task ActionForMachinesThatAreOff_IsAButtonOnTheirCardAndComesFirst()
+    {
+        _offered.Offer(
+            Action("Restart service", searchTitle: "Restart service on a server"),
+            Action("Switch on", id: "on", searchTitle: "Switch a server on", onOfflineCard: true));
+        var probe = new FakeServerProbe();
+        var viewModel = Start(probe);
+        var host = viewModel.Hosts[0];
+
+        // Not checked yet: nobody knows whether the machine is off.
+        Assert.False(host.ShowsOfflineActions);
+        Assert.Equal(["Switch on", "Restart service"], host.Menu.Select(entry => entry.Title).Where(title => title is "Switch on" or "Restart service"));
+        Assert.Equal(
+            ["Switch a server on", "Restart service on a server"],
+            viewModel.Actions.Select(action => action.Title).Where(title => title is "Switch a server on" or "Restart service on a server"));
+
+        probe.Enqueue("nas", new ProbeException(ProbeFailureKind.Unreachable, "SSH timeout"));
+        await viewModel.CheckAsync(host, CancellationToken.None);
+
+        Assert.True(host.ShowsOfflineActions);
+        var button = Assert.Single(host.OfflineActions);
+        Assert.Equal("Switch on", button.Title);
+        button.Command.Execute(null);
+        Assert.Equal("Done", Assert.Single(host.Notices).Text);
+
+        await viewModel.CheckAsync(host, CancellationToken.None);
+
+        // It answers again.
+        Assert.False(host.ShowsOfflineActions);
+        var search = viewModel.Actions.Single(action => action.Title == "Switch a server on");
+        Assert.Equal("online", Assert.Single(Assert.Single(search.Targets!()).Targets).Hint);
+
+        _offered.Withdraw();
+        Assert.Empty(host.OfflineActions);
         await viewModel.StopAsync();
     }
 
@@ -243,10 +282,12 @@ public class ServerMachineActionTests
         WidgetMachineChooser? chooser = null,
         Func<WidgetMachineChoice?, WidgetActionConfirmation?>? confirm = null,
         Func<WidgetMachineChoice?, Task<WidgetActionResult>>? run = null,
-        Func<WidgetMachineChoice?, string>? runningText = null) => new()
+        Func<WidgetMachineChoice?, string>? runningText = null,
+        bool onOfflineCard = false) => new()
     {
         Id = id,
         Title = title,
+        ShowOnOfflineCard = onOfflineCard,
         SearchTitle = searchTitle,
         Chooser = chooser,
         Confirm = confirm,
@@ -258,7 +299,7 @@ public class ServerMachineActionTests
         },
     };
 
-    private ServerWidgetViewModel Start()
+    private ServerWidgetViewModel Start(FakeServerProbe? probe = null)
     {
         var source = new ServerSettingsSource(new InMemoryWidgetSettingsStore());
         source.Current.Hosts.Add(new ServerHost
@@ -271,7 +312,7 @@ public class ServerMachineActionTests
 
         // Hidden, so that nothing is checked unless a test does.
         var viewModel = new ServerWidgetViewModel(
-            new FakeServerProbe(), source, new FakeOverlayState(), _commands, TimeProvider.System, machineActions: _offered);
+            probe ?? new FakeServerProbe(), source, new FakeOverlayState(), _commands, TimeProvider.System, machineActions: _offered);
         viewModel.Start();
         return viewModel;
     }

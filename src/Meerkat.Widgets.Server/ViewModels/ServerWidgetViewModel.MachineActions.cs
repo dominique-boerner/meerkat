@@ -11,8 +11,8 @@ public sealed partial class ServerWidgetViewModel
     /// <summary>The id under which the action search offers a machine action of another widget.</summary>
     public static string MachineActionId(string widgetId, string actionId) => $"{MachineActionPrefix}{widgetId}:{actionId}";
 
-    private static (string WidgetId, string ActionId, string Title) MenuKey(WidgetMachineActionOffer offer) =>
-        (offer.WidgetId, offer.Action.Id, offer.Action.Title);
+    private static (string WidgetId, string ActionId, string Title, bool OnOfflineCard) MenuKey(WidgetMachineActionOffer offer) =>
+        (offer.WidgetId, offer.Action.Id, offer.Action.Title, offer.Action.ShowOnOfflineCard);
 
     private static bool Is(WidgetMachineActionOffer offer, string widgetId, string actionId) =>
         offer.WidgetId == widgetId && offer.Action.Id == actionId;
@@ -35,7 +35,12 @@ public sealed partial class ServerWidgetViewModel
 
         foreach (var host in Hosts)
         {
-            var offers = machineActions.For(new WidgetMachine(host.Host.Id, host.Name, host.IsOnline));
+            // What a machine that is off needs comes first; the rest keeps the order of the widgets.
+            IReadOnlyList<WidgetMachineActionOffer> offers =
+            [
+                .. machineActions.For(new WidgetMachine(host.Host.Id, host.Name, host.IsOnline))
+                    .OrderByDescending(offer => offer.Action.ShowOnOfflineCard),
+            ];
             var isNewMenu = !offers.Select(MenuKey).SequenceEqual(host.Offers.Select(MenuKey));
 
             // Kept even if the menu stays: what an action does may have changed with the state of the machine.
@@ -43,6 +48,7 @@ public sealed partial class ServerWidgetViewModel
             if (isNewMenu)
             {
                 host.Menu = BuildMenu(host);
+                host.OfflineActions = [.. offers.Where(offer => offer.Action.ShowOnOfflineCard).Select(offer => MachineMenuEntry(host, offer))];
             }
 
             if (host.Prompt is { Offer: var prompted } && FindOffer(host, prompted.WidgetId, prompted.Action.Id) is null)
@@ -52,9 +58,11 @@ public sealed partial class ServerWidgetViewModel
         }
     }
 
-    private IEnumerable<HostMenuEntry> MachineMenuEntries(HostViewModel host) => host.Offers.Select(offer => new HostMenuEntry(
+    private IEnumerable<HostMenuEntry> MachineMenuEntries(HostViewModel host) => host.Offers.Select(offer => MachineMenuEntry(host, offer));
+
+    private HostMenuEntry MachineMenuEntry(HostViewModel host, WidgetMachineActionOffer offer) => new(
         offer.Action.Title,
-        new AsyncRelayCommand(() => ChooseMachineActionAsync(host, offer.WidgetId, offer.Action.Id))));
+        new AsyncRelayCommand(() => ChooseMachineActionAsync(host, offer.WidgetId, offer.Action.Id)));
 
     private async Task ChooseMachineActionAsync(HostViewModel host, string widgetId, string actionId)
     {
@@ -196,7 +204,12 @@ public sealed partial class ServerWidgetViewModel
         .SelectMany(host => host.Offers)
         .Where(offer => offer.Action.SearchTitle is not null)
         .GroupBy(offer => (offer.WidgetId, ActionId: offer.Action.Id))
+        .OrderByDescending(group => group.First().Action.ShowOnOfflineCard)
         .Select(group => MachineSearchAction(group.Key.WidgetId, group.Key.ActionId, group.First().Action.SearchTitle!));
+
+    // For what is meant for machines that are off, whether a machine is one of them says more than its address.
+    private static string TargetHint(HostViewModel host, WidgetMachineActionOffer offer) =>
+        host.IsOff ? "off" : host.IsOnline && offer.Action.ShowOnOfflineCard ? "online" : host.Address;
 
     private WidgetAction MachineSearchAction(string widgetId, string actionId, string title) => new()
     {
@@ -210,7 +223,7 @@ public sealed partial class ServerWidgetViewModel
                 .. Hosts.Where(host => FindOffer(host, widgetId, actionId) is not null).Select(host => new WidgetActionTarget(
                     host.Host.Id,
                     host.Name,
-                    host.Address,
+                    TargetHint(host, FindOffer(host, widgetId, actionId)!),
                     host.IsOnline ? WidgetSeverity.Ok : host.IsIdle ? null : WidgetSeverity.Error)),
             ]),
         ],

@@ -120,6 +120,11 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
+        <!-- An action of another widget for a machine that does not answer, on its card. -->
+        <DataTemplate x:Key="OfflineAction">
+            <Button Content="{Binding Title}" Command="{Binding Command}" Margin="10,0,0,0" />
+        </DataTemplate>
+
         <!-- Something an action of another widget can be applied to. -->
         <DataTemplate x:Key="MachineChoice">
             <DockPanel Margin="0,6,0,0">
@@ -218,6 +223,18 @@
                         Padding="12,9"
                         Visibility="{Binding IsConnectionFailure, Converter={StaticResource BoolToVisibility}}">
                     <DockPanel>
+                        <ItemsControl DockPanel.Dock="Right"
+                                      ItemsSource="{Binding OfflineActions}"
+                                      ItemTemplate="{StaticResource OfflineAction}"
+                                      VerticalAlignment="Center"
+                                      Focusable="False"
+                                      Visibility="{Binding ShowsOfflineActions, Converter={StaticResource BoolToVisibility}}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
                         <Button DockPanel.Dock="Right"
                                 Content="Check again"
                                 VerticalAlignment="Center"
@@ -297,6 +314,18 @@
                         Padding="12,9"
                         Visibility="{Binding IsIdle, Converter={StaticResource BoolToVisibility}}">
                     <DockPanel>
+                        <ItemsControl DockPanel.Dock="Right"
+                                      ItemsSource="{Binding OfflineActions}"
+                                      ItemTemplate="{StaticResource OfflineAction}"
+                                      VerticalAlignment="Center"
+                                      Focusable="False"
+                                      Visibility="{Binding ShowsOfflineActions, Converter={StaticResource BoolToVisibility}}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
                         <Button DockPanel.Dock="Right"
                                 Content="Resume"
                                 Command="{Binding DataContext.ResumeHostCommand, ElementName=Root}"

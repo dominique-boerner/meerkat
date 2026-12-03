@@ -49,6 +49,7 @@ public sealed partial class HostViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsIdle))]
     [NotifyPropertyChangedFor(nameof(IsPaused))]
     [NotifyPropertyChangedFor(nameof(IsOff))]
+    [NotifyPropertyChangedFor(nameof(ShowsOfflineActions))]
     private HostState _state;
 
     [ObservableProperty]
@@ -153,6 +154,13 @@ public sealed partial class HostViewModel : ObservableObject
 
     /// <summary>What other widgets offer for the machine right now.</summary>
     public IReadOnlyList<WidgetMachineActionOffer> Offers { get; set; } = [];
+
+    /// <summary>What the card of a machine that does not answer shows as buttons of their own.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsOfflineActions))]
+    private IReadOnlyList<HostMenuEntry> _offlineActions = [];
+
+    public bool ShowsOfflineActions => OfflineActions.Count > 0 && State is HostState.Off or HostState.Unreachable;
 
     /// <summary>An action of another widget that waits for a choice or an answer on the card.</summary>
     [ObservableProperty]
