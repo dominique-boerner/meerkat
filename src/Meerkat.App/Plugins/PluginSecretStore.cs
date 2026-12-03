@@ -26,7 +26,7 @@ public sealed class PluginSecretStore(IWidgetSecretStore secrets) : IWidgetSecre
         : key;
 }
 
-/// <summary>The services a widget of a plugin is created with: those of Meerkat, with the secret store narrowed.</summary>
+/// <summary>The services a widget or an extension of a plugin is created with: those of Meerkat, with the secret store narrowed.</summary>
 public sealed class PluginServices(IServiceProvider services) : IServiceProvider
 {
     public object? GetService(Type serviceType)

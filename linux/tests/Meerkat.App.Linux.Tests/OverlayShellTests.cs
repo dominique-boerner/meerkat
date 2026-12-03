@@ -5,6 +5,7 @@ using Meerkat.App.Diagnostics;
 using Meerkat.App.Hotkeys;
 using Meerkat.App.Interop;
 using Meerkat.App.Overlay;
+using Meerkat.App.Plugins;
 using Meerkat.App.Settings;
 using Meerkat.App.SettingsUi;
 using Meerkat.App.Startup;
@@ -198,8 +199,21 @@ public sealed class OverlayShellTests : IDisposable
         services.AddSingleton(_ => new HotkeyService(_desktop, errorLog, action => Avalonia.Threading.Dispatcher.UIThread.Post(action)));
         services.AddSingleton<IAutostart>(new FakeAutostartSwitch());
         services.AddSingleton<IWidgetSecretStore>(new Meerkat.Tests.Git.InMemorySecretStore());
-        services.AddSingleton(_ => new Meerkat.App.Plugins.PluginCatalog(pluginDirectories, errorLog));
+        services.AddSingleton(_ => Approved(pluginDirectories, errorLog));
         return services;
+    }
+
+    // As after the user approved what is there and restarted.
+    private PluginCatalog Approved(string[] directories, ErrorLog errorLog)
+    {
+        var approvals = new PluginApprovals(_folder.Combine("approvals.json"));
+        var found = new PluginCatalog(directories, errorLog, approvals);
+        foreach (var plugin in found.Plugins)
+        {
+            found.Approve(plugin);
+        }
+
+        return new PluginCatalog(directories, errorLog, approvals);
     }
 
     private sealed class FakeWidget : IOverlayWidget

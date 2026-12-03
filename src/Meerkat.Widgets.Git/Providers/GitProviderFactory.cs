@@ -43,14 +43,16 @@ public sealed class GitProviderFactory : IGitProviderFactory
             throw new GitProviderException(GitFailureKind.Other, "The server URL must start with https://.");
         }
 
-        var client = new HttpClient(_createHandler()) { Timeout = RequestTimeout };
-        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Meerkat", "1.0"));
+        var client = CreateClient();
+
+        // For logs that lie on another server: it is given no token.
+        var downloads = CreateClient();
 
         if (settings.Provider == GitProviderKind.GitLab)
         {
             client.BaseAddress = new Uri(serverUrl, "/api/v4/");
             client.DefaultRequestHeaders.Add("PRIVATE-TOKEN", token.Trim());
-            return new GitLabProvider(client, serverUrl);
+            return new GitLabProvider(client, serverUrl, downloads);
         }
 
         // github.com serves its API from a separate host; GitHub Enterprise Server serves it below /api/v3.
@@ -60,6 +62,13 @@ public sealed class GitProviderFactory : IGitProviderFactory
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Trim());
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         client.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
-        return new GitHubProvider(client, serverUrl);
+        return new GitHubProvider(client, serverUrl, downloads);
+    }
+
+    private HttpClient CreateClient()
+    {
+        var client = new HttpClient(_createHandler()) { Timeout = RequestTimeout };
+        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Meerkat", "1.0"));
+        return client;
     }
 }
