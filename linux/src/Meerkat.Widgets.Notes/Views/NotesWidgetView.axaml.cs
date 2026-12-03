@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Meerkat.Abstractions.Notes;
 using Meerkat.Widgets.Notes.Storage;
 using Meerkat.Widgets.Notes.ViewModels;
 
@@ -473,9 +474,17 @@ public partial class NotesWidgetView : UserControl
     private bool FillMenu(Control row, ContextMenu menu)
     {
         menu.Items.Clear();
-        if (row.DataContext is not NoteListItemViewModel { CanMove: true } item || ViewModel is not { } viewModel)
+        if (row.DataContext is not NoteListItemViewModel item || ViewModel is not { } viewModel)
         {
             return false;
+        }
+
+        // The scratchpad stays where it is, so its menu only holds what plugins added.
+        var added = viewModel.GetMenuEntries(item);
+        if (!item.CanMove)
+        {
+            AddEntries(menu, viewModel, added);
+            return menu.Items.Count > 0;
         }
 
         if (item.IsFolder)
@@ -497,11 +506,28 @@ public partial class NotesWidgetView : UserControl
             menu.Items.Add(move);
         }
 
+        if (added.Count > 0)
+        {
+            // In a part of their own, so that it stays plain what is the widget's and what a plugin's.
+            menu.Items.Add(new Separator { Margin = new Thickness(6, 4) });
+            AddEntries(menu, viewModel, added);
+        }
+
         menu.Items.Add(new Separator { Margin = new Thickness(6, 4) });
         menu.Items.Add(item.IsFolder
             ? CreateMenuItem("Delete …", () => viewModel.RequestDeleteFolder(item.Name), "Del", isDestructive: true)
             : CreateMenuItem("Move to the trash", () => viewModel.Delete(item.Name), isDestructive: true));
         return true;
+    }
+
+    private void AddEntries(ContextMenu menu, NotesWidgetViewModel viewModel, IReadOnlyList<NoteMenuEntry> entries)
+    {
+        foreach (var entry in entries)
+        {
+            var item = CreateMenuItem(entry.Label, () => _ = viewModel.RunMenuEntryAsync(entry));
+            ToolTip.SetTip(item, $"From the plugin {entry.Owner}");
+            menu.Items.Add(item);
+        }
     }
 
     private MenuItem CreateMenuItem(string header, Action? run, string? gesture = null, bool isDestructive = false)

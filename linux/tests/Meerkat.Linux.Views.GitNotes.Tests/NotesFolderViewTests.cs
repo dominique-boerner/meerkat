@@ -5,6 +5,10 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Meerkat.Abstractions;
+using Meerkat.Abstractions.Notes;
+using Meerkat.App.Diagnostics;
+using Meerkat.App.Overlay;
 using Meerkat.Tests.Notes;
 using Meerkat.Widgets.Notes.Settings;
 using Meerkat.Widgets.Notes.ViewModels;
@@ -161,6 +165,47 @@ public sealed class NotesFolderViewTests
 
         // The scratchpad stays where it is, and there is no empty box either.
         Assert.False(page.OpenMenu("Scratchpad").IsOpen);
+    });
+
+    [Fact]
+    public Task EntriesOfPlugins_HaveAPartOfTheirOwnInTheMenuAndRun() => Run(() =>
+    {
+        var errorLog = new ErrorLog(Path.Combine(Path.GetTempPath(), "meerkat-tests", "menu.log"));
+        var apps = new MeerkatApps(new WidgetReports(errorLog), errorLog);
+        var asked = new List<string>();
+        apps.For("Acme.Summaries").Notes.NoteMenu.Add(new Contribution<NoteContext>
+        {
+            Id = "summarize",
+            Label = "Summarize",
+            Run = (note, _) =>
+            {
+                asked.Add(note.Title);
+                return Task.FromResult(WidgetActionResult.Done);
+            },
+        });
+        var page = new Page(app: apps.For(MeerkatApps.BuiltIn));
+
+        var folder = page.OpenMenu("Work");
+        Assert.DoesNotContain("Summarize", Headers(folder));
+        folder.Close();
+        Settle();
+
+        var scratchpad = page.OpenMenu("Scratchpad");
+        Assert.True(scratchpad.IsOpen);
+        Assert.Equal(["Summarize"], Headers(scratchpad));
+        scratchpad.Close();
+        Settle();
+
+        var note = page.OpenMenu("Ideas");
+        Assert.Equal(["Move to", "Summarize", "Move to the trash"], Headers(note));
+        Assert.Equal(2, note.Items.OfType<Separator>().Count());
+        var entry = note.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Summarize"));
+        Assert.Equal("From the plugin Acme.Summaries", ToolTip.GetTip(entry));
+
+        entry.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Settle();
+
+        Assert.Equal(["Ideas"], asked);
     });
 
     [Fact]
@@ -322,13 +367,13 @@ public sealed class NotesFolderViewTests
     /// <summary>The widget with two folders, one in another, and a note beside them.</summary>
     private sealed class Page
     {
-        public Page(SettingsStore? settings = null)
+        public Page(SettingsStore? settings = null, IMeerkatApp? app = null)
         {
             Store.Write("Work/Plan", "the plan");
             Store.Write("Work/Clients/Acme", "notes about acme");
             Store.Write("Ideas", "an idea");
             Store.CreateFolder("Private");
-            Model = new NotesWidgetViewModel(Store, new NotesSettingsSource(settings ?? new SettingsStore()), new ManualTimeProvider(new DateTime(2026, 11, 27, 15, 42, 0)));
+            Model = new NotesWidgetViewModel(Store, new NotesSettingsSource(settings ?? new SettingsStore()), new ManualTimeProvider(new DateTime(2026, 11, 27, 15, 42, 0)), commands: null, app);
             Model.Start();
             View = new NotesWidgetView { DataContext = Model };
             Window = Show(View, 640);

@@ -5,6 +5,9 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Meerkat.Abstractions;
+using Meerkat.Abstractions.Notes;
+using Meerkat.App.Diagnostics;
+using Meerkat.App.Overlay;
 using Meerkat.Widgets.Notes.Scratchpad;
 using Meerkat.Widgets.Notes.Settings;
 using Meerkat.Widgets.Notes.Storage;
@@ -58,6 +61,16 @@ internal sealed class NotesShots : IShots
             var menu = row.ContextMenu!;
             menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Move to")).IsSubMenuOpen = true;
         }),
+        Widget(
+            "notes-folders-menu-plugin",
+            (window, _) =>
+            {
+                var row = Row(window, "Release notes 4.2");
+                Hover(window, row);
+                Dispatcher.UIThread.RunJobs();
+                Click(window, row.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("more")));
+            },
+            app: PluginNoteEntry()),
         Widget("notes-folders-menu-folder", (window, _) =>
         {
             var row = Row(window, "Projects");
@@ -90,9 +103,23 @@ internal sealed class NotesShots : IShots
         new("notes-settings", () => new NotesSettingsPage(new NotesSettingsSource(new DemoSettings())).CreateView()) { Width = 620 },
     ];
 
-    private static Shot Widget(string name, Action<Window, NotesWidgetViewModel> arrange, bool empty = false, double width = PageWidth)
+    // The app of Meerkat itself, with the entry a made-up plugin added to the menu of a note.
+    private static IMeerkatApp PluginNoteEntry()
     {
-        var model = new Lazy<NotesWidgetViewModel>(() => CreateModel(empty));
+        var errorLog = new ErrorLog(Path.Combine(Path.GetTempPath(), "meerkat-screenshots", "error.log"));
+        var apps = new MeerkatApps(new WidgetReports(errorLog), errorLog);
+        apps.For("Acme.Summaries").Notes.NoteMenu.Add(new Contribution<NoteContext>
+        {
+            Id = "summarize",
+            Label = "Summarize",
+            Run = (_, _) => Task.FromResult(WidgetActionResult.Done),
+        });
+        return apps.For(MeerkatApps.BuiltIn);
+    }
+
+    private static Shot Widget(string name, Action<Window, NotesWidgetViewModel> arrange, bool empty = false, double width = PageWidth, IMeerkatApp? app = null)
+    {
+        var model = new Lazy<NotesWidgetViewModel>(() => CreateModel(empty, app));
         return new Shot(name, () => new DockPanel
         {
             Children =
@@ -158,7 +185,7 @@ internal sealed class NotesShots : IShots
     private static Grid Row(Window window, string title) => window.GetVisualDescendants().OfType<Grid>()
         .First(grid => grid.Classes.Contains("row") && grid.DataContext is NoteListItemViewModel item && item.Title == title);
 
-    private static NotesWidgetViewModel CreateModel(bool empty)
+    private static NotesWidgetViewModel CreateModel(bool empty, IMeerkatApp? app)
     {
         var store = new DemoStore();
         if (!empty)
@@ -207,7 +234,7 @@ internal sealed class NotesShots : IShots
             store.Add("Meeting with the platform team about the new cluster", Now.AddDays(-400), "We deploy on Tuesdays and never on a Friday afternoon, as agreed.\n");
         }
 
-        var model = new NotesWidgetViewModel(store, new NotesSettingsSource(new DemoSettings()), new Clock());
+        var model = new NotesWidgetViewModel(store, new NotesSettingsSource(new DemoSettings()), new Clock(), commands: null, app);
         model.Start();
         return model;
     }
@@ -277,6 +304,8 @@ internal sealed class NotesShots : IShots
         public void Delete(string name) => _notes.Remove(name);
 
         public string GetDisplayPath(string name) => $"Notes/{name}.md";
+
+        public string GetFilePath(string name) => $"/home/dev/Documents/Meerkat/Notes/{name}.md";
 
         public void OpenInEditor(string name)
         {
