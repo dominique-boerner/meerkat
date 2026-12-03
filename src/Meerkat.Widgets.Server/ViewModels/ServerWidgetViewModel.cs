@@ -145,10 +145,18 @@ public sealed partial class ServerWidgetViewModel(
             {
                 var hosts = Hosts.Where(host => !host.IsPaused).ToList();
                 await Task.WhenAll(hosts.Select(RecheckAsync));
-                var problems = hosts.Count(host => !host.IsOnline);
-                return problems == 0
-                    ? WidgetActionResult.Success(hosts.Count == 1 ? "The server is fine" : $"All {hosts.Count} servers are fine")
-                    : WidgetActionResult.Failure(problems == 1 ? "1 server has a problem" : $"{problems} servers have a problem", string.Join(", ", hosts.Where(host => !host.IsOnline).Select(host => host.Name)));
+                var failed = hosts.Where(host => !host.IsOnline && !host.IsOff).ToList();
+                if (failed.Count > 0)
+                {
+                    return WidgetActionResult.Failure(failed.Count == 1 ? "1 server has a problem" : $"{failed.Count} servers have a problem", string.Join(", ", failed.Select(host => host.Name)));
+                }
+
+                var off = hosts.Count(host => host.IsOff);
+                var on = hosts.Count - off;
+                var fine = on == 1 ? "The server is fine" : $"All {on} servers are fine";
+                return WidgetActionResult.Success(off == 0 ? fine
+                    : on == 0 ? (off == 1 ? "The server is off" : $"All {off} servers are off")
+                    : $"{(on == 1 ? "1 server is fine" : $"{on} servers are fine")}, {off} off");
             },
         },
     ];
@@ -354,6 +362,7 @@ public sealed partial class ServerWidgetViewModel(
         else
         {
             Alerts = [.. monitored.SelectMany(host => host.Alerts)];
+            // The figure counts every watched machine; one that is off as expected only leaves the color alone.
             Status = new WidgetStatus(
                 StatusLabel,
                 $"{monitored.Count(host => host.IsOnline)}/{monitored.Count}",
@@ -363,6 +372,7 @@ public sealed partial class ServerWidgetViewModel(
         var ordered = Hosts
             .OrderByDescending(host => host.IsPaused ? WidgetSeverity.Ok : host.Severity)
             .ThenBy(host => host.IsPaused)
+            .ThenBy(host => host.IsOff)
             .ThenBy(host => host.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
         for (var index = 0; index < ordered.Count; index++)

@@ -112,7 +112,7 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Not checked yet, or paused -->
+                <!-- Not checked yet, paused, or off -->
                 <Border Classes="idle"
                         BorderBrush="{DynamicResource Overlay.Border}"
                         BorderThickness="1"
@@ -127,8 +127,8 @@
                                 IsVisible="{Binding IsPaused}" />
                         <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="0,0,10,0" Fill="{DynamicResource Overlay.TextMuted}" />
                         <TextBlock VerticalAlignment="Center">
-                            <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" />
-                            <Run Classes="idleState" Classes.paused="{Binding IsPaused}" />
+                            <Run Classes="idleName" Classes.off="{Binding IsOff}" Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" />
+                            <Run Classes="idleState" Classes.paused="{Binding IsPaused}" Classes.off="{Binding IsOff}" />
                         </TextBlock>
                     </DockPanel>
                 </Border>
@@ -308,6 +308,13 @@
         <Style Selector="Run.idleState.paused">
             <Setter Property="Text" Value="· paused" />
             <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <!-- A machine that is off as expected: all grey. -->
+        <Style Selector="Run.idleState.off">
+            <Setter Property="Text" Value="{Binding OffText, Mode=OneWay}" />
+        </Style>
+        <Style Selector="Run.idleName.off">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
         </Style>
 
         <!-- Behind the name of an online host: its uptime, or the whole system line once it is open. -->

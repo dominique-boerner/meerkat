@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
 using Meerkat.Ssh;
+using Meerkat.Widgets.Server.Monitoring;
 using Meerkat.Widgets.Server.Settings;
 using Meerkat.Widgets.Server.ViewModels;
 using Meerkat.Widgets.Server.Views;
@@ -53,6 +54,22 @@ public class ServerViewTests
         Assert.Equal(HostState.Pending, viewModel.Hosts[0].State);
         Assert.Equal("· checking …", IdleText(window));
         Assert.False(resume.IsVisible);
+        await viewModel.StopAsync();
+    });
+
+    [Fact]
+    public Task MachineThatIsOff_IsShownGreyWithoutAFailureCard() => Headless.Run(async () =>
+    {
+        var probe = new FakeProbe { Failure = new ProbeException(ProbeFailureKind.Unreachable, "SSH timeout") { IsNoAnswer = true } };
+        var (viewModel, window) = ShowWidget(new ServerMachineUse { MachineId = "build", MayBeOff = true }, probe);
+
+        await viewModel.CheckAsync(viewModel.Hosts[0], CancellationToken.None);
+        Headless.Settle();
+
+        Assert.True(window.Classed<Border>("idle").IsVisible);
+        Assert.False(window.Classed<Border>("failure").IsVisible);
+        Assert.Equal("· off", IdleText(window));
+        Assert.DoesNotContain(window.All<Button>(), button => button.Content as string == "Resume" && button.IsEffectivelyVisible);
         await viewModel.StopAsync();
     });
 
@@ -178,14 +195,17 @@ public class ServerViewTests
         Assert.False(segments[1].IsChecked);
     });
 
-    private static (ServerWidgetViewModel ViewModel, Window Window) ShowWidget(bool isPaused)
+    private static (ServerWidgetViewModel ViewModel, Window Window) ShowWidget(bool isPaused) =>
+        ShowWidget(new ServerMachineUse { MachineId = "build", IsPaused = isPaused }, new FakeProbe());
+
+    private static (ServerWidgetViewModel ViewModel, Window Window) ShowWidget(ServerMachineUse use, FakeProbe probe)
     {
         var store = new FakeStore();
         var machines = new MachineRegistry(store, store);
         machines.Save(new SshMachine { Id = "build", Name = "build-01", Address = "build-01" });
-        store.Save("server", new ServerWidgetSettings { Machines = [new() { MachineId = "build", IsPaused = isPaused }] });
+        store.Save("server", new ServerWidgetSettings { Machines = [use] });
         var overlay = new FakeOverlay();
-        var viewModel = new ServerWidgetViewModel(new FakeProbe(), new ServerSettingsSource(store, machines), overlay, overlay, TimeProvider.System);
+        var viewModel = new ServerWidgetViewModel(probe, new ServerSettingsSource(store, machines), overlay, overlay, TimeProvider.System);
         viewModel.Start();
         return (viewModel, Headless.Show(new ServerWidgetView { DataContext = viewModel }));
     }

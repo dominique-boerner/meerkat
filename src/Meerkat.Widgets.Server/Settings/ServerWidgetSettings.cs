@@ -30,6 +30,9 @@ public sealed class ServerMachineUse
     public double DiskErrorPercent { get; set; } = 95;
 
     public bool IsPaused { get; set; }
+
+    /// <summary>The machine is expected to be off at times: not reaching it then is no problem.</summary>
+    public bool MayBeOff { get; set; }
 }
 
 /// <summary>A machine of the shared list together with what this widget watches on it.</summary>
@@ -62,6 +65,8 @@ public sealed class ServerHost
 
     public bool IsPaused { get; set; }
 
+    public bool MayBeOff { get; set; }
+
     /// <summary>Under this key the machine's password is kept in the secret store, never in the settings file.</summary>
     [JsonIgnore]
     public string SecretKey => $"machine/{Id}";
@@ -80,6 +85,7 @@ public sealed class ServerHost
         DiskWarningPercent = use.DiskWarningPercent,
         DiskErrorPercent = use.DiskErrorPercent,
         IsPaused = use.IsPaused,
+        MayBeOff = use.MayBeOff,
     };
 
     /// <param name="password">Needed for password sign-in only; comes from the secret store.</param>

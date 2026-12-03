@@ -28,6 +28,7 @@ internal sealed class ServerShots : IShots
         Widget("server-widget", PanelWidth, demo => demo.Everyday()),
         Widget("server-widget-narrow", NarrowPanelWidth, demo => demo.Everyday()),
         Widget("server-widget-states", PanelWidth, demo => demo.AllStates()),
+        Widget("server-widget-off", PanelWidth, demo => demo.SwitchedOff()),
         Widget("server-widget-empty", PanelWidth, demo =>
         {
             demo.ViewModel.Start();
@@ -207,6 +208,30 @@ internal sealed class ServerShots : IShots
             await CheckAsync(Host("newcomer"), new ProbeException(ProbeFailureKind.HostKeyUnknown, "Host key unknown"));
             _probe.TerminalFailure = new InvalidOperationException("No terminal program was found.");
             ViewModel.OpenTerminalCommand.Execute(Host("healthy"));
+        }
+
+        /// <summary>Machines that are off as expected, next to one that should answer and does not.</summary>
+        public async Task SwitchedOff()
+        {
+            var render = Use("render-01", "render-01.example.internal");
+            var backup = Use("backup-01", "backup-01.example.internal");
+            render.Use.MayBeOff = true;
+            backup.Use.MayBeOff = true;
+            Watch(
+                Use("build-01", "build-01.example.internal", "docker"),
+                render,
+                backup,
+                Use("edge-gateway", "edge.example.com"),
+                Use("holiday", "10.0.4.24") with { IsPaused = true });
+            ViewModel.Start();
+
+            await CheckAsync(Host("build-01"), DemoProbe.Snapshot(services: [new("docker", "active")]));
+            await CheckAsync(Host("render-01"), DemoProbe.Snapshot());
+            _clock.Advance(TimeSpan.FromMinutes(25));
+            var noAnswer = new ProbeException(ProbeFailureKind.Unreachable, "SSH timeout") { IsNoAnswer = true };
+            await CheckAsync(Host("render-01"), noAnswer);
+            await CheckAsync(Host("backup-01"), noAnswer);
+            await CheckAsync(Host("edge-gateway"), noAnswer);
         }
 
         private static Watched Use(string name, string address, params string[] services) => new(

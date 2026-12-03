@@ -132,7 +132,7 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Not checked yet, or paused -->
+                <!-- Not checked yet, paused, or off -->
                 <Border BorderBrush="{DynamicResource Overlay.Border}"
                         BorderThickness="1"
                         CornerRadius="6"
@@ -146,7 +146,17 @@
                                 Visibility="{Binding IsPaused, Converter={StaticResource BoolToVisibility}}" />
                         <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="0,0,10,0" Fill="{DynamicResource Overlay.TextMuted}" />
                         <TextBlock VerticalAlignment="Center">
-                            <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" />
+                            <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold">
+                                <Run.Style>
+                                    <Style TargetType="Run">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsOff}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Run.Style>
+                            </Run>
                             <Run>
                                 <Run.Style>
                                     <Style TargetType="Run">
@@ -156,6 +166,9 @@
                                             <DataTrigger Binding="{Binding IsPaused}" Value="True">
                                                 <Setter Property="Text" Value="· paused" />
                                                 <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsOff}" Value="True">
+                                                <Setter Property="Text" Value="{Binding OffText, Mode=OneWay}" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
