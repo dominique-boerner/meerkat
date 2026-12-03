@@ -10,6 +10,7 @@ using Meerkat.App.Startup;
 using Meerkat.App.Tray;
 using Meerkat.App.Updates;
 using Meerkat.App.Security;
+using Meerkat.Ssh;
 using Meerkat.Widgets.Docker;
 using Meerkat.Widgets.Git;
 using Meerkat.Widgets.Notes;
@@ -120,6 +121,9 @@ public partial class App : Application
         services.AddSingleton<OverlayShell>();
 
         services.AddSingleton<IWidgetSecretStore>(_ => new CredentialManagerSecretStore());
+
+        // Registered before the widgets, which otherwise bring a client that has nobody to ask about new host keys.
+        services.AddSingleton<ISshClient>(_ => new OpenSshClient { ConfirmHostKey = HostKeyDialog.AskAsync });
 
         services.AddDockerWidget();
         services.AddGitWidget();
