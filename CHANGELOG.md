@@ -55,7 +55,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
   folders with the notes in them. Hidden folders and those starting with a dot, such as `.git` or
   `.obsidian`, stay out.
 - Git widget: requests no longer follow a redirect to another server. The widget says where the server
-  wanted to send it instead.
+  wanted to send it instead. Only the log of a job is still loaded from where the server keeps it, over
+  `https` and without your token.
 
 ### Fixed
 
