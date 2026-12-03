@@ -1,8 +1,10 @@
+using System.IO;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Meerkat.App.Diagnostics;
 using Meerkat.App.Hotkeys;
 using Meerkat.App.Plugins;
 using Meerkat.App.Settings;
@@ -71,21 +73,78 @@ public sealed partial class WidgetHotkeyViewModel(string settingsKey, string tit
     public string WidgetTitle { get; } = widgetTitle;
 }
 
-/// <summary>A plugin as the settings list it: what it added, or why it does not work.</summary>
-public sealed class PluginViewModel(PluginInfo plugin)
+/// <summary>A plugin as the settings list it: what it added, why it does not work, or that it waits to be approved.</summary>
+/// <param name="catalog">Where it is approved; left out, it is only shown.</param>
+public sealed partial class PluginViewModel(PluginInfo plugin, PluginCatalog? catalog = null, ErrorLog? errorLog = null) : ObservableObject
 {
+    private const int ListedFiles = 20;
+
+    private string? _failure;
+
     public string Name { get; } = plugin.Name;
 
     public string? Version { get; } = plugin.Version;
 
-    public bool HasProblem { get; } = plugin.Problems.Count > 0;
+    public bool HasProblem => _failure is not null || plugin.Problems.Count > 0 || WaitsForApproval;
 
-    /// <summary>The widgets the plugin added, and below them whatever went wrong.</summary>
-    public string Detail { get; } = string.Join(
+    private bool IsApproved => catalog?.IsApproved(plugin) ?? plugin.Approval == PluginApproval.Approved;
+
+    private bool WaitsForApproval => plugin.Approval is PluginApproval.Waiting or PluginApproval.Changed && !IsApproved;
+
+    public bool CanApprove => catalog is { CanApprove: true } && plugin.Approval != PluginApproval.NotApplicable && !IsApproved;
+
+    public bool CanRevoke => catalog is { CanApprove: true } && IsApproved;
+
+    /// <summary>What runs differs from what is approved now.</summary>
+    public bool NeedsRestart => plugin.Approval != PluginApproval.NotApplicable && IsApproved != (plugin.Approval == PluginApproval.Approved);
+
+    /// <summary>The widgets the plugin added, and below them whatever there is to say about it.</summary>
+    public string Detail => string.Join(
         Environment.NewLine,
-        new[] { plugin.Widgets.Count > 0 ? $"Adds {string.Join(", ", plugin.Widgets)}" : null }.Concat(plugin.Problems).Where(line => line is not null));
+        new[] { plugin.Widgets.Count > 0 ? $"Adds {string.Join(", ", plugin.Widgets)}" : null, State(), _failure }
+            .Concat(plugin.Problems)
+            .Where(line => line is not null));
 
     public string Directory { get; } = plugin.Directory;
+
+    /// <summary>Where the plugin lies and what approving it would cover.</summary>
+    public string Files { get; } = string.Join(
+        Environment.NewLine,
+        new[] { plugin.Directory }
+            .Concat(plugin.Files.OrderBy(file => file.Key, StringComparer.OrdinalIgnoreCase).Take(ListedFiles).Select(file => $"{file.Key}  SHA-256 {file.Value}"))
+            .Concat(plugin.Files.Count > ListedFiles ? [$"and {plugin.Files.Count - ListedFiles} more files"] : []));
+
+    private string? State() => (plugin.Approval, IsApproved) switch
+    {
+        (PluginApproval.Waiting, false) => "Not loaded. Approve it only if you trust where it comes from: it then runs with all your rights.",
+        (PluginApproval.Changed, false) => "Not loaded: its files are not the ones you approved. Approve it again only if you changed them yourself or trust the update.",
+        (PluginApproval.Waiting or PluginApproval.Changed, true) => "Approved. It is loaded after a restart of Meerkat.",
+        (PluginApproval.Approved, false) => "No longer approved. It runs until Meerkat is restarted.",
+        _ => null,
+    };
+
+    [RelayCommand]
+    private void Approve() => Decide(() => catalog?.Approve(plugin));
+
+    [RelayCommand]
+    private void Revoke() => Decide(() => catalog?.Revoke(plugin));
+
+    private void Decide(Action decision)
+    {
+        try
+        {
+            decision();
+            _failure = null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            errorLog?.Write($"Storing the approval of plugin '{plugin.Name}' failed", exception);
+            _failure = $"The decision could not be stored: {exception.Message}";
+        }
+
+        // Everything shown follows from the decision.
+        OnPropertyChanged(string.Empty);
+    }
 }
 
 /// <summary>
@@ -227,13 +286,16 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Opens the folder plugins are installed into.</summary>
     public Action? OpenPluginsFolder { get; init; }
 
+    /// <summary>Restarts Meerkat, after which approved plugins are loaded.</summary>
+    public Action? RestartApplication { get; init; }
+
     public ObservableCollection<NavigationItem> NavigationItems { get; } = [];
 
     public IReadOnlyList<PluginViewModel> Plugins { get; }
 
     public bool HasPlugins => Plugins.Count > 0;
 
-    public string PluginInfo => "Plugins add widgets that are not part of Meerkat. A plugin is a folder that is copied into the plugins folder; Meerkat finds it at its next start. Plugins can do whatever you can do on this computer, so only install those you trust.";
+    public string PluginInfo => "Plugins add widgets that are not part of Meerkat. A plugin is a folder that is copied into the plugins folder; Meerkat finds it at its next start and loads it once you approved it. Approval holds for exactly these files: after any change it is asked for again. An approved plugin can do whatever you can do on this computer, including reading what Meerkat stores, so only approve those you trust.";
 
     public IReadOnlyList<MonitorOption> Monitors { get; }
 
@@ -300,6 +362,9 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [RelayCommand]
     private void OpenPlugins() => OpenPluginsFolder?.Invoke();
+
+    [RelayCommand]
+    private void Restart() => RestartApplication?.Invoke();
 
     partial void OnSelectedItemChanged(NavigationItem? oldValue, NavigationItem newValue)
     {

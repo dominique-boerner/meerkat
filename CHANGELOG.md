@@ -23,6 +23,10 @@ The section of a version becomes the text of its GitHub release and is what Meer
   that are already known are connected to as before.
 - The updater can require releases to be signed. A version that carries the public key of the
   maintainer installs an update only if its checksums are signed with the matching private key.
+- A plugin is loaded only after you approved it on the *General* page of the settings, and approval
+  is asked for again when one of its files changed. Plugins you already use have to be approved once.
+  Plugins no longer get the tokens and passwords Meerkat stores for itself from the secret store
+  they are given; this does not confine what an approved plugin can do.
 
 ## [1.17.0] - 2026-12-01
 

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Runtime.Loader;
@@ -6,6 +7,22 @@ using Meerkat.App.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Meerkat.App.Plugins;
+
+/// <summary>Where a plugin stands with the user.</summary>
+public enum PluginApproval
+{
+    /// <summary>There is nothing that could be loaded, so there is nothing to approve.</summary>
+    NotApplicable,
+
+    /// <summary>Never approved, so none of its code was run.</summary>
+    Waiting,
+
+    /// <summary>Approved once, but its files are not the ones approved; none of its code was run.</summary>
+    Changed,
+
+    /// <summary>Approved with exactly these files.</summary>
+    Approved,
+}
 
 /// <summary>A plugin as it was found: what it brought, or why it could not be used.</summary>
 public sealed class PluginInfo(string name, string directory)
@@ -26,6 +43,12 @@ public sealed class PluginInfo(string name, string directory)
     /// <summary>What went wrong with the plugin; empty when all of it works.</summary>
     public IReadOnlyList<string> Problems => _problems;
 
+    /// <summary>How the plugin stood when Meerkat started, which decided whether it was loaded.</summary>
+    public PluginApproval Approval { get; internal set; }
+
+    /// <summary>The SHA-256 of every file in the folder when Meerkat started, by its path within the folder.</summary>
+    public IReadOnlyDictionary<string, string> Files { get; internal set; } = new Dictionary<string, string>();
+
     internal IReadOnlyList<Type> WidgetTypes { get; set; } = [];
 
     internal void Report(string problem) => _problems.Add(problem);
@@ -35,17 +58,21 @@ public sealed class PluginInfo(string name, string directory)
 /// Finds the plugins the user installed and loads their widgets. A plugin is a folder that holds an
 /// assembly of the same name; every public class in it that implements <see cref="IOverlayWidget"/>
 /// becomes a widget. Plugins run with all rights of the user, so only folders the user or an
-/// administrator filled are searched, and nothing is ever fetched from elsewhere.
+/// administrator filled are searched, nothing is ever fetched from elsewhere, and a plugin is loaded
+/// only once the user approved the files it consists of.
 /// </summary>
 public sealed class PluginCatalog
 {
     private readonly List<PluginLoadContext> _contexts = [];
     private readonly ErrorLog? _errorLog;
+    private readonly PluginApprovals? _approvals;
 
     /// <param name="roots">The folders plugins are installed into, the one that wins a name twice first.</param>
-    public PluginCatalog(IEnumerable<string> roots, ErrorLog? errorLog = null)
+    /// <param name="approvals">What the user approved; left out, nothing is and no plugin is loaded.</param>
+    public PluginCatalog(IEnumerable<string> roots, ErrorLog? errorLog = null, PluginApprovals? approvals = null)
     {
         _errorLog = errorLog;
+        _approvals = approvals;
         var plugins = new List<PluginInfo>();
         foreach (var directory in roots.Where(System.IO.Directory.Exists).SelectMany(root => System.IO.Directory.EnumerateDirectories(root).Order(StringComparer.OrdinalIgnoreCase)))
         {
@@ -72,6 +99,26 @@ public sealed class PluginCatalog
 
     public IReadOnlyList<PluginInfo> Plugins { get; }
 
+    /// <summary>False where there is nowhere to keep an approval.</summary>
+    public bool CanApprove => _approvals is not null;
+
+    /// <summary>Whether the files seen at the start are approved now, which counts from the next start.</summary>
+    public bool IsApproved(PluginInfo plugin) =>
+        plugin.Approval != PluginApproval.NotApplicable
+        && _approvals?.Find(plugin.Directory) is { } approved
+        && PluginFiles.AreSame(approved, plugin.Files);
+
+    /// <summary>Approves exactly the files seen at the start: what changed since then asks again.</summary>
+    public void Approve(PluginInfo plugin)
+    {
+        if (plugin.Approval != PluginApproval.NotApplicable)
+        {
+            _approvals?.Approve(plugin.Directory, plugin.Files);
+        }
+    }
+
+    public void Revoke(PluginInfo plugin) => _approvals?.Revoke(plugin.Directory);
+
     /// <summary>Creates the widgets of all plugins. A widget may ask for the same services in its constructor as a built-in one.</summary>
     /// <param name="services">Where the services for the widgets come from.</param>
     /// <param name="takenIds">Ids of the widgets that exist already; a plugin cannot replace one of them.</param>
@@ -79,6 +126,7 @@ public sealed class PluginCatalog
     {
         var taken = new HashSet<string>(takenIds, StringComparer.Ordinal);
         var created = new List<IOverlayWidget>();
+        var narrowed = new PluginServices(services);
         foreach (var plugin in Plugins)
         {
             var titles = new List<string>();
@@ -86,7 +134,7 @@ public sealed class PluginCatalog
             {
                 try
                 {
-                    var widget = (IOverlayWidget)ActivatorUtilities.CreateInstance(services, type);
+                    var widget = (IOverlayWidget)ActivatorUtilities.CreateInstance(narrowed, type);
                     if (!taken.Add(widget.Id))
                     {
                         plugin.Report($"{type.Name} uses the id '{widget.Id}', which another widget has already; it is not used.");
@@ -122,8 +170,18 @@ public sealed class PluginCatalog
 
         try
         {
-            var context = new PluginLoadContext(plugin.Directory);
-            var assembly = context.LoadFromAssemblyPath(path);
+            plugin.Files = PluginFiles.Hash(plugin.Directory);
+            var approved = _approvals?.Find(plugin.Directory);
+            if (approved is null || !PluginFiles.AreSame(approved, plugin.Files))
+            {
+                plugin.Approval = approved is null ? PluginApproval.Waiting : PluginApproval.Changed;
+                plugin.Version = ReadFileVersion(path);
+                return;
+            }
+
+            plugin.Approval = PluginApproval.Approved;
+            var context = new PluginLoadContext(plugin.Directory, approved);
+            var assembly = context.LoadApproved(path);
             plugin.Version = ReadVersion(assembly);
             if (PluginContract.FindMismatch(assembly.GetReferencedAssemblies()) is { } mismatch)
             {
@@ -154,6 +212,9 @@ public sealed class PluginCatalog
         // Builds append the commit they were made from, which nobody wants to read in a list.
         return stated?.Split('+')[0] ?? assembly.GetName().Version?.ToString(3);
     }
+
+    // Read from the file itself, without loading anything of it.
+    private static string? ReadFileVersion(string path) => FileVersionInfo.GetVersionInfo(path).ProductVersion?.Split('+')[0];
 
     private Assembly? ResolveForPlugins(AssemblyLoadContext context, AssemblyName name) =>
         PluginLoadContext.IsAskingHost ? null : _contexts.FirstOrDefault(plugin => plugin.Brings(name))?.LoadFromAssemblyName(name);

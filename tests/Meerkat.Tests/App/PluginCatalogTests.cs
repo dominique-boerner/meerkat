@@ -3,6 +3,8 @@ using System.IO;
 using System.Reflection;
 using Meerkat.Abstractions;
 using Meerkat.App.Plugins;
+using Meerkat.App.SettingsUi;
+using Meerkat.Tests.Git;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Meerkat.Tests.App;
@@ -16,8 +18,167 @@ public sealed class PluginCatalogTests : IDisposable
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), "meerkat-plugins-" + Guid.NewGuid().ToString("N"));
 
+    /// <summary>A catalog of plugins the user has approved with the files they have now.</summary>
+    private PluginCatalog Approved(params string[] roots)
+    {
+        var approvals = Approvals();
+        var found = new PluginCatalog(roots, approvals: approvals);
+        foreach (var plugin in found.Plugins)
+        {
+            found.Approve(plugin);
+        }
+
+        return new PluginCatalog(roots, approvals: approvals);
+    }
+
+    // Beside the folder that stands for the plugins folder, which must hold plugins only.
+    private string ApprovalsDirectory => _root + "-approvals";
+
+    // Read anew each time, as after a restart.
+    private PluginApprovals Approvals() => new(Path.Combine(ApprovalsDirectory, "approvals.json"));
+
+    /// <summary>Copies the sample plugin into a folder of this test, where it may be changed.</summary>
+    private string InstallSample()
+    {
+        var directory = Directory.CreateDirectory(Path.Combine(_root, "installed", SampleName)).FullName;
+        File.Copy(Path.Combine(InstalledPlugins, SampleName, SampleName + ".dll"), Path.Combine(directory, SampleName + ".dll"));
+        return directory;
+    }
+
+    [Fact]
+    public void APluginThatWasNotApproved_IsNotLoaded()
+    {
+        var root = Path.GetDirectoryName(InstallSample())!;
+
+        var catalog = new PluginCatalog([root], approvals: Approvals());
+
+        var plugin = Assert.Single(catalog.Plugins);
+        Assert.Equal(PluginApproval.Waiting, plugin.Approval);
+        Assert.Empty(plugin.Problems);
+        Assert.NotNull(plugin.Version);
+        Assert.Equal([SampleName + ".dll"], plugin.Files.Keys);
+        Assert.Empty(catalog.CreateWidgets(Services(), []));
+    }
+
+    [Fact]
+    public void WithNowhereToKeepApprovals_NothingIsLoaded()
+    {
+        var catalog = new PluginCatalog([InstalledPlugins]);
+
+        Assert.Equal(PluginApproval.Waiting, Assert.Single(catalog.Plugins).Approval);
+        Assert.False(catalog.CanApprove);
+        Assert.Empty(catalog.CreateWidgets(Services(), []));
+    }
+
+    [Theory]
+    [InlineData("added")]
+    [InlineData("changed")]
+    [InlineData("removed")]
+    public void AnyChangeToTheFiles_AsksForApprovalAgain(string change)
+    {
+        var directory = InstallSample();
+        var extra = Path.Combine(directory, "sub", "settings.txt");
+        Directory.CreateDirectory(Path.GetDirectoryName(extra)!);
+        File.WriteAllText(extra, "as approved");
+        var root = Path.GetDirectoryName(directory)!;
+        var first = new PluginCatalog([root], approvals: Approvals());
+        first.Approve(Assert.Single(first.Plugins));
+
+        switch (change)
+        {
+            case "added":
+                File.WriteAllText(Path.Combine(directory, "Other.dll"), "new");
+                break;
+            case "changed":
+                File.WriteAllText(extra, "not as approved");
+                break;
+            default:
+                File.Delete(extra);
+                break;
+        }
+
+        var catalog = new PluginCatalog([root], approvals: Approvals());
+
+        Assert.Equal(PluginApproval.Changed, Assert.Single(catalog.Plugins).Approval);
+        Assert.Empty(catalog.CreateWidgets(Services(), []));
+    }
+
+    [Fact]
+    public void ALibraryThatChangedSinceTheStart_IsNotLoadedLater()
+    {
+        var directory = Directory.CreateDirectory(Path.Combine(_root, "Late")).FullName;
+        var library = Path.Combine(directory, "Late.Library.dll");
+        File.WriteAllText(library, "as approved");
+        var context = new PluginLoadContext(directory, PluginFiles.Hash(directory));
+
+        File.WriteAllText(library, "replaced");
+
+        var refused = Assert.Throws<FileLoadException>(() => context.LoadApproved(library));
+        Assert.Contains("not what was approved", refused.Message);
+    }
+
+    [Fact]
+    public void TheSettings_ApproveAPluginAndRevokeItAgain()
+    {
+        var root = Path.GetDirectoryName(InstallSample())!;
+        var approvals = Approvals();
+        var catalog = new PluginCatalog([root], approvals: approvals);
+        var row = new PluginViewModel(Assert.Single(catalog.Plugins), catalog);
+        Assert.True(row.CanApprove);
+        Assert.True(row.HasProblem);
+        Assert.False(row.NeedsRestart);
+        Assert.Contains("SHA-256", row.Files);
+
+        row.ApproveCommand.Execute(null);
+
+        Assert.False(row.CanApprove);
+        Assert.True(row.CanRevoke);
+        Assert.True(row.NeedsRestart);
+        Assert.StartsWith("Approved.", row.Detail);
+        Assert.NotNull(Approvals().Find(Path.Combine(root, SampleName)));
+
+        row.RevokeCommand.Execute(null);
+
+        Assert.True(row.CanApprove);
+        Assert.False(row.NeedsRestart);
+        Assert.Null(Approvals().Find(Path.Combine(root, SampleName)));
+    }
+
+    [Theory]
+    [InlineData("git/gitlab/gitlab.com")]
+    [InlineData("GIT/cloudflare-access/example.org")]
+    [InlineData("machine/0123")]
+    [InlineData("server/0123")]
+    [InlineData("docker/0123")]
+    public void APlugin_DoesNotGetAtTheSecretsOfMeerkat(string key)
+    {
+        var secrets = new InMemorySecretStore();
+        secrets.Write(key, "s3cret");
+        var services = new PluginServices(new ServiceCollection().AddSingleton<IWidgetSecretStore>(secrets).BuildServiceProvider());
+        var narrowed = (IWidgetSecretStore)services.GetService(typeof(IWidgetSecretStore))!;
+
+        Assert.Null(narrowed.Read(key));
+        Assert.Throws<UnauthorizedAccessException>(() => narrowed.Write(key, "other"));
+        Assert.Throws<UnauthorizedAccessException>(() => narrowed.Delete(key));
+        Assert.Equal("s3cret", secrets.Read(key));
+
+        // Asking for the services as a whole leads to the same narrowed store.
+        var again = (IServiceProvider)services.GetService(typeof(IServiceProvider))!;
+        Assert.Null(again.GetRequiredService<IWidgetSecretStore>().Read(key));
+
+        narrowed.Write("acme-deploys/token", "mine");
+        Assert.Equal("mine", narrowed.Read("acme-deploys/token"));
+        narrowed.Delete("acme-deploys/token");
+        Assert.Null(secrets.Read("acme-deploys/token"));
+    }
+
     public void Dispose()
     {
+        if (Directory.Exists(ApprovalsDirectory))
+        {
+            Directory.Delete(ApprovalsDirectory, recursive: true);
+        }
+
         try
         {
             if (Directory.Exists(_root))
@@ -34,7 +195,7 @@ public sealed class PluginCatalogTests : IDisposable
     [Fact]
     public void Plugin_AddsItsWidget()
     {
-        var catalog = new PluginCatalog([InstalledPlugins]);
+        var catalog = Approved(InstalledPlugins);
 
         var widgets = catalog.CreateWidgets(Services(), []);
 
@@ -52,7 +213,7 @@ public sealed class PluginCatalogTests : IDisposable
     [Fact]
     public void Widget_IsTheTypeMeerkatKnows()
     {
-        var catalog = new PluginCatalog([InstalledPlugins]);
+        var catalog = Approved(InstalledPlugins);
 
         var widget = Assert.Single(catalog.CreateWidgets(Services(), []));
 
@@ -64,7 +225,7 @@ public sealed class PluginCatalogTests : IDisposable
     [Fact]
     public void Widget_CannotTakeTheIdOfAnother()
     {
-        var catalog = new PluginCatalog([InstalledPlugins]);
+        var catalog = Approved(InstalledPlugins);
 
         var widgets = catalog.CreateWidgets(Services(), ["sample-disk"]);
 
@@ -77,7 +238,7 @@ public sealed class PluginCatalogTests : IDisposable
     [Fact]
     public void Widget_ThatCannotBeCreated_IsReportedInsteadOfThrown()
     {
-        var catalog = new PluginCatalog([InstalledPlugins]);
+        var catalog = Approved(InstalledPlugins);
 
         // Without the service the widget asks for in its constructor.
         var widgets = catalog.CreateWidgets(new ServiceCollection().BuildServiceProvider(), []);
@@ -102,7 +263,7 @@ public sealed class PluginCatalogTests : IDisposable
         var directory = Directory.CreateDirectory(Path.Combine(_root, "Broken")).FullName;
         File.WriteAllText(Path.Combine(directory, "Broken.dll"), "not an assembly");
 
-        var plugin = Assert.Single(new PluginCatalog([_root]).Plugins);
+        var plugin = Assert.Single(Approved(_root).Plugins);
 
         Assert.Equal("Broken.dll is not a .NET assembly.", Assert.Single(plugin.Problems));
     }
@@ -114,7 +275,7 @@ public sealed class PluginCatalogTests : IDisposable
         var directory = Directory.CreateDirectory(Path.Combine(_root, "Meerkat.Ssh")).FullName;
         File.Copy(typeof(Meerkat.Ssh.ISshClient).Assembly.Location, Path.Combine(directory, "Meerkat.Ssh.dll"));
 
-        var plugin = Assert.Single(new PluginCatalog([_root]).Plugins);
+        var plugin = Assert.Single(Approved(_root).Plugins);
 
         Assert.Contains(nameof(IOverlayWidget), Assert.Single(plugin.Problems));
     }
@@ -125,7 +286,7 @@ public sealed class PluginCatalogTests : IDisposable
         var second = Directory.CreateDirectory(Path.Combine(_root, SampleName)).FullName;
         File.Copy(Path.Combine(InstalledPlugins, SampleName, SampleName + ".dll"), Path.Combine(second, SampleName + ".dll"));
 
-        var catalog = new PluginCatalog([InstalledPlugins, _root]);
+        var catalog = Approved(InstalledPlugins, _root);
 
         Assert.Equal(2, catalog.Plugins.Count);
         Assert.Empty(catalog.Plugins[0].Problems);

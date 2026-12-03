@@ -517,8 +517,9 @@ on the layout or taking screenshots.
 Widgets implement a small interface. A widget of your own does not have to become part of Meerkat:
 build it as a plugin against the package
 [`DominiqueBoerner.Meerkat.Abstractions`](https://www.nuget.org/packages/DominiqueBoerner.Meerkat.Abstractions)
-from nuget.org, copy the result into `%LocalAppData%\Meerkat\plugins\<name>`, and Meerkat loads it at its next start. The
-*General* page of the settings lists the plugins it found and opens that folder.
+from nuget.org, copy the result into `%LocalAppData%\Meerkat\plugins\<name>`, and Meerkat finds it at its next start. The
+*General* page of the settings lists the plugins it found and opens that folder. A plugin is loaded
+once you approved it there, and has to be approved again whenever one of its files changed.
 
 A template creates such a plugin, ready to be built and tried:
 
@@ -527,7 +528,8 @@ dotnet new install DominiqueBoerner.Meerkat.Templates
 dotnet new meerkat-plugin -n Acme.Deploys
 ```
 
-Plugins run with all your rights, like any program you start. Only install those you trust.
+Plugins run with all your rights, like any program you start. Approval does not confine them: only
+approve those you trust.
 
 [Build a widget for Meerkat](https://dominique-boerner.github.io/meerkat/plugins/) on the website
 goes step by step from the template to a complete widget. [Building widgets](docs/building-widgets.md)

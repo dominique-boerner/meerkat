@@ -171,6 +171,12 @@ where an administrator can install plugins for everybody who uses the computer. 
 leave both alone. *Open plugins folder* on the *General* page of the settings leads there; the page
 also lists the plugins that were found, and says why if one does not work.
 
+A plugin is loaded only once the user approved it on that page, and from the next start on. The
+approval holds for the SHA-256 of every file in the folder: after any change, an added file included,
+Meerkat asks again. So a plugin must not write into its own folder; keep settings in
+`IWidgetSettingsStore` and other data elsewhere. While you work on a plugin, approve it again after
+every build.
+
 ### Starting from the template
 
 A template for `dotnet new` creates the project with a first widget and its page:
@@ -263,9 +269,18 @@ does. Meerkat loads a plugin built against the same major version and a minor ve
 
 ### Trust
 
-A plugin is code that runs as part of Meerkat with all rights of the user: it can read files, reach
-the network and read what other widgets stored in the Credential Manager. Meerkat only loads what
-lies in the two folders and never fetches a plugin itself. Install only plugins whose source you
+A plugin is code that runs as part of Meerkat with all rights of the user: it can read files and
+reach the network. Meerkat only loads what lies in the two folders and what the user approved, and
+never fetches a plugin itself. Which files are approved is kept in
+`%LocalAppData%\Meerkat\plugin-approvals.json`.
+
+The `IWidgetSecretStore` a widget of a plugin receives does not hand out the keys Meerkat keeps its
+own secrets under: those starting with `git/`, `machine/`, `server/` or `docker/` read as absent and
+cannot be written or deleted. Begin your keys with the id of your widget.
+
+Neither of the two is a sandbox. Approved code runs in the process of Meerkat and can reach whatever
+Meerkat can, for instance the Credential Manager directly, and `MachineRegistry.GetTarget` hands out
+the password of a machine so that a widget can connect to it. Install only plugins whose source you
 trust.
 
 ## Status and alerts

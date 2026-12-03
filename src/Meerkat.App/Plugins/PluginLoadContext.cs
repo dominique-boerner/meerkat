@@ -7,9 +7,13 @@ namespace Meerkat.App.Plugins;
 /// <summary>
 /// Loads one plugin. Whatever Meerkat brings itself is shared with the plugin, so that a widget is the
 /// same type on both sides; everything else comes from the plugin's own folder and stays its own, so
-/// that two plugins may bring different versions of the same library.
+/// that two plugins may bring different versions of the same library. Only files the user approved are
+/// loaded from the folder, also those that are first needed long after the start.
 /// </summary>
-internal sealed class PluginLoadContext(string directory) : AssemblyLoadContext(Path.GetFileName(directory))
+/// <param name="directory">The folder of the plugin.</param>
+/// <param name="approved">The SHA-256 of every file the user approved, by its path within the folder.</param>
+public sealed class PluginLoadContext(string directory, IReadOnlyDictionary<string, string> approved)
+    : AssemblyLoadContext(Path.GetFileName(directory))
 {
     private const string NativeDirectory = @"runtimes\win-x64\native";
 
@@ -28,12 +32,18 @@ internal sealed class PluginLoadContext(string directory) : AssemblyLoadContext(
         }
         catch (Exception exception) when (exception is FileNotFoundException or FileLoadException)
         {
-            return FindManaged(assemblyName) is { } path ? LoadFromAssemblyPath(path) : null;
+            return FindManaged(assemblyName) is { } path ? LoadApproved(path) : null;
         }
         finally
         {
             t_isAskingHost = false;
         }
+    }
+
+    public Assembly LoadApproved(string path)
+    {
+        using var verified = OpenApproved(path);
+        return LoadFromAssemblyPath(path);
     }
 
     /// <summary>
@@ -52,11 +62,27 @@ internal sealed class PluginLoadContext(string directory) : AssemblyLoadContext(
         {
             if (File.Exists(candidate))
             {
+                // Refused with an exception: answered with zero, the runtime would go looking and load it after all.
+                using var verified = OpenApproved(candidate);
                 return LoadUnmanagedDllFromPath(candidate);
             }
         }
 
         return IntPtr.Zero;
+    }
+
+    /// <summary>Opens a file the user approved; while it is open, Windows lets nobody replace it.</summary>
+    private FileStream OpenApproved(string path)
+    {
+        var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (approved.TryGetValue(PluginFiles.NameOf(Directory, path), out var hash)
+            && string.Equals(hash, PluginFiles.HashStream(stream), StringComparison.OrdinalIgnoreCase))
+        {
+            return stream;
+        }
+
+        stream.Dispose();
+        throw new FileLoadException($"{Path.GetFileName(path)} is not what was approved for this plugin.", path);
     }
 
     private string? FindManaged(AssemblyName name)
