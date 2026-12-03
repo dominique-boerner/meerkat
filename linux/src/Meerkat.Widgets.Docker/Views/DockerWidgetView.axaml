@@ -1,0 +1,141 @@
+<UserControl x:Class="Meerkat.Widgets.Docker.Views.DockerWidgetView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:Meerkat.Widgets.Docker.Views"
+             Foreground="{DynamicResource Overlay.Text}"
+             FontSize="12">
+    <UserControl.Resources>
+        <!-- The two tabs of the page. The class "active" marks the one shown. -->
+        <ControlTheme x:Key="TabButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Padding" Value="12,5" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="Button">
+                    <Border Name="Chrome"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Name="PART_ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover">
+                <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+            </Style>
+            <Style Selector="^.active">
+                <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+                <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
+            </Style>
+        </ControlTheme>
+    </UserControl.Resources>
+    <!-- The height of the last row follows the visibility of the log viewer; see the code. -->
+    <Grid x:Name="Layout" RowDefinitions="Auto,*,0">
+        <!-- Without the scan of the images there is only one thing to show, and no need to choose. -->
+        <Border x:Name="Tabs"
+                Grid.Row="0"
+                BorderBrush="{DynamicResource Overlay.Border}"
+                BorderThickness="0,0,0,1"
+                Padding="0,0,0,8"
+                Margin="0,0,0,10"
+                IsVisible="{Binding Security, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                    <Button x:Name="ContainersTab"
+                            Theme="{StaticResource TabButton}"
+                            Content="Containers"
+                            Classes.active="{Binding IsContainersTab}"
+                            Command="{Binding ShowContainersCommand}" />
+                    <Button x:Name="SecurityTab"
+                            Theme="{StaticResource TabButton}"
+                            Classes.active="{Binding IsSecurityTab}"
+                            Command="{Binding ShowSecurityCommand}"
+                            Margin="4,0,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Security" />
+                            <Ellipse x:Name="AttentionDot"
+                                     Width="6"
+                                     Height="6"
+                                     Margin="7,1,0,0"
+                                     VerticalAlignment="Center"
+                                     Fill="{DynamicResource Overlay.Danger}"
+                                     IsVisible="{Binding Security?.HasAttention, FallbackValue=False}" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
+                <!-- Docked to the right inside a DockPanel of its own, so that a long line is cut off instead of overlapping. -->
+                <DockPanel Margin="12,0,0,0" VerticalAlignment="Center" IsVisible="{Binding IsSecurityTab}">
+                    <Button DockPanel.Dock="Right"
+                            Content="Scan now"
+                            Command="{Binding Security?.ScanNowCommand}"
+                            IsEnabled="{Binding Security?.CanScan, FallbackValue=False}" />
+                    <TextBlock DockPanel.Dock="Right"
+                               Text="Scanning …"
+                               FontSize="11"
+                               Foreground="{DynamicResource Overlay.Accent}"
+                               VerticalAlignment="Center"
+                               Margin="0,0,12,0"
+                               IsVisible="{Binding Security?.IsScanning, FallbackValue=False}" />
+                    <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                               Text="{Binding Security?.MetaText}"
+                               ToolTip.Tip="{Binding Security?.MetaText}"
+                               TextAlignment="Right"
+                               Margin="0,0,12,0" />
+                </DockPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- One section per Docker instance: the local one first, then those on other machines. -->
+        <ScrollViewer x:Name="ContainersPage"
+                      Grid.Row="1"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      Focusable="False"
+                      IsVisible="{Binding IsContainersTab}">
+            <ItemsControl ItemsSource="{Binding Sources}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <views:ContainerSourceView Margin="0,0,0,10" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <Panel x:Name="SecurityPage" Grid.Row="1" IsVisible="{Binding IsSecurityTab}">
+            <views:SecurityView DataContext="{Binding Security}" />
+        </Panel>
+
+        <!-- The log viewer shares the page with the lists and only takes room while it is open. -->
+        <DockPanel x:Name="LogArea" Grid.Row="2" Margin="0,14,0,0" ClipToBounds="True">
+            <DockPanel.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}" FallbackValue="False">
+                    <Binding Path="IsContainersTab" />
+                    <Binding Path="LogPanel" Converter="{x:Static ObjectConverters.IsNotNull}" />
+                </MultiBinding>
+            </DockPanel.IsVisible>
+            <DockPanel DockPanel.Dock="Top" Margin="8,0,0,6">
+                <TextBlock DockPanel.Dock="Left"
+                           Theme="{DynamicResource Overlay.ColumnHeader}"
+                           FontSize="10.5"
+                           VerticalAlignment="Center"
+                           Margin="0,0,12,0"
+                           MaxWidth="180"
+                           TextTrimming="CharacterEllipsis"
+                           Text="{Binding LogPanel?.ContainerName, StringFormat='LOGS · {0}'}" />
+                <views:LogPanelHeaderView DataContext="{Binding LogPanel}" />
+            </DockPanel>
+            <Border Background="{DynamicResource Overlay.SurfaceRaised}" CornerRadius="6" Padding="8,6">
+                <views:LogPanelView DataContext="{Binding LogPanel}" />
+            </Border>
+        </DockPanel>
+    </Grid>
+</UserControl>
