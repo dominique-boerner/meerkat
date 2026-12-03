@@ -114,7 +114,10 @@ public sealed partial class ServerMachineOptionViewModel : ObservableObject
         DiskErrorPercent = DiskErrorPercent,
         IsPaused = IsPaused,
         MayBeOff = MayBeOff,
+        MenuEntries = _use.MenuEntries,
     };
+
+    private static string? Optional(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)
     {

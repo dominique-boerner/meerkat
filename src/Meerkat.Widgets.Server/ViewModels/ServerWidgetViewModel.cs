@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Meerkat.Abstractions;
 using Meerkat.Widgets.Server.Monitoring;
+using Meerkat.Widgets.Server.Programs;
 using Meerkat.Widgets.Server.Settings;
 using Meerkat.Ssh;
 
@@ -13,14 +14,24 @@ public sealed partial class ServerWidgetViewModel(
     ServerSettingsSource settingsSource,
     IOverlayState overlayState,
     IOverlayCommands overlayCommands,
-    TimeProvider timeProvider) : ObservableObject
+    TimeProvider timeProvider,
+    IProgramLauncher? programLauncher = null) : ObservableObject
 {
     public const string TerminalActionId = "open-terminal";
     public const string CheckActionId = "check-servers";
 
+
     private const string StatusLabel = "Server";
 
     private static readonly TimeSpan ClockInterval = TimeSpan.FromSeconds(5);
+
+    // How long a notice about something that went well stays.
+    private static readonly TimeSpan NoticeLifetime = TimeSpan.FromMinutes(1);
+
+    private readonly IProgramLauncher _programLauncher = programLauncher ?? new ProgramLauncher();
+
+    // Kept here and not with the hosts, which are made anew whenever the settings change.
+    private readonly List<HostNotice> _notices = [];
 
     private CancellationTokenSource? _cancellation;
     private CancellationTokenSource? _hostsCancellation;
@@ -103,6 +114,7 @@ public sealed partial class ServerWidgetViewModel(
     /// <summary>What the widget offers in the action search, for the servers watched right now.</summary>
     public IReadOnlyList<WidgetAction> Actions => Hosts.Count == 0 ? [] :
     [
+        .. Hosts.SelectMany(ProgramActions),
         new()
         {
             Id = TerminalActionId,
@@ -160,6 +172,149 @@ public sealed partial class ServerWidgetViewModel(
             },
         },
     ];
+
+    /// <summary>Removes notices that have been read by now; failures stay until the user dismisses them.</summary>
+    public void ExpireNotices(DateTimeOffset now)
+    {
+        if (_notices.RemoveAll(notice => !notice.IsFailure && !notice.IsRunning && now - notice.At >= NoticeLifetime) > 0)
+        {
+            ShowNotices();
+        }
+    }
+
+    private IReadOnlyList<HostMenuEntry> BuildMenu(HostViewModel host) =>
+    [
+        .. host.Host.MenuEntries.Select(entry => new HostMenuEntry(
+            entry.AskFirst ? $"{entry.DisplayName} …" : entry.DisplayName,
+            new RelayCommand(() => ChooseEntry(host, entry)))),
+    ];
+
+    /// <summary>The user's own menu entries of a machine, as actions of the action search.</summary>
+    private IEnumerable<WidgetAction> ProgramActions(HostViewModel host) => host.Host.MenuEntries.Select((entry, index) =>
+    {
+        // Entries may share a title; their ids must not.
+        var isFirst = host.Host.MenuEntries.Take(index).All(earlier => earlier.DisplayName != entry.DisplayName);
+        return new WidgetAction
+        {
+            Id = $"run:{host.Host.Id}:{entry.DisplayName}{(isFirst ? string.Empty : $":{index}")}",
+            Title = $"{entry.DisplayName} ({host.Name})",
+            Confirm = entry.AskFirst
+                ? _ => new WidgetActionConfirmation($"Run “{entry.DisplayName}” for {host.Name}?", entry.CommandText, "Run")
+                : null,
+            Run = (_, _) => Task.FromResult(RunEntry(host.Host, entry)),
+        };
+    });
+
+    private void ChooseEntry(HostViewModel host, ServerMenuEntry entry)
+    {
+        if (entry.AskFirst)
+        {
+            host.PendingEntry = entry;
+        }
+        else
+        {
+            RunEntry(host.Host, entry);
+        }
+    }
+
+    [RelayCommand]
+    private void ConfirmEntry(HostViewModel host)
+    {
+        if (host.PendingEntry is { } entry)
+        {
+            host.PendingEntry = null;
+            RunEntry(host.Host, entry);
+        }
+    }
+
+    [RelayCommand]
+    private void CancelEntry(HostViewModel host) => host.PendingEntry = null;
+
+    /// <summary>Starts the program of a menu entry; how it ends is shown with the machine when it does.</summary>
+    private WidgetActionResult RunEntry(ServerHost host, ServerMenuEntry entry)
+    {
+        var title = entry.DisplayName;
+        var running = new HostNotice(host.Id, $"run:{title}", $"{title} is running …", timeProvider.GetLocalNow()) { IsRunning = true };
+        Task<ProgramExit> exit;
+        try
+        {
+            exit = _programLauncher.Start(entry.Program, entry.Arguments ?? []);
+        }
+        catch (Exception exception)
+        {
+            ShowNotice(running with { Text = $"{title} could not be started.", IsRunning = false, IsFailure = true, Details = exception.Message });
+            UpdateStatus();
+            return WidgetActionResult.Failure($"{title} could not be started", exception.Message);
+        }
+
+        ShowNotice(running);
+        UpdateStatus();
+        _ = FollowProgramAsync(host, title, running, exit);
+        return WidgetActionResult.Success($"{title} started");
+    }
+
+    private async Task FollowProgramAsync(ServerHost host, string title, HostNotice running, Task<ProgramExit> exit)
+    {
+        var over = running with { IsRunning = false, Text = $"{title} finished." };
+        try
+        {
+            var result = await exit;
+            if (result.ExitCode != 0)
+            {
+                over = over with
+                {
+                    Text = $"{title} failed with exit code {result.ExitCode}.",
+                    IsFailure = true,
+                    Details = result.ErrorTail,
+
+                    // The user has most likely closed the panel long ago.
+                    AlertTitle = $"{host.Name}: {title} failed",
+                };
+            }
+        }
+        catch (Exception exception)
+        {
+            over = over with { Text = $"{title} failed.", IsFailure = true, Details = exception.Message, AlertTitle = $"{host.Name}: {title} failed" };
+        }
+
+        _notices.Remove(running);
+
+        // The machine may have been taken off the widget in the meantime.
+        if (Hosts.Any(candidate => candidate.Host.Id == host.Id))
+        {
+            ShowNotice(over with { At = timeProvider.GetLocalNow() });
+        }
+
+        UpdateStatus();
+    }
+
+    private void ShowNotice(HostNotice notice)
+    {
+        _notices.RemoveAll(older => older.HostId == notice.HostId && older.Key == notice.Key && !older.IsRunning);
+        _notices.Add(notice);
+        ShowNotices();
+    }
+
+    /// <summary>Hands every machine its notices.</summary>
+    private void ShowNotices()
+    {
+        foreach (var host in Hosts)
+        {
+            List<HostNotice> notices = [.. _notices.Where(notice => notice.HostId == host.Host.Id)];
+            if (!notices.SequenceEqual(host.Notices))
+            {
+                host.Notices = notices;
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void DismissNotice(HostNotice notice)
+    {
+        _notices.Remove(notice);
+        ShowNotices();
+        UpdateStatus();
+    }
 
     [RelayCommand]
     private async Task RecheckAsync(HostViewModel host)
@@ -250,8 +405,13 @@ public sealed partial class ServerWidgetViewModel(
         Hosts.Clear();
         foreach (var host in hosts)
         {
-            Hosts.Add(new HostViewModel(host));
+            var viewModel = new HostViewModel(host);
+            viewModel.Menu = BuildMenu(viewModel);
+            Hosts.Add(viewModel);
         }
+
+        _notices.RemoveAll(notice => hosts.All(host => host.Id != notice.HostId));
+        ShowNotices();
 
         IsEmpty = Hosts.Count == 0;
         Summary = Hosts.Count == 1 ? "1 host" : $"{Hosts.Count} hosts";
@@ -314,6 +474,7 @@ public sealed partial class ServerWidgetViewModel(
                 if (overlayState.IsPanelOpen)
                 {
                     var now = timeProvider.GetLocalNow();
+                    ExpireNotices(now);
                     foreach (var host in Hosts)
                     {
                         host.UpdateTimes(now);
@@ -354,14 +515,26 @@ public sealed partial class ServerWidgetViewModel(
     private void UpdateStatus()
     {
         var monitored = Hosts.Where(host => !host.IsPaused).ToList();
+
+        // A program that failed is worth a card, but nothing is broken that would turn the status red.
+        var failedPrograms = _notices
+            .Where(notice => notice.AlertTitle is not null)
+            .Select(notice => new WidgetAlert(
+                WidgetSeverity.Warning,
+                notice.AlertTitle!,
+                notice.HasDetails ? notice.Details!.Split('\n')[^1] : notice.Text,
+                notice.At)
+            {
+                Prominent = true,
+            });
         if (monitored.Count == 0)
         {
             Status = null;
-            Alerts = [];
+            Alerts = [.. failedPrograms];
         }
         else
         {
-            Alerts = [.. monitored.SelectMany(host => host.Alerts)];
+            Alerts = [.. monitored.SelectMany(host => host.Alerts), .. failedPrograms];
             // The figure counts every watched machine; one that is off as expected only leaves the color alone.
             Status = new WidgetStatus(
                 StatusLabel,

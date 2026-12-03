@@ -1,6 +1,7 @@
 using System.Windows;
 using Meerkat.Abstractions;
 using Meerkat.Widgets.Server.Monitoring;
+using Meerkat.Widgets.Server.Programs;
 using Meerkat.Widgets.Server.Settings;
 using Meerkat.Ssh;
 using Meerkat.Widgets.Server.ViewModels;
@@ -61,12 +62,14 @@ public static class ServerWidgetServiceCollectionExtensions
         services.TryAddSingleton<MachineRegistry>();
         services.AddSingleton<IServerProbe, ServerProbe>();
         services.AddSingleton<ServerSettingsSource>();
+        services.TryAddSingleton<IProgramLauncher>(_ => new ProgramLauncher());
         services.AddSingleton(provider => new ServerWidgetViewModel(
             provider.GetRequiredService<IServerProbe>(),
             provider.GetRequiredService<ServerSettingsSource>(),
             provider.GetRequiredService<IOverlayState>(),
             provider.GetRequiredService<IOverlayCommands>(),
-            TimeProvider.System));
+            TimeProvider.System,
+            provider.GetRequiredService<IProgramLauncher>()));
         services.AddSingleton<ServerSettingsPage>();
         services.AddSingleton<IOverlayWidget, ServerWidget>();
         return services;

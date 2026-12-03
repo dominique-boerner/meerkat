@@ -20,6 +20,11 @@ The section of a version becomes the text of its GitHub release and is what Meer
   machines that are not online, without changing its color. Refused sign-ins, changed host keys and
   problems of a running machine are reported as before. The checkbox is offered on Linux; on Windows
   the field is set in the settings file.
+- Server: menu entries of your own per machine that start a program on this computer, set in the
+  settings file as `MenuEntries` with `Title`, `Program`, `Arguments` and `AskFirst`. They are
+  offered in the action search and, on Linux, in the context menu of the machine. The program is
+  started without a shell and goes on when Meerkat quits; if it fails, the last lines of its error
+  output are shown.
 
 ## [1.17.0] - 2026-12-01
 

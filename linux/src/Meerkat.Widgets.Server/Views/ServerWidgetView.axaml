@@ -32,222 +32,319 @@
             </Border>
         </DataTemplate>
 
+        <!-- An entry of the context menu of a machine, in the colors of the panel. -->
+        <ControlTheme x:Key="MenuEntry" TargetType="MenuItem">
+            <Setter Property="Header" Value="{Binding Title}" />
+            <Setter Property="Command" Value="{Binding Command}" />
+            <Setter Property="IsEnabled" Value="{Binding IsEnabled}" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Chrome" Background="Transparent" CornerRadius="4" Padding="10,5">
+                        <ContentPresenter Name="PART_HeaderPresenter" Content="{TemplateBinding Header}" HorizontalAlignment="Left" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#Chrome">
+                <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
+            </Style>
+            <Style Selector="^:selected /template/ Border#Chrome">
+                <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
+            </Style>
+            <Style Selector="^:disabled">
+                <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+            </Style>
+        </ControlTheme>
+
+        <!-- How something started for the machine is going: below its card. -->
+        <DataTemplate x:Key="Notice">
+            <Border Classes="notice" Classes.failure="{Binding IsFailure}" CornerRadius="6" Padding="12,4,6,4" Margin="0,4,0,0">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right"
+                            Theme="{DynamicResource Overlay.IconButton}"
+                            Content="&#xE711;"
+                            FontSize="9"
+                            VerticalAlignment="Top"
+                            Margin="8,0,0,0"
+                            ToolTip.Tip="Dismiss"
+                            IsVisible="{Binding CanDismiss}"
+                            Command="{Binding #Root.DataContext.DismissNoticeCommand}"
+                            CommandParameter="{Binding}" />
+                    <StackPanel VerticalAlignment="Center" Margin="0,3">
+                        <TextBlock Classes="noticeText" Text="{Binding Text}" TextWrapping="Wrap" />
+                        <TextBlock Classes="monoValue noticeDetails"
+                                   Text="{Binding Details}"
+                                   TextWrapping="Wrap"
+                                   MaxLines="8"
+                                   Margin="0,4,0,0"
+                                   Foreground="{DynamicResource Overlay.TextMuted}"
+                                   IsVisible="{Binding HasDetails}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- The whole card of a machine, gaps included, takes the right click. -->
         <DataTemplate x:Key="HostTemplate">
-            <StackPanel Margin="0,0,0,10">
+            <Border Classes="host" Background="Transparent" Margin="0,0,0,10" ContextRequested="OnMenuRequested">
+                <Border.ContextMenu>
+                    <ContextMenu ItemsSource="{Binding Menu}"
+                                 ItemContainerTheme="{StaticResource MenuEntry}"
+                                 Background="{DynamicResource Overlay.SurfaceRaised}"
+                                 BorderBrush="{DynamicResource Overlay.Border}"
+                                 BorderThickness="1"
+                                 CornerRadius="6"
+                                 Padding="4"
+                                 MinWidth="160"
+                                 FontSize="12" />
+                </Border.ContextMenu>
+                <StackPanel>
 
-                <!-- Not reachable or sign-in refused -->
-                <Border Classes="failure"
-                        Background="{StaticResource DangerSurface}"
-                        BorderBrush="{DynamicResource Overlay.Danger}"
-                        BorderThickness="1"
-                        CornerRadius="6"
-                        Padding="12,9"
-                        IsVisible="{Binding IsConnectionFailure}">
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right"
-                                Content="Check again"
-                                VerticalAlignment="Center"
-                                Margin="10,0,0,0"
-                                Command="{Binding #Root.DataContext.RecheckCommand}"
-                                CommandParameter="{Binding}" />
-                        <Grid DockPanel.Dock="Left" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center">
-                            <Ellipse Fill="{DynamicResource Overlay.Danger}" />
-                            <TextBlock Text="&#xE711;"
-                                       FontFamily="{DynamicResource Overlay.IconFont}"
-                                       FontSize="9"
-                                       FontWeight="Bold"
-                                       Foreground="{DynamicResource Overlay.SurfaceSolid}"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center" />
-                        </Grid>
-                        <StackPanel>
-                            <TextBlock TextTrimming="CharacterEllipsis">
-                                <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" FontSize="13" />
-                                <Run Text="{Binding Address, Mode=OneWay}"
-                                     FontFamily="{DynamicResource Overlay.MonoFont}"
-                                     FontSize="10.5"
-                                     Foreground="{DynamicResource Overlay.TextMuted}" />
-                            </TextBlock>
-                            <TextBlock Text="{Binding FailureText}" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </DockPanel>
-                </Border>
-
-                <!-- Host key changed or unknown: connecting again needs a decision -->
-                <Border Classes="hostKey"
-                        Background="{StaticResource DangerSurface}"
-                        BorderBrush="{DynamicResource Overlay.Danger}"
-                        BorderThickness="1"
-                        CornerRadius="6"
-                        Padding="12,10"
-                        IsVisible="{Binding IsHostKeyProblem}">
-                    <StackPanel>
+                    <!-- Not reachable or sign-in refused -->
+                    <Border Classes="failure"
+                            Background="{StaticResource DangerSurface}"
+                            BorderBrush="{DynamicResource Overlay.Danger}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="12,9"
+                            IsVisible="{Binding IsConnectionFailure}">
                         <DockPanel>
-                            <TextBlock DockPanel.Dock="Left"
-                                       Text="&#xEA18;"
-                                       FontFamily="{DynamicResource Overlay.IconFont}"
-                                       FontSize="14"
-                                       Foreground="{DynamicResource Overlay.Danger}"
-                                       VerticalAlignment="Center"
-                                       Margin="0,0,10,0" />
-                            <TextBlock Text="{Binding FailureTitle}" FontWeight="SemiBold" FontSize="13" />
-                        </DockPanel>
-                        <TextBlock Text="{Binding FailureText}" TextWrapping="Wrap" Margin="24,4,0,0" />
-                        <Border Background="{DynamicResource Overlay.SurfaceSolid}"
-                                CornerRadius="4"
-                                Padding="10,6"
-                                Margin="0,10,0,0"
-                                IsVisible="{Binding Fingerprint, Converter={x:Static ObjectConverters.IsNotNull}}">
-                            <TextBlock Text="{Binding Fingerprint}" Classes="monoValue" TextTrimming="CharacterEllipsis" />
-                        </Border>
-                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                            <Button Content="Trust new key"
-                                    Command="{Binding #Root.DataContext.TrustHostKeyCommand}"
+                            <Button DockPanel.Dock="Right"
+                                    Content="Check again"
+                                    VerticalAlignment="Center"
+                                    Margin="10,0,0,0"
+                                    Command="{Binding #Root.DataContext.RecheckCommand}"
                                     CommandParameter="{Binding}" />
-                            <Button Content="Pause host"
-                                    Margin="8,0,0,0"
-                                    Command="{Binding #Root.DataContext.PauseHostCommand}"
-                                    CommandParameter="{Binding}" />
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
-
-                <!-- Not checked yet, paused, or off -->
-                <Border Classes="idle"
-                        BorderBrush="{DynamicResource Overlay.Border}"
-                        BorderThickness="1"
-                        CornerRadius="6"
-                        Padding="12,9"
-                        IsVisible="{Binding IsIdle}">
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right"
-                                Content="Resume"
-                                Command="{Binding #Root.DataContext.ResumeHostCommand}"
-                                CommandParameter="{Binding}"
-                                IsVisible="{Binding IsPaused}" />
-                        <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="0,0,10,0" Fill="{DynamicResource Overlay.TextMuted}" />
-                        <TextBlock VerticalAlignment="Center">
-                            <Run Classes="idleName" Classes.off="{Binding IsOff}" Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" />
-                            <Run Classes="idleState" Classes.paused="{Binding IsPaused}" Classes.off="{Binding IsOff}" />
-                        </TextBlock>
-                    </DockPanel>
-                </Border>
-
-                <!-- Online: one line while everything is fine, details when opened -->
-                <Border Classes="online"
-                        BorderBrush="{DynamicResource Overlay.Border}"
-                        BorderThickness="1"
-                        CornerRadius="6"
-                        IsVisible="{Binding IsOnline}">
-                    <StackPanel>
-                        <Button Theme="{StaticResource HostHeader}"
-                                Command="{Binding #Root.DataContext.ToggleExpandedCommand}"
-                                CommandParameter="{Binding}"
-                                AutomationProperties.Name="{Binding Name}"
-                                HorizontalAlignment="Stretch"
-                                Cursor="Hand"
-                                Focusable="False">
-                            <Border Background="Transparent" Padding="12,10">
-                                <DockPanel>
-                                    <Ellipse DockPanel.Dock="Left"
-                                             Classes="severity"
-                                             Classes.warning="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Warning}}"
-                                             Classes.error="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Error}}"
-                                             Width="8"
-                                             Height="8"
-                                             VerticalAlignment="Center"
-                                             Margin="0,0,10,0" />
-                                    <!-- Collapsed: the three figures that matter at a glance -->
-                                    <StackPanel Classes="compact" DockPanel.Dock="Right" Orientation="Horizontal" IsVisible="{Binding !IsExpanded}">
-                                        <TextBlock Text="{Binding CompactLoad}" Classes="monoValue" Width="90" />
-                                        <TextBlock Text="{Binding CompactRam}" Classes="monoValue" Width="80" />
-                                        <TextBlock Text="{Binding CompactDisk}" Classes="monoValue" Width="74" />
-                                    </StackPanel>
-                                    <TextBlock TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
-                                        <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" FontSize="13" />
-                                        <Run Text="{Binding Address, Mode=OneWay}"
-                                             FontFamily="{DynamicResource Overlay.MonoFont}"
-                                             FontSize="10.5"
-                                             Foreground="{DynamicResource Overlay.TextMuted}" />
-                                        <Run Classes="detail" Classes.open="{Binding IsExpanded}" />
-                                    </TextBlock>
-                                </DockPanel>
-                            </Border>
-                        </Button>
-
-                        <StackPanel Classes="details" Margin="12,0,12,10" IsVisible="{Binding IsExpanded}">
-                            <Grid ColumnDefinitions="*,170">
-                                <StackPanel Grid.Column="0" Margin="0,0,16,0">
-                                    <DockPanel>
-                                        <TextBlock DockPanel.Dock="Right" Classes="monoValue">
-                                            <Run Text="current" Foreground="{DynamicResource Overlay.TextMuted}" />
-                                            <Run Text="{Binding CpuText, Mode=OneWay}" />
-                                        </TextBlock>
-                                        <TextBlock Classes="sectionLabel" Text="CPU · last 30 min" />
-                                    </DockPanel>
-                                    <Border Height="44" Margin="0,6,0,0" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1">
-                                        <views:Sparkline Values="{Binding CpuHistory}" Stroke="{DynamicResource Overlay.Accent}" Margin="0,2" />
-                                    </Border>
-                                </StackPanel>
-                                <StackPanel Grid.Column="1" VerticalAlignment="Bottom">
-                                    <TextBlock Classes="sectionLabel" Text="Load 1 / 5 / 15 min" />
-                                    <TextBlock Text="{Binding LoadText}" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="14" Margin="0,4,0,2" />
-                                    <TextBlock Classes="sectionLabel" Text="{Binding CoresText}" />
-                                </StackPanel>
+                            <Grid DockPanel.Dock="Left" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center">
+                                <Ellipse Fill="{DynamicResource Overlay.Danger}" />
+                                <TextBlock Text="&#xE711;"
+                                           FontFamily="{DynamicResource Overlay.IconFont}"
+                                           FontSize="9"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource Overlay.SurfaceSolid}"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center" />
                             </Grid>
-
-                            <Grid Margin="0,14,0,0" ColumnDefinitions="*,20,*">
-                                <StackPanel Grid.Column="0">
-                                    <DockPanel>
-                                        <TextBlock DockPanel.Dock="Right" Text="{Binding RamText}" Classes="monoValue" />
-                                        <TextBlock Classes="sectionLabel" Text="RAM" />
-                                    </DockPanel>
-                                    <ProgressBar Theme="{DynamicResource Overlay.Meter}" Height="3" Margin="0,6,0,0" Maximum="100" Value="{Binding RamPercent, Mode=OneWay}" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="2">
-                                    <DockPanel>
-                                        <TextBlock DockPanel.Dock="Right"
-                                                   Text="{Binding DiskText}"
-                                                   Classes="monoValue diskValue"
-                                                   Classes.warning="{Binding DiskSeverity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Warning}}"
-                                                   Classes.error="{Binding DiskSeverity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Error}}" />
-                                        <TextBlock Classes="sectionLabel" Text="Disk" />
-                                    </DockPanel>
-                                    <ProgressBar Theme="{DynamicResource Overlay.Meter}"
-                                                 Classes="disk"
-                                                 Classes.warning="{Binding DiskSeverity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Warning}}"
-                                                 Classes.error="{Binding DiskSeverity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Error}}"
-                                                 Height="3"
-                                                 Margin="0,6,0,0"
-                                                 Maximum="100"
-                                                 Value="{Binding DiskPercent, Mode=OneWay}" />
-                                </StackPanel>
-                            </Grid>
-
-                            <StackPanel Classes="units" Margin="0,14,0,0" IsVisible="{Binding Services, Converter={x:Static views:ServerWidgetView.HasUnits}}">
-                                <TextBlock Classes="sectionLabel" Text="Services" />
-                                <ItemsControl ItemsSource="{Binding Services}" ItemTemplate="{StaticResource ServiceChip}" Margin="0,6,0,0" Focusable="False">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <WrapPanel />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                </ItemsControl>
+                            <StackPanel>
+                                <TextBlock TextTrimming="CharacterEllipsis">
+                                    <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" FontSize="13" />
+                                    <Run Text="{Binding Address, Mode=OneWay}"
+                                         FontFamily="{DynamicResource Overlay.MonoFont}"
+                                         FontSize="10.5"
+                                         Foreground="{DynamicResource Overlay.TextMuted}" />
+                                </TextBlock>
+                                <TextBlock Text="{Binding FailureText}" TextWrapping="Wrap" />
                             </StackPanel>
+                        </DockPanel>
+                    </Border>
 
-                            <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,8,0,0">
-                                <DockPanel>
-                                    <Button DockPanel.Dock="Right"
-                                            Content="Open terminal"
-                                            Command="{Binding #Root.DataContext.OpenTerminalCommand}"
-                                            CommandParameter="{Binding}" />
-                                    <TextBlock Classes="sectionLabel" Text="{Binding FooterText}" VerticalAlignment="Center" />
-                                </DockPanel>
+                    <!-- Host key changed or unknown: connecting again needs a decision -->
+                    <Border Classes="hostKey"
+                            Background="{StaticResource DangerSurface}"
+                            BorderBrush="{DynamicResource Overlay.Danger}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="12,10"
+                            IsVisible="{Binding IsHostKeyProblem}">
+                        <StackPanel>
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Left"
+                                           Text="&#xEA18;"
+                                           FontFamily="{DynamicResource Overlay.IconFont}"
+                                           FontSize="14"
+                                           Foreground="{DynamicResource Overlay.Danger}"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,10,0" />
+                                <TextBlock Text="{Binding FailureTitle}" FontWeight="SemiBold" FontSize="13" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding FailureText}" TextWrapping="Wrap" Margin="24,4,0,0" />
+                            <Border Background="{DynamicResource Overlay.SurfaceSolid}"
+                                    CornerRadius="4"
+                                    Padding="10,6"
+                                    Margin="0,10,0,0"
+                                    IsVisible="{Binding Fingerprint, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <TextBlock Text="{Binding Fingerprint}" Classes="monoValue" TextTrimming="CharacterEllipsis" />
                             </Border>
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <Button Content="Trust new key"
+                                        Command="{Binding #Root.DataContext.TrustHostKeyCommand}"
+                                        CommandParameter="{Binding}" />
+                                <Button Content="Pause host"
+                                        Margin="8,0,0,0"
+                                        Command="{Binding #Root.DataContext.PauseHostCommand}"
+                                        CommandParameter="{Binding}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Not checked yet, paused, or off -->
+                    <Border Classes="idle"
+                            BorderBrush="{DynamicResource Overlay.Border}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="12,9"
+                            IsVisible="{Binding IsIdle}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right"
+                                    Content="Resume"
+                                    Command="{Binding #Root.DataContext.ResumeHostCommand}"
+                                    CommandParameter="{Binding}"
+                                    IsVisible="{Binding IsPaused}" />
+                            <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="0,0,10,0" Fill="{DynamicResource Overlay.TextMuted}" />
+                            <TextBlock VerticalAlignment="Center">
+                                <Run Classes="idleName" Classes.off="{Binding IsOff}" Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" />
+                                <Run Classes="idleState" Classes.paused="{Binding IsPaused}" Classes.off="{Binding IsOff}" />
+                            </TextBlock>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Online: one line while everything is fine, details when opened -->
+                    <Border Classes="online"
+                            BorderBrush="{DynamicResource Overlay.Border}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            IsVisible="{Binding IsOnline}">
+                        <StackPanel>
+                            <Button Theme="{StaticResource HostHeader}"
+                                    Command="{Binding #Root.DataContext.ToggleExpandedCommand}"
+                                    CommandParameter="{Binding}"
+                                    AutomationProperties.Name="{Binding Name}"
+                                    HorizontalAlignment="Stretch"
+                                    Cursor="Hand"
+                                    Focusable="False">
+                                <Border Background="Transparent" Padding="12,10">
+                                    <DockPanel>
+                                        <Ellipse DockPanel.Dock="Left"
+                                                 Classes="severity"
+                                                 Classes.warning="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Warning}}"
+                                                 Classes.error="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Error}}"
+                                                 Width="8"
+                                                 Height="8"
+                                                 VerticalAlignment="Center"
+                                                 Margin="0,0,10,0" />
+                                        <!-- Collapsed: the three figures that matter at a glance -->
+                                        <StackPanel Classes="compact" DockPanel.Dock="Right" Orientation="Horizontal" IsVisible="{Binding !IsExpanded}">
+                                            <TextBlock Text="{Binding CompactLoad}" Classes="monoValue" Width="90" />
+                                            <TextBlock Text="{Binding CompactRam}" Classes="monoValue" Width="80" />
+                                            <TextBlock Text="{Binding CompactDisk}" Classes="monoValue" Width="74" />
+                                        </StackPanel>
+                                        <TextBlock TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                                            <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" FontSize="13" />
+                                            <Run Text="{Binding Address, Mode=OneWay}"
+                                                 FontFamily="{DynamicResource Overlay.MonoFont}"
+                                                 FontSize="10.5"
+                                                 Foreground="{DynamicResource Overlay.TextMuted}" />
+                                            <Run Classes="detail" Classes.open="{Binding IsExpanded}" />
+                                        </TextBlock>
+                                    </DockPanel>
+                                </Border>
+                            </Button>
+
+                            <StackPanel Classes="details" Margin="12,0,12,10" IsVisible="{Binding IsExpanded}">
+                                <Grid ColumnDefinitions="*,170">
+                                    <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Classes="monoValue">
+                                                <Run Text="current" Foreground="{DynamicResource Overlay.TextMuted}" />
+                                                <Run Text="{Binding CpuText, Mode=OneWay}" />
+                                            </TextBlock>
+                                            <TextBlock Classes="sectionLabel" Text="CPU · last 30 min" />
+                                        </DockPanel>
+                                        <Border Height="44" Margin="0,6,0,0" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1">
+                                            <views:Sparkline Values="{Binding CpuHistory}" Stroke="{DynamicResource Overlay.Accent}" Margin="0,2" />
+                                        </Border>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Bottom">
+                                        <TextBlock Classes="sectionLabel" Text="Load 1 / 5 / 15 min" />
+                                        <TextBlock Text="{Binding LoadText}" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="14" Margin="0,4,0,2" />
+                                        <TextBlock Classes="sectionLabel" Text="{Binding CoresText}" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="0,14,0,0" ColumnDefinitions="*,20,*">
+                                    <StackPanel Grid.Column="0">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding RamText}" Classes="monoValue" />
+                                            <TextBlock Classes="sectionLabel" Text="RAM" />
+                                        </DockPanel>
+                                        <ProgressBar Theme="{DynamicResource Overlay.Meter}" Height="3" Margin="0,6,0,0" Maximum="100" Value="{Binding RamPercent, Mode=OneWay}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right"
+                                                       Text="{Binding DiskText}"
+                                                       Classes="monoValue diskValue"
+                                                       Classes.warning="{Binding DiskSeverity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Warning}}"
+                                                       Classes.error="{Binding DiskSeverity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Error}}" />
+                                            <TextBlock Classes="sectionLabel" Text="Disk" />
+                                        </DockPanel>
+                                        <ProgressBar Theme="{DynamicResource Overlay.Meter}"
+                                                     Classes="disk"
+                                                     Classes.warning="{Binding DiskSeverity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Warning}}"
+                                                     Classes.error="{Binding DiskSeverity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Error}}"
+                                                     Height="3"
+                                                     Margin="0,6,0,0"
+                                                     Maximum="100"
+                                                     Value="{Binding DiskPercent, Mode=OneWay}" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Classes="units" Margin="0,14,0,0" IsVisible="{Binding Services, Converter={x:Static views:ServerWidgetView.HasUnits}}">
+                                    <TextBlock Classes="sectionLabel" Text="Services" />
+                                    <ItemsControl ItemsSource="{Binding Services}" ItemTemplate="{StaticResource ServiceChip}" Margin="0,6,0,0" Focusable="False">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                </StackPanel>
+
+                                <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,8,0,0">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right"
+                                                Content="Open terminal"
+                                                Command="{Binding #Root.DataContext.OpenTerminalCommand}"
+                                                CommandParameter="{Binding}" />
+                                        <TextBlock Classes="sectionLabel" Text="{Binding FooterText}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- A menu entry that asks before it runs -->
+                <Border Classes="question"
+                        Background="{DynamicResource Overlay.SurfaceRaised}"
+                        BorderBrush="{DynamicResource Overlay.Accent}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="12,8"
+                        Margin="0,4,0,0"
+                        IsVisible="{Binding IsAsking}">
+                    <StackPanel>
+                        <TextBlock Classes="questionText" Text="{Binding Question}" TextWrapping="Wrap" />
+                        <TextBlock Classes="monoValue"
+                                   Text="{Binding QuestionDetail}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,4,0,0"
+                                   Foreground="{DynamicResource Overlay.TextMuted}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Theme="{DynamicResource Overlay.PrimaryButton}"
+                                    Content="Run"
+                                    Command="{Binding #Root.DataContext.ConfirmEntryCommand}"
+                                    CommandParameter="{Binding}" />
+                            <Button Content="Cancel"
+                                    Margin="8,0,0,0"
+                                    Command="{Binding #Root.DataContext.CancelEntryCommand}"
+                                    CommandParameter="{Binding}" />
                         </StackPanel>
                     </StackPanel>
                 </Border>
-            </StackPanel>
+
+                <ItemsControl ItemsSource="{Binding Notices}" ItemTemplate="{StaticResource Notice}" Focusable="False" />
+                </StackPanel>
+            </Border>
         </DataTemplate>
     </UserControl.Resources>
 
@@ -271,6 +368,13 @@
         </Style>
         <Style Selector="ProgressBar.disk.error">
             <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+
+        <Style Selector="Border.notice">
+            <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceRaised}" />
+        </Style>
+        <Style Selector="Border.notice.failure">
+            <Setter Property="Background" Value="{StaticResource DangerSurface}" />
         </Style>
 
         <!-- Small dot in the color of a severity. -->

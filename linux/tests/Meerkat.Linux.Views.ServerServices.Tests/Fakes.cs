@@ -1,6 +1,9 @@
+using System.Net;
+using System.Net.NetworkInformation;
 using Meerkat.Abstractions;
 using Meerkat.Ssh;
 using Meerkat.Widgets.Server.Monitoring;
+using Meerkat.Widgets.Server.Programs;
 using Meerkat.Widgets.Server.Settings;
 using Meerkat.Widgets.Services.Checks;
 using Meerkat.Widgets.Services.Settings;
@@ -68,6 +71,24 @@ internal sealed class FakeProbe : IServerProbe
 
     public void OpenTerminal(ServerHost host)
     {
+    }
+}
+
+// Starts nothing; what it was asked to start runs forever.
+internal sealed class FakeLauncher : IProgramLauncher
+{
+    public List<string> Started { get; } = [];
+
+    public Task<ProgramExit> Start(string program, IReadOnlyList<string> arguments)
+    {
+        // The one program there is no way to start.
+        if (program == "missing")
+        {
+            throw new FileNotFoundException("There is no such program.");
+        }
+
+        Started.Add($"{program} {string.Join(' ', arguments)}");
+        return new TaskCompletionSource<ProgramExit>().Task;
     }
 }
 

@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.NetworkInformation;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -9,6 +11,7 @@ using Avalonia.VisualTree;
 using Meerkat.Abstractions;
 using Meerkat.Ssh;
 using Meerkat.Widgets.Server.Monitoring;
+using Meerkat.Widgets.Server.Programs;
 using Meerkat.Widgets.Server.Settings;
 using Meerkat.Widgets.Server.ViewModels;
 using Meerkat.Widgets.Server.Views;
@@ -29,6 +32,8 @@ internal sealed class ServerShots : IShots
         Widget("server-widget-narrow", NarrowPanelWidth, demo => demo.Everyday()),
         Widget("server-widget-states", PanelWidth, demo => demo.AllStates()),
         Widget("server-widget-off", PanelWidth, demo => demo.SwitchedOff()),
+        Menu("server-widget-menu"),
+        Widget("server-widget-programs", PanelWidth, demo => demo.Programs()),
         Widget("server-widget-empty", PanelWidth, demo =>
         {
             demo.ViewModel.Start();
@@ -91,9 +96,11 @@ internal sealed class ServerShots : IShots
         }
     }
 
-    private static Shot Widget(string name, double width, Func<ServerDemo, Task> arrange)
+    private static Shot Widget(string name, double width, Func<ServerDemo, Task> arrange) =>
+        Widget(new Lazy<ServerDemo>(() => new ServerDemo()), name, width, arrange);
+
+    private static Shot Widget(Lazy<ServerDemo> demo, string name, double width, Func<ServerDemo, Task> arrange)
     {
-        var demo = new Lazy<ServerDemo>(() => new ServerDemo());
         return new Shot(name, () => new StackPanel
         {
             Orientation = Orientation.Vertical,
@@ -107,6 +114,30 @@ internal sealed class ServerShots : IShots
         {
             Width = width,
             Prepare = _ => arrange(demo.Value),
+        };
+    }
+
+    // The context menu of a machine that is off, after it was used once.
+    private static Shot Menu(string name)
+    {
+        var demo = new Lazy<ServerDemo>(() => new ServerDemo());
+        var widget = Widget(demo, name, PanelWidth, scene => scene.SwitchedOff());
+        return widget with
+        {
+            Height = 460,
+            Prepare = async window =>
+            {
+                await demo.Value.SwitchedOff();
+                var host = demo.Value.ViewModel.Hosts.Single(machine => machine.Name == "render-01");
+                host.Menu[0].Command.Execute(null);
+                Dispatcher.UIThread.RunJobs();
+                var card = window.GetVisualDescendants().OfType<Border>()
+                    .Single(border => border.Classes.Contains("host") && border.DataContext == host);
+                var point = card.TranslatePoint(new Point(180, 18), window)!.Value;
+                window.MouseMove(point, RawInputModifiers.None);
+                window.MouseDown(point, MouseButton.Right, RawInputModifiers.None);
+                window.MouseUp(point, MouseButton.Right, RawInputModifiers.None);
+            },
         };
     }
 
@@ -133,6 +164,7 @@ internal sealed class ServerShots : IShots
     private sealed class ServerDemo
     {
         private readonly DemoProbe _probe = new();
+        private readonly DemoLauncher _launcher = new();
         private readonly DemoClock _clock = new();
         private readonly DemoStore _store = new();
         private readonly MachineRegistry _machines;
@@ -142,7 +174,7 @@ internal sealed class ServerShots : IShots
 
         // Built on first use, so that the machines of a scene are entered before the widget loads them.
         public ServerWidgetViewModel ViewModel => _viewModel ??= new ServerWidgetViewModel(
-            _probe, new ServerSettingsSource(_store, _machines), new DemoOverlay(), new DemoOverlay(), _clock);
+            _probe, new ServerSettingsSource(_store, _machines), new DemoOverlay(), new DemoOverlay(), _clock, _launcher);
 
         public static ServerSettingsPageViewModel SettingsPage(int machines = 3, int chosen = 2)
         {
@@ -154,7 +186,7 @@ internal sealed class ServerShots : IShots
             ];
             ServerMachineUse[] uses =
             [
-                new() { MachineId = "build", Services = ["docker", "nginx", "node-exporter"] },
+                new() { MachineId = "build", Services = ["docker", "nginx", "node-exporter"], MayBeOff = true },
                 new() { MachineId = "db", Services = ["postgresql"], DiskWarningPercent = 75, DiskErrorPercent = 90 },
             ];
             var probe = new DemoProbe();
@@ -216,6 +248,12 @@ internal sealed class ServerShots : IShots
             var render = Use("render-01", "render-01.example.internal");
             var backup = Use("backup-01", "backup-01.example.internal");
             render.Use.MayBeOff = true;
+            render.Use.MenuEntries =
+            [
+                new() { Title = "Sync", Program = "~/.local/bin/sync-files" },
+                new() { Title = "Sync (dry run)", Program = "~/.local/bin/sync-files", Arguments = ["--dry-run"] },
+                new() { Title = "Shut down", Program = "~/.local/bin/shut-down", AskFirst = true },
+            ];
             backup.Use.MayBeOff = true;
             Watch(
                 Use("build-01", "build-01.example.internal", "docker"),
@@ -232,6 +270,17 @@ internal sealed class ServerShots : IShots
             await CheckAsync(Host("render-01"), noAnswer);
             await CheckAsync(Host("backup-01"), noAnswer);
             await CheckAsync(Host("edge-gateway"), noAnswer);
+        }
+
+        /// <summary>Own menu entries: one that failed, one still running and one that asks first.</summary>
+        public async Task Programs()
+        {
+            await SwitchedOff();
+            var render = Host("render-01");
+            render.Menu[0].Command.Execute(null);
+            _launcher.Fail(2, "Copying to render-01 …\nssh: connect to host render-01 port 22: Connection timed out\nsync: nothing was copied");
+            render.Menu[1].Command.Execute(null);
+            render.Menu[2].Command.Execute(null);
         }
 
         private static Watched Use(string name, string address, params string[] services) => new(
@@ -317,6 +366,20 @@ internal sealed class ServerShots : IShots
                 throw TerminalFailure;
             }
         }
+    }
+
+    // Starts nothing: a program runs until the scene ends it.
+    private sealed class DemoLauncher : IProgramLauncher
+    {
+        private TaskCompletionSource<ProgramExit> _exit = new();
+
+        public Task<ProgramExit> Start(string program, IReadOnlyList<string> arguments)
+        {
+            _exit = new TaskCompletionSource<ProgramExit>();
+            return _exit.Task;
+        }
+
+        public void Fail(int exitCode, string errors) => _exit.SetResult(new ProgramExit(exitCode, errors));
     }
 
     // Hidden, so that the widget never checks on its own: every state is put there by the scene.

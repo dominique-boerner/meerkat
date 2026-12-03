@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
@@ -70,6 +71,96 @@ public class ServerViewTests
         Assert.False(window.Classed<Border>("failure").IsVisible);
         Assert.Equal("· off", IdleText(window));
         Assert.DoesNotContain(window.All<Button>(), button => button.Content as string == "Resume" && button.IsEffectivelyVisible);
+        await viewModel.StopAsync();
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task RightClickingAMachine_OffersItsEntries(bool isPaused) => Headless.Run(async () =>
+    {
+        // Paused, or not answering: in both cases the card takes the click, also beside its texts.
+        var probe = new FakeProbe { Failure = new ProbeException(ProbeFailureKind.Unreachable, "SSH timeout") };
+        var use = new ServerMachineUse { MachineId = "build", IsPaused = isPaused, MenuEntries = [new() { Title = "Play", Program = "missing" }] };
+        var (viewModel, window) = ShowWidget(use, probe);
+        await viewModel.CheckAsync(viewModel.Hosts[0], CancellationToken.None);
+        Headless.Settle();
+        var card = window.Classed<Border>("host");
+        var menu = card.ContextMenu!;
+        Assert.False(menu.IsOpen);
+
+        var point = card.TranslatePoint(new Avalonia.Point(200, 4), window)!.Value;
+        window.MouseDown(point, MouseButton.Right, RawInputModifiers.None);
+        window.MouseUp(point, MouseButton.Right, RawInputModifiers.None);
+        Headless.Settle();
+
+        Assert.True(menu.IsOpen);
+        var item = Assert.Single(menu.GetRealizedContainers().OfType<MenuItem>());
+        Assert.Equal("Play", item.Header);
+
+        item.Command!.Execute(null);
+        menu.Close();
+        Headless.Settle();
+
+        Assert.Equal("Play could not be started.", window.Classed<TextBlock>("noticeText").Text);
+        window.Click(window.All<Button>().Single(button => button.Command == viewModel.DismissNoticeCommand));
+        Assert.DoesNotContain(window.All<Border>(), border => border.Classes.Contains("notice"));
+        await viewModel.StopAsync();
+    });
+
+    [Fact]
+    public Task RightClickingAMachineWithoutEntries_OpensNoEmptyMenu() => Headless.Run(async () =>
+    {
+        var (viewModel, window) = ShowWidget(isPaused: false);
+        await viewModel.CheckAsync(viewModel.Hosts[0], CancellationToken.None);
+        Headless.Settle();
+        var card = window.Classed<Border>("host");
+        var point = card.TranslatePoint(new Avalonia.Point(40, 10), window)!.Value;
+
+        window.MouseDown(point, MouseButton.Right, RawInputModifiers.None);
+        window.MouseUp(point, MouseButton.Right, RawInputModifiers.None);
+        Headless.Settle();
+
+        Assert.False(card.ContextMenu!.IsOpen);
+        await viewModel.StopAsync();
+    });
+
+    [Fact]
+    public Task OwnMenuEntry_AsksInThePanelAndRunsItsProgram() => Headless.Run(async () =>
+    {
+        var launcher = new FakeLauncher();
+        var use = new ServerMachineUse
+        {
+            MachineId = "build",
+            MenuEntries = [new() { Title = "Reboot", Program = "~/bin/reboot-it", Arguments = ["--now"], AskFirst = true }],
+        };
+        var (viewModel, window) = ShowWidget(use, new FakeProbe(), launcher: launcher);
+        var card = window.Classed<Border>("host");
+        var menu = card.ContextMenu!;
+
+        var point = card.TranslatePoint(new Point(200, 4), window)!.Value;
+        window.MouseDown(point, MouseButton.Right, RawInputModifiers.None);
+        window.MouseUp(point, MouseButton.Right, RawInputModifiers.None);
+        Headless.Settle();
+        var items = menu.GetRealizedContainers().OfType<MenuItem>().ToList();
+
+        Assert.Equal(["Reboot …"], items.Select(item => item.Header));
+        var question = window.Classed<Border>("question");
+        Assert.False(question.IsVisible);
+
+        items[0].Command!.Execute(null);
+        menu.Close();
+        Headless.Settle();
+
+        Assert.True(question.IsVisible);
+        Assert.Equal("Run “Reboot” for build-01?", window.Classed<TextBlock>("questionText").Text);
+        Assert.Empty(launcher.Started);
+
+        window.Click(window.ButtonWith("Run"));
+
+        Assert.False(question.IsVisible);
+        Assert.Equal("~/bin/reboot-it --now", Assert.Single(launcher.Started));
+        Assert.Equal("Reboot is running …", window.Classed<TextBlock>("noticeText").Text);
         await viewModel.StopAsync();
     });
 
@@ -198,14 +289,15 @@ public class ServerViewTests
     private static (ServerWidgetViewModel ViewModel, Window Window) ShowWidget(bool isPaused) =>
         ShowWidget(new ServerMachineUse { MachineId = "build", IsPaused = isPaused }, new FakeProbe());
 
-    private static (ServerWidgetViewModel ViewModel, Window Window) ShowWidget(ServerMachineUse use, FakeProbe probe)
+    private static (ServerWidgetViewModel ViewModel, Window Window) ShowWidget(ServerMachineUse use, FakeProbe probe, FakeLauncher? launcher = null)
     {
         var store = new FakeStore();
         var machines = new MachineRegistry(store, store);
         machines.Save(new SshMachine { Id = "build", Name = "build-01", Address = "build-01" });
         store.Save("server", new ServerWidgetSettings { Machines = [use] });
         var overlay = new FakeOverlay();
-        var viewModel = new ServerWidgetViewModel(probe, new ServerSettingsSource(store, machines), overlay, overlay, TimeProvider.System);
+        var viewModel = new ServerWidgetViewModel(
+            probe, new ServerSettingsSource(store, machines), overlay, overlay, TimeProvider.System, launcher ?? new FakeLauncher());
         viewModel.Start();
         return (viewModel, Headless.Show(new ServerWidgetView { DataContext = viewModel }));
     }

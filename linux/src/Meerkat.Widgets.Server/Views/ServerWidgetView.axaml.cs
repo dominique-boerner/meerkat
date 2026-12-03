@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Data.Converters;
+using Avalonia.Input;
 using Meerkat.Widgets.Server.ViewModels;
 
 namespace Meerkat.Widgets.Server.Views;
@@ -15,4 +16,9 @@ public partial class ServerWidgetView : UserControl
     {
         InitializeComponent();
     }
+
+    // A machine with nothing to choose has no menu, rather than an empty box. Handled here, before the context menu
+    // of the card hears of the request: its XAML names this handler first.
+    private void OnMenuRequested(object? sender, ContextRequestedEventArgs e) =>
+        e.Handled = sender is Control { DataContext: HostViewModel { Menu.Count: 0 } };
 }
