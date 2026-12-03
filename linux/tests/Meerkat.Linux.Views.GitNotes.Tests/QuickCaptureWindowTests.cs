@@ -14,7 +14,7 @@ public sealed class QuickCaptureWindowTests
     private bool _isClosed;
 
     [Fact]
-    public Task EnterSavesAndCloses() => Run(() =>
+    public Task Enter_SavesAndCloses() => Run(() =>
     {
         var window = Open(CaptureKind.QuickNote);
         Assert.Same(window.FindControl<TextBox>("Input"), window.Focused());
@@ -27,7 +27,7 @@ public sealed class QuickCaptureWindowTests
     });
 
     [Fact]
-    public Task EscapeDiscards() => Run(() =>
+    public Task Escape_Discards() => Run(() =>
     {
         var window = Open(CaptureKind.QuickNote);
         window.Type("never mind");
@@ -39,7 +39,7 @@ public sealed class QuickCaptureWindowTests
     });
 
     [Fact]
-    public Task EnterOnAnEmptyFieldOnlyCloses() => Run(() =>
+    public Task EnterOnAnEmptyField_OnlyCloses() => Run(() =>
     {
         Open(CaptureKind.Task).Press(Key.Enter);
 
@@ -48,7 +48,7 @@ public sealed class QuickCaptureWindowTests
     });
 
     [Fact]
-    public Task AFailureKeepsTheWindowOpenAndSaysSoUntilTheNextKey() => Run(() =>
+    public Task AFailure_KeepsTheWindowOpenAndSaysSoUntilTheNextKey() => Run(() =>
     {
         _fails = true;
         var window = Open(CaptureKind.QuickNote);
@@ -63,7 +63,7 @@ public sealed class QuickCaptureWindowTests
     });
 
     [Fact]
-    public Task TheHintAndTheIconFollowTheKindOfEntry() => Run(() =>
+    public Task HintAndIcon_FollowTheKindOfEntry() => Run(() =>
     {
         var window = Open(CaptureKind.QuickNote);
         var glyph = window.FindControl<TextBlock>("Glyph")!;
@@ -75,7 +75,7 @@ public sealed class QuickCaptureWindowTests
     });
 
     [Fact]
-    public Task CalledUpAgainItSwitchesTheKindAndKeepsTheText() => Run(() =>
+    public Task CallingItUpAgain_SwitchesTheKindAndKeepsTheText() => Run(() =>
     {
         var window = Open(CaptureKind.QuickNote);
         window.Type("half typed");
@@ -89,7 +89,7 @@ public sealed class QuickCaptureWindowTests
     });
 
     [Fact]
-    public Task LeavingTheWindowClosesIt() => Run(() =>
+    public Task LeavingTheWindow_ClosesIt() => Run(() =>
     {
         NotesWidgetViewTests.Deactivate(Open(CaptureKind.QuickNote));
 

@@ -17,7 +17,7 @@ public sealed class ShellHelperTests
     private static readonly ScreenInfo Desk = new("DP-1", new PixelRect(1920, 0, 2560, 1440), new PixelRect(1920, 0, 2560, 1400), 1.25, IsPrimary: true);
 
     [Fact]
-    public void AMonitorThatIsGoneIsReplacedByThePrimaryOne()
+    public void AMonitorThatIsGone_IsReplacedByThePrimaryOne()
     {
         Assert.Equal(Laptop, MonitorLocator.Resolve([Laptop, Desk], "eDP-1"));
         Assert.Equal(Desk, MonitorLocator.Resolve([Laptop, Desk], "HDMI-9"));
@@ -27,7 +27,7 @@ public sealed class ShellHelperTests
     }
 
     [Fact]
-    public void TheMonitorUnderThePointerIsFound()
+    public void TheMonitorUnderThePointer_IsFound()
     {
         Assert.Equal(Laptop, MonitorLocator.At([Laptop, Desk], new PixelPoint(10, 10)));
         Assert.Equal(Desk, MonitorLocator.At([Laptop, Desk], new PixelPoint(2000, 10)));
@@ -35,7 +35,7 @@ public sealed class ShellHelperTests
     }
 
     [Fact]
-    public void MonitorsAreOfferedByTheNameOfTheirOutput()
+    public void Monitors_AreOfferedByTheNameOfTheirOutput()
     {
         var options = MonitorLocator.GetOptions([Laptop, Desk]);
 
@@ -47,7 +47,7 @@ public sealed class ShellHelperTests
     [InlineData("[KDE]\nAnimationDurationFactor=0\n", true)]
     [InlineData("[KDE]\nAnimationDurationFactor=0.5\n", false)]
     [InlineData("[General]\nName=x\n", false)]
-    public void AnimationsAreOffWhenTheDesktopSaysSo(string kdeglobals, bool isSwitchedOff)
+    public void Animations_AreOffWhenTheDesktopSaysSo(string kdeglobals, bool isSwitchedOff)
     {
         using var folder = new TemporaryFolder();
         File.WriteAllText(folder.Combine("kdeglobals"), kdeglobals);
@@ -57,7 +57,7 @@ public sealed class ShellHelperTests
     }
 
     [Fact]
-    public void CommandsThatArriveBeforeTheApplicationIsUpAreRunOnceItIs()
+    public void CommandsThatArriveEarly_AreRunOnceTheApplicationIsUp()
     {
         var queue = new RemoteCommandQueue();
         var run = new List<RemoteCommand>();
@@ -71,7 +71,7 @@ public sealed class ShellHelperTests
     }
 
     [Fact]
-    public void AKeyringThatRefusesIsReportedTheWayTheSharedPagesCatchIt()
+    public void AKeyringThatRefuses_IsReportedTheWayTheSharedPagesCatchIt()
     {
         var store = new ReportingSecretStore(new LockedStore());
 
@@ -81,7 +81,7 @@ public sealed class ShellHelperTests
     }
 
     [Fact]
-    public void ThePagesHearOfChangesThroughTheWeakEventManager()
+    public void ThePages_HearOfChangesThroughTheWeakEventManager()
     {
         var source = new Source();
         var heard = 0;
@@ -93,11 +93,11 @@ public sealed class ShellHelperTests
     }
 
     [Fact]
-    public void WhatAMessageSaysIsNotReadAsMarkup() =>
+    public void WhatAMessageSays_IsNotReadAsMarkup() =>
         Assert.Equal("a &amp; &lt;b&gt;", DesktopNotifier.Escape("a & <b>"));
 
     [Fact]
-    public void TheApplicationHoldsNoUpdaterAndAsksNoReleaseServer()
+    public void TheApplication_HoldsNoUpdaterAndAsksNoReleaseServer()
     {
         var assembly = typeof(Meerkat.App.App).Assembly;
 

@@ -22,7 +22,7 @@ public sealed class HotkeyServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task TheDesktopIsAskedForTheHotkeysAndSaysWhichKeysTheyGot()
+    public async Task TheDesktop_IsAskedForTheHotkeysAndSaysWhichKeysTheyGot()
     {
         _desktop.Triggers["toggle"] = "Meta+M";
 
@@ -39,7 +39,7 @@ public sealed class HotkeyServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task APressedHotkeyRunsItsHandlerUnlessOneIsBeingRecorded()
+    public async Task APressedHotkey_RunsItsHandlerUnlessOneIsBeingRecorded()
     {
         _hotkeys.Apply([Registration("toggle", "Ctrl+Alt+M")]);
         await AnsweredAsync();
@@ -57,7 +57,7 @@ public sealed class HotkeyServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task TheSameHotkeysAreNotAskedForAgain()
+    public async Task TheSameHotkeys_AreNotAskedForAgain()
     {
         _hotkeys.Apply([Registration("toggle", "Ctrl+Alt+M")]);
         await AnsweredAsync();
@@ -68,7 +68,7 @@ public sealed class HotkeyServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task WhileTheDesktopAsksTheUserOnlyTheLatestRequestFollows()
+    public async Task WhileTheDesktopAsksTheUser_OnlyTheLatestRequestFollows()
     {
         _desktop.Gate = new TaskCompletionSource();
         _hotkeys.Apply([Registration("one", "Ctrl+Alt+A")]);
@@ -83,7 +83,7 @@ public sealed class HotkeyServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ADesktopWithoutHotkeysIsReported()
+    public async Task ADesktopWithoutHotkeys_IsReported()
     {
         _desktop.Problem = "no portal";
 
@@ -94,7 +94,7 @@ public sealed class HotkeyServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ChangesInTheDesktopAreHeardAndItsSettingsCanBeOpened()
+    public async Task TheDesktop_IsHeardOnChangesAndItsSettingsCanBeOpened()
     {
         _desktop.Change();
         await AnsweredAsync();
@@ -104,7 +104,7 @@ public sealed class HotkeyServiceTests : IDisposable
     }
 
     [Fact]
-    public void QuittingDoesNotWaitForADesktopThatStillAsks()
+    public void Quitting_DoesNotWaitForADesktopThatStillAsks()
     {
         _desktop.Gate = new TaskCompletionSource();
         _hotkeys.Apply([Registration("toggle", "Ctrl+Alt+M")]);

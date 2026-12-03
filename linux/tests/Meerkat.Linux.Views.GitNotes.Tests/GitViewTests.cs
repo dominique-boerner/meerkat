@@ -21,7 +21,7 @@ public sealed class GitViewTests
     private readonly Commands _commands = new();
 
     [Fact]
-    public Task TheButtonsOfAFailedPipelineReachTheWidget() => Run(() =>
+    public Task TheButtonsOfAFailedPipeline_ReachTheWidget() => Run(() =>
     {
         var (window, view, model) = ShowWidget();
         Assert.False(view.FindControl<ContentControl>("FailureHost")!.IsVisible);
@@ -43,7 +43,7 @@ public sealed class GitViewTests
     });
 
     [Fact]
-    public Task OnlyTheFirstStageHasNoArrow() => Run(() =>
+    public Task TheStages_HaveAnArrowBetweenThemButNoneBeforeTheFirst() => Run(() =>
     {
         var (_, view, _) = ShowWidget();
 
@@ -53,7 +53,7 @@ public sealed class GitViewTests
     });
 
     [Fact]
-    public Task TheTabsSwitchTheList() => Run(() =>
+    public Task TheTabs_SwitchTheList() => Run(() =>
     {
         var (window, view, model) = ShowWidget();
         var tabs = view.Visible<Button>().Where(button => button.Classes.Contains("tab")).ToList();
@@ -72,7 +72,7 @@ public sealed class GitViewTests
     });
 
     [Fact]
-    public Task AFailureShowsItsCardAndGreysTheDataOut() => Run(() =>
+    public Task AFailure_ShowsItsCardAndGreysTheDataOut() => Run(() =>
     {
         var (window, view, model) = ShowWidget();
         _factory.Providers[GitProviderKind.GitLab].Failure = new GitProviderException(GitFailureKind.Unauthorized, "No.");
@@ -89,7 +89,7 @@ public sealed class GitViewTests
     });
 
     [Fact]
-    public Task TheChipsChooseTheProvider() => Run(() =>
+    public Task TheChips_ChooseTheProvider() => Run(() =>
     {
         var (window, view, model) = ShowSettings(token: null);
         Assert.True(view.FindControl<RadioButton>("GitLabChoice")!.IsChecked);
@@ -107,7 +107,7 @@ public sealed class GitViewTests
     });
 
     [Fact]
-    public Task ATypedTokenIsTestedAndStored() => Run(() =>
+    public Task ATypedToken_IsTestedAndStored() => Run(() =>
     {
         _factory.Providers[GitProviderKind.GitLab].Projects.AddRange([Project, new GitProject("2", "acme/web")]);
         var (window, view, model) = ShowSettings(token: null);
@@ -185,7 +185,7 @@ public sealed class GitViewTests
     });
 
     [Fact]
-    public Task ServerAndIntervalAreTakenOverWhenTheirFieldIsLeft() => Run(() =>
+    public Task ServerAndInterval_AreTakenOverWhenTheirFieldIsLeft() => Run(() =>
     {
         var (window, view, model) = ShowSettings(token: null);
         var url = view.FindControl<TextBox>("ServerUrlBox")!;
