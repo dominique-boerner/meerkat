@@ -24,6 +24,12 @@ public sealed class NotesWidgetSettings
     /// <summary>Last day (yyyy-MM-dd) on which completed tasks were tidied up; they are removed once the day changes.</summary>
     public string? LastCleanupDate { get; set; }
 
+    /// <summary>The folders whose notes are listed on the page; every other folder is closed.</summary>
+    public List<string> ExpandedFolders { get; set; } = [];
+
+    /// <summary>How wide the list of the notes is on the page; null for the width it has to begin with.</summary>
+    public double? ListWidth { get; set; }
+
     public string GetDirectory() => string.IsNullOrWhiteSpace(Directory)
         ? Path.Combine(Folder(Environment.SpecialFolder.MyDocuments), "Meerkat", "Notes")
         : Expand(Directory.Trim());

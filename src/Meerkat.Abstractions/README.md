@@ -13,7 +13,7 @@ with this package you build a widget of your own as a plugin, without the source
   </PropertyGroup>
   <ItemGroup>
     <!-- Meerkat brings the contracts itself, so they are built against but not copied. -->
-    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="1.4.0" ExcludeAssets="runtime" />
+    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="1.5.0" ExcludeAssets="runtime" />
   </ItemGroup>
 </Project>
 ```
@@ -26,6 +26,19 @@ The template `DominiqueBoerner.Meerkat.Templates` creates such a project with a 
 
 [Building widgets](https://github.com/dominique-boerner/meerkat/blob/main/docs/building-widgets.md)
 describes the interface, the services of the shell and the theme.
+
+## What is in it
+
+| Type | What it is for |
+|---|---|
+| `IOverlayWidget` | The widget: its page, its entry in the status bar, alerts, actions, hotkeys |
+| `IOverlayState`, `IOverlayCommands` | Whether Meerkat is visible, and asking the shell to open something |
+| `IWidgetSettingsStore`, `IWidgetSecretStore` | Settings in the settings file, secrets in the Windows Credential Manager |
+| `IMeerkatApp`, `IMeerkatPlugin` | The places where a plugin adds to what Meerkat and its widgets show, and the entry of a plugin without a widget |
+| `Contribution<TContext>` | The shape of everything a plugin adds: a label, and what to do once the user asked for it |
+| `Notes.IMeerkatNotes`, `Notes.NoteContext` | The menu of a note in the Notes widget, for a plugin to add entries to |
+| `WidgetReport`, `IMeerkatReports` | What a widget lets plugins read once the user allowed it, and the actions plugins offer on it |
+| `Themes/OverlayTheme.xaml` | Colors, fonts and styles of the shell, reached with keys such as `Overlay.Text` |
 
 ## Versions
 
