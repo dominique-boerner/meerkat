@@ -12,7 +12,7 @@ public sealed class ScreenGeometryTests
     [InlineData(1.0)]
     [InlineData(1.05)]
     [InlineData(1.25)]
-    public void TheBarStaysInsideTheWorkingAreaAtEveryCorner(double scaling)
+    public void TheBar_StaysInsideTheWorkingAreaAtEveryCorner(double scaling)
     {
         var bar = new Size(300, 28);
         var window = new Size(390, 200);
@@ -30,7 +30,7 @@ public sealed class ScreenGeometryTests
     }
 
     [Fact]
-    public void WhereTheBarIsDoesNotDependOnHowLargeItsCardsAre()
+    public void WhereTheBarIs_DoesNotDependOnHowLargeItsCardsAre()
     {
         var bar = new Size(300, 28);
         var alone = ScreenGeometry.PlaceStatusBar(0.9, 0.9, Area, 1.25, bar, bar);
@@ -42,7 +42,7 @@ public sealed class ScreenGeometryTests
     }
 
     [Fact]
-    public void TheTopLeftOfTheBarMatchesWhereItsWindowIsPlaced()
+    public void TheTopLeftOfTheBar_MatchesWhereItsWindowIsPlaced()
     {
         var bar = new Size(300, 28);
         var topLeft = ScreenGeometry.BarTopLeft(0.8, 0.2, ScreenGeometry.ToUnits(Area, 1.25), bar);
@@ -53,7 +53,7 @@ public sealed class ScreenGeometryTests
     }
 
     [Fact]
-    public void ThePanelIsDockedToTheRightEdgeAndNeverWiderThanTheScreen()
+    public void ThePanel_IsDockedToTheRightEdgeAndNeverWiderThanTheScreen()
     {
         Assert.Equal(new PixelRect(Area.Right - 850, 0, 850, 1280), ScreenGeometry.DockRight(Area, 1.25, 680));
         Assert.Equal(Area, ScreenGeometry.DockRight(Area, 1.25, 4000));
@@ -64,7 +64,7 @@ public sealed class ScreenGeometryTests
     [InlineData(1.05)]
     [InlineData(101.0 / 96)]
     [InlineData(1.25)]
-    public void ASizeInUnitsComesOutAsTheWholeNumberOfPixelsMeant(double scaling)
+    public void ASizeInUnits_ComesOutAsTheWholeNumberOfPixelsMeant(double scaling)
     {
         for (var pixels = 1; pixels <= 4000; pixels++)
         {
