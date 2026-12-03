@@ -198,6 +198,13 @@
                                    Foreground="{DynamicResource Overlay.TextMuted}"
                                    IsVisible="{Binding ShowStoredPasswordPlaceholder}" />
                     </Panel>
+                    <TextBlock Name="PasswordAgainHint"
+                               Theme="{DynamicResource Overlay.Hint}"
+                               Text="The stored password belongs to the previous address, port or user. Enter it again."
+                               TextWrapping="Wrap"
+                               TextTrimming="None"
+                               Margin="0,4,0,0"
+                               IsVisible="{Binding NeedsPasswordAgain}" />
                 </StackPanel>
 
                 <TextBlock Classes="status"
