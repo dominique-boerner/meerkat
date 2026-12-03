@@ -9,6 +9,29 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Added
+
+- Notes widget: notes can be sorted into folders, and folders into folders. A folder is a subfolder of
+  the folder with the notes, so other tools see the same order. Click a folder to show or hide what is
+  in it; the buttons above the list add a note or a folder and close all folders at once. The menu of a folder, behind *⋯* or a right click, adds a note or a
+  subfolder, renames it, opens it in Explorer, moves it or deletes it; a folder that is not empty asks
+  first and goes to the recycle bin with what is in it. Drag a note or a folder onto a folder to move
+  it there, next to a note to sort it in where that note is, or beside the list to bring it back to
+  the top level; a closed folder opens when something is held over it. The folders a note is in are
+  shown next to its title.
+- Notes widget: the search marks what it found in the title and in the line of the note, and says
+  which folder the note is in.
+- Notes widget: a right click on a note, or *⋯*, moves it to a folder or to the recycle bin without
+  opening it.
+- Notes widget: the list of the notes can be made wider or narrower by dragging the line between it
+  and the note. The width is remembered; a double click on the line puts it back.
+
+### Changed
+
+- Notes widget: subfolders of the folder with the notes, which were ignored so far, now show up as
+  folders with the notes in them. Hidden folders and those starting with a dot, such as `.git` or
+  `.obsidian`, stay out.
+
 ## [1.17.0] - 2026-12-01
 
 ### Added

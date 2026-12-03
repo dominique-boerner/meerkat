@@ -167,6 +167,7 @@ The pictures show sample data.
 **Notes widget**
 
 - Notes as plain Markdown files in a folder of your choice, shown rendered and edited block by block
+- Folders, as deep as you like, to sort the notes into: subfolders on disk, moved by dragging
 - A search over the titles and the text of all notes that shows the line it found, on the page and
   in the action search
 - A scratchpad that collects tasks and quick notes; a global hotkey opens a small input field above
@@ -434,6 +435,26 @@ Every note is a Markdown file in `Documents\Meerkat\Notes`; the folder can be ch
 settings. The page in the panel shows a note rendered. Click a block to edit its Markdown, click
 elsewhere or press `Esc` to finish; check boxes can be ticked directly. Changes are saved right away,
 and changes made to the files by other programs show up on their own.
+
+Notes can be sorted into folders, and folders into folders. A folder is a subfolder of the folder
+with the notes, so it is the same order in every other tool; hidden folders and those starting with a
+dot, such as `.git`, are left out. Click a folder in the list to show or hide what is in it; the
+number next to it says how many notes it holds. The buttons above the list add a note or a folder at
+the top level and close all folders at once. The menu of a folder, behind *⋯* or a right click, adds a note or a subfolder inside it, renames
+it, opens it in Explorer, moves it or deletes it. A folder that is not empty asks first; it goes to the
+recycle bin with everything in it. While a folder has the keyboard focus, `Ctrl+N` adds a note to it,
+`F2` renames it and `Del` deletes it.
+
+To move a note or a folder, drag it onto a folder, next to a note to sort it in where that note is, or
+beside the list to bring it back to the top level. A closed folder opens when something is held over
+it for a moment. *Move to* in the menu does the same without dragging. The order within a folder is
+not yours to set: folders are listed by name, notes with the one changed last first.
+
+Drag the line between the list and the note to give long names more room; the width is remembered,
+and a double click on the line puts it back.
+
+The folders a note is in are shown next to its title. The search looks through the notes of all
+folders, marks what it found and says which folder the note is in.
 
 The page can be used with the keyboard alone. While editing, `Ctrl+Enter` saves the block and starts
 a new one right below it, `Tab` and `Shift+Tab` move to the next and the previous block, and so do the
