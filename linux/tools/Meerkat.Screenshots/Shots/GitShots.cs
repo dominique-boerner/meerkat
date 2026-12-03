@@ -1,6 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
 using Meerkat.Abstractions;
+using Meerkat.App.Diagnostics;
+using Meerkat.App.Overlay;
+using Meerkat.Widgets.Git;
 using Meerkat.Widgets.Git.Providers;
 using Meerkat.Widgets.Git.Settings;
 using Meerkat.Widgets.Git.ViewModels;
@@ -30,6 +33,8 @@ internal sealed class GitShots : IShots
             loadFirst: false),
         Failure("git-widget-unreachable", new GitProviderException(GitFailureKind.Unreachable, "The server did not answer in time."), loadFirst: false),
         RetryFailed(),
+        PluginActions("git-widget-plugin-actions", GitTab.Pipelines),
+        PluginActions("git-widget-plugin-actions-schedules", GitTab.Schedules),
         Settings("git-settings", hasToken: true, null),
         Settings("git-settings-empty", hasToken: false, null, hasProjects: false),
         Settings("git-settings-failed", hasToken: true, new GitProviderException(GitFailureKind.Unauthorized, "GitLab rejected the access token.")),
@@ -82,6 +87,47 @@ internal sealed class GitShots : IShots
                 model.Value.Start();
                 await model.Value.RefreshAsync(CancellationToken.None);
                 model.Value.ActionError = "Retry failed: the pipeline can no longer be run again.";
+            },
+        };
+    }
+
+    // A made-up plugin offers an action on failed runs, and has been asked about the first one.
+    private static Shot PluginActions(string name, GitTab tab)
+    {
+        var errorLog = new ErrorLog(Path.Combine(Path.GetTempPath(), "meerkat-screenshots", "error.log"));
+        var reports = new WidgetReports(errorLog);
+        var apps = new MeerkatApps(reports, errorLog);
+        apps.For("Acme.Hints").Reports.Actions.Add(new Contribution<WidgetReportContext>
+        {
+            Id = "why",
+            Label = "Why?",
+            AppliesTo = context => context.Report.Kind == GitWidgetViewModel.FailedPipelineKind,
+            Run = (_, _) => Task.FromResult(WidgetActionResult.Success(
+                "The database was not reachable when the tests started.",
+                "Connection to db:5432 refused.")),
+        });
+        var source = new GitSettingsSource(new DemoSettings(), new DemoSecrets { Token = "demo" });
+        var factory = new DemoFactory();
+        var model = new Lazy<GitWidgetViewModel>(() =>
+        {
+            var created = new GitWidgetViewModel(factory, source, new Visible(), new NoCommands(), TimeProvider.System, apps.For(MeerkatApps.BuiltIn));
+            var widget = new GitWidget(created, new GitSettingsPage(source, factory));
+            reports.Attach(() => [new RunningWidget(widget, IsShared: true)]);
+            return created;
+        });
+        return new Shot(name, () => Page(model.Value))
+        {
+            Width = PageWidth,
+            Prepare = async window =>
+            {
+                model.Value.Start();
+                await model.Value.RefreshAsync(CancellationToken.None);
+                model.Value.SelectTabCommand.Execute(model.Value.Tabs.First(candidate => candidate.Tab == tab));
+                reports.Refresh();
+                var row = tab == GitTab.Schedules
+                    ? model.Value.Schedules.First(candidate => candidate.IsFailed).ReportActions
+                    : model.Value.Pipelines.First(candidate => candidate.IsFailed).ReportActions;
+                await row.Actions[0].RunCommand.ExecuteAsync(null);
             },
         };
     }
@@ -194,6 +240,9 @@ internal sealed class GitShots : IShots
 
         public Task<IReadOnlyList<PipelineStage>> GetStagesAsync(PipelineRun run, CancellationToken cancellationToken) =>
             Answer(inner.GetStagesAsync(run, cancellationToken));
+
+        public Task<IReadOnlyList<FailedJob>> GetFailedJobsAsync(PipelineRun run, CancellationToken cancellationToken) =>
+            Answer(inner.GetFailedJobsAsync(run, cancellationToken));
 
         public Task<IReadOnlyList<ChangeRequest>> ListReviewRequestsAsync(CancellationToken cancellationToken) => Answer(inner.ListReviewRequestsAsync(cancellationToken));
 
