@@ -4,6 +4,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Meerkat.Abstractions;
+using Meerkat.Abstractions.Notes;
 using Meerkat.Widgets.Notes.Markdown;
 using Meerkat.Widgets.Notes.Scratchpad;
 using Meerkat.Widgets.Notes.Settings;
@@ -11,11 +12,47 @@ using Meerkat.Widgets.Notes.Storage;
 
 namespace Meerkat.Widgets.Notes.ViewModels;
 
+/// <summary>A row of the list on the left: a note, or a folder that notes are sorted into.</summary>
+/// <param name="Name">The path of the note or of the folder, see <see cref="NotePath"/>.</param>
+/// <param name="DateText">When the note was changed last; for a folder, how many notes it holds.</param>
+/// <param name="IsSelected">For a folder: it is closed and the open note is somewhere in it.</param>
 /// <param name="Snippet">While searching: the line of the note the text was found in; null when only the title matched.</param>
-public sealed record NoteListItemViewModel(string Name, string Title, string DateText, bool IsScratchpad, bool IsSelected, string? Snippet = null)
+/// <param name="Depth">How many folders the row is in, which is how far it is indented.</param>
+/// <param name="IsExpanded">For a folder: what is in it is listed below it.</param>
+/// <param name="IsRenaming">For a folder: its name is being typed.</param>
+/// <param name="Location">While searching: the folder the note is in, which the list does not show then; null at the top level.</param>
+public sealed record NoteListItemViewModel(
+    string Name,
+    string Title,
+    string DateText,
+    bool IsScratchpad,
+    bool IsSelected,
+    string? Snippet = null,
+    int Depth = 0,
+    bool IsFolder = false,
+    bool IsExpanded = false,
+    bool IsRenaming = false,
+    string? Location = null)
 {
+    private const double IndentPerLevel = 14;
+
     public bool HasSnippet => Snippet is not null;
+
+    public bool HasLocation => Location is not null;
+
+    public double Indent => Depth * IndentPerLevel;
+
+    /// <summary>The scratchpad stays where it is; everything else can be sorted into folders.</summary>
+    public bool CanMove => !IsScratchpad;
 }
+
+/// <summary>A folder the user asked to delete, until they confirmed that or thought better of it.</summary>
+/// <param name="Text">What goes with it, such as "1 subfolder and 2 notes go to the Windows recycle bin."</param>
+public sealed record FolderDeletion(string Path, string Title, string Text);
+
+/// <summary>A place a note or a folder can be moved to.</summary>
+/// <param name="Folder">The path of the folder; <see cref="NotePath.Root"/> for the top level.</param>
+public sealed record NoteMoveTarget(string Folder, string Title);
 
 /// <summary>A note whose text holds what was searched for.</summary>
 /// <param name="Snippet">The first line the text was found in.</param>
@@ -27,11 +64,18 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
     public const string ArchiveName = "archive";
     public const int MaxCardLines = 8;
 
+    /// <summary>How wide the list of the notes is until the user drags it to another width, and the widths it can be dragged to.</summary>
+    public const double DefaultListWidth = 182;
+    public const double MinListWidth = 150;
+    public const double MaxListWidth = 480;
+
     /// <summary>How much of a line a search shows around what it found.</summary>
     public const int MaxSnippetLength = 80;
 
     private const string ScratchpadTitle = "Scratchpad";
     private const string NewNoteName = "Untitled";
+    private const string NewFolderName = "New folder";
+    private const string TopLevelTitle = "Top level";
     private const string SavedText = "saved";
 
     // The day may change while Meerkat keeps running; this is how soon completed tasks are tidied up then.
@@ -45,6 +89,11 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
     private SynchronizationContext? _context;
     private ITimer? _timer;
     private string _selectedName = ScratchpadName;
+
+    // The folders whose content is listed; kept in the settings so the list looks the same after a restart.
+    private readonly IMeerkatApp? _app;
+    private HashSet<string> _expanded = new(NotePath.Comparer);
+    private string? _renamingFolder;
 
     // The text of the open note as last read or written; a different text on disk means someone else changed it.
     private string _knownText = string.Empty;
@@ -72,18 +121,33 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
     [ObservableProperty]
     private bool _isPinned;
 
+    /// <summary>The folders the open note is in, from the top level down: "Work › Clients". Empty at the top level.</summary>
+    [ObservableProperty]
+    private string _folderText = string.Empty;
+
+    /// <summary>The folder that is deleted once the user confirms it; null when nothing is asked.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPendingDeletion))]
+    private FolderDeletion? _pendingDeletion;
+
     /// <summary>How many notes there are besides the scratchpad, for the heading of the page.</summary>
     [ObservableProperty]
     private string _summary = string.Empty;
 
     /// <param name="commands">Lets the page open the settings; without it that button does nothing.</param>
-    public NotesWidgetViewModel(INoteStore store, NotesSettingsSource settings, TimeProvider time, IOverlayCommands? commands = null)
+    public NotesWidgetViewModel(INoteStore store, NotesSettingsSource settings, TimeProvider time, IOverlayCommands? commands = null, IMeerkatApp? app = null)
     {
+        _app = app;
         _store = store;
         _settings = settings;
         _time = time;
         _commands = commands;
     }
+
+    public bool HasPendingDeletion => PendingDeletion is not null;
+
+    /// <summary>How wide the list of the notes is, as the user left it.</summary>
+    public double ListWidth => Math.Clamp(_settings.Current.ListWidth ?? DefaultListWidth, MinListWidth, MaxListWidth);
 
     public event EventHandler? StatusChanged;
 
@@ -104,6 +168,7 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
         _settings.Changed += OnSettingsChanged;
         _timer = _time.CreateTimer(_ => Post(Refresh), null, CleanupInterval, CleanupInterval);
         IsPinned = _settings.Current.PinTasks;
+        _expanded = new HashSet<string>(_settings.Current.ExpandedFolders, NotePath.Comparer);
         Guard(LoadSelected);
         Refresh();
     }
@@ -157,11 +222,19 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
                 {
                     results.Add(IsName(note, ScratchpadName)
                         ? new NoteSearchResult(ScratchpadName, ScratchpadTitle, snippet)
-                        : new NoteSearchResult(note.Name, note.Name, snippet));
+                        : new NoteSearchResult(note.Name, NotePath.Leaf(note.Name), snippet));
                 }
             }
         });
         return results;
+    }
+
+    /// <summary>The scratchpad and every note of every folder, the ones changed last first, whatever the list on the page shows.</summary>
+    public IReadOnlyList<NoteListItemViewModel> ListAll()
+    {
+        IReadOnlyList<NoteListItemViewModel> items = [];
+        Guard(() => items = BuildFlatList(_store.List(), string.Empty));
+        return items;
     }
 
     /// <summary>Shows the note with the given name, whatever the list is narrowed down to. Returns false if it is gone.</summary>
@@ -179,6 +252,7 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
 
             found = true;
             _selectedName = isScratchpad ? ScratchpadName : name;
+            Expand(isScratchpad ? NotePath.Root : NotePath.Folder(name));
             LoadSelected();
             RefreshList();
         });
@@ -351,23 +425,25 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
     /// <summary>Renames the open note. Returns false, leaving everything as it was, if the title cannot be used.</summary>
     public bool Rename(string newTitle)
     {
-        var name = newTitle.Trim();
-        if (IsScratchpad || name == _selectedName)
+        var title = newTitle.Trim();
+        if (IsScratchpad || title == NotePath.Leaf(_selectedName))
         {
-            Title = IsScratchpad ? ScratchpadTitle : _selectedName;
+            Title = IsScratchpad ? ScratchpadTitle : NotePath.Leaf(_selectedName);
             return true;
         }
 
-        var isReserved = string.Equals(name, ScratchpadName, StringComparison.OrdinalIgnoreCase) || string.Equals(name, ArchiveName, StringComparison.OrdinalIgnoreCase);
+        // A title with a separator in it would name a folder as well, and move the note there.
+        var name = NotePath.Combine(NotePath.Folder(_selectedName), title);
+        var isUsable = !title.Contains(NotePath.Separator) && !IsReserved(name);
         var renamed = false;
         Guard(() =>
         {
             CommitEditing();
-            renamed = !isReserved && _store.Rename(_selectedName, name);
+            renamed = isUsable && _store.Rename(_selectedName, name);
             if (renamed)
             {
                 _selectedName = name;
-                PathText = _store.GetDisplayPath(name);
+                ShowLocation();
                 RefreshList();
             }
             else
@@ -376,37 +452,20 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
             }
         });
 
-        Title = _selectedName;
+        Title = NotePath.Leaf(_selectedName);
         return renamed;
     }
 
-    [RelayCommand]
-    private void Select(NoteListItemViewModel note)
-    {
-        CommitEditing();
-        _selectedName = note.Name;
-        Guard(() =>
-        {
-            LoadSelected();
-            RefreshList();
-        });
-    }
-
-    [RelayCommand]
-    private void NewNote()
+    /// <summary>Creates a note in a folder and opens it, ready to be named.</summary>
+    public void NewNoteIn(string folder)
     {
         CommitEditing();
         var created = Guard(() =>
         {
-            var taken = _store.List().Select(note => note.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var name = NewNoteName;
-            for (var number = 2; taken.Contains(name); number++)
-            {
-                name = $"{NewNoteName} {number}";
-            }
-
+            var name = FreeName(folder, NewNoteName, _store.List().Select(note => note.Name));
             Write(name, string.Empty);
             _selectedName = name;
+            Expand(folder);
 
             // A filter would hide the new note from the list it was just added to.
             SearchText = string.Empty;
@@ -420,23 +479,362 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
-    private void DeleteNote()
+    /// <summary>Creates a folder in another one, or at the top level, and lets the user name it right away.</summary>
+    public void NewFolderIn(string parent) => Guard(() =>
     {
-        if (IsScratchpad)
+        var path = FreeName(parent, NewFolderName, _store.ListFolders());
+        if (!_store.CreateFolder(path))
+        {
+            ShowError("The folder could not be created");
+            return;
+        }
+
+        Expand(parent);
+        _renamingFolder = path;
+
+        // A filter shows the notes it found without their folders, and the new one would not be seen.
+        SearchText = string.Empty;
+        ShowSaved();
+        RefreshList();
+    });
+
+    /// <summary>Lets the user type another name for a folder, in its row of the list.</summary>
+    public void BeginRenameFolder(string path)
+    {
+        _renamingFolder = path;
+        Guard(RefreshList);
+    }
+
+    /// <summary>
+    /// Ends the typing of a folder's name, which <see cref="BeginRenameFolder"/> started, and renames the
+    /// folder. Without a new name everything stays as it was; returns false if the name cannot be used.
+    /// </summary>
+    public bool RenameFolder(string path, string? newName)
+    {
+        if (!string.Equals(path, _renamingFolder, NotePath.Comparison))
+        {
+            return true;
+        }
+
+        _renamingFolder = null;
+        var name = newName?.Trim() ?? string.Empty;
+        var renamed = name.Length == 0 || name == NotePath.Leaf(path);
+        Guard(() =>
+        {
+            if (!renamed)
+            {
+                var newPath = NotePath.Combine(NotePath.Folder(path), name);
+                CommitEditing();
+                renamed = !name.Contains(NotePath.Separator) && _store.RenameFolder(path, newPath);
+                if (renamed)
+                {
+                    FolderMoved(path, newPath);
+                    ShowSaved();
+                }
+                else
+                {
+                    ShowError("This name is taken or cannot be used for a folder");
+                }
+            }
+
+            RefreshList();
+        });
+        return renamed;
+    }
+
+    /// <summary>Lists what is in a folder, as a click on it would if it is closed.</summary>
+    public void ExpandFolder(string path) => Guard(() =>
+    {
+        Expand(path);
+        RefreshList();
+    });
+
+    /// <summary>
+    /// The entries plugins added to the menu of a note; empty for a folder. Asked when the menu opens,
+    /// so a plugin learns of the note the user pointed at, and of nothing else.
+    /// </summary>
+    public IReadOnlyList<NoteMenuEntry> GetMenuEntries(NoteListItemViewModel item)
+    {
+        if (_app is null || item.IsFolder)
+        {
+            return [];
+        }
+
+        var entries = new List<NoteMenuEntry>();
+        Guard(() => entries.AddRange(_app.Notes.NoteMenuFor(CreateContext(item.Name))));
+        return entries;
+    }
+
+    /// <summary>
+    /// Runs an entry a plugin added to the menu of a note, and says next to the note how it went. What
+    /// is being edited is written first, so the plugin finds in the file what the user sees.
+    /// </summary>
+    public async Task RunMenuEntryAsync(NoteMenuEntry entry)
+    {
+        CommitEditing();
+        ShowMessage($"{entry.Label} …");
+        var result = await entry.Run(CancellationToken.None);
+
+        // A plugin may have changed the note, which the list and the open note should show right away.
+        Refresh();
+        if (!result.Succeeded)
+        {
+            ShowError(result.Detail is null ? result.Message ?? $"{entry.Label} failed" : $"{result.Message}: {result.Detail}");
+        }
+        else if (result.Message is { } message)
+        {
+            ShowMessage(message);
+        }
+        else
+        {
+            ShowSaved();
+        }
+    }
+
+    private NoteContext CreateContext(string name) =>
+        new(name == ScratchpadName ? ScratchpadTitle : NotePath.Leaf(name), NotePath.Folder(name), _store.GetFilePath(name));
+
+    /// <summary>Keeps the width the user dragged the list to; null puts it back to the width it has to begin with.</summary>
+    public void SaveListWidth(double? width) => Guard(() =>
+    {
+        double? wanted = width is { } given ? Math.Round(Math.Clamp(given, MinListWidth, MaxListWidth)) : null;
+        if (wanted != _settings.Current.ListWidth)
+        {
+            _settings.Current.ListWidth = wanted;
+            _settings.Save();
+        }
+    });
+
+    /// <summary>Shows a folder in the file manager.</summary>
+    public void OpenFolderExternally(string path) => Guard(() => _store.OpenFolder(path));
+
+    /// <summary>
+    /// Deletes a folder that is empty, and asks first for one that is not: <see cref="PendingDeletion"/>
+    /// then says what would go with it.
+    /// </summary>
+    public void RequestDeleteFolder(string path) => Guard(() =>
+    {
+        var folders = _store.ListFolders().Count(folder => !string.Equals(folder, path, NotePath.Comparison) && NotePath.IsWithin(folder, path));
+        var notes = _store.List().Count(note => NotePath.IsWithin(NotePath.Folder(note.Name), path));
+        if (folders + notes == 0)
+        {
+            DeleteFolder(path);
+            return;
+        }
+
+        string?[] parts = [folders > 0 ? Count(folders, "subfolder") : null, notes > 0 ? Count(notes, "note") : null];
+        PendingDeletion = new FolderDeletion(
+            path,
+            NotePath.Leaf(path),
+            $"{string.Join(" and ", parts.Where(part => part is not null))} {(folders + notes == 1 ? "goes" : "go")} to {(OperatingSystem.IsWindows() ? "the Windows recycle bin" : "the trash")}.");
+
+        static string Count(int count, string what) => count == 1 ? $"1 {what}" : $"{count} {what}s";
+    });
+
+    /// <summary>Moves a note to the recycle bin; from the open one the page returns to the scratchpad, which cannot be deleted.</summary>
+    public void Delete(string name)
+    {
+        if (IsReserved(name))
         {
             return;
         }
 
+        var isOpen = name == _selectedName;
+        if (!isOpen)
+        {
+            CommitEditing();
+        }
+
         Guard(() =>
         {
-            Blocks.Clear();
-            _store.Delete(_selectedName);
-            _selectedName = ScratchpadName;
+            if (isOpen)
+            {
+                Blocks.Clear();
+            }
+
+            _store.Delete(name);
+            if (isOpen)
+            {
+                _selectedName = ScratchpadName;
+                LoadSelected();
+            }
+
+            RefreshList();
+        });
+    }
+
+    /// <summary>Moves a folder to the recycle bin with everything in it.</summary>
+    public void DeleteFolder(string path)
+    {
+        CommitEditing();
+        Guard(() =>
+        {
+            var holdsOpenNote = !IsScratchpad && NotePath.IsWithin(NotePath.Folder(_selectedName), path);
+            if (holdsOpenNote)
+            {
+                Blocks.Clear();
+            }
+
+            _store.DeleteFolder(path);
+            if (_expanded.RemoveWhere(folder => NotePath.IsWithin(folder, path)) > 0)
+            {
+                SaveExpanded();
+            }
+
+            if (holdsOpenNote)
+            {
+                _selectedName = ScratchpadName;
+                LoadSelected();
+            }
+
+            RefreshList();
+        });
+    }
+
+    /// <summary>
+    /// Moves a note or a folder into another folder, or to the top level with <see cref="NotePath.Root"/>.
+    /// Returns false, leaving everything as it was, if it cannot be there.
+    /// </summary>
+    public bool Move(string path, bool isFolder, string targetFolder)
+    {
+        if (string.Equals(NotePath.Folder(path), targetFolder, NotePath.Comparison))
+        {
+            return true;
+        }
+
+        if (!isFolder && IsReserved(path))
+        {
+            return false;
+        }
+
+        CommitEditing();
+        var newPath = NotePath.Combine(targetFolder, NotePath.Leaf(path));
+        var moved = false;
+        Guard(() =>
+        {
+            if (isFolder && NotePath.IsWithin(targetFolder, path))
+            {
+                ShowError("A folder cannot be moved into itself");
+                return;
+            }
+
+            moved = isFolder ? _store.RenameFolder(path, newPath) : !IsReserved(newPath) && _store.Rename(path, newPath);
+            if (!moved)
+            {
+                ShowError(isFolder ? "There is a folder with this name already" : "There is a note with this title already");
+                return;
+            }
+
+            if (isFolder)
+            {
+                FolderMoved(path, newPath);
+            }
+            else if (path == _selectedName)
+            {
+                _selectedName = newPath;
+                ShowLocation();
+            }
+
+            Expand(targetFolder);
+            ShowSaved();
+            RefreshList();
+        });
+        return moved;
+    }
+
+    /// <summary>Where a row of the list can be moved to: every folder but the one it is in, and for a folder but itself and what is in it.</summary>
+    public IReadOnlyList<NoteMoveTarget> GetMoveTargets(NoteListItemViewModel item)
+    {
+        var targets = new List<NoteMoveTarget>();
+        if (!item.CanMove)
+        {
+            return targets;
+        }
+
+        Guard(() =>
+        {
+            var current = NotePath.Folder(item.Name);
+            if (current.Length > 0)
+            {
+                targets.Add(new NoteMoveTarget(NotePath.Root, TopLevelTitle));
+            }
+
+            targets.AddRange(_store.ListFolders()
+                .Where(folder => !string.Equals(folder, current, NotePath.Comparison) && !(item.IsFolder && NotePath.IsWithin(folder, item.Name)))
+                .Order(StringComparer.CurrentCultureIgnoreCase)
+                .Select(folder => new NoteMoveTarget(folder, FormatFolder(folder))));
+        });
+        return targets;
+    }
+
+    [RelayCommand]
+    private void Select(NoteListItemViewModel item)
+    {
+        if (item.IsFolder)
+        {
+            // A click on a folder shows or hides what is in it; the open note stays open.
+            if (!_expanded.Remove(item.Name))
+            {
+                _expanded.Add(item.Name);
+            }
+
+            Guard(() =>
+            {
+                SaveExpanded();
+                RefreshList();
+            });
+            return;
+        }
+
+        CommitEditing();
+        _selectedName = item.Name;
+        Guard(() =>
+        {
             LoadSelected();
             RefreshList();
         });
     }
+
+    [RelayCommand]
+    private void NewNote() => NewNoteIn(NotePath.Root);
+
+    [RelayCommand]
+    private void NewFolder() => NewFolderIn(NotePath.Root);
+
+    /// <summary>Closes every folder, which leaves the top level to look over.</summary>
+    [RelayCommand]
+    private void CollapseAll() => Guard(() =>
+    {
+        if (_expanded.Count > 0)
+        {
+            _expanded.Clear();
+            SaveExpanded();
+            RefreshList();
+        }
+    });
+
+    [RelayCommand]
+    private void DeleteNote()
+    {
+        if (!IsScratchpad)
+        {
+            Delete(_selectedName);
+        }
+    }
+
+    [RelayCommand]
+    private void ConfirmDeletion()
+    {
+        var deletion = PendingDeletion;
+        PendingDeletion = null;
+        if (deletion is not null)
+        {
+            DeleteFolder(deletion.Path);
+        }
+    }
+
+    [RelayCommand]
+    private void CancelDeletion() => PendingDeletion = null;
 
     [RelayCommand]
     private void AddBlock()
@@ -476,7 +874,7 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void OpenFolder() => Guard(_store.OpenFolder);
+    private void OpenFolder() => OpenFolderExternally(NotePath.Root);
 
     [RelayCommand]
     private void OpenSettings() => _commands?.OpenSettings();
@@ -486,7 +884,7 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
         var days = (now.Date - modified.Date).Days;
         return days switch
         {
-            <= 0 => $"today, {modified.ToString("HH:mm", CultureInfo.InvariantCulture)}",
+            <= 0 => "today",
             1 => "yesterday",
             _ => modified.ToString(modified.Year == now.Year ? "d MMM" : "d MMM yyyy", CultureInfo.InvariantCulture),
         };
@@ -581,11 +979,18 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
     private void LoadSelected()
     {
         IsScratchpad = _selectedName == ScratchpadName;
-        Title = IsScratchpad ? ScratchpadTitle : _selectedName;
-        PathText = _store.GetDisplayPath(_selectedName);
+        Title = IsScratchpad ? ScratchpadTitle : NotePath.Leaf(_selectedName);
+        ShowLocation();
         Blocks.Clear();
         Load(ReadSelected());
         ShowSaved();
+    }
+
+    /// <summary>Says where the open note is: its path in the footer, the folders it is in next to its title.</summary>
+    private void ShowLocation()
+    {
+        PathText = _store.GetDisplayPath(_selectedName);
+        FolderText = IsScratchpad ? string.Empty : FormatFolder(NotePath.Folder(_selectedName));
     }
 
     private string ReadSelected() => _store.Read(_selectedName) ?? (_selectedName == ScratchpadName ? ScratchpadDocument.Empty : string.Empty);
@@ -638,34 +1043,13 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
 
     private void RefreshList()
     {
-        var now = _time.GetLocalNow().DateTime;
         var notes = _store.List();
-        var scratchpad = notes.FirstOrDefault(note => IsName(note, ScratchpadName));
-        var count = notes.Count(note => !IsName(note, ScratchpadName) && !IsName(note, ArchiveName));
+        var count = notes.Count(note => !IsReserved(note.Name));
         Summary = count == 1 ? "scratchpad and 1 note" : $"scratchpad and {count} notes";
         var search = SearchText.Trim();
 
-        // The scratchpad is always listed; while searching it says whether it holds what is searched for.
-        var items = new List<NoteListItemViewModel>
-        {
-            new(
-                ScratchpadName,
-                ScratchpadTitle,
-                scratchpad is null ? "empty" : FormatDate(scratchpad.LastModified, now),
-                IsScratchpad: true,
-                _selectedName == ScratchpadName,
-                scratchpad is null ? null : FindSnippet(_store.Read(scratchpad.Name), search)),
-        };
-        foreach (var note in notes
-                     .Where(note => !IsName(note, ScratchpadName) && !IsName(note, ArchiveName))
-                     .OrderByDescending(note => note.LastModified))
-        {
-            var snippet = search.Length == 0 ? null : FindSnippet(_store.Read(note.Name), search);
-            if (search.Length == 0 || snippet is not null || note.Name.Contains(search, StringComparison.OrdinalIgnoreCase))
-            {
-                items.Add(new NoteListItemViewModel(note.Name, note.Name, FormatDate(note.LastModified, now), IsScratchpad: false, note.Name == _selectedName, snippet));
-            }
-        }
+        // What a search found is listed without the folders, which would only be in the way of the result.
+        var items = search.Length > 0 ? BuildFlatList(notes, search) : BuildTree(notes);
 
         // Files change often while typing; an unchanged list is left alone to avoid needless redraws.
         if (!Notes.SequenceEqual(items))
@@ -677,6 +1061,144 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
             }
         }
     }
+
+    /// <summary>The scratchpad and the notes of all folders that hold what is searched for; all of them without a search.</summary>
+    private List<NoteListItemViewModel> BuildFlatList(IReadOnlyList<NoteInfo> notes, string search)
+    {
+        var now = _time.GetLocalNow().DateTime;
+        var scratchpad = notes.FirstOrDefault(note => IsName(note, ScratchpadName));
+
+        // The scratchpad is always listed; while searching it says whether it holds what is searched for.
+        var items = new List<NoteListItemViewModel> { CreateScratchpadItem(scratchpad, now, scratchpad is null ? null : FindSnippet(_store.Read(scratchpad.Name), search)) };
+        foreach (var note in notes.Where(note => !IsReserved(note.Name)).OrderByDescending(note => note.LastModified))
+        {
+            var snippet = search.Length == 0 ? null : FindSnippet(_store.Read(note.Name), search);
+            if (search.Length == 0 || snippet is not null || note.Name.Contains(search, StringComparison.OrdinalIgnoreCase))
+            {
+                // Without the tree around it, the row has to say itself which folder the note is in.
+                var folder = NotePath.Folder(note.Name);
+                items.Add(new NoteListItemViewModel(
+                    note.Name,
+                    NotePath.Leaf(note.Name),
+                    FormatDate(note.LastModified, now),
+                    IsScratchpad: false,
+                    note.Name == _selectedName,
+                    snippet,
+                    Location: folder.Length == 0 ? null : FormatFolder(folder)));
+            }
+        }
+
+        return items;
+    }
+
+    /// <summary>The scratchpad, then level by level the folders by name and the notes with the ones changed last first.</summary>
+    private List<NoteListItemViewModel> BuildTree(IReadOnlyList<NoteInfo> notes)
+    {
+        var now = _time.GetLocalNow().DateTime;
+        var folders = _store.ListFolders();
+        var others = notes.Where(note => !IsReserved(note.Name)).ToList();
+        var items = new List<NoteListItemViewModel> { CreateScratchpadItem(notes.FirstOrDefault(note => IsName(note, ScratchpadName)), now, snippet: null) };
+        AddLevel(NotePath.Root, 0);
+        return items;
+
+        void AddLevel(string parent, int depth)
+        {
+            foreach (var folder in folders
+                         .Where(folder => string.Equals(NotePath.Folder(folder), parent, NotePath.Comparison))
+                         .OrderBy(NotePath.Leaf, StringComparer.CurrentCultureIgnoreCase))
+            {
+                var isExpanded = _expanded.Contains(folder);
+                var held = others.Count(note => NotePath.IsWithin(NotePath.Folder(note.Name), folder));
+                items.Add(new NoteListItemViewModel(
+                    folder,
+                    NotePath.Leaf(folder),
+                    held.ToString(CultureInfo.InvariantCulture),
+                    IsScratchpad: false,
+                    IsSelected: !isExpanded && !IsScratchpad && NotePath.IsWithin(NotePath.Folder(_selectedName), folder),
+                    Depth: depth,
+                    IsFolder: true,
+                    IsExpanded: isExpanded,
+                    IsRenaming: string.Equals(folder, _renamingFolder, NotePath.Comparison)));
+                if (isExpanded)
+                {
+                    AddLevel(folder, depth + 1);
+                }
+            }
+
+            foreach (var note in others
+                         .Where(note => string.Equals(NotePath.Folder(note.Name), parent, NotePath.Comparison))
+                         .OrderByDescending(note => note.LastModified))
+            {
+                items.Add(new NoteListItemViewModel(note.Name, NotePath.Leaf(note.Name), FormatDate(note.LastModified, now), IsScratchpad: false, note.Name == _selectedName, Depth: depth));
+            }
+        }
+    }
+
+    private NoteListItemViewModel CreateScratchpadItem(NoteInfo? scratchpad, DateTime now, string? snippet) => new(
+        ScratchpadName,
+        ScratchpadTitle,
+        scratchpad is null ? "empty" : FormatDate(scratchpad.LastModified, now),
+        IsScratchpad: true,
+        _selectedName == ScratchpadName,
+        snippet);
+
+    /// <summary>Lists what is in a folder, and in the folders it is in. Returns without saving if it was listed already.</summary>
+    private void Expand(string folder)
+    {
+        var changed = false;
+        for (var path = folder; path.Length > 0; path = NotePath.Folder(path))
+        {
+            changed |= _expanded.Add(path);
+        }
+
+        if (changed)
+        {
+            SaveExpanded();
+        }
+    }
+
+    private void SaveExpanded()
+    {
+        _settings.Current.ExpandedFolders = [.. _expanded.Order(StringComparer.OrdinalIgnoreCase)];
+        _settings.Save();
+    }
+
+    /// <summary>Follows a folder to its new path with what the widget remembers by path: the open note and the folders listed.</summary>
+    private void FolderMoved(string path, string newPath)
+    {
+        if (!IsScratchpad && NotePath.IsWithin(NotePath.Folder(_selectedName), path))
+        {
+            _selectedName = NotePath.Rebase(_selectedName, path, newPath);
+            ShowLocation();
+        }
+
+        var within = _expanded.Where(folder => NotePath.IsWithin(folder, path)).ToList();
+        if (within.Count > 0)
+        {
+            _expanded.ExceptWith(within);
+            _expanded.UnionWith(within.Select(folder => NotePath.Rebase(folder, path, newPath)));
+            SaveExpanded();
+        }
+    }
+
+    /// <summary>A name in a folder that nothing has yet: the wanted one, or that with a number.</summary>
+    private static string FreeName(string folder, string wanted, IEnumerable<string> existing)
+    {
+        var taken = existing.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var name = NotePath.Combine(folder, wanted);
+        for (var number = 2; taken.Contains(name); number++)
+        {
+            name = NotePath.Combine(folder, $"{wanted} {number}");
+        }
+
+        return name;
+    }
+
+    private static string FormatFolder(string folder) => folder.Replace(NotePath.Separator.ToString(), " › ", StringComparison.Ordinal);
+
+    /// <summary>The scratchpad and the archive are what Meerkat writes to itself, at the top level only.</summary>
+    private static bool IsReserved(string name) =>
+        string.Equals(name, ScratchpadName, StringComparison.OrdinalIgnoreCase) || string.Equals(name, ArchiveName, StringComparison.OrdinalIgnoreCase);
 
     private void UpdateCard()
     {
@@ -727,6 +1249,13 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
         HasError = false;
     }
 
+    /// <summary>Says something that is neither that the note was saved nor that something went wrong, such as what a plugin answered.</summary>
+    private void ShowMessage(string message)
+    {
+        SaveState = message;
+        HasError = false;
+    }
+
     private void ShowError(string message)
     {
         SaveState = message;
@@ -759,6 +1288,7 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
     private void OnSettingsChanged(object? sender, EventArgs e) => Post(() =>
     {
         IsPinned = _settings.Current.PinTasks;
+        _expanded = new HashSet<string>(_settings.Current.ExpandedFolders, NotePath.Comparer);
         Guard(LoadSelected);
         Refresh();
     });
