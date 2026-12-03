@@ -11,25 +11,6 @@ internal sealed class GitApiClient(HttpClient client, string providerName)
     public async Task<JsonDocument> GetAsync(string relativeUrl, CancellationToken cancellationToken)
     {
         using var response = await SendAsync(HttpMethod.Get, relativeUrl, cancellationToken).ConfigureAwait(false);
-        return await ReadAsync(response, cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <summary>Like <see cref="GetAsync"/>, but returns null where the server says there is no such thing.</summary>
-    public async Task<JsonDocument?> FindAsync(string relativeUrl, CancellationToken cancellationToken)
-    {
-        using var response = await SendAsync(HttpMethod.Get, relativeUrl, cancellationToken, mayBeMissing: true).ConfigureAwait(false);
-        return response.StatusCode == HttpStatusCode.NotFound
-            ? null
-            : await ReadAsync(response, cancellationToken).ConfigureAwait(false);
-    }
-
-    public async Task PostAsync(string relativeUrl, CancellationToken cancellationToken)
-    {
-        using var response = await SendAsync(HttpMethod.Post, relativeUrl, cancellationToken).ConfigureAwait(false);
-    }
-
-    private async Task<JsonDocument> ReadAsync(HttpResponseMessage response, CancellationToken cancellationToken)
-    {
         try
         {
             var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
@@ -41,11 +22,25 @@ internal sealed class GitApiClient(HttpClient client, string providerName)
         }
     }
 
-    private async Task<HttpResponseMessage> SendAsync(
-        HttpMethod method,
-        string relativeUrl,
-        CancellationToken cancellationToken,
-        bool mayBeMissing = false)
+    public async Task PostAsync(string relativeUrl, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(HttpMethod.Post, relativeUrl, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Like <see cref="GetAsync"/>, but returns null where the server says there is no such thing.</summary>
+    public async Task<JsonDocument?> FindAsync(string relativeUrl, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await GetAsync(relativeUrl, cancellationToken).ConfigureAwait(false);
+        }
+        catch (GitProviderException exception) when (exception.Status == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string relativeUrl, CancellationToken cancellationToken)
     {
         HttpResponseMessage response;
         try
@@ -62,7 +57,7 @@ internal sealed class GitApiClient(HttpClient client, string providerName)
             throw new GitProviderException(GitFailureKind.Unreachable, "The request timed out.");
         }
 
-        if (response.IsSuccessStatusCode || (mayBeMissing && response.StatusCode == HttpStatusCode.NotFound))
+        if (response.IsSuccessStatusCode)
         {
             return response;
         }
@@ -87,7 +82,7 @@ internal sealed class GitApiClient(HttpClient client, string providerName)
                 GitFailureKind.Other,
                 response.StatusCode == HttpStatusCode.Forbidden
                     ? $"{providerName} responded with 403. The access token may lack the required scope."
-                    : $"{providerName} responded with {status}.");
+                    : $"{providerName} responded with {status}.") { Status = response.StatusCode };
         }
     }
 

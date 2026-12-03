@@ -9,6 +9,8 @@ public sealed class GitLabProvider(HttpClient client, Uri serverUrl) : IGitProvi
 {
     private const int PipelinesSearched = 100;
     private const int PipelinesPerProject = 30;
+    private const int BranchesPerProject = 3;
+    private const int MaxPipelines = 8;
     private const int SchedulesPerProject = 20;
 
     private const string MergeRequestRefs = "refs/merge-requests/";
@@ -71,7 +73,7 @@ public sealed class GitLabProvider(HttpClient client, Uri serverUrl) : IGitProvi
                 .ToList();
         })).ConfigureAwait(false);
 
-        return await RunSelection.SelectAsync(perProject, cancellationToken).ConfigureAwait(false);
+        return await RunSelection.SelectAsync(perProject, BranchesPerProject, MaxPipelines, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<PipelineSchedule>> ListSchedulesAsync(

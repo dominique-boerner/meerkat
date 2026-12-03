@@ -95,10 +95,8 @@ public sealed partial class ScheduleRowViewModel : ObservableObject
 
     public PipelineSchedule Schedule { get; }
 
-    /// <summary>
-    /// The state the row is drawn in: that of the last run. A schedule that has not run yet is waiting for
-    /// its first one; one that is switched off is at rest, whatever its last run did.
-    /// </summary>
+    /// <summary>The state of the last run. A schedule that has not run yet is waiting for its first one.</summary>
+    // A schedule that is switched off is at rest, whatever its last run did.
     public PipelineStatus Status => Schedule.IsActive ? Schedule.LastRun?.Status ?? PipelineStatus.Waiting : PipelineStatus.Canceled;
 
     public bool IsFailed => Status == PipelineStatus.Failed;

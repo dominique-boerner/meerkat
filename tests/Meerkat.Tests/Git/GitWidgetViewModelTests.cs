@@ -291,7 +291,7 @@ public class GitWidgetViewModelTests
     }
 
     [Fact]
-    public async Task EveryListedFailureIsCounted()
+    public async Task EveryListedFailure_IsCounted()
     {
         var now = DateTimeOffset.Now;
         GitLab.Runs.AddRange(Enumerable.Range(1, 12).Select(id => Run($"{id}", $"feature-{id}", PipelineStatus.Failed, now.AddMinutes(-id))));
