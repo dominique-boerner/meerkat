@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The sample of a plugin without a widget, built from the sources of samples/: nothing in it is bound to
+    Windows. Copy the built assembly into a folder of its name below ~/.local/share/Meerkat/plugins.
+  -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../samples/Meerkat.Plugins.LogHints/*.cs" LinkBase="Shared" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Meerkat brings the contracts itself; a copy in the plugin's folder would only be ignored. -->
+    <ProjectReference Include="../../src/Meerkat.Abstractions/Meerkat.Abstractions.csproj" Private="false" />
+  </ItemGroup>
+</Project>
