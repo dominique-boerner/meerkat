@@ -38,7 +38,7 @@ public sealed class InstallScriptTests : IDisposable
     public void Dispose() => _folder.Dispose();
 
     [Fact]
-    public void ItInstallsForTheUserAndAgainOverItself()
+    public void TheScript_InstallsForTheUserAndAgainOverItself()
     {
         Assert.Equal(0, Run(Build));
         File.WriteAllText(Path.Combine(Build, "Meerkat.dll"), "second");
@@ -59,7 +59,7 @@ public sealed class InstallScriptTests : IDisposable
     }
 
     [Fact]
-    public void UninstallingRemovesWhatBelongsToItAndKeepsTheSettings()
+    public void Uninstalling_RemovesWhatBelongsToItAndKeepsTheSettings()
     {
         Assert.Equal(0, Run(Build));
         new XdgAutostart(Path.Combine(Target, "Meerkat"), AutostartDirectory).SetEnabled(true);
@@ -78,7 +78,7 @@ public sealed class InstallScriptTests : IDisposable
     }
 
     [Fact]
-    public void WhatSomebodyElseMadeStays()
+    public void WhatSomebodyElseMade_Stays()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Entry)!);
         File.WriteAllText(Entry, "[Desktop Entry]\nName=Mine\n");
@@ -93,7 +93,7 @@ public sealed class InstallScriptTests : IDisposable
     }
 
     [Fact]
-    public void AForeignProgramOfTheSameNameIsNotReplaced()
+    public void AForeignProgramOfTheSameName_IsNotReplaced()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Link)!);
         File.WriteAllText(Link, "something else");
@@ -105,7 +105,7 @@ public sealed class InstallScriptTests : IDisposable
     }
 
     [Fact]
-    public void AFolderWithoutABuildIsRefused() => Assert.NotEqual(0, Run(Home));
+    public void AFolderWithoutABuild_IsRefused() => Assert.NotEqual(0, Run(Home));
 
     private int Run(string argument)
     {

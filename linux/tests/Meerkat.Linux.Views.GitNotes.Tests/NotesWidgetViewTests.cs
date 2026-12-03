@@ -16,7 +16,7 @@ public sealed class NotesWidgetViewTests
     private const string Note = "# Heading\n\nfirst block\n\nline one\nline two\n\nlast block\n";
 
     [Fact]
-    public Task ClickingABlockOpensItWithTheCaretAtTheEnd() => Run(() =>
+    public Task ClickingABlock_OpensItWithTheCaretAtTheEnd() => Run(() =>
     {
         var page = new Page();
 
@@ -29,7 +29,7 @@ public sealed class NotesWidgetViewTests
     });
 
     [Fact]
-    public Task ClickingAnotherBlockSavesTheOneBeingEdited() => Run(() =>
+    public Task ClickingAnotherBlock_SavesTheOneBeingEdited() => Run(() =>
     {
         var page = new Page();
         page.Window.Click(page.Block(1));
@@ -43,7 +43,7 @@ public sealed class NotesWidgetViewTests
     });
 
     [Fact]
-    public Task ClickingOutsideOfTheTextFieldEndsTheEditing() => Run(() =>
+    public Task ClickingOutsideOfTheTextField_EndsTheEditing() => Run(() =>
     {
         var page = new Page();
         page.Window.Click(page.Block(1));
@@ -57,7 +57,7 @@ public sealed class NotesWidgetViewTests
     });
 
     [Fact]
-    public Task MovingTheFocusElsewhereSaves() => Run(() =>
+    public Task MovingTheFocusElsewhere_Saves() => Run(() =>
     {
         var page = new Page();
         page.Window.Click(page.Block(1));
@@ -71,7 +71,7 @@ public sealed class NotesWidgetViewTests
     });
 
     [Fact]
-    public Task LeavingTheWindowSaves() => Run(() =>
+    public Task LeavingTheWindow_Saves() => Run(() =>
     {
         var page = new Page();
         page.Window.Click(page.Block(1));
@@ -83,7 +83,7 @@ public sealed class NotesWidgetViewTests
     });
 
     [Fact]
-    public Task LeavingThePageSaves() => Run(() =>
+    public Task LeavingThePage_Saves() => Run(() =>
     {
         var page = new Page();
         page.Window.Click(page.Block(1));
@@ -96,7 +96,7 @@ public sealed class NotesWidgetViewTests
     });
 
     [Fact]
-    public Task TheMenuOfTheTextFieldDoesNotEndTheEditing() => Run(() =>
+    public Task TheMenuOfTheTextField_DoesNotEndTheEditing() => Run(() =>
     {
         var page = new Page();
         page.Window.Click(page.Block(1));
@@ -120,7 +120,7 @@ public sealed class NotesWidgetViewTests
     });
 
     [Fact]
-    public Task ClosingTheMenuLeavesTheFieldInUse() => Run(() =>
+    public Task ClosingTheMenu_LeavesTheFieldInUse() => Run(() =>
     {
         var page = new Page();
         page.Window.Click(page.Block(1));
@@ -138,7 +138,7 @@ public sealed class NotesWidgetViewTests
     });
 
     [Fact]
-    public Task ACheckBoxOfAnotherBlockSavesAndTicks() => Run(() =>
+    public Task ACheckBoxOfAnotherBlock_SavesAndTicks() => Run(() =>
     {
         // The box is above the edited block, so it stays under the pointer when that block closes.
         var page = new Page("- [ ] a task\n\nsome text\n");
@@ -152,7 +152,7 @@ public sealed class NotesWidgetViewTests
     });
 
     [Fact]
-    public Task AtTheEndsOfTheNoteTheEditingGoesOn() => Run(() =>
+    public Task TheEditing_GoesOnAtTheEndsOfTheNote() => Run(() =>
     {
         var page = new Page("only block\n");
         page.Window.Click(page.Block(0));
@@ -173,7 +173,7 @@ public sealed class NotesWidgetViewTests
     });
 
     [Fact]
-    public Task TheArrowsSkipTheDateLineThatIsNotShown() => Run(() =>
+    public Task TheArrows_SkipTheDateLineThatIsNotShown() => Run(() =>
     {
         var page = new Page();
         page.Store.Write("scratchpad", "## Quick notes\n\n### 2026-11-27\n\n- 09:00 hello\n");
@@ -192,7 +192,7 @@ public sealed class NotesWidgetViewTests
     });
 
     [Fact]
-    public Task EscapeSavesAndKeepsTheKeyboardOnTheBlock() => Run(() =>
+    public Task Escape_SavesAndKeepsTheKeyboardOnTheBlock() => Run(() =>
     {
         var page = new Page();
         var reached = 0;
@@ -211,7 +211,7 @@ public sealed class NotesWidgetViewTests
     });
 
     [Fact]
-    public Task AFocusedBlockIsLeftWithTheArrowsAndOpenedWithEnterOrF2() => Run(() =>
+    public Task AFocusedBlock_IsLeftWithTheArrowsAndOpenedWithEnterOrF2() => Run(() =>
     {
         var page = new Page();
         page.Block(1).Focus();
@@ -230,7 +230,7 @@ public sealed class NotesWidgetViewTests
     });
 
     [Fact]
-    public Task CtrlEnterContinuesInANewBlockBelow() => Run(() =>
+    public Task CtrlEnter_ContinuesInANewBlockBelow() => Run(() =>
     {
         var page = new Page();
         page.Window.Click(page.Block(1));
@@ -243,7 +243,7 @@ public sealed class NotesWidgetViewTests
     });
 
     [Fact]
-    public Task TabGoesToTheNextBlockAndShiftTabBack() => Run(() =>
+    public Task Tab_GoesToTheNextBlockAndShiftTabBack() => Run(() =>
     {
         var page = new Page();
         page.Window.Click(page.Block(1));
@@ -260,7 +260,7 @@ public sealed class NotesWidgetViewTests
     });
 
     [Fact]
-    public Task TheArrowsLeaveABlockOnlyFromItsFirstAndLastLine() => Run(() =>
+    public Task TheArrows_LeaveABlockOnlyFromItsFirstAndLastLine() => Run(() =>
     {
         var page = new Page();
         page.Window.Click(page.Block(2));
@@ -282,7 +282,7 @@ public sealed class NotesWidgetViewTests
     });
 
     [Fact]
-    public Task AWrappedLineCountsAsSeveralLines() => Run(() =>
+    public Task AWrappedLine_CountsAsSeveralLines() => Run(() =>
     {
         var wrapped = string.Join(' ', Enumerable.Repeat("wrapping", 30));
         var page = new Page($"before\n\n{wrapped}\n");
@@ -297,7 +297,7 @@ public sealed class NotesWidgetViewTests
     });
 
     [Fact]
-    public Task TheAddAreaStartsABlockByClickEnterOrSpace() => Run(() =>
+    public Task TheAddArea_StartsABlockByClickEnterOrSpace() => Run(() =>
     {
         var page = new Page();
         var area = page.View.FindControl<Border>("AddArea")!;
@@ -324,7 +324,7 @@ public sealed class NotesWidgetViewTests
     });
 
     [Fact]
-    public Task ACheckBoxTicksTheTaskWithoutOpeningTheBlock() => Run(() =>
+    public Task ACheckBox_TicksTheTaskWithoutOpeningTheBlock() => Run(() =>
     {
         var page = new Page("- [ ] write tests\n- a bullet\n- 09:30 a time\n");
         var box = page.View.Visible<CheckBox>().Single();
@@ -341,7 +341,7 @@ public sealed class NotesWidgetViewTests
     });
 
     [Fact]
-    public Task ANewNoteAsksForItsTitleAndEnterRenamesIt() => Run(() =>
+    public Task ANewNote_AsksForItsTitleAndEnterRenamesIt() => Run(() =>
     {
         var page = new Page();
         var title = page.View.FindControl<TextBox>("TitleBox")!;
@@ -359,7 +359,7 @@ public sealed class NotesWidgetViewTests
     });
 
     [Fact]
-    public Task EscapeInTheTitleBringsTheOldOneBackAndLeavingItRenames() => Run(() =>
+    public Task TheTitle_ComesBackWithEscapeAndRenamesWhenLeft() => Run(() =>
     {
         var page = new Page();
         var title = page.View.FindControl<TextBox>("TitleBox")!;
@@ -395,7 +395,7 @@ public sealed class NotesWidgetViewTests
     });
 
     [Fact]
-    public Task TheListSelectsNotesAndTheButtonsFollow() => Run(() =>
+    public Task TheList_SelectsNotesAndTheButtonsFollow() => Run(() =>
     {
         var page = new Page();
         var delete = page.View.FindControl<Button>("DeleteButton")!;
@@ -421,7 +421,7 @@ public sealed class NotesWidgetViewTests
     });
 
     [Fact]
-    public Task MarkdownBecomesRuns() => Run(() =>
+    public Task Markdown_BecomesRuns() => Run(() =>
     {
         var block = new MarkdownTextBlock { Markdown = "a **b** *c* `d`", FontSize = 12.5 };
         Show(block);
@@ -439,7 +439,7 @@ public sealed class NotesWidgetViewTests
     });
 
     [Fact]
-    public Task TheSettingsPageShowsAndStoresTheChoice() => Run(() =>
+    public Task TheSettingsPage_ShowsAndStoresTheChoice() => Run(() =>
     {
         var store = new SettingsStore();
         var view = (NotesSettingsView)new NotesSettingsPage(new NotesSettingsSource(store)).CreateView();
