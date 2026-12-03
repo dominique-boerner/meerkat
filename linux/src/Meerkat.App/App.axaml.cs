@@ -18,6 +18,7 @@ using Meerkat.Platform.Hotkeys;
 using Meerkat.Platform.Remote;
 using Meerkat.Platform.Secrets;
 using Meerkat.Platform.Startup;
+using Meerkat.Ssh;
 using Meerkat.Widgets.Docker;
 using Meerkat.Widgets.Git;
 using Meerkat.Widgets.Notes;
@@ -149,6 +150,13 @@ public sealed partial class App : Application
 
         services.AddSingleton<IWidgetSecretStore>(_ => new ReportingSecretStore(
             new SecretServiceSecretStore(log: message => errorLog.Write("Secret store", new SecretStoreException(message)))));
+
+        // Registered before the widgets, which otherwise bring a client that has nobody to ask about new host keys.
+        services.AddSingleton<ISshClient>(provider => new OpenSshClient
+        {
+            ConfirmHostKey = (offer, cancellationToken) =>
+                HostKeyWindow.AskAsync(offer.Host, offer.Fingerprints, provider.GetRequiredService<IWindowSystem>(), cancellationToken),
+        });
 
         services.AddDockerWidget();
         services.AddGitWidget();

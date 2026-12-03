@@ -10,6 +10,7 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Meerkat.Linux.Tests" />
+    <InternalsVisibleTo Include="Meerkat.App.Linux.Tests" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Meerkat.Abstractions/Meerkat.Abstractions.csproj" />
