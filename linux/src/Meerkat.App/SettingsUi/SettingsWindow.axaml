@@ -1,0 +1,359 @@
+<Window x:Class="Meerkat.App.SettingsUi.SettingsWindow"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Meerkat.App.SettingsUi"
+        Title="Meerkat – Settings"
+        Icon="/Assets/meerkat-app.ico"
+        Width="820"
+        Height="560"
+        WindowDecorations="None"
+        CanResize="False"
+        Topmost="True"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource Overlay.SurfaceSolid}">
+    <Window.Resources>
+        <DataTemplate x:Key="NavigationItemTemplate" DataType="local:NavigationItem">
+            <!-- A widget that is switched off stays in the list, where it can be switched on again, but steps back. -->
+            <TextBlock Classes="navigation" Classes.off="{Binding Widget?.IsEnabled, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:False}}" Text="{Binding Title}" />
+        </DataTemplate>
+
+        <ControlTheme x:Key="{x:Type local:HotkeyBox}" TargetType="local:HotkeyBox">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="ToolTip.Tip" Value="Click, then press the new key combination. Esc cancels." />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="local:HotkeyBox">
+                    <Border Name="Chrome"
+                            Background="{DynamicResource Overlay.SurfaceRaised}"
+                            BorderBrush="{DynamicResource Overlay.Border}"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                            Padding="8,5">
+                        <DockPanel>
+                            <TextBlock Name="Icon"
+                                       DockPanel.Dock="Right"
+                                       Text="&#xE765;"
+                                       FontFamily="{DynamicResource Overlay.IconFont}"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Overlay.TextMuted}" />
+                            <TextBlock Name="Label"
+                                       Text="{TemplateBinding DisplayText}"
+                                       FontFamily="{DynamicResource Overlay.MonoFont}"
+                                       Foreground="{DynamicResource Overlay.Text}"
+                                       TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#Chrome">
+                <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
+            </Style>
+            <Style Selector="^:focus /template/ Border#Chrome">
+                <Setter Property="BorderBrush" Value="{DynamicResource Overlay.TextMuted}" />
+            </Style>
+            <Style Selector="^:recording /template/ Border#Chrome">
+                <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Accent}" />
+                <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
+            </Style>
+            <Style Selector="^:recording /template/ TextBlock#Label">
+                <Setter Property="Foreground" Value="{DynamicResource Overlay.Accent}" />
+            </Style>
+            <Style Selector="^:recording /template/ TextBlock#Icon">
+                <Setter Property="Foreground" Value="{DynamicResource Overlay.Accent}" />
+            </Style>
+        </ControlTheme>
+
+        <ControlTheme x:Key="LinkButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Accent}" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="Button">
+                    <TextBlock Background="Transparent" Text="{TemplateBinding Content}" TextDecorations="Underline" />
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
+
+        <ControlTheme x:Key="NavigationEntry" TargetType="ListBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border Name="Chrome" Background="Transparent" CornerRadius="4" Padding="10,6" Margin="0,1">
+                        <ContentPresenter Name="PART_ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#Chrome">
+                <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceRaised}" />
+            </Style>
+            <Style Selector="^:selected">
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+            <Style Selector="^:selected /template/ Border#Chrome">
+                <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
+            </Style>
+        </ControlTheme>
+    </Window.Resources>
+
+    <Window.Styles>
+        <Style Selector="TextBlock.navigation.off">
+            <Setter Property="Opacity" Value="0.5" />
+        </Style>
+        <Style Selector="TextBlock.group">
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.state">
+            <Setter Property="Text" Value="&#xE73E;" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+        <Style Selector="TextBlock.state.problem">
+            <Setter Property="Text" Value="&#xE7BA;" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="TextBlock.plugin.problem">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+    </Window.Styles>
+
+    <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1">
+        <Grid RowDefinitions="36,*,Auto">
+            <!-- Title bar -->
+            <Border Name="TitleBar" Grid.Row="0" Background="Transparent" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right"
+                            Theme="{DynamicResource Overlay.IconButton}"
+                            Content="&#xE8BB;"
+                            Width="36"
+                            ToolTip.Tip="Close"
+                            Click="OnCloseClick" />
+                    <Image DockPanel.Dock="Left"
+                           Source="/Assets/meerkat-app.ico"
+                           Width="18"
+                           Height="18"
+                           RenderOptions.BitmapInterpolationMode="HighQuality"
+                           VerticalAlignment="Center"
+                           Margin="12,0,8,0" />
+                    <TextBlock Text="Meerkat – Settings" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+
+            <Grid Grid.Row="1" ColumnDefinitions="160,*">
+                <!-- One entry for the shell, one for the machines, one per widget. -->
+                <Border Grid.Column="0" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,1,0">
+                    <ListBox ItemsSource="{Binding NavigationItems}"
+                             SelectedItem="{Binding SelectedItem}"
+                             SelectionMode="Single,AlwaysSelected"
+                             ItemContainerTheme="{StaticResource NavigationEntry}"
+                             ItemTemplate="{StaticResource NavigationItemTemplate}"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             Padding="0"
+                             Margin="10,14,8,0" />
+                </Border>
+
+                <DockPanel Grid.Column="1">
+                    <DockPanel DockPanel.Dock="Top" Margin="22,18,22,14">
+                        <!-- A widget is switched on and off where it is configured. -->
+                        <CheckBox DockPanel.Dock="Right"
+                                  VerticalAlignment="Center"
+                                  Content="Widget active"
+                                  IsChecked="{Binding SelectedWidget?.IsEnabled}"
+                                  IsVisible="{Binding SelectedWidget, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <TextBlock Text="{Binding PageTitle}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </DockPanel>
+
+                    <ScrollViewer Name="PageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                        <StackPanel Margin="22,0,22,18">
+
+                            <StackPanel IsVisible="{Binding IsGeneralSelected}">
+                                <StackPanel Orientation="Horizontal" IsVisible="{Binding CanStartWithWindows}" Margin="0,0,0,16">
+                                    <CheckBox IsChecked="{Binding StartWithWindows}" Content="Start Meerkat when I sign in" />
+                                    <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding AutostartInfo}" />
+                                </StackPanel>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                    <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="STATUS BAR" />
+                                    <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding MonitorInfo}" />
+                                </StackPanel>
+                                <Grid ColumnDefinitions="170,190,*" RowDefinitions="Auto,Auto">
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Theme="{DynamicResource Overlay.FormLabel}" Text="Opacity" />
+                                    <Slider Grid.Row="0" Grid.Column="1" Margin="0,8"
+                                            Minimum="0.2" Maximum="1" LargeChange="0.1" SmallChange="0.01"
+                                            Value="{Binding Opacity}" />
+                                    <TextBlock Grid.Row="0" Grid.Column="2" Margin="10,0,0,0" VerticalAlignment="Center"
+                                               FontFamily="{DynamicResource Overlay.MonoFont}" Text="{Binding OpacityText}" />
+
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Theme="{DynamicResource Overlay.FormLabel}" Text="Monitor" />
+                                    <ComboBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,5" Width="250" HorizontalAlignment="Left"
+                                              ItemsSource="{Binding Monitors}"
+                                              SelectedItem="{Binding SelectedMonitor}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate DataType="local:MonitorOption">
+                                                <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </Grid>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,20,0,4">
+                                    <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="HOTKEYS" />
+                                    <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding HotkeyInfo}" />
+                                </StackPanel>
+                                <Grid ColumnDefinitions="170,190,*" RowDefinitions="Auto,Auto,Auto">
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Theme="{DynamicResource Overlay.FormLabel}" Text="Open/close panel" />
+                                    <local:HotkeyBox Grid.Row="0" Grid.Column="1" Margin="0,5"
+                                                     Hotkey="{Binding TogglePanelHotkey}"
+                                                     RecordingStarted="OnHotkeyRecordingStarted"
+                                                     RecordingStopped="OnHotkeyRecordingStopped" />
+                                    <local:ShortcutLabel Grid.Row="0" Grid.Column="2" Theme="{DynamicResource Overlay.Hint}" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                         ShortcutId="toggle-panel" Shortcuts="{Binding $parent[Window].Shortcuts}" />
+
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Theme="{DynamicResource Overlay.FormLabel}" Text="Show/hide Meerkat" />
+                                    <local:HotkeyBox Grid.Row="1" Grid.Column="1" Margin="0,5"
+                                                     Hotkey="{Binding ToggleVisibilityHotkey}"
+                                                     RecordingStarted="OnHotkeyRecordingStarted"
+                                                     RecordingStopped="OnHotkeyRecordingStopped" />
+                                    <local:ShortcutLabel Grid.Row="1" Grid.Column="2" Theme="{DynamicResource Overlay.Hint}" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                         ShortcutId="toggle-visibility" Shortcuts="{Binding $parent[Window].Shortcuts}" />
+
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Theme="{DynamicResource Overlay.FormLabel}" Text="Search actions" />
+                                    <local:HotkeyBox Grid.Row="2" Grid.Column="1" Margin="0,5"
+                                                     Hotkey="{Binding ActionSearchHotkey}"
+                                                     RecordingStarted="OnHotkeyRecordingStarted"
+                                                     RecordingStopped="OnHotkeyRecordingStopped" />
+                                    <local:ShortcutLabel Grid.Row="2" Grid.Column="2" Theme="{DynamicResource Overlay.Hint}" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                         ShortcutId="search-actions" Shortcuts="{Binding $parent[Window].Shortcuts}" />
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding WidgetHotkeys}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="local:WidgetHotkeyViewModel">
+                                            <Grid ColumnDefinitions="170,190,*" IsVisible="{Binding IsAvailable}">
+                                                <TextBlock Grid.Column="0" Theme="{DynamicResource Overlay.FormLabel}" Text="{Binding Title}" />
+                                                <local:HotkeyBox Grid.Column="1" Margin="0,5"
+                                                                 Hotkey="{Binding Gesture}"
+                                                                 RecordingStarted="OnHotkeyRecordingStarted"
+                                                                 RecordingStopped="OnHotkeyRecordingStopped" />
+                                                <StackPanel Grid.Column="2" Margin="10,0,0,0" VerticalAlignment="Center">
+                                                    <TextBlock Theme="{DynamicResource Overlay.Hint}" Text="{Binding WidgetTitle}" />
+                                                    <local:ShortcutLabel Theme="{DynamicResource Overlay.Hint}"
+                                                                         ShortcutId="{Binding SettingsKey}"
+                                                                         Shortcuts="{Binding $parent[Window].Shortcuts}" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button Margin="0,6,0,0"
+                                        HorizontalAlignment="Left"
+                                        Content="Change in system settings"
+                                        IsVisible="{Binding $parent[Window].CanConfigureShortcuts}"
+                                        Click="OnConfigureShortcutsClick" />
+                                <DockPanel Margin="0,8,0,0" IsVisible="{Binding HotkeyWarning, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <TextBlock DockPanel.Dock="Left"
+                                               Text="&#xE7BA;"
+                                               FontFamily="{DynamicResource Overlay.IconFont}"
+                                               Foreground="{DynamicResource Overlay.Warning}"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,8,0" />
+                                    <TextBlock Text="{Binding HotkeyWarning}" Foreground="{DynamicResource Overlay.Warning}" TextWrapping="Wrap" />
+                                </DockPanel>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,20,0,6">
+                                    <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="PLUGINS" />
+                                    <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding PluginInfo}" />
+                                </StackPanel>
+                                <ItemsControl ItemsSource="{Binding Plugins}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="local:PluginViewModel">
+                                            <DockPanel Margin="0,0,0,8" Background="Transparent" ToolTip.Tip="{Binding Directory}">
+                                                <TextBlock Classes="state"
+                                                           Classes.problem="{Binding HasProblem}"
+                                                           DockPanel.Dock="Left"
+                                                           FontFamily="{DynamicResource Overlay.IconFont}"
+                                                           Margin="0,2,8,0" />
+                                                <StackPanel>
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                                        <TextBlock Text="{Binding Version}"
+                                                                   Margin="8,0,0,0"
+                                                                   FontFamily="{DynamicResource Overlay.MonoFont}"
+                                                                   Foreground="{DynamicResource Overlay.TextMuted}" />
+                                                    </StackPanel>
+                                                    <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                                                               Classes="plugin"
+                                                               Classes.problem="{Binding HasProblem}"
+                                                               Text="{Binding Detail}"
+                                                               TextWrapping="Wrap"
+                                                               TextTrimming="None" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button Theme="{StaticResource LinkButton}"
+                                        Content="Open plugins folder"
+                                        HorizontalAlignment="Left"
+                                        Command="{Binding OpenPluginsCommand}" />
+                            </StackPanel>
+
+                            <Border IsVisible="{Binding IsMachinesSelected}">
+                                <local:MachinesView DataContext="{Binding Machines}" />
+                            </Border>
+
+                            <!-- The pages of the widgets; only the one that is selected shows. -->
+                            <ItemsControl ItemsSource="{Binding NavigationItems}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="local:NavigationItem">
+                                        <Panel IsVisible="{Binding Widget, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                            <StackPanel IsVisible="{Binding IsSelected}">
+                                                <ContentPresenter Content="{Binding Widget?.View}" IsVisible="{Binding Widget?.IsEnabled, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:True}}" />
+                                                <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                                                           TextWrapping="Wrap"
+                                                           TextTrimming="None"
+                                                           IsVisible="{Binding Widget?.IsEnabled, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:False}}"
+                                                           Text="The widget is switched off. Its settings are kept and return when you switch it on." />
+                                                <StackPanel IsVisible="{Binding Widget?.IsEnabled, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:True}}">
+                                                    <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                                                               IsVisible="{Binding Widget?.HasView, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:False}}"
+                                                               Text="This widget has nothing to set." />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Panel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Grid>
+
+            <!-- Footer: nothing to save, so it only says so and leads to the file behind it all. -->
+            <Border Grid.Row="2" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0" Padding="16,10">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right"
+                            Theme="{StaticResource LinkButton}"
+                            FontFamily="{DynamicResource Overlay.MonoFont}"
+                            FontSize="11"
+                            VerticalAlignment="Center"
+                            Content="Open settings.json"
+                            ToolTip.Tip="{Binding SettingsFileInfo}"
+                            Command="{Binding OpenFileCommand}" />
+                    <Panel VerticalAlignment="Center" Margin="0,0,12,0">
+                        <!-- What could not be stored takes the place of the reassurance that everything is. -->
+                        <TextBlock Text="Changes are applied immediately"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource Overlay.TextMuted}"
+                                   IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNull}}" />
+                        <TextBlock Text="{Binding ErrorMessage}"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource Overlay.Danger}"
+                                   IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </Panel>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

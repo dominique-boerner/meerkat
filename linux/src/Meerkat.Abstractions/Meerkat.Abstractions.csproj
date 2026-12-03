@@ -10,6 +10,7 @@
     <InternalsVisibleTo Include="Meerkat.Widgets.Docker" />
     <InternalsVisibleTo Include="Meerkat.Widgets.Notes" />
     <InternalsVisibleTo Include="Meerkat.Linux.Tests" />
+    <InternalsVisibleTo Include="Meerkat" />
   </ItemGroup>
   <ItemGroup>
     <!-- Everything of the Windows project that is not a view. -->

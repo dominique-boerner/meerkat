@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Meerkat.Abstractions/Meerkat.Abstractions.csproj" />
+    <Project Path="src/Meerkat.App/Meerkat.App.csproj" />
     <Project Path="src/Meerkat.Platform/Meerkat.Platform.csproj" />
     <Project Path="src/Meerkat.Ssh/Meerkat.Ssh.csproj" />
     <Project Path="src/Meerkat.Widgets.Docker/Meerkat.Widgets.Docker.csproj" />
