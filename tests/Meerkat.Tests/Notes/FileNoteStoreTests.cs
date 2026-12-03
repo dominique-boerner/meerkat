@@ -70,6 +70,76 @@ public sealed class FileNoteStoreTests : IDisposable
     }
 
     [Fact]
+    public void Folders_AreSubfoldersWithTheNotesInThem()
+    {
+        _store.Write("Ideas", "at the top");
+        _store.Write("Work/Clients/Acme", "notes");
+        Assert.True(_store.CreateFolder("Private"));
+
+        // What other tools keep next to the notes is none of the widget's business.
+        Directory.CreateDirectory(Path.Combine(_folder, ".obsidian"));
+        File.WriteAllText(Path.Combine(_folder, ".obsidian", "workspace.md"), "not a note");
+        File.SetAttributes(Directory.CreateDirectory(Path.Combine(_folder, "Hidden")).FullName, FileAttributes.Directory | FileAttributes.Hidden);
+
+        Assert.Equal(["Ideas", "Work/Clients/Acme"], _store.List().Select(note => note.Name).Order());
+        Assert.Equal(["Private", "Work", "Work/Clients"], _store.ListFolders().Order());
+        Assert.Equal("notes", _store.Read("Work/Clients/Acme"));
+        Assert.True(File.Exists(Path.Combine(_folder, "Work", "Clients", "Acme.md")));
+        Assert.Equal(@"Notes\Work\Clients\Acme.md", _store.GetDisplayPath("Work/Clients/Acme"));
+
+        Assert.False(_store.CreateFolder("Private"));
+        Assert.False(_store.CreateFolder("../Outside"));
+        Assert.False(_store.CreateFolder(".hidden"));
+    }
+
+    [Fact]
+    public void Rename_MovesANoteToAnotherFolder()
+    {
+        _store.Write("Ideas", "text");
+        _store.Write("Work/Ideas", "another text");
+
+        Assert.False(_store.Rename("Ideas", "Work/Ideas"));
+        Assert.False(_store.Rename("Ideas", "../Ideas"));
+        Assert.True(_store.Rename("Ideas", "Private/Plans/Ideas"));
+
+        Assert.Equal("text", _store.Read("Private/Plans/Ideas"));
+        Assert.Null(_store.Read("Ideas"));
+    }
+
+    [Fact]
+    public void RenameFolder_RenamesAndMovesItWithWhatIsInIt()
+    {
+        _store.Write("Work/Clients/Acme", "notes");
+        _store.CreateFolder("Private");
+
+        Assert.False(_store.RenameFolder("Work", "Private"));
+        Assert.False(_store.RenameFolder("Work", "Work/Clients/Work"));
+        Assert.False(_store.RenameFolder("Work", "a:b"));
+        Assert.True(_store.RenameFolder("Work", "work"));
+        Assert.Equal(["work"], new DirectoryInfo(_folder).GetDirectories("w*").Select(directory => directory.Name));
+        Assert.True(_store.RenameFolder("work", "Job"));
+        Assert.True(_store.RenameFolder("Job/Clients", "Private/Clients"));
+
+        Assert.Equal(["Job", "Private", "Private/Clients"], _store.ListFolders().Order());
+        Assert.Equal("notes", _store.Read("Private/Clients/Acme"));
+    }
+
+    [Fact]
+    public async Task Changed_IsRaisedWhenAnotherProgramAddsAFolderOrWritesInOne()
+    {
+        _store.Write("Work/Ideas", "text");
+        var changed = new TaskCompletionSource();
+        _store.Changed += (_, _) => changed.TrySetResult();
+
+        Directory.CreateDirectory(Path.Combine(_folder, "Private"));
+        await changed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        changed = new TaskCompletionSource();
+        await File.WriteAllTextAsync(Path.Combine(_folder, "Work", "Ideas.md"), "changed elsewhere");
+        await changed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
     public async Task Changed_IsRaisedWhenAnotherProgramWritesAFile()
     {
         _store.Write("Ideas", "text");

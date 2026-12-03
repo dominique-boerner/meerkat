@@ -10,7 +10,7 @@ public sealed class NotesSettingsPage(NotesSettingsSource settingsSource) : IWid
     public FrameworkElement CreateView()
     {
         var viewModel = new NotesSettingsPageViewModel(settingsSource.Current);
-        viewModel.PropertyChanged += (_, _) => settingsSource.Update(viewModel.ToSettings());
+        viewModel.PropertyChanged += (_, _) => settingsSource.Update(viewModel.ToSettings(settingsSource.Current));
         return new NotesSettingsView { DataContext = viewModel };
     }
 }
@@ -44,8 +44,14 @@ public sealed partial class NotesSettingsPageViewModel : ObservableObject
         new(CompletedTaskHandling.Delete, "Delete"),
     ];
 
-    public NotesWidgetSettings ToSettings()
+    /// <param name="current">
+    /// The settings as they are now, for what the page does not show and the widget changes on its own;
+    /// without them, the settings the page was opened with.
+    /// </param>
+    public NotesWidgetSettings ToSettings(NotesWidgetSettings? current = null)
     {
+        current ??= _settings;
+
         // The default folder is stored as "not set", so it keeps following the user's documents folder.
         // Only on Windows do two ways of writing the case mean the same folder.
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
@@ -55,7 +61,9 @@ public sealed partial class NotesSettingsPageViewModel : ObservableObject
             Directory = isDefault || string.IsNullOrWhiteSpace(Directory) ? null : Directory.Trim(),
             CompletedTasks = SelectedCompletedTasks.Handling,
             PinTasks = PinTasks,
-            LastCleanupDate = _settings.LastCleanupDate,
+            LastCleanupDate = current.LastCleanupDate,
+            ExpandedFolders = current.ExpandedFolders,
+            ListWidth = current.ListWidth,
         };
     }
 }
