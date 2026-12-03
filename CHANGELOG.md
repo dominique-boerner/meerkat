@@ -9,6 +9,13 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Added
+
+- Linux: Meerkat now also builds and runs on Linux (x64), as an app of its own next to the one for Windows,
+  with the status bar, the side panel, the action search, the settings and all five widgets. There is
+  no download yet: build it with `linux/publish.sh` and install it with `linux/install.sh`. The README
+  says what it needs and what differs.
+
 ## [1.17.0] - 2026-12-01
 
 ### Added
