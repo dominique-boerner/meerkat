@@ -21,7 +21,7 @@ public sealed class StatusBarDismissTests
     [Fact]
     public void ACardSaysWhatItIsAboutWithItsIcon()
     {
-        Update(Git(FailedRun), Docker(Vulnerabilities), new WidgetReport(null, [FailedRun]));
+        Update(Git(FailedRun), Docker(Vulnerabilities), new WidgetSnapshot(null, [FailedRun]));
 
         // The alert's own icon wins over that of its widget; without either a general sign is shown.
         Assert.Equal(["git-icon", "shield", ""], _statusBar.Alerts.OrderBy(card => card.WidgetId is null).ThenByDescending(card => card.WidgetId).Select(card => card.Icon));
@@ -131,7 +131,7 @@ public sealed class StatusBarDismissTests
         _statusBar.SetHiddenAlerts(new Dictionary<string, DateTimeOffset?> { [FailedRunKey] = null, ["docker|something old"] = null });
 
         // Right after the start no widget has anything to say yet; that is no reason to forget.
-        Update(new WidgetReport(null, [], WidgetId: "git"), new WidgetReport(null, [], WidgetId: "docker"));
+        Update(new WidgetSnapshot(null, [], WidgetId: "git"), new WidgetSnapshot(null, [], WidgetId: "docker"));
         Assert.Equal(2, _statusBar.HiddenAlerts.Count);
         Assert.Equal(0, _changes);
 
@@ -181,12 +181,12 @@ public sealed class StatusBarDismissTests
         Assert.False(_statusBar.Chips.Single().IsAcknowledged);
     }
 
-    private void Update(params WidgetReport[] reports) => _statusBar.Update(reports, Now, "Ctrl+Alt+M", notice: null);
+    private void Update(params WidgetSnapshot[] reports) => _statusBar.Update(reports, Now, "Ctrl+Alt+M", notice: null);
 
-    private static WidgetReport Git(params WidgetAlert[] alerts) =>
+    private static WidgetSnapshot Git(params WidgetAlert[] alerts) =>
         new(new WidgetStatus("Workflow runs", "5/6", alerts.Length > 0 ? WidgetSeverity.Error : WidgetSeverity.Ok), alerts, WidgetId: "git", Icon: "git-icon");
 
-    private static WidgetReport Docker(params WidgetAlert[] alerts) => new(
+    private static WidgetSnapshot Docker(params WidgetAlert[] alerts) => new(
         new WidgetStatus("Docker", "17/19", WidgetSeverity.Ok),
         alerts,
         WidgetId: "docker",

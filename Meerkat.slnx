@@ -10,6 +10,7 @@
     <Project Path="src/Meerkat.Widgets.Services/Meerkat.Widgets.Services.csproj" />
   </Folder>
   <Folder Name="/samples/">
+    <Project Path="samples/Meerkat.Plugins.LogHints/Meerkat.Plugins.LogHints.csproj" />
     <Project Path="samples/Meerkat.Plugins.Sample/Meerkat.Plugins.Sample.csproj" />
   </Folder>
   <Folder Name="/tests/">
