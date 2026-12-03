@@ -81,7 +81,7 @@ public sealed class NotesWidget(NotesWidgetViewModel viewModel, NotesSettingsPag
             Id = "open-note",
             Title = "Open note",
             TargetPrompt = "Type a title or a text …",
-            Targets = () => [new WidgetActionTargetGroup("Notes", [.. viewModel.Notes.Select(note => new WidgetActionTarget(note.Name, note.Title, note.DateText))])],
+            Targets = () => [new WidgetActionTargetGroup("Notes", [.. viewModel.ListAll().Select(note => new WidgetActionTarget(note.Name, note.Title, note.DateText))])],
 
             // A note is as often remembered by something in it as by its title.
             FindTargets = text =>
