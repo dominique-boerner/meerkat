@@ -73,7 +73,7 @@ public sealed class ProgramPathTests : IDisposable
     }
 
     [Fact]
-    public void OnlyExecutableFilesInFullFoldersOfPathCount()
+    public void AProgram_IsOnlyFoundAsAnExecutableFileInAFullFolderOfPath()
     {
         var plain = Directory.CreateDirectory(_folder.File("plain")).FullName;
         File.WriteAllText(Path.Combine(plain, "tool"), string.Empty);
