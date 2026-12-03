@@ -327,6 +327,21 @@
                                         <Panel IsVisible="{Binding Widget, Converter={x:Static ObjectConverters.IsNotNull}}">
                                             <StackPanel IsVisible="{Binding IsSelected}">
                                                 <ContentPresenter Content="{Binding Widget?.View}" IsVisible="{Binding Widget?.IsEnabled, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:True}}" />
+
+                                                <!-- Only for a widget that has something to share; the shell enforces the switch. -->
+                                                <Panel IsVisible="{Binding Widget?.IsEnabled, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:True}}">
+                                                    <Border Classes="sharing"
+                                                            BorderBrush="{DynamicResource Overlay.Border}"
+                                                            BorderThickness="0,1,0,0"
+                                                            Margin="0,18,0,0"
+                                                            Padding="0,14,0,0"
+                                                            IsVisible="{Binding Widget?.CanShare, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:True}}">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <CheckBox Content="Share with other widgets" IsChecked="{Binding Widget?.IsShared}" VerticalAlignment="Center" />
+                                                            <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding Widget?.SharingInfo}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                </Panel>
                                                 <TextBlock Theme="{DynamicResource Overlay.Hint}"
                                                            TextWrapping="Wrap"
                                                            TextTrimming="None"

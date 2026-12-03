@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using Meerkat.Abstractions;
+using Meerkat.App.Diagnostics;
+using Meerkat.App.Overlay;
 using Meerkat.App.Plugins;
 using Meerkat.App.SettingsUi;
 using Meerkat.Tests.Git;
@@ -15,6 +17,9 @@ public sealed class PluginCatalogTests : IDisposable
 
     // The build puts the sample plugin there, the way a user would install it.
     private static readonly string InstalledPlugins = Path.Combine(AppContext.BaseDirectory, "plugins");
+
+    // A plugin without a widget, which extends what is there.
+    private static readonly string InstalledExtensions = Path.Combine(AppContext.BaseDirectory, "extensions");
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), "meerkat-plugins-" + Guid.NewGuid().ToString("N"));
 
@@ -278,6 +283,38 @@ public sealed class PluginCatalogTests : IDisposable
         var plugin = Assert.Single(Approved(_root).Plugins);
 
         Assert.Contains(nameof(IOverlayWidget), Assert.Single(plugin.Problems));
+        Assert.Contains(nameof(IMeerkatPlugin), Assert.Single(plugin.Problems));
+    }
+
+    [Fact]
+    public void PluginWithoutWidget_ExtendsMeerkat()
+    {
+        var catalog = new PluginCatalog([InstalledExtensions]);
+        using var services = Services();
+
+        var widgets = catalog.CreateWidgets(services, []);
+        catalog.LoadExtensions(services);
+
+        var plugin = Assert.Single(catalog.Plugins);
+        Assert.Empty(plugin.Problems);
+        Assert.Empty(widgets);
+        Assert.Empty(plugin.Widgets);
+
+        // What it added is known by the name of the plugin, which the settings show.
+        Assert.Equal(["\"Why?\" on reports"], services.GetRequiredService<MeerkatApps>().Describe("Meerkat.Plugins.LogHints"));
+    }
+
+    [Fact]
+    public void LoadExtensions_LeavesAPluginThatOnlyAddsAWidgetAlone()
+    {
+        var catalog = new PluginCatalog([InstalledPlugins]);
+        using var services = Services();
+
+        catalog.CreateWidgets(services, []);
+        catalog.LoadExtensions(services);
+
+        Assert.Empty(Assert.Single(catalog.Plugins).Problems);
+        Assert.Empty(services.GetRequiredService<MeerkatApps>().Describe(SampleName));
     }
 
     [Fact]
@@ -325,7 +362,7 @@ public sealed class PluginCatalogTests : IDisposable
     {
         var mismatch = PluginContract.FindMismatch([new AssemblyName("System.Runtime")]);
 
-        Assert.Contains("holds no widget", mismatch);
+        Assert.Contains("is no plugin for Meerkat", mismatch);
     }
 
     [Fact]
@@ -337,7 +374,12 @@ public sealed class PluginCatalogTests : IDisposable
     }
 
     private static ServiceProvider Services() =>
-        new ServiceCollection().AddSingleton<IOverlayState, VisibleOverlay>().BuildServiceProvider();
+        new ServiceCollection()
+            .AddSingleton<IOverlayState, VisibleOverlay>()
+            .AddSingleton(new ErrorLog(Path.Combine(Path.GetTempPath(), "meerkat-tests", Guid.NewGuid().ToString("N"), "error.log")))
+            .AddSingleton<WidgetReports>()
+            .AddSingleton<MeerkatApps>()
+            .BuildServiceProvider();
 
     private sealed class VisibleOverlay : IOverlayState
     {

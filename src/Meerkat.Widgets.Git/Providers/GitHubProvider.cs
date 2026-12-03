@@ -12,6 +12,7 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvi
     private const int RunsPerRepository = 30;
     private const int RunsShownPerRepository = 3;
     private const int MaxRuns = 8;
+    private const int FailedJobsRead = 3;
 
     private readonly GitApiClient _api = new(client, "GitHub");
     private string? _userName;
@@ -105,6 +106,25 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvi
             var status = ToStatus(job.GetText("status"), job.GetText("conclusion"));
             return new PipelineStage(job.GetText("name"), status, status == PipelineStatus.Failed ? job.GetText("html_url") : null);
         })];
+    }
+
+    public async Task<IReadOnlyList<FailedJob>> GetFailedJobsAsync(PipelineRun run, CancellationToken cancellationToken)
+    {
+        using var jobs = await _api
+            .GetAsync($"repos/{run.Project.Id}/actions/runs/{run.Id}/jobs?filter=latest&per_page=100", cancellationToken)
+            .ConfigureAwait(false);
+        var failed = jobs.RootElement.GetObject("jobs").Items()
+            .Where(job => ToStatus(job.GetText("status"), job.GetText("conclusion")) == PipelineStatus.Failed)
+            .Take(FailedJobsRead)
+            .Select(job => (Id: job.GetText("id"), Name: job.GetText("name")))
+            .ToList();
+
+        // GitHub answers with a redirect to where the log lies; the client follows it without the token.
+        return await Task.WhenAll(failed.Select(async job =>
+        {
+            var log = await _api.GetTextAsync($"repos/{run.Project.Id}/actions/jobs/{job.Id}/logs", cancellationToken).ConfigureAwait(false);
+            return new FailedJob(job.Name, JobLog.Tail(log));
+        })).ConfigureAwait(false);
     }
 
     public Task<IReadOnlyList<ChangeRequest>> ListReviewRequestsAsync(CancellationToken cancellationToken) =>

@@ -15,7 +15,7 @@ public static class PluginContract
         .Select(assembly => assembly.GetName())
         .ToDictionary(name => name.Name!, name => name.Version ?? new Version(0, 0), StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The assembly every plugin needs, as it holds the widget interface.</summary>
+    /// <summary>The assembly every plugin needs, as it holds what a plugin implements.</summary>
     public static string WidgetAssemblyName { get; } = typeof(IOverlayWidget).Assembly.GetName().Name!;
 
     /// <summary>Tells why a plugin does not fit; null when it does.</summary>
@@ -27,7 +27,7 @@ public static class PluginContract
         var shared = references.Where(reference => reference.Name is not null && offered.ContainsKey(reference.Name)).ToList();
         if (!shared.Any(reference => string.Equals(reference.Name, WidgetAssemblyName, StringComparison.OrdinalIgnoreCase)))
         {
-            return $"It is not built against {WidgetAssemblyName}, so it holds no widget.";
+            return $"It is not built against {WidgetAssemblyName}, so it is no plugin for Meerkat.";
         }
 
         foreach (var reference in shared)

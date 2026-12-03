@@ -75,6 +75,20 @@ public sealed class DemoGitProvider(GitProviderKind kind) : IGitProvider
             ],
         });
 
+    public Task<IReadOnlyList<FailedJob>> GetFailedJobsAsync(PipelineRun run, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<FailedJob>>(
+        [
+            new(
+                "test:integration",
+                """
+                OrderImportTests > imports an order with a deadline FAILED
+                  org.postgresql.util.PSQLException: Connection to db:5432 refused.
+                  Check that the hostname and port are correct and that the postmaster is accepting TCP/IP connections.
+                42 tests completed, 1 failed
+                ERROR: Job failed: exit code 1
+                """),
+        ]);
+
     public Task<IReadOnlyList<ChangeRequest>> ListReviewRequestsAsync(CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<ChangeRequest>>(
         [

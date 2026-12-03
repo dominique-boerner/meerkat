@@ -14,9 +14,9 @@ public class ShellViewModelTests
 
         statusBar.Update(
             [
-                new WidgetReport(new WidgetStatus("Docker", "6/6", WidgetSeverity.Ok), []),
-                new WidgetReport(new WidgetStatus("Pipelines", "5/5", WidgetSeverity.Ok), []),
-                new WidgetReport(null, []),
+                new WidgetSnapshot(new WidgetStatus("Docker", "6/6", WidgetSeverity.Ok), []),
+                new WidgetSnapshot(new WidgetStatus("Pipelines", "5/5", WidgetSeverity.Ok), []),
+                new WidgetSnapshot(null, []),
             ],
             Now,
             "Ctrl+Alt+M",
@@ -41,7 +41,7 @@ public class ShellViewModelTests
 
         statusBar.Update(
             [
-                new WidgetReport(
+                new WidgetSnapshot(
                     new WidgetStatus("Docker", "1/2", WidgetSeverity.Error),
                     [
                         new WidgetAlert(WidgetSeverity.Error, "db crashed", "Exit code 1", Now.AddMinutes(-1)) { Action = start },
@@ -70,10 +70,10 @@ public class ShellViewModelTests
 
         statusBar.Update(
             [
-                new WidgetReport(
+                new WidgetSnapshot(
                     new WidgetStatus("Docker", "0/6", WidgetSeverity.Error),
                     [new WidgetAlert(WidgetSeverity.Error, "Docker daemon is not running", "Ubuntu-24.04", Now.AddMinutes(-1))]),
-                new WidgetReport(
+                new WidgetSnapshot(
                     new WidgetStatus("Pipelines", "2/5", WidgetSeverity.Error),
                     [
                         new WidgetAlert(WidgetSeverity.Warning, "2 reviews waiting for you", "!12 · !13", Now.AddHours(-3)),
@@ -104,14 +104,14 @@ public class ShellViewModelTests
         var statusBar = new StatusBarViewModel();
         var card = new WidgetStatusCard("Tasks · 1 of 2 done", [new WidgetStatusCardLine("Review", IsDone: true), new WidgetStatusCardLine("Check mapping")]);
 
-        statusBar.Update([new WidgetReport(null, [], card, "notes"), new WidgetReport(null, [])], Now, "Ctrl+Alt+M", notice: null);
+        statusBar.Update([new WidgetSnapshot(null, [], card, "notes"), new WidgetSnapshot(null, [])], Now, "Ctrl+Alt+M", notice: null);
         Assert.Equal([new StatusCardViewModel(card, "notes")], statusBar.Cards);
 
         // A widget without status and alerts shows nothing but its card.
         Assert.Empty(statusBar.Chips);
         Assert.False(statusBar.HasAlerts);
 
-        statusBar.Update([new WidgetReport(null, [])], Now, "Ctrl+Alt+M", notice: null);
+        statusBar.Update([new WidgetSnapshot(null, [])], Now, "Ctrl+Alt+M", notice: null);
         Assert.Empty(statusBar.Cards);
     }
 
@@ -121,7 +121,7 @@ public class ShellViewModelTests
         var statusBar = new StatusBarViewModel();
         statusBar.Update(
             [
-                new WidgetReport(
+                new WidgetSnapshot(
                     new WidgetStatus("Pipelines", "5/6", WidgetSeverity.Error),
                     [new WidgetAlert(WidgetSeverity.Error, "1 workflow run failed", "main", Now.AddMinutes(-4))],
                     WidgetId: "git"),
@@ -150,7 +150,7 @@ public class ShellViewModelTests
             .Select(index => new WidgetAlert(WidgetSeverity.Error, $"Problem {index}", string.Empty, Now.AddMinutes(-index)))
             .ToList();
 
-        statusBar.Update([new WidgetReport(new WidgetStatus("Server", "0/5", WidgetSeverity.Error), alerts)], Now, "Ctrl+Alt+M", null);
+        statusBar.Update([new WidgetSnapshot(new WidgetStatus("Server", "0/5", WidgetSeverity.Error), alerts)], Now, "Ctrl+Alt+M", null);
 
         Assert.Equal(StatusBarViewModel.MaxAlertCards, statusBar.Alerts.Count);
         Assert.Equal("+2", statusBar.MoreHintsCount);

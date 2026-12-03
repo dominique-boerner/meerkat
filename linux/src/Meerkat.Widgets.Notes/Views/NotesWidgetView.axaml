@@ -4,54 +4,214 @@
              xmlns:views="using:Meerkat.Widgets.Notes.Views"
              xmlns:md="using:Meerkat.Widgets.Notes.Markdown"
              Foreground="{DynamicResource Overlay.Text}"
-             FontSize="12.5">
+             FontSize="12.5"
+             DragDrop.AllowDrop="True">
     <UserControl.Resources>
         <SolidColorBrush x:Key="CodeSurface" Color="#FF0E1014" />
         <x:Int32 x:Key="Level1">1</x:Int32>
         <x:Int32 x:Key="Level2">2</x:Int32>
         <x:Int32 x:Key="Level3">3</x:Int32>
 
+        <!-- An entry of the menu of a row, with the key that does the same and the folders to move to beside it. -->
+        <ControlTheme x:Key="RowMenuEntry" TargetType="MenuItem">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Chrome" Background="Transparent" CornerRadius="4" Padding="10,5" MinWidth="150">
+                        <Grid ColumnDefinitions="*,Auto,Auto">
+                            <ContentPresenter Name="PART_HeaderPresenter" Content="{TemplateBinding Header}" VerticalAlignment="Center" />
+                            <!-- The key that does the same while the row has the keyboard focus. -->
+                            <TextBlock Grid.Column="1"
+                                       Text="{TemplateBinding Tag}"
+                                       FontFamily="{DynamicResource Overlay.MonoFont}"
+                                       FontSize="10.5"
+                                       Foreground="{DynamicResource Overlay.TextMuted}"
+                                       Margin="22,0,0,0"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Name="Arrow"
+                                       Grid.Column="2"
+                                       Text="&#xE76C;"
+                                       FontFamily="{DynamicResource Overlay.IconFont}"
+                                       FontSize="8"
+                                       Foreground="{DynamicResource Overlay.TextMuted}"
+                                       Margin="14,0,0,0"
+                                       VerticalAlignment="Center" />
+                            <Popup Name="PART_Popup"
+                                   Placement="RightEdgeAlignedTop"
+                                   HorizontalOffset="6"
+                                   IsOpen="{TemplateBinding IsSubMenuOpen, Mode=TwoWay}">
+                                <Border Background="{DynamicResource Overlay.SurfaceSolid}" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1" CornerRadius="6" Padding="4">
+                                    <ScrollViewer MaxHeight="320">
+                                        <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#Chrome">
+                <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
+            </Style>
+            <Style Selector="^:selected /template/ Border#Chrome">
+                <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
+            </Style>
+            <Style Selector="^:empty /template/ TextBlock#Arrow">
+                <Setter Property="IsVisible" Value="False" />
+            </Style>
+        </ControlTheme>
+
+        <!-- A line per folder a row is in, which ties what is in a folder to it. -->
+        <DrawingBrush x:Key="IndentGuides" TileMode="Tile" DestinationRect="0,0,14,14" Stretch="None" AlignmentX="Left" AlignmentY="Top">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="Transparent" Geometry="M 0,0 H 14 V 14 H 0 Z" />
+                    <GeometryDrawing Brush="{DynamicResource Overlay.Border}" Geometry="M 4,0 H 5 V 14 H 4 Z" />
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+
+        <!-- A row of the list: a note, or a folder that a click opens and closes. Rows are indented by the folders they are in. -->
         <DataTemplate x:Key="NoteItem">
-            <Button Classes="note"
-                    Classes.selected="{Binding IsSelected}"
-                    Command="{Binding $parent[UserControl].DataContext.SelectCommand}"
-                    CommandParameter="{Binding}"
-                    Cursor="Hand"
-                    HorizontalAlignment="Stretch"
-                    FocusAdorner="{x:Null}">
-                <Button.Template>
-                    <ControlTemplate TargetType="Button">
-                        <Border Name="Chrome" BorderThickness="1" CornerRadius="6" Padding="9,6" Margin="0,1">
-                            <StackPanel>
-                                <!-- A DockPanel, so that a long title is cut off. -->
+            <Grid Classes="row"
+                  Classes.movable="{Binding CanMove}"
+                  Background="Transparent"
+                  DragDrop.AllowDrop="True"
+                  ContextRequested="OnRowMenuRequested">
+                <!-- What the menu offers depends on the row; it is put together when it is asked for. -->
+                <Grid.ContextMenu>
+                    <ContextMenu Background="{DynamicResource Overlay.SurfaceSolid}"
+                                 BorderBrush="{DynamicResource Overlay.Border}"
+                                 BorderThickness="1"
+                                 CornerRadius="6"
+                                 Padding="4"
+                                 FontSize="12" />
+                </Grid.ContextMenu>
+                <Rectangle Width="{Binding Indent}" HorizontalAlignment="Left" Margin="10,0,0,0" Fill="{StaticResource IndentGuides}" IsHitTestVisible="False" />
+                <Button Classes="note"
+                        Classes.selected="{Binding IsSelected}"
+                        Command="{Binding $parent[UserControl].DataContext.SelectCommand}"
+                        CommandParameter="{Binding}"
+                        Cursor="Hand"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Stretch"
+                        FocusAdorner="{x:Null}">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border Name="Chrome" BorderThickness="1" CornerRadius="6" Padding="9,6" Margin="0,1">
                                 <DockPanel>
-                                    <TextBlock Name="Pin"
+                                    <Border DockPanel.Dock="Left" Width="{Binding Indent}" />
+                                    <TextBlock Classes="chevron"
+                                               Classes.open="{Binding IsExpanded}"
                                                DockPanel.Dock="Left"
-                                               Text="&#xE718;"
                                                FontFamily="{DynamicResource Overlay.IconFont}"
-                                               FontSize="10"
-                                               Foreground="{DynamicResource Overlay.Accent}"
+                                               FontSize="9"
+                                               Foreground="{DynamicResource Overlay.TextMuted}"
                                                VerticalAlignment="Center"
-                                               Margin="0,0,6,0"
-                                               IsVisible="{Binding IsScratchpad}" />
-                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                               Margin="0,0,8,0"
+                                               IsVisible="{Binding IsFolder}" />
+                                    <TextBlock Classes="folder"
+                                               Classes.open="{Binding IsExpanded}"
+                                               DockPanel.Dock="Left"
+                                               FontFamily="{DynamicResource Overlay.IconFont}"
+                                               FontSize="13"
+                                               Foreground="{DynamicResource Overlay.Warning}"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,8,0"
+                                               IsVisible="{Binding IsFolder}" />
+                                    <!-- A note stands where the folders next to it have their symbol, past the room of their arrow. -->
+                                    <Panel DockPanel.Dock="Left" Margin="17,2,8,0" VerticalAlignment="Top" IsVisible="{Binding !IsFolder}">
+                                        <TextBlock Classes="noteIcon"
+                                                   Classes.pad="{Binding IsScratchpad}"
+                                                   FontFamily="{DynamicResource Overlay.IconFont}"
+                                                   FontSize="12" />
+                                    </Panel>
+                                    <!-- When the note was changed last; for a folder, how many notes it holds. -->
+                                    <TextBlock Classes="date"
+                                               Classes.count="{Binding IsFolder}"
+                                               DockPanel.Dock="Right"
+                                               Text="{Binding DateText}"
+                                               FontSize="10.5"
+                                               Foreground="{DynamicResource Overlay.TextMuted}"
+                                               VerticalAlignment="Top"
+                                               Margin="8,2,2,0" />
+                                    <StackPanel>
+                                        <views:HighlightTextBlock Classes="title"
+                                                                  Source="{Binding Title}"
+                                                                  Term="{Binding $parent[UserControl].DataContext.SearchText}"
+                                                                  FontWeight="SemiBold"
+                                                                  TextTrimming="CharacterEllipsis" />
+                                        <!-- While searching: which folder the note is in, which the list does not show then. -->
+                                        <TextBlock Classes="location"
+                                                   Text="{Binding Location}"
+                                                   FontSize="11"
+                                                   Foreground="{DynamicResource Overlay.TextMuted}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Margin="0,1,0,0"
+                                                   IsVisible="{Binding HasLocation}" />
+                                        <!-- While searching: where in the note the text was found. -->
+                                        <views:HighlightTextBlock Classes="snippet"
+                                                                  Source="{Binding Snippet}"
+                                                                  Term="{Binding $parent[UserControl].DataContext.SearchText}"
+                                                                  FontSize="11"
+                                                                  TextWrapping="Wrap"
+                                                                  MaxHeight="30"
+                                                                  MaxLines="2"
+                                                                  TextTrimming="CharacterEllipsis"
+                                                                  Margin="0,3,0,0"
+                                                                  IsVisible="{Binding HasSnippet}" />
+                                    </StackPanel>
                                 </DockPanel>
-                                <TextBlock Text="{Binding DateText}" FontSize="11" Foreground="{DynamicResource Overlay.TextMuted}" Margin="0,1,0,0" />
-                                <!-- While searching: where in the note the text was found. -->
-                                <TextBlock Name="Snippet"
-                                           Text="{Binding Snippet}"
-                                           FontSize="11"
-                                           TextWrapping="Wrap"
-                                           MaxHeight="30"
-                                           MaxLines="2"
-                                           TextTrimming="CharacterEllipsis"
-                                           Margin="0,3,0,0"
-                                           IsVisible="{Binding HasSnippet}" />
-                            </StackPanel>
-                        </Border>
-                    </ControlTemplate>
-                </Button.Template>
-            </Button>
+                            </Border>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+                <!-- Opens the menu of the row, for whoever does not think of a right click. -->
+                <Button Classes="more"
+                        Theme="{DynamicResource Overlay.IconButton}"
+                        Content="&#xE712;"
+                        FontSize="12"
+                        Padding="6,4"
+                        Margin="0,0,3,0"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        Focusable="False"
+                        ToolTip.Tip="More"
+                        Click="OnRowMoreClicked" />
+                <!-- Shown while something is dragged over a folder it can be dropped into. -->
+                <Border Classes="dropFrame"
+                        Background="{DynamicResource Overlay.Hover}"
+                        BorderBrush="{DynamicResource Overlay.Accent}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Margin="0,1"
+                        Opacity="0.92"
+                        IsHitTestVisible="False">
+                    <DockPanel Margin="9,0">
+                        <TextBlock DockPanel.Dock="Right" Text="move here" FontSize="11" Foreground="{DynamicResource Overlay.Accent}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                        <Border DockPanel.Dock="Left" Width="{Binding Indent}" />
+                        <TextBlock DockPanel.Dock="Left" Text="&#xE8B7;" FontFamily="{DynamicResource Overlay.IconFont}" FontSize="13" Foreground="{DynamicResource Overlay.Accent}" VerticalAlignment="Center" Margin="17,0,8,0" />
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                </Border>
+                <!-- Shown while something is dragged over a note: dropped here, it is sorted in next to that note. -->
+                <DockPanel Classes="dropLine" Height="2" IsHitTestVisible="False">
+                    <Border DockPanel.Dock="Left" Width="{Binding Indent}" />
+                    <Border Background="{DynamicResource Overlay.Accent}" CornerRadius="1" Margin="10,0,4,0" />
+                </DockPanel>
+                <!-- The name of a folder is typed where it stands. -->
+                <DockPanel IsVisible="{Binding IsRenaming}">
+                    <Border DockPanel.Dock="Left" Width="{Binding Indent}" />
+                    <TextBox Classes="folderName"
+                             Text="{Binding Title, Mode=OneWay}"
+                             FontWeight="SemiBold"
+                             Padding="6,4"
+                             Margin="0,1"
+                             VerticalAlignment="Center"
+                             Loaded="OnFolderNameShown"
+                             LostFocus="OnFolderNameLostFocus" />
+                </DockPanel>
+            </Grid>
         </DataTemplate>
 
         <DataTemplate x:Key="Line">
@@ -149,12 +309,13 @@
             <Setter Property="KeyboardNavigation.TabNavigation" Value="Continue" />
         </Style>
 
-        <!-- Notes in the list. -->
+        <!-- Rows of the list. -->
         <Style Selector="Button.note /template/ Border#Chrome">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="Transparent" />
         </Style>
-        <Style Selector="Button.note:pointerover /template/ Border#Chrome">
+        <!-- The row, not the button: the pointer may be on the button for the menu, which lies above this one. -->
+        <Style Selector="Grid.row:pointerover > Button.note /template/ Border#Chrome">
             <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceRaised}" />
         </Style>
         <Style Selector="Button.note:focus /template/ Border#Chrome">
@@ -164,24 +325,60 @@
             <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
         </Style>
 
-        <!-- The "new note" button. -->
-        <Style Selector="Button.newNote /template/ Rectangle#Frame">
-            <Setter Property="Stroke" Value="{DynamicResource Overlay.Border}" />
+        <Style Selector="TextBlock.chevron">
+            <Setter Property="Text" Value="&#xE76C;" />
         </Style>
-        <Style Selector="Button.newNote /template/ TextBlock#Label">
+        <Style Selector="TextBlock.chevron.open">
+            <Setter Property="Text" Value="&#xE70D;" />
+        </Style>
+        <Style Selector="TextBlock.folder">
+            <Setter Property="Text" Value="&#xE8B7;" />
+        </Style>
+        <Style Selector="TextBlock.folder.open">
+            <Setter Property="Text" Value="&#xE838;" />
+        </Style>
+        <Style Selector="TextBlock.noteIcon">
+            <Setter Property="Text" Value="&#xE8A5;" />
             <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
         </Style>
-        <Style Selector="Button.newNote:pointerover /template/ TextBlock#Label">
-            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+        <Style Selector="TextBlock.noteIcon.pad">
+            <Setter Property="Text" Value="&#xE718;" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Accent}" />
         </Style>
-        <Style Selector="Button.newNote:pointerover /template/ Rectangle#Frame">
-            <Setter Property="Stroke" Value="{DynamicResource Overlay.TextMuted}" />
+        <Style Selector="TextBlock.date.count">
+            <Setter Property="FontFamily" Value="{DynamicResource Overlay.MonoFont}" />
         </Style>
-        <Style Selector="Button.newNote:focus /template/ TextBlock#Label">
-            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+        <Style Selector="Grid.row.movable:pointerover TextBlock.date">
+            <Setter Property="Opacity" Value="0" />
         </Style>
-        <Style Selector="Button.newNote:focus /template/ Rectangle#Frame">
-            <Setter Property="Stroke" Value="{DynamicResource Overlay.Accent}" />
+        <Style Selector="Grid.row > Button.more">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Grid.row.movable:pointerover > Button.more">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+
+        <!-- Where something that is dragged would go; the classes are set while it is over the row. -->
+        <Style Selector="Grid.row > Border.dropFrame">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Grid.row.drop > Border.dropFrame">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="Grid.row > DockPanel.dropLine">
+            <Setter Property="IsVisible" Value="False" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
+        <Style Selector="Grid.row.above > DockPanel.dropLine">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="Grid.row.below > DockPanel.dropLine">
+            <Setter Property="IsVisible" Value="True" />
+            <Setter Property="VerticalAlignment" Value="Bottom" />
+        </Style>
+
+        <Style Selector="GridSplitter#Splitter">
+            <Setter Property="Background" Value="Transparent" />
         </Style>
 
         <!-- Lines of a text block. -->
@@ -280,10 +477,31 @@
         </Style>
     </UserControl.Styles>
 
-    <Grid ColumnDefinitions="182,*">
+    <Grid x:Name="Layout">
+        <Grid.ColumnDefinitions>
+            <!-- As wide as the user dragged it; the limits are those of the widget. -->
+            <ColumnDefinition Width="182" MinWidth="150" MaxWidth="480" />
+            <ColumnDefinition Width="*" MinWidth="240" />
+        </Grid.ColumnDefinitions>
+
         <Border Grid.Column="0" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,1,0">
             <!-- Flush with the header above on the left and at the top, like the content of every other page. -->
-            <DockPanel Margin="0,0,10,0">
+            <!-- Dropped beside the rows, a note or a folder goes back to the top level. -->
+            <DockPanel x:Name="ListSide" Margin="0,0,10,0" Background="Transparent" DragDrop.AllowDrop="True">
+                <!-- What adds to the list is above it, where it stays in reach however long the list gets. -->
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,-2,-3,4">
+                    <Button x:Name="NewNoteButton" Theme="{DynamicResource Overlay.IconButton}" ToolTip.Tip="New note at the top level" Command="{Binding NewNoteCommand}">
+                        <!-- The font has a folder with a plus but no sheet with one, so this one is put together. -->
+                        <Grid>
+                            <TextBlock Text="&#xE7C3;" />
+                            <Border Background="{DynamicResource Overlay.SurfaceSolid}" CornerRadius="3.5" Width="7" Height="7" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-3,-2">
+                                <TextBlock Text="&#xE710;" FontSize="6" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </Grid>
+                    </Button>
+                    <Button x:Name="NewFolderButton" Theme="{DynamicResource Overlay.IconButton}" Content="&#xE8F4;" ToolTip.Tip="New folder at the top level" Command="{Binding NewFolderCommand}" />
+                    <Button x:Name="CollapseButton" Theme="{DynamicResource Overlay.IconButton}" Content="&#xE70E;" ToolTip.Tip="Collapse all folders" Command="{Binding CollapseAllCommand}" />
+                </StackPanel>
                 <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
                     <TextBox x:Name="SearchBox" Text="{Binding SearchText}" Padding="26,5,6,5" />
                     <TextBlock Text="&#xE721;"
@@ -303,28 +521,25 @@
                                IsVisible="{Binding SearchText, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
                 </Grid>
                 <ScrollViewer Focusable="False">
-                    <StackPanel>
-                        <ItemsControl x:Name="NoteList" ItemsSource="{Binding Notes}" ItemTemplate="{StaticResource NoteItem}" Focusable="False" />
-                        <Button x:Name="NewNoteButton"
-                                Classes="newNote"
-                                Command="{Binding NewNoteCommand}"
-                                Cursor="Hand"
-                                Margin="0,8,0,0"
-                                HorizontalAlignment="Stretch"
-                                FocusAdorner="{x:Null}">
-                            <Button.Template>
-                                <ControlTemplate TargetType="Button">
-                                    <Grid Background="Transparent">
-                                        <Rectangle Name="Frame" StrokeThickness="1" StrokeDashArray="3,3" RadiusX="6" RadiusY="6" />
-                                        <TextBlock Name="Label" Text="+ New note" HorizontalAlignment="Center" Margin="0,8" />
-                                    </Grid>
-                                </ControlTemplate>
-                            </Button.Template>
-                        </Button>
-                    </StackPanel>
+                    <ItemsControl x:Name="NoteList" ItemsSource="{Binding Notes}" ItemTemplate="{StaticResource NoteItem}" Focusable="False" />
                 </ScrollViewer>
             </DockPanel>
         </Border>
+
+        <!-- Lies on the line between the list and the note: drag it to make room for long names, double-click to undo that. -->
+        <GridSplitter x:Name="Splitter"
+                      Grid.Column="0"
+                      Width="7"
+                      Margin="0,0,-3,0"
+                      HorizontalAlignment="Right"
+                      VerticalAlignment="Stretch"
+                      ResizeDirection="Columns"
+                      Cursor="SizeWestEast"
+                      Focusable="False"
+                      ZIndex="1"
+                      ToolTip.Tip="Drag to resize, double-click to reset"
+                      DragCompleted="OnListResized"
+                      DoubleTapped="OnListWidthReset" />
 
         <DockPanel Grid.Column="1">
             <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1" Padding="16,0,0,6">
@@ -360,6 +575,17 @@
                                Margin="10,0"
                                TextTrimming="CharacterEllipsis"
                                MaxWidth="220" />
+                    <!-- The folders the note is in, as the way that leads to it. -->
+                    <TextBlock x:Name="FolderPath"
+                               DockPanel.Dock="Left"
+                               Text="{Binding FolderText, StringFormat='{}{0}  ›'}"
+                               FontSize="13"
+                               Foreground="{DynamicResource Overlay.TextMuted}"
+                               VerticalAlignment="Center"
+                               Margin="0,0,8,0"
+                               MaxWidth="240"
+                               TextTrimming="CharacterEllipsis"
+                               IsVisible="{Binding FolderText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <Grid VerticalAlignment="Center">
                         <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis" IsVisible="{Binding IsScratchpad}" />
@@ -404,5 +630,47 @@
                 </StackPanel>
             </ScrollViewer>
         </DockPanel>
+
+        <!-- What is being dragged, carried along next to the pointer. -->
+        <Canvas Grid.ColumnSpan="2" IsHitTestVisible="False" ZIndex="2">
+            <Border x:Name="DragChip"
+                    Background="{DynamicResource Overlay.SurfaceRaised}"
+                    BorderBrush="{DynamicResource Overlay.Border}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="10,5"
+                    IsVisible="False">
+                <TextBlock x:Name="DragChipText" FontWeight="SemiBold" />
+            </Border>
+        </Canvas>
+
+        <!-- Asked before a folder goes that is not empty; it lies above the page until it is answered. -->
+        <Grid x:Name="Question" Grid.ColumnSpan="2" Background="#99000000" ZIndex="3" IsVisible="{Binding HasPendingDeletion}">
+            <Border Background="{DynamicResource Overlay.SurfaceSolid}"
+                    BorderBrush="{DynamicResource Overlay.Border}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="18,16"
+                    MaxWidth="300"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center">
+                <StackPanel>
+                    <TextBlock x:Name="QuestionTitle"
+                               Text="{Binding PendingDeletion?.Title, StringFormat='Delete “{0}”?', FallbackValue=''}"
+                               FontSize="13.5"
+                               FontWeight="SemiBold"
+                               TextWrapping="Wrap" />
+                    <TextBlock x:Name="QuestionText"
+                               Text="{Binding PendingDeletion?.Text, FallbackValue=''}"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Overlay.TextMuted}"
+                               Margin="0,8,0,14" />
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="ConfirmButton" Content="Delete" Padding="14,6" Margin="0,0,8,0" BorderBrush="{DynamicResource Overlay.Danger}" Command="{Binding ConfirmDeletionCommand}" />
+                        <Button x:Name="CancelButton" Content="Cancel" Padding="14,6" Command="{Binding CancelDeletionCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
     </Grid>
 </UserControl>

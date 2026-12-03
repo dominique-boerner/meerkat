@@ -114,6 +114,9 @@ public partial class App : Application
         services.AddSingleton(provider => new PanelViewModel { Update = provider.GetRequiredService<UpdateViewModel>() });
         services.AddSingleton<OverlayCommands>();
         services.AddSingleton<IOverlayCommands>(provider => provider.GetRequiredService<OverlayCommands>());
+        services.AddSingleton<WidgetReports>();
+        services.AddSingleton<MeerkatApps>();
+        services.AddSingleton(provider => provider.GetRequiredService<MeerkatApps>().For(MeerkatApps.BuiltIn));
         services.AddSingleton<HotkeyService>();
         services.AddSingleton<ICaptureWindows, ProcessCaptureWindows>();
         services.AddSingleton<CaptureExclusion>();
