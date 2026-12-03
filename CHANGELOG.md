@@ -58,8 +58,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
   counted, and every chosen project shows at least its newest run, so that the list can get longer
   than before. A failure of a branch that was deleted meanwhile does not come back this way.
 - Git widget: a failed run of a branch that is merged into the default branch meanwhile no longer
-  counts or raises a card. Where it is recent enough to be listed, it is shown grey as
-  "failed · merged".
+  counts or raises a card, and is not shared with other widgets as a failure. Where it is recent
+  enough to be listed, it is shown grey as "failed · merged".
 
 ### Fixed
 
