@@ -51,6 +51,13 @@ public sealed class GitHubReleaseFeed(HttpMessageHandler? handler = null) : IRel
         return await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<byte[]> GetBytesAsync(string url, CancellationToken cancellationToken)
+    {
+        using var response = await _client.GetAsync(url, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     public void Dispose() => _client.Dispose();
 
     private static HttpClient CreateClient(HttpMessageHandler? handler)
