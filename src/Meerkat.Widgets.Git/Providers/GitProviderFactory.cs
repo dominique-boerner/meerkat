@@ -12,6 +12,19 @@ public sealed class GitProviderFactory : IGitProviderFactory
 
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(20);
 
+    private readonly Func<HttpMessageHandler> _createHandler;
+
+    public GitProviderFactory()
+        : this(CreateHandler)
+    {
+    }
+
+    /// <param name="createHandler">Sends the requests of one provider; <see cref="CreateHandler"/> but for tests.</param>
+    public GitProviderFactory(Func<HttpMessageHandler> createHandler) => _createHandler = createHandler;
+
+    /// <summary>A handler that leaves redirects to the client of the API, which stays with the configured server.</summary>
+    public static SocketsHttpHandler CreateHandler() => new() { AllowAutoRedirect = false };
+
     public IGitProvider? Create(GitWidgetSettings settings, string? token)
     {
         if (Environment.GetEnvironmentVariable(DemoEnvironmentVariable) == "1")
@@ -30,7 +43,7 @@ public sealed class GitProviderFactory : IGitProviderFactory
             throw new GitProviderException(GitFailureKind.Other, "The server URL must start with https://.");
         }
 
-        var client = new HttpClient { Timeout = RequestTimeout };
+        var client = new HttpClient(_createHandler()) { Timeout = RequestTimeout };
         client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Meerkat", "1.0"));
 
         if (settings.Provider == GitProviderKind.GitLab)

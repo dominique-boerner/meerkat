@@ -9,6 +9,11 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Changed
+
+- Git widget: requests no longer follow a redirect to another server. The widget says where the server
+  wanted to send it instead.
+
 ## [1.17.0] - 2026-12-01
 
 ### Added
