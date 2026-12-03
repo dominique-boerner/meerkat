@@ -53,6 +53,11 @@ internal sealed class GitApiClient(HttpClient client, string providerName)
         using (response)
         {
             var status = (int)response.StatusCode;
+            if (CloudflareAccess.IsBlockPage(response))
+            {
+                throw new GitProviderException(GitFailureKind.Other, CloudflareAccess.BlockedMessage);
+            }
+
             if (response.StatusCode == HttpStatusCode.Unauthorized)
             {
                 throw new GitProviderException(GitFailureKind.Unauthorized, $"{providerName} responded with {status}.");
@@ -104,6 +109,11 @@ internal sealed class GitApiClient(HttpClient client, string providerName)
         }
 
         var location = new Uri(target, header);
+        if (CloudflareAccess.IsLoginRedirect(location))
+        {
+            throw new GitProviderException(GitFailureKind.Other, CloudflareAccess.BlockedMessage);
+        }
+
         var isSameServer = location.Scheme == target.Scheme
             && location.Port == target.Port
             && string.Equals(location.Host, target.Host, StringComparison.OrdinalIgnoreCase);

@@ -15,6 +15,9 @@ The section of a version becomes the text of its GitHub release and is what Meer
   with the status bar, the side panel, the action search, the settings and all five widgets. There is
   no download yet: build it with `linux/publish.sh` and install it with `linux/install.sh`. The README
   says what it needs and what differs.
+- Git widget: servers behind Cloudflare Access. A connection can have the client id and client secret
+  of a service token, which are sent along with every request to its server. The secret is kept where
+  the access token is and belongs to the host and port it was entered for.
 
 ### Changed
 

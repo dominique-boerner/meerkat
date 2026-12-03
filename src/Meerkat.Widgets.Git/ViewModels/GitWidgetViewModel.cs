@@ -448,7 +448,10 @@ public sealed partial class GitWidgetViewModel : ObservableObject
         _provider = null;
         try
         {
-            _provider = _providerFactory.Create(settings, _settingsSource.ReadToken(settings));
+            _provider = _providerFactory.Create(
+                settings,
+                _settingsSource.ReadToken(settings),
+                _settingsSource.ReadCloudflareAccess(settings));
             Failure = _provider is null ? GitFailureViewModel.NotConfigured(Terminology) : null;
         }
         catch (Exception exception)
