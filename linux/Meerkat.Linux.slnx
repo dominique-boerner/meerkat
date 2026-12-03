@@ -12,6 +12,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Meerkat.Linux.Tests/Meerkat.Linux.Tests.csproj" />
     <Project Path="tests/Meerkat.Linux.Views.Docker.Tests/Meerkat.Linux.Views.Docker.Tests.csproj" />
+    <Project Path="tests/Meerkat.Linux.Views.GitNotes.Tests/Meerkat.Linux.Views.GitNotes.Tests.csproj" />
     <Project Path="tests/Meerkat.Linux.Views.ServerServices.Tests/Meerkat.Linux.Views.ServerServices.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/">

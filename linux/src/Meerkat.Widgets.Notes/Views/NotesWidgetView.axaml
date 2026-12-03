@@ -1,0 +1,408 @@
+<UserControl x:Class="Meerkat.Widgets.Notes.Views.NotesWidgetView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:Meerkat.Widgets.Notes.Views"
+             xmlns:md="using:Meerkat.Widgets.Notes.Markdown"
+             Foreground="{DynamicResource Overlay.Text}"
+             FontSize="12.5">
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="CodeSurface" Color="#FF0E1014" />
+        <x:Int32 x:Key="Level1">1</x:Int32>
+        <x:Int32 x:Key="Level2">2</x:Int32>
+        <x:Int32 x:Key="Level3">3</x:Int32>
+
+        <DataTemplate x:Key="NoteItem">
+            <Button Classes="note"
+                    Classes.selected="{Binding IsSelected}"
+                    Command="{Binding $parent[UserControl].DataContext.SelectCommand}"
+                    CommandParameter="{Binding}"
+                    Cursor="Hand"
+                    HorizontalAlignment="Stretch"
+                    FocusAdorner="{x:Null}">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border Name="Chrome" BorderThickness="1" CornerRadius="6" Padding="9,6" Margin="0,1">
+                            <StackPanel>
+                                <!-- A DockPanel, so that a long title is cut off. -->
+                                <DockPanel>
+                                    <TextBlock Name="Pin"
+                                               DockPanel.Dock="Left"
+                                               Text="&#xE718;"
+                                               FontFamily="{DynamicResource Overlay.IconFont}"
+                                               FontSize="10"
+                                               Foreground="{DynamicResource Overlay.Accent}"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,6,0"
+                                               IsVisible="{Binding IsScratchpad}" />
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                                <TextBlock Text="{Binding DateText}" FontSize="11" Foreground="{DynamicResource Overlay.TextMuted}" Margin="0,1,0,0" />
+                                <!-- While searching: where in the note the text was found. -->
+                                <TextBlock Name="Snippet"
+                                           Text="{Binding Snippet}"
+                                           FontSize="11"
+                                           TextWrapping="Wrap"
+                                           MaxHeight="30"
+                                           MaxLines="2"
+                                           TextTrimming="CharacterEllipsis"
+                                           Margin="0,3,0,0"
+                                           IsVisible="{Binding HasSnippet}" />
+                            </StackPanel>
+                        </Border>
+                    </ControlTemplate>
+                </Button.Template>
+            </Button>
+        </DataTemplate>
+
+        <DataTemplate x:Key="Line">
+            <Grid Margin="0,2"
+                  ColumnDefinitions="Auto,*"
+                  Classes="line"
+                  Classes.task="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static md:LineKind.Task}}"
+                  Classes.bullet="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static md:LineKind.Bullet}}"
+                  Classes.timed="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static md:LineKind.Timed}}"
+                  Classes.done="{Binding IsDone}">
+                <CheckBox Classes="check"
+                          IsChecked="{Binding IsDone, Mode=OneWay}"
+                          Command="{Binding ToggleCommand}"
+                          Margin="0,1,9,0"
+                          VerticalAlignment="Top"
+                          Cursor="Hand"
+                          Focusable="False" />
+                <TextBlock Classes="dot" Text="•" Margin="3,0,9,0" Foreground="{DynamicResource Overlay.TextMuted}" />
+                <TextBlock Classes="time"
+                           Text="{Binding Time}"
+                           FontFamily="{DynamicResource Overlay.MonoFont}"
+                           FontSize="11"
+                           Margin="0,2,8,0"
+                           Foreground="{DynamicResource Overlay.TextMuted}" />
+                <views:MarkdownTextBlock Classes="body" Grid.Column="1" Markdown="{Binding Text}" TextWrapping="Wrap" />
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="TextBlockContent">
+            <ItemsControl ItemsSource="{Binding Lines}" ItemTemplate="{StaticResource Line}" Focusable="False" Margin="0,2" />
+        </DataTemplate>
+
+        <DataTemplate x:Key="HeadingContent">
+            <TextBlock Classes="heading"
+                       Classes.h1="{Binding HeadingLevel, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={StaticResource Level1}}"
+                       Classes.h2="{Binding HeadingLevel, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={StaticResource Level2}}"
+                       Classes.h3="{Binding HeadingLevel, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={StaticResource Level3}}"
+                       Classes.date="{Binding IsDateLine}"
+                       Text="{Binding HeadingText}"
+                       TextWrapping="Wrap" />
+        </DataTemplate>
+
+        <DataTemplate x:Key="CodeContent">
+            <Border Classes="code"
+                    Background="{StaticResource CodeSurface}"
+                    BorderBrush="{DynamicResource Overlay.Border}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="12,9"
+                    Margin="0,4">
+                <TextBlock Text="{Binding CodeText}" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="12" TextWrapping="Wrap" />
+            </Border>
+        </DataTemplate>
+
+        <!-- A block is shown rendered; a click turns it into its Markdown source until the focus moves on. -->
+        <DataTemplate x:Key="Block">
+            <Grid Classes="block"
+                  Classes.heading="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static md:BlockKind.Heading}}"
+                  Classes.code="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static md:BlockKind.Code}}"
+                  Classes.editing="{Binding IsEditing}"
+                  IsVisible="{Binding !IsHidden}"
+                  Background="Transparent"
+                  Cursor="IBeam"
+                  Focusable="True"
+                  FocusAdorner="{x:Null}"
+                  PointerReleased="OnBlockClicked"
+                  KeyDown="OnBlockKeyDown">
+                <Rectangle Classes="outline"
+                           StrokeThickness="1"
+                           StrokeDashArray="3,3"
+                           RadiusX="5"
+                           RadiusY="5"
+                           Margin="-7,0"
+                           IsHitTestVisible="False" />
+                <ContentControl Classes="rendered" Content="{Binding}" Focusable="False" IsVisible="{Binding !IsEditing}" />
+                <TextBox Classes="editor"
+                         Text="{Binding EditText}"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         FontFamily="{DynamicResource Overlay.MonoFont}"
+                         FontSize="12"
+                         Padding="6,5"
+                         Margin="-7,2"
+                         IsVisible="{Binding IsEditing}"
+                         Loaded="OnEditorShown"
+                         PropertyChanged="OnEditorPropertyChanged"
+                         LostFocus="OnEditorLostFocus" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <!-- Tab goes through everything in the lists, as on Windows; an Avalonia list takes one stop only. -->
+        <Style Selector="ItemsControl">
+            <Setter Property="KeyboardNavigation.TabNavigation" Value="Continue" />
+        </Style>
+
+        <!-- Notes in the list. -->
+        <Style Selector="Button.note /template/ Border#Chrome">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.note:pointerover /template/ Border#Chrome">
+            <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceRaised}" />
+        </Style>
+        <Style Selector="Button.note:focus /template/ Border#Chrome">
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Accent}" />
+        </Style>
+        <Style Selector="Button.note.selected /template/ Border#Chrome">
+            <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
+        </Style>
+
+        <!-- The "new note" button. -->
+        <Style Selector="Button.newNote /template/ Rectangle#Frame">
+            <Setter Property="Stroke" Value="{DynamicResource Overlay.Border}" />
+        </Style>
+        <Style Selector="Button.newNote /template/ TextBlock#Label">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <Style Selector="Button.newNote:pointerover /template/ TextBlock#Label">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+        </Style>
+        <Style Selector="Button.newNote:pointerover /template/ Rectangle#Frame">
+            <Setter Property="Stroke" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <Style Selector="Button.newNote:focus /template/ TextBlock#Label">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+        </Style>
+        <Style Selector="Button.newNote:focus /template/ Rectangle#Frame">
+            <Setter Property="Stroke" Value="{DynamicResource Overlay.Accent}" />
+        </Style>
+
+        <!-- Lines of a text block. -->
+        <Style Selector="Grid.line > CheckBox.check">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Grid.line > TextBlock.dot">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Grid.line > TextBlock.time">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Grid.line.task > CheckBox.check">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="Grid.line.bullet > TextBlock.dot">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="Grid.line.timed > TextBlock.time">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="Grid.line.done > TextBlock.body">
+            <Setter Property="TextDecorations" Value="Strikethrough" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+
+        <!-- Headings; the date lines of the scratchpad come last, so that they win over their level. -->
+        <Style Selector="TextBlock.heading">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Margin" Value="0,10,0,2" />
+        </Style>
+        <Style Selector="TextBlock.heading.h1">
+            <Setter Property="FontSize" Value="20" />
+        </Style>
+        <Style Selector="TextBlock.heading.h2">
+            <Setter Property="FontSize" Value="17" />
+        </Style>
+        <Style Selector="TextBlock.heading.h3">
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+        <Style Selector="TextBlock.heading.date">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+            <Setter Property="Margin" Value="0,6,0,0" />
+        </Style>
+
+        <!-- Blocks. -->
+        <Style Selector="Grid.block > ContentControl.rendered">
+            <Setter Property="ContentTemplate" Value="{StaticResource TextBlockContent}" />
+        </Style>
+        <Style Selector="Grid.block.heading > ContentControl.rendered">
+            <Setter Property="ContentTemplate" Value="{StaticResource HeadingContent}" />
+        </Style>
+        <Style Selector="Grid.block.code > ContentControl.rendered">
+            <Setter Property="ContentTemplate" Value="{StaticResource CodeContent}" />
+        </Style>
+        <Style Selector="Grid.block > Rectangle.outline">
+            <Setter Property="Stroke" Value="{DynamicResource Overlay.Border}" />
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Grid.block:pointerover > Rectangle.outline">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="Grid.block:focus > Rectangle.outline">
+            <Setter Property="IsVisible" Value="True" />
+            <Setter Property="Stroke" Value="{DynamicResource Overlay.Accent}" />
+        </Style>
+        <Style Selector="Grid.block.editing > Rectangle.outline">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+
+        <!-- State next to the title, and the pin of the scratchpad. -->
+        <Style Selector="TextBlock.saveState">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <Style Selector="TextBlock.saveState.error">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <Style Selector="Button.pin">
+            <Setter Property="Content" Value="&#xE718;" />
+        </Style>
+        <Style Selector="Button.pin.pinned">
+            <Setter Property="Content" Value="&#xE840;" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Accent}" />
+        </Style>
+
+        <Style Selector="TextBlock.addHint">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+            <Setter Property="Opacity" Value="0.7" />
+        </Style>
+        <Style Selector="Border.addArea:focus > TextBlock.addHint">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Accent}" />
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid ColumnDefinitions="182,*">
+        <Border Grid.Column="0" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,1,0">
+            <!-- Flush with the header above on the left and at the top, like the content of every other page. -->
+            <DockPanel Margin="0,0,10,0">
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+                    <TextBox x:Name="SearchBox" Text="{Binding SearchText}" Padding="26,5,6,5" />
+                    <TextBlock Text="&#xE721;"
+                               FontFamily="{DynamicResource Overlay.IconFont}"
+                               FontSize="11"
+                               Foreground="{DynamicResource Overlay.TextMuted}"
+                               Margin="10,0,0,0"
+                               VerticalAlignment="Center"
+                               HorizontalAlignment="Left"
+                               IsHitTestVisible="False" />
+                    <TextBlock x:Name="SearchHint"
+                               Text="Search …"
+                               Foreground="{DynamicResource Overlay.TextMuted}"
+                               Margin="33,0,0,0"
+                               VerticalAlignment="Center"
+                               IsHitTestVisible="False"
+                               IsVisible="{Binding SearchText, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                </Grid>
+                <ScrollViewer Focusable="False">
+                    <StackPanel>
+                        <ItemsControl x:Name="NoteList" ItemsSource="{Binding Notes}" ItemTemplate="{StaticResource NoteItem}" Focusable="False" />
+                        <Button x:Name="NewNoteButton"
+                                Classes="newNote"
+                                Command="{Binding NewNoteCommand}"
+                                Cursor="Hand"
+                                Margin="0,8,0,0"
+                                HorizontalAlignment="Stretch"
+                                FocusAdorner="{x:Null}">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Grid Background="Transparent">
+                                        <Rectangle Name="Frame" StrokeThickness="1" StrokeDashArray="3,3" RadiusX="6" RadiusY="6" />
+                                        <TextBlock Name="Label" Text="+ New note" HorizontalAlignment="Center" Margin="0,8" />
+                                    </Grid>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <DockPanel Grid.Column="1">
+            <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1" Padding="16,0,0,6">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="PinButton"
+                                Theme="{DynamicResource Overlay.IconButton}"
+                                Classes="pin"
+                                Classes.pinned="{Binding IsPinned}"
+                                Command="{Binding TogglePinCommand}"
+                                Padding="8,6"
+                                FontSize="12"
+                                ToolTip.Tip="Show the tasks below the status bar"
+                                IsVisible="{Binding IsScratchpad}" />
+                        <Button Theme="{DynamicResource Overlay.IconButton}" Content="&#xE8A7;" Padding="8,6" FontSize="12"
+                                ToolTip.Tip="Open in the default editor" Command="{Binding OpenExternallyCommand}" />
+                        <Button x:Name="DeleteButton"
+                                Theme="{DynamicResource Overlay.IconButton}"
+                                Content="&#xE74D;"
+                                Padding="8,6"
+                                FontSize="12"
+                                ToolTip.Tip="Move this note to the trash"
+                                Command="{Binding DeleteNoteCommand}"
+                                IsVisible="{Binding !IsScratchpad}" />
+                    </StackPanel>
+                    <TextBlock x:Name="SaveStateText"
+                               DockPanel.Dock="Right"
+                               Classes="saveState"
+                               Classes.error="{Binding HasError}"
+                               Text="{Binding SaveState}"
+                               FontSize="11"
+                               VerticalAlignment="Center"
+                               Margin="10,0"
+                               TextTrimming="CharacterEllipsis"
+                               MaxWidth="220" />
+                    <Grid VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" IsVisible="{Binding IsScratchpad}" />
+                        <TextBox x:Name="TitleBox"
+                                 Text="{Binding Title, Mode=OneWay}"
+                                 FontSize="14"
+                                 FontWeight="SemiBold"
+                                 Background="Transparent"
+                                 BorderBrush="Transparent"
+                                 Padding="0,2"
+                                 Margin="-1,0,0,0"
+                                 ToolTip.Tip="Click to rename the note"
+                                 LostFocus="OnTitleLostFocus"
+                                 IsVisible="{Binding !IsScratchpad}" />
+                    </Grid>
+                </DockPanel>
+            </Border>
+
+            <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0" Padding="16,6,0,0">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="Ctrl+Enter new block · Tab next · Esc done" FontSize="10.5" Foreground="{DynamicResource Overlay.TextMuted}" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding PathText}" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="10.5" Foreground="{DynamicResource Overlay.TextMuted}" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+            </Border>
+
+            <ScrollViewer Focusable="False">
+                <StackPanel Margin="18,8,12,12">
+                    <!-- The outline of a block and its text field reach a little further to both sides than the text. -->
+                    <ItemsControl x:Name="BlockList" ItemsSource="{Binding Blocks}" ItemTemplate="{StaticResource Block}" Focusable="False" ClipToBounds="False" />
+                    <Border x:Name="AddArea"
+                            Classes="addArea"
+                            Background="Transparent"
+                            Cursor="IBeam"
+                            MinHeight="72"
+                            Margin="0,8,0,0"
+                            Focusable="True"
+                            FocusAdorner="{x:Null}"
+                            PointerReleased="OnAddBlockClicked"
+                            KeyDown="OnAddAreaKeyDown">
+                        <TextBlock Classes="addHint" Text="Click or press Enter to write …" Margin="0,4" VerticalAlignment="Top" TextWrapping="Wrap" />
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </Grid>
+</UserControl>

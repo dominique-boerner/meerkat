@@ -1,0 +1,149 @@
+<UserControl x:Class="Meerkat.Widgets.Git.Views.GitSettingsView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:settings="using:Meerkat.Widgets.Git.Settings">
+    <UserControl.Resources>
+        <ControlTheme x:Key="LinkButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Accent}" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="Button">
+                    <TextBlock Background="Transparent" Text="{TemplateBinding Content}" TextDecorations="Underline" FontSize="11" />
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <!-- Tab goes through all projects, as on Windows; an Avalonia list takes one stop only. -->
+        <Style Selector="ItemsControl">
+            <Setter Property="KeyboardNavigation.TabNavigation" Value="Continue" />
+        </Style>
+        <Style Selector="Ellipse.connection">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <Style Selector="Ellipse.connection.connected">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+        <Style Selector="Ellipse.connection.failed">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <Style Selector="TextBlock.connectionStatus">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+        </Style>
+        <Style Selector="TextBlock.connectionStatus.failed">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <!-- An interval that is not a number is outlined, as Windows does. -->
+        <Style Selector="TextBox:error /template/ Border#Chrome">
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid ColumnDefinitions="*,24,*">
+        <StackPanel Grid.Column="0">
+            <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="Provider" />
+            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                <RadioButton x:Name="GitLabChoice" Theme="{DynamicResource Overlay.Chip}" Content="GitLab" GroupName="GitProvider" IsChecked="{Binding IsGitLab}" />
+                <RadioButton x:Name="GitHubChoice" Theme="{DynamicResource Overlay.Chip}" Content="GitHub" GroupName="GitProvider" IsChecked="{Binding IsGitHub}" Margin="4,0,0,0" />
+            </StackPanel>
+
+            <DockPanel Margin="0,14,0,0">
+                <ContentControl DockPanel.Dock="Right" Theme="{DynamicResource Overlay.Info}" VerticalAlignment="Top" Margin="6,2,0,0"
+                                ToolTip.Tip="The token is stored in the keyring of your system, not in the settings file, as soon as a connection proved that it works. Type a new token and test the connection to replace the stored one." />
+                <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="{Binding TokenLabel}" TextWrapping="Wrap" />
+            </DockPanel>
+            <DockPanel Margin="0,6,0,0">
+                <Button x:Name="TestButton" DockPanel.Dock="Right" Content="Test connection" Margin="8,0,0,0" Command="{Binding TestConnectionCommand}" />
+                <Grid>
+                    <TextBox x:Name="TokenBox" PasswordChar="●" TextChanged="OnTokenChanged" />
+                    <!-- The stored token is never loaded into the page; dots show that there is one. -->
+                    <TextBlock x:Name="StoredTokenPlaceholder"
+                               Text="••••••••••••••••••••"
+                               Margin="8,0,0,0"
+                               VerticalAlignment="Center"
+                               IsHitTestVisible="False"
+                               Foreground="{DynamicResource Overlay.TextMuted}"
+                               IsVisible="{Binding ShowStoredTokenPlaceholder}" />
+                </Grid>
+            </DockPanel>
+
+            <DockPanel Margin="0,8,0,0">
+                <Ellipse DockPanel.Dock="Left"
+                         Width="7"
+                         Height="7"
+                         Margin="0,4,7,0"
+                         VerticalAlignment="Top"
+                         Classes="connection"
+                         Classes.connected="{Binding ConnectionState, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static settings:GitConnectionState.Connected}}"
+                         Classes.failed="{Binding ConnectionState, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static settings:GitConnectionState.Failed}}"
+                         IsVisible="{Binding ConnectionStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock x:Name="ConnectionStatusText"
+                           TextWrapping="Wrap"
+                           FontSize="11"
+                           Text="{Binding ConnectionStatus}"
+                           Classes="connectionStatus"
+                           Classes.failed="{Binding ConnectionState, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static settings:GitConnectionState.Failed}}"
+                           IsVisible="{Binding ConnectionStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </DockPanel>
+
+            <Button x:Name="RemoveTokenButton"
+                    Theme="{StaticResource LinkButton}"
+                    Content="Remove stored token"
+                    HorizontalAlignment="Left"
+                    Margin="0,4,0,0"
+                    Command="{Binding RemoveTokenCommand}"
+                    IsVisible="{Binding HasStoredToken}" />
+
+            <CheckBox Margin="0,14,0,0" Content="{Binding OnlyMineLabel}" IsChecked="{Binding OnlyMyBranches}" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="2">
+            <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="Server URL" />
+            <TextBox x:Name="ServerUrlBox" Margin="0,6,0,0" Text="{Binding ServerUrl, UpdateSourceTrigger=LostFocus}" />
+
+            <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="{Binding ProjectsSummary}" Margin="0,14,0,0" />
+            <Grid Margin="0,6,0,0">
+                <TextBox x:Name="ProjectFilterBox" Text="{Binding ProjectFilter}" Padding="6,3" />
+                <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                           Text="Search …"
+                           Margin="9,0,0,0"
+                           IsHitTestVisible="False"
+                           IsVisible="{Binding ProjectFilter, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+            </Grid>
+            <Border Height="104"
+                    Margin="0,4,0,0"
+                    Padding="8,4"
+                    CornerRadius="4"
+                    BorderThickness="1"
+                    BorderBrush="{DynamicResource Overlay.Border}">
+                <Grid>
+                    <ScrollViewer Focusable="False">
+                        <ItemsControl x:Name="ProjectList" ItemsSource="{Binding Projects}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <CheckBox Margin="0,4"
+                                              Content="{Binding Project.Name}"
+                                              IsChecked="{Binding IsSelected}"
+                                              IsVisible="{Binding IsVisible}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <TextBlock x:Name="NoProjectsHint"
+                               Theme="{DynamicResource Overlay.Hint}"
+                               TextWrapping="Wrap"
+                               TextTrimming="None"
+                               VerticalAlignment="Center"
+                               Text="Enter a token and test the connection to load the list."
+                               IsVisible="{Binding !Projects.Count}" />
+                </Grid>
+            </Border>
+
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="Interval" Margin="0,0,12,0" />
+                <TextBox x:Name="IntervalBox" Width="70" FontFamily="{DynamicResource Overlay.MonoFont}" Text="{Binding IntervalSeconds, UpdateSourceTrigger=LostFocus}" />
+                <TextBlock Theme="{DynamicResource Overlay.Hint}" Text="seconds" Margin="8,0,0,0" />
+            </StackPanel>
+        </StackPanel>
+    </Grid>
+</UserControl>
