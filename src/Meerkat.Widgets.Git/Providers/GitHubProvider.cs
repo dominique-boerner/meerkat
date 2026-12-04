@@ -8,7 +8,7 @@ namespace Meerkat.Widgets.Git.Providers;
 /// Talks to the GitHub REST API. The client's base address must point at the API root, i.e.
 /// "https://api.github.com/" or ".../api/v3/" on GitHub Enterprise Server.
 /// </summary>
-public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvider
+public sealed class GitHubProvider(HttpClient client, Uri serverUrl, HttpClient? downloads = null) : IGitProvider
 {
     private const int RunsSearched = 100;
     private const int RunsPerRepository = 30;
@@ -16,7 +16,7 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvi
     private const int MaxRuns = 8;
     private const int FailedJobsRead = 3;
 
-    private readonly GitApiClient _api = new(client, "GitHub");
+    private readonly GitApiClient _api = new(client, "GitHub", downloads);
 
     // What is known about the refs of failed runs, and the default branch of each repository, which is asked once.
     private readonly RefLookups _refs = new();
@@ -158,7 +158,11 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvi
     public Task RetryAsync(PipelineRun run, CancellationToken cancellationToken) =>
         _api.PostAsync($"repos/{run.Project.Id}/actions/runs/{run.Id}/rerun-failed-jobs", cancellationToken);
 
-    public void Dispose() => client.Dispose();
+    public void Dispose()
+    {
+        client.Dispose();
+        downloads?.Dispose();
+    }
 
     /// <summary>Returns null where the repository does not tell.</summary>
     private async Task<string?> GetDefaultBranchAsync(GitProject project, CancellationToken cancellationToken)

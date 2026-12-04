@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace Meerkat.Widgets.Git.Providers;
 
 /// <summary>Talks to the GitLab REST API (v4). The client's base address must point at ".../api/v4/".</summary>
-public sealed class GitLabProvider(HttpClient client, Uri serverUrl) : IGitProvider
+public sealed class GitLabProvider(HttpClient client, Uri serverUrl, HttpClient? downloads = null) : IGitProvider
 {
     private const int PipelinesSearched = 100;
     private const int PipelinesPerProject = 30;
@@ -16,7 +16,7 @@ public sealed class GitLabProvider(HttpClient client, Uri serverUrl) : IGitProvi
 
     private const string MergeRequestRefs = "refs/merge-requests/";
 
-    private readonly GitApiClient _api = new(client, "GitLab");
+    private readonly GitApiClient _api = new(client, "GitLab", downloads);
 
     // What is known about the refs of failed runs, and which branches are the default ones, which stays.
     private readonly RefLookups _refs = new();
@@ -154,7 +154,11 @@ public sealed class GitLabProvider(HttpClient client, Uri serverUrl) : IGitProvi
     public Task RetryAsync(PipelineRun run, CancellationToken cancellationToken) =>
         _api.PostAsync($"projects/{Uri.EscapeDataString(run.Project.Id)}/pipelines/{run.Id}/retry", cancellationToken);
 
-    public void Dispose() => client.Dispose();
+    public void Dispose()
+    {
+        client.Dispose();
+        downloads?.Dispose();
+    }
 
     private async Task<IReadOnlyList<PipelineSchedule>> ListSchedulesAsync(GitProject project, CancellationToken cancellationToken)
     {
