@@ -54,6 +54,27 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - Notes widget: subfolders of the folder with the notes, which were ignored so far, now show up as
   folders with the notes in them. Hidden folders and those starting with a dot, such as `.git` or
   `.obsidian`, stay out.
+- Git widget: requests no longer follow a redirect to another server. The widget says where the server
+  wanted to send it instead. Only the log of a job is still loaded from where the server keeps it, over
+  `https` and without your token.
+- Git widget: failures are no longer cut off. Every branch whose latest run failed is listed and
+  counted, and every chosen project shows at least its newest run, so that the list can get longer
+  than before. A failure of a branch that was deleted meanwhile does not come back this way.
+- Git widget: a failed run of a branch that is merged into the default branch meanwhile no longer
+  counts or raises a card, and is not shared with other widgets as a failure. Where it is recent
+  enough to be listed, it is shown grey as "failed · merged".
+- Git widget: a failed run on a tag no longer counts once the same workflow succeeded on a newer tag. Where it
+  is recent enough to be listed, it is shown grey as "failed · superseded".
+- Git widget: finding out whether failed branches are merged or deleted takes a limited number of requests. What
+  was found to be open is asked again after five minutes, and at most ten branches are asked about per refresh,
+  so with many failures it can take a few refreshes until merged ones leave the list. The jobs of a failed run
+  are read once, and again only after the run changed.
+
+### Fixed
+
+- Git widget: a failed scheduled run marks the *Schedules* tab, and the button of its card opens that
+  tab. Schedules that are switched off no longer count in the status bar, raise no card and are not
+  drawn as failed.
 
 ### Fixed
 
@@ -62,6 +83,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ### Security
 
+- A stored SSH password is now kept only for the address, port and user it was entered for. After
+  changing one of them, on the *Machines* page or in the settings file, enter the password again.
 - The SSH key of a machine that is not in `known_hosts` yet is no longer accepted unseen. Meerkat
   shows its fingerprint and connects only after you confirmed it, also after *Trust new key*. Machines
   that are already known are connected to as before.

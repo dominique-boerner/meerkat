@@ -190,6 +190,51 @@ public sealed class GitReportsTests : IAsyncLifetime
         Assert.Contains("No such host is known.", await report.Read(CancellationToken.None));
     }
 
+    [Fact]
+    public async Task AFailureOfAMergedBranch_IsNotReportedAndTheOverviewSaysItIsMerged()
+    {
+        var now = DateTimeOffset.Now;
+        GitLab.Runs.AddRange(
+        [
+            Run("11", "feature/import", PipelineStatus.Failed, now.AddMinutes(-6)) with { IsMerged = true },
+            Run("12", "main", PipelineStatus.Success, now.AddMinutes(-4)),
+        ]);
+        var viewModel = CreateViewModel(token: "secret");
+        await RefreshAsync(viewModel);
+
+        var overview = Assert.Single(viewModel.Reports);
+        var text = await overview.Read(CancellationToken.None);
+
+        Assert.Equal("Pipelines · 1 of 1 not failed", overview.Title);
+        Assert.Contains("- shop/shop-core · feature/import · #11: failed, merged since, last change ", text);
+    }
+
+    [Fact]
+    public async Task AFailedScheduleOnAMergedBranch_IsStillReported()
+    {
+        var run = Run("31", "release/4.2", PipelineStatus.Failed, DateTimeOffset.Now.AddHours(-5));
+        GitLab.Runs.Add(run with { IsMerged = true });
+        GitLab.Schedules.Add(new PipelineSchedule(Core, "5", "Nightly build", "release/4.2", IsActive: true, null, run, "https://git.example.com/schedules"));
+        var viewModel = CreateViewModel(token: "secret");
+
+        await RefreshAsync(viewModel);
+
+        Assert.Equal(["pipeline:1/31"], viewModel.Reports.Select(report => report.Id));
+        Assert.Equal("Failed scheduled pipeline · shop-core · Nightly build", viewModel.Reports[0].Title);
+    }
+
+    [Fact]
+    public async Task AScheduleThatIsSwitchedOff_IsNotReported()
+    {
+        var run = Run("31", "main", PipelineStatus.Failed, DateTimeOffset.Now.AddHours(-5));
+        GitLab.Schedules.Add(new PipelineSchedule(Core, "5", "Old import", "main", IsActive: false, null, run, "https://git.example.com/schedules"));
+        var viewModel = CreateViewModel(token: "secret");
+
+        await RefreshAsync(viewModel);
+
+        Assert.Empty(viewModel.Reports);
+    }
+
     public Task InitializeAsync() => Task.CompletedTask;
 
     public async Task DisposeAsync()
