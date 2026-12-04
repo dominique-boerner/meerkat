@@ -315,7 +315,8 @@ the machine is used for.
 - Meerkat signs in with the keys your SSH agent or configuration provides, with a key file you
   pick, or with a password. A password is stored in the Windows Credential Manager under
   `Meerkat:machine/...`, never in `settings.json`; where the machine allows it, a key is the safer
-  choice.
+  choice. It is kept for the address, port and user it was entered for: change one of them and
+  Meerkat asks for it again.
 - *Connect and check* verifies the entries with a first connection. That is also the moment the
   machine's key is stored in `known_hosts`. Afterwards Meerkat only connects while the key stays the
   same.
