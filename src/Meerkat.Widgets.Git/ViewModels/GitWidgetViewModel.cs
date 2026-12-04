@@ -10,6 +10,7 @@ namespace Meerkat.Widgets.Git.ViewModels;
 public sealed partial class GitWidgetViewModel : ObservableObject
 {
     public const string RetryActionId = "retry-failed-pipeline";
+    public const string ShowFailedSchedulesActionId = "show-failed-schedules";
 
     private static readonly TimeSpan ClockInterval = TimeSpan.FromSeconds(5);
 
@@ -172,7 +173,7 @@ public sealed partial class GitWidgetViewModel : ObservableObject
             // Stages explain everything that is not simply green, and are not worth a request otherwise.
             var runs = await runsTask;
             var stages = await Task.WhenAll(runs.Select(run =>
-                run.Status is PipelineStatus.Success or PipelineStatus.Canceled
+                run.Status is PipelineStatus.Success or PipelineStatus.Canceled || run.IsSettled
                     ? Task.FromResult<IReadOnlyList<PipelineStage>>([])
                     : provider.GetStagesAsync(run, cancellationToken)));
 
@@ -278,6 +279,23 @@ public sealed partial class GitWidgetViewModel : ObservableObject
 
                         // The log of the job that failed, where the provider tells which one that was.
                         OpenUrl(row.JobLogUrl);
+                        return Task.FromResult(WidgetActionResult.Done);
+                    },
+                });
+            }
+
+            var failedSchedules = Schedules.Count(row => row.IsFailed);
+            if (failedSchedules > 0)
+            {
+                actions.Add(new WidgetAction
+                {
+                    Id = ShowFailedSchedulesActionId,
+                    Title = "Show failed schedules",
+                    Hint = $"{failedSchedules} failed",
+                    Run = (_, _) =>
+                    {
+                        SelectTab(Tabs.First(tab => tab.Tab == GitTab.Schedules));
+                        _overlayCommands.ShowWidget(GitWidget.WidgetId);
                         return Task.FromResult(WidgetActionResult.Done);
                     },
                 });
@@ -489,6 +507,7 @@ public sealed partial class GitWidgetViewModel : ObservableObject
         Tabs[1].NeedsAttention = ReviewRequests.Count > 0;
         Tabs[2].Count = MyChangeRequests.Count;
         Tabs[3].Count = Schedules.Count;
+        Tabs[3].NeedsAttention = Schedules.Any(row => row.IsFailed);
 
         // Most projects have no schedules, and an empty tab would only take room from the others.
         Tabs[3].IsVisible = Schedules.Count > 0;
@@ -523,16 +542,19 @@ public sealed partial class GitWidgetViewModel : ObservableObject
         else
         {
             _failingSince = null;
-            var failed = Pipelines.Where(row => row.IsFailed).ToList();
+
+            // A settled failure is listed at most, and counts neither way.
+            var counted = Pipelines.Where(row => !row.Run.IsSettled).ToList();
+            var failed = counted.Where(row => row.IsFailed).ToList();
 
             // A scheduled run that is also the latest of its branch is in the list of pipelines already.
-            var listed = Pipelines.Select(row => (row.Run.Project.Id, row.Run.Id)).ToHashSet();
+            var listed = counted.Select(row => (row.Run.Project.Id, row.Run.Id)).ToHashSet();
             var scheduled = Schedules
-                .Where(row => row.Schedule.LastRun is { } run && !listed.Contains((run.Project.Id, run.Id)))
+                .Where(row => row.Schedule is { IsActive: true, LastRun: { } run } && !listed.Contains((run.Project.Id, run.Id)))
                 .ToList();
             var failedSchedules = scheduled.Where(row => row.IsFailed).ToList();
 
-            var total = Pipelines.Count + scheduled.Count;
+            var total = counted.Count + scheduled.Count;
             var failedTotal = failed.Count + failedSchedules.Count;
             Status = new WidgetStatus(
                 Terminology.PipelinesTitle,
@@ -562,7 +584,11 @@ public sealed partial class GitWidgetViewModel : ObservableObject
                     WidgetSeverity.Error,
                     $"{failedSchedules.Count} scheduled {noun.ToLowerInvariant()} failed",
                     string.Join(" · ", failedSchedules.Select(row => $"{row.ProjectName} · {row.Name}")),
-                    failedSchedules.Min(row => row.Schedule.LastRun!.UpdatedAt)));
+                    failedSchedules.Min(row => row.Schedule.LastRun!.UpdatedAt))
+                {
+                    // Opening a card leads to the page of the widget only; the button goes on to the schedules.
+                    Action = new WidgetAlertAction("Show", ShowFailedSchedulesActionId),
+                });
             }
         }
 

@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json.Serialization;
 
 namespace Meerkat.Widgets.Git.Providers;
@@ -35,7 +36,20 @@ public sealed record PipelineRun(
     PipelineStatus Status,
     DateTimeOffset UpdatedAt,
     DateTimeOffset? StartedAt,
-    string WebUrl);
+    string WebUrl)
+{
+    /// <summary>
+    /// Set on a failed run whose branch is merged into the default branch meanwhile, or whose merge request
+    /// is merged: nothing is left to act on.
+    /// </summary>
+    public bool IsMerged { get; init; }
+
+    /// <summary>Set on a failed run on a tag once the same workflow succeeded on a newer tag.</summary>
+    public bool IsSuperseded { get; init; }
+
+    /// <summary>A failure that nothing is left to act on: merged or superseded.</summary>
+    public bool IsSettled => IsMerged || IsSuperseded;
+}
 
 /// <summary>A pipeline schedule on GitLab or a workflow that runs on a schedule on GitHub.</summary>
 /// <param name="NextRunAt">Null where the provider does not tell, or the schedule is switched off.</param>
@@ -80,4 +94,7 @@ public sealed class GitProviderException(GitFailureKind kind, string message, Da
 
     /// <summary>For rate limits: when the provider accepts requests again.</summary>
     public DateTimeOffset? RetryAt { get; } = retryAt;
+
+    /// <summary>What the server answered with, where the failure is of no kind of its own; null otherwise.</summary>
+    public HttpStatusCode? Status { get; init; }
 }
