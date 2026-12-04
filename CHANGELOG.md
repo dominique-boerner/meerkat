@@ -89,7 +89,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
   shows its fingerprint and connects only after you confirmed it, also after *Trust new key*. Machines
   that are already known are connected to as before.
 - The updater can require releases to be signed. A version that carries the public key of the
-  maintainer installs an update only if its checksums are signed with the matching private key.
+  maintainer installs an update only if its checksums are signed with the matching private key. This
+  version carries that key: an update to a later version is installed only if it is signed.
 
 ## [1.17.0] - 2026-12-01
 
