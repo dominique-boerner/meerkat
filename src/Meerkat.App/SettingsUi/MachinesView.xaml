@@ -184,6 +184,12 @@
                                    Foreground="{StaticResource Overlay.TextMuted}"
                                    Visibility="{Binding ShowStoredPasswordPlaceholder, Converter={StaticResource BoolToVisibility}}" />
                     </Grid>
+                    <TextBlock Text="The stored password belongs to the previous address, port or user. Enter it again."
+                               Style="{StaticResource Overlay.Hint}"
+                               TextWrapping="Wrap"
+                               TextTrimming="None"
+                               Margin="0,4,0,0"
+                               Visibility="{Binding NeedsPasswordAgain, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>
 
                 <TextBlock Text="{Binding FormStatus}" TextWrapping="Wrap" FontSize="11" Margin="0,10,0,0">
