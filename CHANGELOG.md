@@ -70,6 +70,9 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - Notes widget: subfolders of the folder with the notes, which were ignored so far, now show up as
   folders with the notes in them. Hidden folders and those starting with a dot, such as `.git` or
   `.obsidian`, stay out.
+- Git widget: requests no longer follow a redirect to another server. The widget says where the server
+  wanted to send it instead. Only the log of a job is still loaded from where the server keeps it, over
+  `https` and without your token.
 - Git widget: failures are no longer cut off. Every branch whose latest run failed is listed and
   counted, and every chosen project shows at least its newest run, so that the list can get longer
   than before. A failure of a branch that was deleted meanwhile does not come back this way.
@@ -93,6 +96,11 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 - Meerkat no longer forgets where the tab of a widget was, that the widget was switched off and what it
   may share while the widget is not there, such as that of a plugin that could not be loaded.
+
+### Security
+
+- A stored SSH password is now kept only for the address, port and user it was entered for. After
+  changing one of them, on the *Machines* page or in the settings file, enter the password again.
 
 ## [1.17.0] - 2026-12-01
 
