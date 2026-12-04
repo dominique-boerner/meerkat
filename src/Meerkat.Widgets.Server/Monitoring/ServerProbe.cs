@@ -78,7 +78,7 @@ public interface IServerProbe
 }
 
 /// <summary>Collects a host's vital signs with a single SSH call that runs a small read-only shell script.</summary>
-public sealed partial class ServerProbe(ISshClient sshClient, IWidgetSecretStore secrets) : IServerProbe
+public sealed partial class ServerProbe(ISshClient sshClient, MachineRegistry machines) : IServerProbe
 {
     private const long BytesPerKibibyte = 1024;
 
@@ -121,7 +121,7 @@ public sealed partial class ServerProbe(ISshClient sshClient, IWidgetSecretStore
     public void OpenTerminal(ServerHost host) => sshClient.OpenTerminal(host.ToTarget());
 
     private SshTarget ToTarget(ServerHost host, string? password) =>
-        host.ToTarget(host.Authentication == SshAuthentication.Password ? password ?? secrets.Read(host.SecretKey) : null);
+        password is null ? host.GetTarget(machines) : host.ToTarget(password);
 
     private const string EndMarker = "##end";
 

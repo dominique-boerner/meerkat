@@ -194,6 +194,8 @@ public sealed class MachineRegistry
 
     private string? PasswordFor(SshMachine machine)
     {
+        // Loading notes where the passwords of an earlier version belong, so that it does not matter who asks first.
+        _ = Current;
         var password = _secrets.Read(machine.SecretKey);
         if (string.IsNullOrEmpty(password))
         {

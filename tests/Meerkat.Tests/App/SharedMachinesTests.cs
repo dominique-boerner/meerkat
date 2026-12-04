@@ -5,6 +5,7 @@ using Meerkat.Ssh;
 using Meerkat.Tests.Docker;
 using Meerkat.Tests.Git;
 using Meerkat.Tests.Server;
+using Meerkat.Widgets.Docker.Security;
 using Meerkat.Widgets.Docker.Settings;
 using Meerkat.Widgets.Server.Settings;
 using DockerRefreshRate = Meerkat.Widgets.Docker.Settings.RefreshRate;
@@ -145,6 +146,27 @@ public sealed class SharedMachinesTests : IDisposable
 
         var saved = Assert.Single(_registry.Machines);
         Assert.Equal(("other.example.org", "n3w"), (saved.Address, _registry.GetTarget(saved).Password));
+    }
+
+    [Fact]
+    public async Task TheDockerWidget_SendsTheStoredPasswordOnlyWhereItWasEnteredFor()
+    {
+        var machine = PasswordMachine();
+        _registry.Save(machine, "s3cret");
+        var use = new DockerMachineUse { MachineId = machine.Id };
+        var host = DockerHost.From(machine, use, DockerHost.DefaultIntervalSeconds);
+        var moved = DockerHost.From(Moved(machine, "other.example.org"), use, DockerHost.DefaultIntervalSeconds);
+
+        Assert.Equal("s3cret", host.GetTarget(_registry).Password);
+        Assert.Null(moved.GetTarget(_registry).Password);
+
+        // The shell of the image scan goes the same way.
+        var shells = new DockerShellFactory(new FakeProcessRunner(), _ssh, _registry);
+        _ssh.StreamLines.Add(new SshOutputLine("___MEERKAT_EXIT___:0", IsError: false));
+        await shells.ForHost(host).RunAsync("true", CancellationToken.None);
+        await shells.ForHost(moved).RunAsync("true", CancellationToken.None);
+
+        Assert.Equal(["s3cret", null], _ssh.Targets.Select(target => target.Password));
     }
 
     private static SshMachine PasswordMachine() =>

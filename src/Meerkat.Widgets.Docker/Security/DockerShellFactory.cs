@@ -1,4 +1,3 @@
-using Meerkat.Abstractions;
 using Meerkat.Ssh;
 using Meerkat.Widgets.Docker.Processes;
 using Meerkat.Widgets.Docker.Settings;
@@ -15,11 +14,11 @@ public interface IDockerShellFactory
     IDockerShell ForHost(DockerHost host, string? password = null);
 }
 
-public sealed class DockerShellFactory(IProcessRunner processRunner, ISshClient ssh, IWidgetSecretStore secrets) : IDockerShellFactory
+public sealed class DockerShellFactory(IProcessRunner processRunner, ISshClient ssh, MachineRegistry machines) : IDockerShellFactory
 {
     public IDockerShell ForLocal(Func<string?> distribution) => new WslDockerShell(processRunner, distribution);
 
     // The password is read for every connection, so a change in the settings applies at once.
     public IDockerShell ForHost(DockerHost host, string? password = null) =>
-        new SshDockerShell(ssh, () => host.ToTarget(password ?? secrets.Read(host.SecretKey)));
+        new SshDockerShell(ssh, () => password is null ? host.GetTarget(machines) : host.ToTarget(password));
 }
