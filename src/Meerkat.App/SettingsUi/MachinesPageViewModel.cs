@@ -41,16 +41,19 @@ public sealed partial class MachinesPageViewModel : ObservableObject
     private string _name = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowStoredPasswordPlaceholder), nameof(NeedsPasswordAgain))]
     private string _hostname = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowStoredPasswordPlaceholder), nameof(NeedsPasswordAgain))]
     private string _user = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowStoredPasswordPlaceholder), nameof(NeedsPasswordAgain))]
     private string _port = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(UsesAgent), nameof(UsesKeyFile), nameof(UsesPassword))]
+    [NotifyPropertyChangedFor(nameof(UsesAgent), nameof(UsesKeyFile), nameof(UsesPassword), nameof(NeedsPasswordAgain))]
     private SshAuthentication _authentication;
 
     [ObservableProperty]
@@ -62,7 +65,7 @@ public sealed partial class MachinesPageViewModel : ObservableObject
     private string _password = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowStoredPasswordPlaceholder))]
+    [NotifyPropertyChangedFor(nameof(ShowStoredPasswordPlaceholder), nameof(NeedsPasswordAgain))]
     private bool _hasStoredPassword;
 
     [ObservableProperty]
@@ -119,7 +122,16 @@ public sealed partial class MachinesPageViewModel : ObservableObject
     }
 
     /// <summary>The stored password is never read back into the page; dots stand in for it.</summary>
-    public bool ShowStoredPasswordPlaceholder => HasStoredPassword && Password.Length == 0;
+    public bool ShowStoredPasswordPlaceholder => HasStoredPassword && KeepsDestination && Password.Length == 0;
+
+    /// <summary>True once the form leads somewhere else than the stored password was entered for.</summary>
+    public bool NeedsPasswordAgain => UsesPassword && HasStoredPassword && !KeepsDestination;
+
+    private bool KeepsDestination =>
+        _edited is { } edited
+        && string.Equals(Hostname.Trim(), edited.Address.Trim(), StringComparison.OrdinalIgnoreCase)
+        && string.Equals(User.Trim(), edited.User?.Trim() ?? string.Empty, StringComparison.Ordinal)
+        && string.Equals(Port.Trim(), edited.Port?.ToString(CultureInfo.InvariantCulture) ?? string.Empty, StringComparison.Ordinal);
 
     public string FormTitle => !IsEditing ? "Add machine" : $"Edit {(Name.Trim().Length > 0 ? Name.Trim() : "machine")}";
 
@@ -287,9 +299,11 @@ public sealed partial class MachinesPageViewModel : ObservableObject
             error = "The port must be a number.";
         }
 
-        if (error is null && UsesPassword && Password.Length == 0 && !HasStoredPassword)
+        if (error is null && UsesPassword && Password.Length == 0 && !(HasStoredPassword && KeepsDestination))
         {
-            error = "Enter the password.";
+            error = HasStoredPassword
+                ? "Address, port or user changed, so enter the password again."
+                : "Enter the password.";
         }
 
         if (error is null)

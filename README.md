@@ -142,7 +142,8 @@ The pictures show sample data.
 **Git widget**
 
 - Shows the pipelines of your GitLab projects or the workflow runs of your GitHub repositories,
-  one row per branch, with status and age
+  one row per branch, with status and age: the newest ones, the newest of every project and every
+  branch whose latest run failed, unless it is merged already or it is a tag and a newer tag succeeded
 - Explains failed runs with their stages, a link to the job log and a retry button
 - Lists merge or pull requests waiting for your review and the ones you opened
 - Shows the pipeline schedules of your GitLab projects, or the workflows GitHub starts on a
@@ -313,7 +314,8 @@ the machine is used for.
 - Meerkat signs in with the keys your SSH agent or configuration provides, with a key file you
   pick, or with a password. A password is stored in the Windows Credential Manager under
   `Meerkat:machine/...`, never in `settings.json`; where the machine allows it, a key is the safer
-  choice.
+  choice. It is kept for the address, port and user it was entered for: change one of them and
+  Meerkat asks for it again.
 - *Connect and check* verifies the entries with a first connection. For a machine that is not in
   `known_hosts` yet, Meerkat first shows the fingerprint of its key and stores it only once you
   confirmed it. Hosts already known there are connected to without a question. Meerkat only connects
@@ -404,7 +406,9 @@ GitLab or GitHub Enterprise Server, enter its address as server URL. Only `https
 accepted, because the token is sent with every request.
 
 The token is stored in the Windows Credential Manager under `Meerkat:git/...`, never in
-`settings.json`. The widget only talks to the server you configured.
+`settings.json`. The widget only talks to the server you configured, with one exception: where that
+server keeps the log of a job elsewhere, as GitHub does, the log is loaded from there over `https`,
+without your token.
 
 *Share with other widgets* at the end of the page lets plugins read what this widget knows: the
 pipelines it shows, and for one that failed its stages and the last 40 lines of the log of up to

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net.Http;
 using System.Text.Json;
 
@@ -7,19 +8,27 @@ namespace Meerkat.Widgets.Git.Providers;
 /// Talks to the GitHub REST API. The client's base address must point at the API root, i.e.
 /// "https://api.github.com/" or ".../api/v3/" on GitHub Enterprise Server.
 /// </summary>
-public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvider
+public sealed class GitHubProvider(HttpClient client, Uri serverUrl, HttpClient? downloads = null) : IGitProvider
 {
+    private const int RunsSearched = 100;
     private const int RunsPerRepository = 30;
     private const int RunsShownPerRepository = 3;
     private const int MaxRuns = 8;
     private const int FailedJobsRead = 3;
 
-    private readonly GitApiClient _api = new(client, "GitHub");
+    private readonly GitApiClient _api = new(client, "GitHub", downloads);
+
+    // What is known about the refs of failed runs, and the default branch of each repository, which is asked once.
+    private readonly RefLookups _refs = new();
+    private readonly ConcurrentDictionary<string, string> _defaultBranches = new();
     private string? _userName;
 
     public GitProviderKind Kind => GitProviderKind.GitHub;
 
     public Uri TokenPageUrl => new(serverUrl, "/settings/tokens");
+
+    /// <summary>Tells how old an answer about a branch is.</summary>
+    public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 
     public async Task<string> GetUserNameAsync(CancellationToken cancellationToken)
     {
@@ -52,19 +61,29 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvi
         var perRepository = await Task.WhenAll(projects.Select(async project =>
         {
             using var runs = await _api
-                .GetAsync($"repos/{project.Id}/actions/runs?per_page={RunsPerRepository}{filter}", cancellationToken)
+                .GetAsync($"repos/{project.Id}/actions/runs?per_page={RunsSearched}{filter}", cancellationToken)
                 .ConfigureAwait(false);
 
             // A branch can have several workflows; each one has its own current state.
-            return runs.RootElement.GetObject("workflow_runs").Items()
-                .Select(run => ToRun(project, run))
-                .GroupBy(run => (run.Ref, run.WorkflowName))
+            var latest = runs.RootElement.GetObject("workflow_runs").Items()
+                .Select(json => (
+                    Run: ToRun(project, json),
+                    BranchRepository: json.GetObject("head_repository").GetText("full_name"),
+                    WorkflowId: json.GetText("workflow_id")))
+                .GroupBy(found => (found.Run.Ref, found.Run.WorkflowName))
                 .Select(group => group.First())
-                .Take(RunsShownPerRepository)
                 .ToList();
+
+            // Only a failure raises the question whether its branch is merged, and into which one.
+            var defaultBranch = latest.Any(found => found.Run.Status == PipelineStatus.Failed)
+                ? await GetDefaultBranchAsync(project, cancellationToken).ConfigureAwait(false)
+                : null;
+            return latest.Select(found => ToLatestRun(found.Run, found.BranchRepository, found.WorkflowId, defaultBranch)).ToList();
         })).ConfigureAwait(false);
 
-        return [.. perRepository.SelectMany(runs => runs).OrderByDescending(run => run.UpdatedAt).Take(MaxRuns)];
+        return await RunSelection
+            .SelectAsync(perRepository, RunsShownPerRepository, MaxRuns, _refs, ListTagsAsync, TimeProvider.GetUtcNow(), cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<PipelineSchedule>> ListSchedulesAsync(
@@ -94,7 +113,10 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvi
         return [.. perRepository.SelectMany(schedules => schedules).OrderByDescending(schedule => schedule.LastRun?.UpdatedAt)];
     }
 
-    public async Task<IReadOnlyList<PipelineStage>> GetStagesAsync(PipelineRun run, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<PipelineStage>> GetStagesAsync(PipelineRun run, CancellationToken cancellationToken) =>
+        _refs.StagesAsync(run, token => ReadStagesAsync(run, token), cancellationToken);
+
+    private async Task<IReadOnlyList<PipelineStage>> ReadStagesAsync(PipelineRun run, CancellationToken cancellationToken)
     {
         using var jobs = await _api
             .GetAsync($"repos/{run.Project.Id}/actions/runs/{run.Id}/jobs?per_page=100", cancellationToken)
@@ -136,7 +158,120 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvi
     public Task RetryAsync(PipelineRun run, CancellationToken cancellationToken) =>
         _api.PostAsync($"repos/{run.Project.Id}/actions/runs/{run.Id}/rerun-failed-jobs", cancellationToken);
 
-    public void Dispose() => client.Dispose();
+    public void Dispose()
+    {
+        client.Dispose();
+        downloads?.Dispose();
+    }
+
+    /// <summary>Returns null where the repository does not tell.</summary>
+    private async Task<string?> GetDefaultBranchAsync(GitProject project, CancellationToken cancellationToken)
+    {
+        if (_defaultBranches.TryGetValue(project.Id, out var known))
+        {
+            return known;
+        }
+
+        try
+        {
+            using var repository = await _api.GetAsync($"repos/{project.Id}", cancellationToken).ConfigureAwait(false);
+            var name = repository.RootElement.GetText("default_branch");
+            return name.Length > 0 ? _defaultBranches[project.Id] = name : null;
+        }
+        catch (GitProviderException exception) when (exception.Kind == GitFailureKind.Other)
+        {
+            return null;
+        }
+    }
+
+    /// <param name="branchRepository">The repository the branch is in; a fork for a pull request from one.</param>
+    /// <param name="defaultBranch">Of the project; null if unknown, and then nothing counts as merged.</param>
+    private LatestRun ToLatestRun(PipelineRun run, string branchRepository, string workflowId, string? defaultBranch)
+    {
+        var repository = branchRepository.Length > 0 ? branchRepository : run.Project.Id;
+        var isOwn = string.Equals(repository, run.Project.Id, StringComparison.OrdinalIgnoreCase);
+        var isDefault = run.Ref.Length == 0 || (isOwn && run.Ref == defaultBranch);
+        return new LatestRun(
+            run,
+            repository,
+            workflowId.Length > 0 ? workflowId : run.WorkflowName ?? string.Empty,
+            isDefault ? null : token => AskAboutRefAsync(run, repository, defaultBranch, token));
+    }
+
+    /// <summary>
+    /// What became of the branch or tag a run was started for. Where the question cannot be answered it
+    /// counts as open: a failure is not to be hidden on a guess.
+    /// </summary>
+    private async Task<RefAnswer> AskAboutRefAsync(
+        PipelineRun run,
+        string repository,
+        string? defaultBranch,
+        CancellationToken cancellationToken)
+    {
+        var isOwn = string.Equals(repository, run.Project.Id, StringComparison.OrdinalIgnoreCase);
+        try
+        {
+            using var branch = await _api
+                .FindAsync($"repos/{repository}/branches/{Uri.EscapeDataString(run.Ref)}", cancellationToken)
+                .ConfigureAwait(false);
+            if (branch is null)
+            {
+                using var tag = await _api
+                    .FindAsync($"repos/{run.Project.Id}/git/ref/tags/{ToPath(run.Ref)}", cancellationToken)
+                    .ConfigureAwait(false);
+                if (tag is null)
+                {
+                    return new(RefState.Gone, IsLasting: true);
+                }
+
+                // A tag of the same name says nothing about the branch of a fork.
+                return new(isOwn ? RefState.Tag : RefState.Open);
+            }
+
+            if (defaultBranch is null)
+            {
+                return new(RefState.Open);
+            }
+
+            // GitHub has no "merged" for a branch. A branch that is only behind the default branch has nothing
+            // the default branch lacks; "owner:branch" names the branch of a fork.
+            var head = isOwn ? ToPath(run.Ref) : $"{Uri.EscapeDataString(repository.Split('/')[0])}:{ToPath(run.Ref)}";
+            using var comparison = await _api
+                .FindAsync($"repos/{run.Project.Id}/compare/{ToPath(defaultBranch)}...{head}?per_page=1", cancellationToken)
+                .ConfigureAwait(false);
+            return comparison?.RootElement.GetText("status") == "behind"
+                ? new(RefState.Merged, IsLasting: true)
+                : new(RefState.Open);
+        }
+        catch (GitProviderException exception) when (exception.Kind == GitFailureKind.Other)
+        {
+            return new(RefState.Open);
+        }
+    }
+
+    /// <summary>The names of the tags of a repository; none where it does not tell.</summary>
+    private async Task<IReadOnlySet<string>> ListTagsAsync(GitProject project, CancellationToken cancellationToken)
+    {
+        const string prefix = "refs/tags/";
+        try
+        {
+            using var tags = await _api
+                .FindAsync($"repos/{project.Id}/git/matching-refs/tags/", cancellationToken)
+                .ConfigureAwait(false);
+            return (tags?.RootElement.Items() ?? [])
+                .Select(tag => tag.GetText("ref"))
+                .Where(name => name.StartsWith(prefix, StringComparison.Ordinal))
+                .Select(name => name[prefix.Length..])
+                .ToHashSet(StringComparer.Ordinal);
+        }
+        catch (GitProviderException exception) when (exception.Kind == GitFailureKind.Other)
+        {
+            return new HashSet<string>();
+        }
+    }
+
+    // The slashes of a ref are part of the path.
+    private static string ToPath(string name) => string.Join('/', name.Split('/').Select(Uri.EscapeDataString));
 
     private async Task<IReadOnlyList<ChangeRequest>> SearchPullRequestsAsync(string query, CancellationToken cancellationToken)
     {
