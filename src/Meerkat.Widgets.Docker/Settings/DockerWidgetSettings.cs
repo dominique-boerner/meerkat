@@ -166,6 +166,18 @@ public sealed class DockerHost
         string.IsNullOrWhiteSpace(KeyFile) ? null : KeyFile.Trim(),
         Authentication == SshAuthentication.Password ? password : null);
 
+    /// <summary>The target with the stored password, which the registry hands out only for the destination it was entered for.</summary>
+    public SshTarget GetTarget(MachineRegistry machines) => machines.GetTarget(new SshMachine
+    {
+        Id = Id,
+        Name = Name,
+        Address = Address,
+        User = User,
+        Port = Port,
+        Authentication = Authentication,
+        KeyFile = KeyFile,
+    });
+
     public DockerHost Clone() => (DockerHost)MemberwiseClone();
 }
 

@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using Meerkat.Abstractions;
+using Meerkat.Tests.Docker;
 using Meerkat.Tests.Git;
 using Meerkat.Widgets.Server.Monitoring;
 using Meerkat.Widgets.Server.Settings;
@@ -139,7 +141,7 @@ public class ServerProbeTests
     {
         var ssh = new FakeSshClient { Result = new SshResult(0, SampleOutput, string.Empty, TimeSpan.FromMilliseconds(40)) };
 
-        var snapshot = await new ServerProbe(ssh, new InMemorySecretStore()).ProbeAsync(Host, HostKeyPolicy.Strict, CancellationToken.None);
+        var snapshot = await new ServerProbe(ssh, Registry()).ProbeAsync(Host, HostKeyPolicy.Strict, CancellationToken.None);
 
         Assert.Equal(["run build-01.example.com Strict"], ssh.Calls);
         Assert.Equal(16, snapshot.Cores);
@@ -152,8 +154,8 @@ public class ServerProbeTests
         var refused = new FakeSshClient { Result = new SshResult(255, string.Empty, "deploy@build-01: Permission denied (publickey).", TimeSpan.Zero) };
         var missing = new FakeSshClient { Failure = new Win32Exception(2) };
 
-        var denied = await Assert.ThrowsAsync<ProbeException>(() => new ServerProbe(refused, new InMemorySecretStore()).ProbeAsync(Host, HostKeyPolicy.Strict, CancellationToken.None));
-        var noClient = await Assert.ThrowsAsync<ProbeException>(() => new ServerProbe(missing, new InMemorySecretStore()).ProbeAsync(Host, HostKeyPolicy.Strict, CancellationToken.None));
+        var denied = await Assert.ThrowsAsync<ProbeException>(() => new ServerProbe(refused, Registry()).ProbeAsync(Host, HostKeyPolicy.Strict, CancellationToken.None));
+        var noClient = await Assert.ThrowsAsync<ProbeException>(() => new ServerProbe(missing, Registry()).ProbeAsync(Host, HostKeyPolicy.Strict, CancellationToken.None));
 
         Assert.Equal(ProbeFailureKind.AuthenticationFailed, denied.Kind);
         Assert.Equal(ProbeFailureKind.Unreachable, noClient.Kind);
@@ -165,7 +167,7 @@ public class ServerProbeTests
     {
         var ssh = new FakeSshClient { Result = new SshResult(0, SampleOutput, string.Empty, TimeSpan.Zero) };
 
-        await new ServerProbe(ssh, new InMemorySecretStore()).TrustHostKeyAsync(Host, CancellationToken.None);
+        await new ServerProbe(ssh, Registry()).TrustHostKeyAsync(Host, CancellationToken.None);
 
         Assert.Equal(["forget build-01.example.com", "run build-01.example.com AcceptNew"], ssh.Calls);
     }
@@ -223,7 +225,7 @@ public class ServerProbeTests
         var host = new ServerHost { Name = "nas", Address = "nas", User = "admin", Authentication = SshAuthentication.Password };
         var secrets = new InMemorySecretStore();
         var ssh = new FakeSshClient { Result = new SshResult(0, SampleOutput, string.Empty, TimeSpan.Zero) };
-        var probe = new ServerProbe(ssh, secrets);
+        var probe = new ServerProbe(ssh, Registry(secrets));
 
         var missing = await Assert.ThrowsAsync<ProbeException>(() => probe.ProbeAsync(host, HostKeyPolicy.Strict, CancellationToken.None));
         Assert.Equal(ProbeFailureKind.AuthenticationFailed, missing.Kind);
@@ -244,10 +246,54 @@ public class ServerProbeTests
         secrets.Write(Host.SecretKey, "leftover");
         var ssh = new FakeSshClient { Result = new SshResult(0, SampleOutput, string.Empty, TimeSpan.Zero) };
 
-        await new ServerProbe(ssh, secrets).ProbeAsync(Host, HostKeyPolicy.Strict, CancellationToken.None, "typed");
+        await new ServerProbe(ssh, Registry(secrets)).ProbeAsync(Host, HostKeyPolicy.Strict, CancellationToken.None, "typed");
 
         Assert.Null(Assert.Single(ssh.Targets).Password);
     }
+
+    [Fact]
+    public async Task Probe_SendsTheStoredPasswordOnlyWhereItWasEnteredFor()
+    {
+        var machine = new SshMachine { Name = "nas", Address = "nas", User = "admin", Authentication = SshAuthentication.Password };
+        var machines = Registry();
+        machines.Save(machine, "s3cret");
+        var ssh = new FakeSshClient { Result = new SshResult(0, SampleOutput, string.Empty, TimeSpan.Zero) };
+        var probe = new ServerProbe(ssh, machines);
+        var use = new ServerMachineUse { MachineId = machine.Id };
+
+        // A host that does not match what the registry holds, as it would if the widget saw a change first.
+        var moved = ServerHost.From(machine, use);
+        moved.Address = "other.example.org";
+        var refused = await Assert.ThrowsAsync<ProbeException>(() => probe.ProbeAsync(moved, HostKeyPolicy.Strict, CancellationToken.None));
+
+        Assert.Equal(ProbeFailureKind.AuthenticationFailed, refused.Kind);
+        Assert.Empty(ssh.Calls);
+
+        await probe.ProbeAsync(ServerHost.From(machine, use), HostKeyPolicy.Strict, CancellationToken.None);
+        Assert.Equal("s3cret", Assert.Single(ssh.Targets).Password);
+    }
+
+    [Fact]
+    public async Task Probe_PlacesAPasswordOfAnEarlierVersionBeforeItIsHandedOut()
+    {
+        // Stored without a destination, and nobody has asked the registry for its machines yet.
+        var machine = new SshMachine { Name = "nas", Address = "nas", User = "admin", Authentication = SshAuthentication.Password };
+        var store = new InMemoryWidgetSettingsStore();
+        store.Save(MachineRegistry.SettingsId, new MachineSettings { Machines = [machine] });
+        var secrets = new InMemorySecretStore();
+        secrets.Write(machine.SecretKey, "s3cret");
+        var ssh = new FakeSshClient();
+        var probe = new ServerProbe(ssh, new MachineRegistry(store, secrets));
+        var elsewhere = new ServerHost { Id = machine.Id, Address = "other.example.org", User = "admin", Authentication = SshAuthentication.Password };
+
+        var refused = await Assert.ThrowsAsync<ProbeException>(() => probe.ProbeAsync(elsewhere, HostKeyPolicy.Strict, CancellationToken.None));
+
+        Assert.Equal(ProbeFailureKind.AuthenticationFailed, refused.Kind);
+        Assert.Empty(ssh.Calls);
+    }
+
+    private static MachineRegistry Registry(IWidgetSecretStore? secrets = null) =>
+        new(new InMemoryWidgetSettingsStore(), secrets ?? new InMemorySecretStore());
 
     [Theory]
     [InlineData("-oProxyCommand=calc.exe", null)]
