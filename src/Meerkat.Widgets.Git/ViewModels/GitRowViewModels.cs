@@ -30,7 +30,8 @@ public sealed partial class PipelineRowViewModel : ObservableObject
 
     public IReadOnlyList<PipelineStage> Stages { get; }
 
-    public PipelineStatus Status => Run.Status;
+    /// <summary>The state the row is drawn in. A settled failure is at rest.</summary>
+    public PipelineStatus Status => Run.IsSettled ? PipelineStatus.Canceled : Run.Status;
 
     public bool IsFailed => Status == PipelineStatus.Failed;
 
@@ -45,6 +46,11 @@ public sealed partial class PipelineRowViewModel : ObservableObject
     {
         get
         {
+            if (Run.IsSettled)
+            {
+                return Run.IsMerged ? "failed · merged" : "failed · superseded";
+            }
+
             switch (Status)
             {
                 case PipelineStatus.Success:
@@ -99,7 +105,8 @@ public sealed partial class ScheduleRowViewModel : ObservableObject
     public ReportActionsViewModel ReportActions { get; }
 
     /// <summary>The state of the last run. A schedule that has not run yet is waiting for its first one.</summary>
-    public PipelineStatus Status => Schedule.LastRun?.Status ?? PipelineStatus.Waiting;
+    // A schedule that is switched off is at rest, whatever its last run did.
+    public PipelineStatus Status => Schedule.IsActive ? Schedule.LastRun?.Status ?? PipelineStatus.Waiting : PipelineStatus.Canceled;
 
     public bool IsFailed => Status == PipelineStatus.Failed;
 
@@ -176,7 +183,7 @@ public sealed partial class GitTabViewModel(GitTab tab) : ObservableObject
     [ObservableProperty]
     private bool _isSelected;
 
-    /// <summary>Highlights the count, used for reviews that are waiting for the user.</summary>
+    /// <summary>Highlights the count, used for reviews that are waiting for the user and for failed schedules.</summary>
     [ObservableProperty]
     private bool _needsAttention;
 
