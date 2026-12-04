@@ -5,6 +5,7 @@ using Meerkat.Ssh;
 using Meerkat.Tests.Docker;
 using Meerkat.Tests.Git;
 using Meerkat.Tests.Server;
+using Meerkat.Widgets.Docker.Security;
 using Meerkat.Widgets.Docker.Settings;
 using Meerkat.Widgets.Server.Settings;
 using DockerRefreshRate = Meerkat.Widgets.Docker.Settings.RefreshRate;
@@ -59,6 +60,123 @@ public sealed class SharedMachinesTests : IDisposable
 
         _registry.Remove(machine.Id);
         Assert.Empty(_registry.Machines);
+    }
+
+    [Theory]
+    [InlineData("other.example.org", "deploy", 2222)]
+    [InlineData("prod.example.org", "root", 2222)]
+    [InlineData("prod.example.org", "deploy", null)]
+    public void APassword_IsDiscardedWhenTheMachineLeadsSomewhereElse(string address, string user, int? port)
+    {
+        var machine = PasswordMachine();
+        _registry.Save(machine, "s3cret");
+        var changed = machine.Clone();
+        (changed.Address, changed.User, changed.Port) = (address, user, port);
+
+        // Not even before the change is saved does the password reach the new destination.
+        Assert.Null(_registry.GetTarget(changed).Password);
+
+        _registry.Save(changed);
+
+        Assert.False(_registry.HasPassword(changed));
+        Assert.Null(_secrets.Read($"machine/{machine.Id}"));
+    }
+
+    [Fact]
+    public void APassword_StaysWhenOnlyTheNameOrTheSpellingOfTheAddressChanges()
+    {
+        var machine = PasswordMachine();
+        _registry.Save(machine, "s3cret");
+
+        // The same object, changed in place, as a caller may well do.
+        machine.Name = "Renamed";
+        machine.Address = " PROD.example.org ";
+        _registry.Save(machine);
+
+        Assert.Equal("s3cret", _registry.GetTarget(machine).Password);
+    }
+
+    [Fact]
+    public void APassword_IsDiscardedWhenTheAddressIsEditedInTheFile()
+    {
+        var machine = PasswordMachine();
+        _registry.Save(machine, "s3cret");
+
+        _store.Save(MachineRegistry.SettingsId, new MachineSettings { Machines = [Moved(machine, "other.example.org")] });
+        var afterRestart = new MachineRegistry(_store, _secrets);
+
+        Assert.Null(afterRestart.GetTarget(Assert.Single(afterRestart.Machines)).Password);
+        Assert.Null(_secrets.Read($"machine/{machine.Id}"));
+    }
+
+    [Fact]
+    public void APasswordOfAnEarlierVersion_BelongsToWhereTheMachineIsNow()
+    {
+        var machine = PasswordMachine();
+        _store.Save(MachineRegistry.SettingsId, new MachineSettings { Machines = [machine] });
+        _secrets.Write($"machine/{machine.Id}", "s3cret");
+
+        Assert.Equal("s3cret", _registry.GetTarget(Assert.Single(_registry.Machines)).Password);
+
+        _registry.Save(Moved(machine, "other.example.org"));
+
+        Assert.Null(_secrets.Read($"machine/{machine.Id}"));
+    }
+
+    [Fact]
+    public void TheForm_AsksForThePasswordAgainOnceTheDestinationChanges()
+    {
+        var machine = PasswordMachine();
+        _registry.Save(machine, "s3cret");
+        var page = new MachinesPageViewModel(_registry, _ssh, []);
+        page.EditMachineCommand.Execute(machine);
+        Assert.True(page.ShowStoredPasswordPlaceholder);
+        Assert.False(page.NeedsPasswordAgain);
+
+        page.Hostname = "other.example.org";
+
+        Assert.False(page.ShowStoredPasswordPlaceholder);
+        Assert.True(page.NeedsPasswordAgain);
+        page.SaveUncheckedCommand.Execute(null);
+        Assert.Equal("Address, port or user changed, so enter the password again.", page.FormStatus);
+        Assert.Equal("prod.example.org", Assert.Single(_registry.Machines).Address);
+
+        page.Password = "n3w";
+        page.SaveUncheckedCommand.Execute(null);
+
+        var saved = Assert.Single(_registry.Machines);
+        Assert.Equal(("other.example.org", "n3w"), (saved.Address, _registry.GetTarget(saved).Password));
+    }
+
+    [Fact]
+    public async Task TheDockerWidget_SendsTheStoredPasswordOnlyWhereItWasEnteredFor()
+    {
+        var machine = PasswordMachine();
+        _registry.Save(machine, "s3cret");
+        var use = new DockerMachineUse { MachineId = machine.Id };
+        var host = DockerHost.From(machine, use, DockerHost.DefaultIntervalSeconds);
+        var moved = DockerHost.From(Moved(machine, "other.example.org"), use, DockerHost.DefaultIntervalSeconds);
+
+        Assert.Equal("s3cret", host.GetTarget(_registry).Password);
+        Assert.Null(moved.GetTarget(_registry).Password);
+
+        // The shell of the image scan goes the same way.
+        var shells = new DockerShellFactory(new FakeProcessRunner(), _ssh, _registry);
+        _ssh.StreamLines.Add(new SshOutputLine("___MEERKAT_EXIT___:0", IsError: false));
+        await shells.ForHost(host).RunAsync("true", CancellationToken.None);
+        await shells.ForHost(moved).RunAsync("true", CancellationToken.None);
+
+        Assert.Equal(["s3cret", null], _ssh.Targets.Select(target => target.Password));
+    }
+
+    private static SshMachine PasswordMachine() =>
+        new() { Name = "Production", Address = "prod.example.org", User = "deploy", Port = 2222, Authentication = SshAuthentication.Password };
+
+    private static SshMachine Moved(SshMachine machine, string address)
+    {
+        var moved = machine.Clone();
+        moved.Address = address;
+        return moved;
     }
 
     [Fact]
