@@ -76,7 +76,7 @@ public static class DockerWidgetServiceCollectionExtensions
         services.AddSingleton(provider =>
         {
             var ssh = provider.GetRequiredService<ISshClient>();
-            var secrets = provider.GetRequiredService<IWidgetSecretStore>();
+            var machines = provider.GetRequiredService<MachineRegistry>();
             return new DockerWidgetViewModel(
                 provider.GetRequiredService<IContainerProvider>(),
                 provider.GetRequiredService<IOverlayState>(),
@@ -85,7 +85,7 @@ public static class DockerWidgetServiceCollectionExtensions
                 TimeProvider.System,
 
                 // The password is read for every connection, so a change in the settings applies at once.
-                host => new SshContainerProvider(ssh, () => host.ToTarget(secrets.Read(host.SecretKey))),
+                host => new SshContainerProvider(ssh, () => host.GetTarget(machines)),
                 provider.GetRequiredService<SecurityViewModel>());
         });
         services.AddSingleton<DockerSettingsPage>();
