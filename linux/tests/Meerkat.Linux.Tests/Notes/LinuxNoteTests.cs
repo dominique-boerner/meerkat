@@ -145,9 +145,13 @@ public sealed class LinuxNoteTests : IDisposable
     [Fact]
     public void FoldersOfAnotherProgram_ThatDifferOnlyInCase_AreListedApart()
     {
-        // Written past the checks, as a synchronization may do.
-        _store.Write("Work/Upper", "text");
-        _store.Write("work/Lower", "text");
+        // Written past the checks and past the store, as a synchronization may do. The store must not watch the folder
+        // yet: it would report these files from another thread, some time later. The widget hands that on to the
+        // thread it was started on, which a test does not have, so it would list the notes again while they are looked at.
+        Directory.CreateDirectory(_directory.File("Notes/Work"));
+        Directory.CreateDirectory(_directory.File("Notes/work"));
+        File.WriteAllText(_directory.File("Notes/Work/Upper.md"), "text");
+        File.WriteAllText(_directory.File("Notes/work/Lower.md"), "text");
         var settings = new InMemoryWidgetSettingsStore();
         var model = new NotesWidgetViewModel(_store, new NotesSettingsSource(settings), new ManualTimeProvider(new DateTime(2026, 11, 27, 15, 42, 0)));
         model.Start();
