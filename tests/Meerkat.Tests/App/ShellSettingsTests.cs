@@ -88,6 +88,53 @@ public sealed class ShellSettingsTests : IDisposable
         Assert.Equal("Ctrl+Alt+Q", new SettingsService(FilePath).Current.WidgetHotkeys["notes/quick-note"]);
     }
 
+    // ---- Widgets that are not there ----
+
+    [Fact]
+    public void ADisabledWidgetThatIsNotThere_StaysDisabled()
+    {
+        var before = new SettingsService(FilePath);
+        before.Current.DisabledWidgets = ["acme", "docker"];
+        before.Save();
+        var docker = new WidgetPageViewModel("docker", "Docker", isEnabled: false);
+        var viewModel = new SettingsViewModel(
+            new SettingsService(FilePath), [new MonitorOption(null, "Primary monitor")], [docker], _updates.ViewModel);
+
+        // Storing anything writes the list anew; "acme" belongs to a plugin that could not be loaded.
+        viewModel.Opacity = 0.42;
+        Assert.Equal(["acme", "docker"], new SettingsService(FilePath).Current.DisabledWidgets);
+
+        docker.IsEnabled = true;
+        Assert.Equal(["acme"], new SettingsService(FilePath).Current.DisabledWidgets);
+    }
+
+    [Fact]
+    public void WhatAWidgetThatIsNotThereMayShare_IsKept()
+    {
+        var before = new SettingsService(FilePath);
+        before.Current.SharingWidgets = ["acme"];
+        before.Save();
+        var git = new WidgetPageViewModel("git", "Git", isEnabled: true, sharedText: "Runs.");
+        var viewModel = new SettingsViewModel(
+            new SettingsService(FilePath), [new MonitorOption(null, "Primary monitor")], [git], _updates.ViewModel);
+
+        git.IsShared = true;
+        Assert.Equal(["acme", "git"], new SettingsService(FilePath).Current.SharingWidgets);
+
+        git.IsShared = false;
+        Assert.Equal(["acme"], new SettingsService(FilePath).Current.SharingWidgets);
+    }
+
+    [Theory]
+    [InlineData("docker,acme,git,deploys,notes", "docker,git,notes", "docker,acme,git,deploys,notes")]
+    [InlineData("docker,acme,git,deploys,notes", "notes,git,docker", "notes,git,deploys,docker,acme")]
+    [InlineData("acme,deploys,docker", "docker,git", "acme,deploys,docker,git")]
+    [InlineData("", "docker,git", "docker,git")]
+    public void TheOrderOfWidgets_KeepsThoseThatAreNotThere(string stored, string present, string expected) =>
+        Assert.Equal(Split(expected), AbsentWidgets.KeepOrder(Split(stored), Split(present)));
+
+    private static string[] Split(string ids) => ids.Split(',', StringSplitOptions.RemoveEmptyEntries);
+
     // ---- What is stored ----
 
     [Fact]
