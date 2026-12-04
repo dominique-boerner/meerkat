@@ -83,6 +83,11 @@ The section of a version becomes the text of its GitHub release and is what Meer
   folders with the notes in them. Hidden folders and those starting with a dot, such as `.git` or
   `.obsidian`, stay out.
 
+### Fixed
+
+- Meerkat no longer forgets where the tab of a widget was, that the widget was switched off and what it
+  may share while the widget is not there, such as that of a plugin that could not be loaded.
+
 ## [1.17.0] - 2026-12-01
 
 ### Added
