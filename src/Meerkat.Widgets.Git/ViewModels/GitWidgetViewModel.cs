@@ -173,7 +173,7 @@ public sealed partial class GitWidgetViewModel : ObservableObject
             // Stages explain everything that is not simply green, and are not worth a request otherwise.
             var runs = await runsTask;
             var stages = await Task.WhenAll(runs.Select(run =>
-                run.Status is PipelineStatus.Success or PipelineStatus.Canceled || run.IsMerged
+                run.Status is PipelineStatus.Success or PipelineStatus.Canceled || run.IsSettled
                     ? Task.FromResult<IReadOnlyList<PipelineStage>>([])
                     : provider.GetStagesAsync(run, cancellationToken)));
 
@@ -543,8 +543,8 @@ public sealed partial class GitWidgetViewModel : ObservableObject
         {
             _failingSince = null;
 
-            // A failure of a merged branch is listed at most, and counts neither way.
-            var counted = Pipelines.Where(row => !row.Run.IsMerged).ToList();
+            // A settled failure is listed at most, and counts neither way.
+            var counted = Pipelines.Where(row => !row.Run.IsSettled).ToList();
             var failed = counted.Where(row => row.IsFailed).ToList();
 
             // A scheduled run that is also the latest of its branch is in the list of pipelines already.

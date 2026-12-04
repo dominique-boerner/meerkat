@@ -68,7 +68,7 @@ public sealed partial class GitWidgetViewModel
             }
 
             // A scheduled run that is also the latest of its branch is among the pipelines already, unless
-            // its branch is merged: there is no report about it there.
+            // its failure is settled there: then there is no report about it among these.
             var listed = Pipelines.Where(row => row.IsFailed).Select(row => (row.Run.Project.Id, row.Run.Id)).ToHashSet();
             foreach (var row in Schedules.Where(row => row.IsFailed))
             {
@@ -88,8 +88,8 @@ public sealed partial class GitWidgetViewModel
                 });
             }
 
-            // As in the status bar, a failure of a merged branch counts neither way.
-            var counted = Pipelines.Where(row => !row.Run.IsMerged).ToList();
+            // As in the status bar, a settled failure counts neither way.
+            var counted = Pipelines.Where(row => !row.Run.IsSettled).ToList();
             if (counted.Count > 0)
             {
                 var overview = DescribePipelines();
@@ -123,11 +123,18 @@ public sealed partial class GitWidgetViewModel
         text.AppendLine(CultureInfo.InvariantCulture, $"{Terminology.PipelinesTitle} on {Terminology.ProviderName}, the latest of each branch:");
         foreach (var row in Pipelines)
         {
-            text.AppendLine(CultureInfo.InvariantCulture, $"- {row.Run.Project.Name} · {row.RefText} · {row.Run.Number}: {(row.Run.IsMerged ? "failed, merged since" : Word(row.Status))}, last change {Time(row.Run.UpdatedAt)}");
+            text.AppendLine(CultureInfo.InvariantCulture, $"- {row.Run.Project.Name} · {row.RefText} · {row.Run.Number}: {Describe(row)}, last change {Time(row.Run.UpdatedAt)}");
         }
 
         return text.ToString().TrimEnd();
     }
+
+    private static string Describe(PipelineRowViewModel row) => row.Run switch
+    {
+        { IsMerged: true } => "failed, merged since",
+        { IsSuperseded: true } => "failed, a newer tag succeeded since",
+        _ => Word(row.Status),
+    };
 
     /// <summary>Says what failed and why, as far as the provider tells: the stages and the end of the logs.</summary>
     private async Task<string> ReadFailureAsync(PipelineRun run, IReadOnlyList<PipelineStage>? stages, string? schedule, CancellationToken cancellationToken)

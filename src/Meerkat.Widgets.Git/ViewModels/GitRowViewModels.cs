@@ -30,8 +30,8 @@ public sealed partial class PipelineRowViewModel : ObservableObject
 
     public IReadOnlyList<PipelineStage> Stages { get; }
 
-    /// <summary>The state the row is drawn in. A failure of a merged branch is at rest.</summary>
-    public PipelineStatus Status => Run.IsMerged ? PipelineStatus.Canceled : Run.Status;
+    /// <summary>The state the row is drawn in. A settled failure is at rest.</summary>
+    public PipelineStatus Status => Run.IsSettled ? PipelineStatus.Canceled : Run.Status;
 
     public bool IsFailed => Status == PipelineStatus.Failed;
 
@@ -46,9 +46,9 @@ public sealed partial class PipelineRowViewModel : ObservableObject
     {
         get
         {
-            if (Run.IsMerged)
+            if (Run.IsSettled)
             {
-                return "failed · merged";
+                return Run.IsMerged ? "failed · merged" : "failed · superseded";
             }
 
             switch (Status)

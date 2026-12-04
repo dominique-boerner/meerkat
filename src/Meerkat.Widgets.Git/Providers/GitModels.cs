@@ -43,6 +43,12 @@ public sealed record PipelineRun(
     /// is merged: nothing is left to act on.
     /// </summary>
     public bool IsMerged { get; init; }
+
+    /// <summary>Set on a failed run on a tag once the same workflow succeeded on a newer tag.</summary>
+    public bool IsSuperseded { get; init; }
+
+    /// <summary>A failure that nothing is left to act on: merged or superseded.</summary>
+    public bool IsSettled => IsMerged || IsSuperseded;
 }
 
 /// <summary>A pipeline schedule on GitLab or a workflow that runs on a schedule on GitHub.</summary>

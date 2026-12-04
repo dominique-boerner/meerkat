@@ -18,15 +18,17 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvi
 
     private readonly GitApiClient _api = new(client, "GitHub");
 
-    // Answers that will not change, so that they are not asked for again on every refresh: runs whose branch
-    // is merged or gone, and the default branch of each repository.
-    private readonly ConcurrentDictionary<(string Repository, string RunId), RefState> _settled = new();
+    // What is known about the refs of failed runs, and the default branch of each repository, which is asked once.
+    private readonly RefLookups _refs = new();
     private readonly ConcurrentDictionary<string, string> _defaultBranches = new();
     private string? _userName;
 
     public GitProviderKind Kind => GitProviderKind.GitHub;
 
     public Uri TokenPageUrl => new(serverUrl, "/settings/tokens");
+
+    /// <summary>Tells how old an answer about a branch is.</summary>
+    public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 
     public async Task<string> GetUserNameAsync(CancellationToken cancellationToken)
     {
@@ -64,7 +66,10 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvi
 
             // A branch can have several workflows; each one has its own current state.
             var latest = runs.RootElement.GetObject("workflow_runs").Items()
-                .Select(json => (Run: ToRun(project, json), BranchRepository: json.GetObject("head_repository").GetText("full_name")))
+                .Select(json => (
+                    Run: ToRun(project, json),
+                    BranchRepository: json.GetObject("head_repository").GetText("full_name"),
+                    WorkflowId: json.GetText("workflow_id")))
                 .GroupBy(found => (found.Run.Ref, found.Run.WorkflowName))
                 .Select(group => group.First())
                 .ToList();
@@ -73,14 +78,12 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvi
             var defaultBranch = latest.Any(found => found.Run.Status == PipelineStatus.Failed)
                 ? await GetDefaultBranchAsync(project, cancellationToken).ConfigureAwait(false)
                 : null;
-            return latest
-                .Select(found => new LatestRun(
-                    found.Run,
-                    token => GetRefStateAsync(found.Run, found.BranchRepository, defaultBranch, token)))
-                .ToList();
+            return latest.Select(found => ToLatestRun(found.Run, found.BranchRepository, found.WorkflowId, defaultBranch)).ToList();
         })).ConfigureAwait(false);
 
-        return await RunSelection.SelectAsync(perRepository, RunsShownPerRepository, MaxRuns, cancellationToken).ConfigureAwait(false);
+        return await RunSelection
+            .SelectAsync(perRepository, RunsShownPerRepository, MaxRuns, _refs, ListTagsAsync, TimeProvider.GetUtcNow(), cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<PipelineSchedule>> ListSchedulesAsync(
@@ -110,7 +113,10 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvi
         return [.. perRepository.SelectMany(schedules => schedules).OrderByDescending(schedule => schedule.LastRun?.UpdatedAt)];
     }
 
-    public async Task<IReadOnlyList<PipelineStage>> GetStagesAsync(PipelineRun run, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<PipelineStage>> GetStagesAsync(PipelineRun run, CancellationToken cancellationToken) =>
+        _refs.StagesAsync(run, token => ReadStagesAsync(run, token), cancellationToken);
+
+    private async Task<IReadOnlyList<PipelineStage>> ReadStagesAsync(PipelineRun run, CancellationToken cancellationToken)
     {
         using var jobs = await _api
             .GetAsync($"repos/{run.Project.Id}/actions/runs/{run.Id}/jobs?per_page=100", cancellationToken)
@@ -174,31 +180,31 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvi
         }
     }
 
+    /// <param name="branchRepository">The repository the branch is in; a fork for a pull request from one.</param>
+    /// <param name="defaultBranch">Of the project; null if unknown, and then nothing counts as merged.</param>
+    private LatestRun ToLatestRun(PipelineRun run, string branchRepository, string workflowId, string? defaultBranch)
+    {
+        var repository = branchRepository.Length > 0 ? branchRepository : run.Project.Id;
+        var isOwn = string.Equals(repository, run.Project.Id, StringComparison.OrdinalIgnoreCase);
+        var isDefault = run.Ref.Length == 0 || (isOwn && run.Ref == defaultBranch);
+        return new LatestRun(
+            run,
+            repository,
+            workflowId.Length > 0 ? workflowId : run.WorkflowName ?? string.Empty,
+            isDefault ? null : token => AskAboutRefAsync(run, repository, defaultBranch, token));
+    }
+
     /// <summary>
     /// What became of the branch or tag a run was started for. Where the question cannot be answered it
     /// counts as open: a failure is not to be hidden on a guess.
     /// </summary>
-    /// <param name="branchRepository">The repository the branch is in; a fork for a pull request from one.</param>
-    /// <param name="defaultBranch">Of the project; null if unknown, and then nothing counts as merged.</param>
-    private async Task<RefState> GetRefStateAsync(
+    private async Task<RefAnswer> AskAboutRefAsync(
         PipelineRun run,
-        string branchRepository,
+        string repository,
         string? defaultBranch,
         CancellationToken cancellationToken)
     {
-        var key = (run.Project.Id, run.Id);
-        if (_settled.TryGetValue(key, out var known))
-        {
-            return known;
-        }
-
-        var repository = branchRepository.Length > 0 ? branchRepository : run.Project.Id;
         var isOwn = string.Equals(repository, run.Project.Id, StringComparison.OrdinalIgnoreCase);
-        if (run.Ref.Length == 0 || (isOwn && run.Ref == defaultBranch))
-        {
-            return RefState.Open;
-        }
-
         try
         {
             using var branch = await _api
@@ -209,12 +215,18 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvi
                 using var tag = await _api
                     .FindAsync($"repos/{run.Project.Id}/git/ref/tags/{ToPath(run.Ref)}", cancellationToken)
                     .ConfigureAwait(false);
-                return tag is not null ? RefState.Open : _settled[key] = RefState.Gone;
+                if (tag is null)
+                {
+                    return new(RefState.Gone, IsLasting: true);
+                }
+
+                // A tag of the same name says nothing about the branch of a fork.
+                return new(isOwn ? RefState.Tag : RefState.Open);
             }
 
             if (defaultBranch is null)
             {
-                return RefState.Open;
+                return new(RefState.Open);
             }
 
             // GitHub has no "merged" for a branch. A branch that is only behind the default branch has nothing
@@ -223,11 +235,34 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvi
             using var comparison = await _api
                 .FindAsync($"repos/{run.Project.Id}/compare/{ToPath(defaultBranch)}...{head}?per_page=1", cancellationToken)
                 .ConfigureAwait(false);
-            return comparison?.RootElement.GetText("status") == "behind" ? _settled[key] = RefState.Merged : RefState.Open;
+            return comparison?.RootElement.GetText("status") == "behind"
+                ? new(RefState.Merged, IsLasting: true)
+                : new(RefState.Open);
         }
         catch (GitProviderException exception) when (exception.Kind == GitFailureKind.Other)
         {
-            return RefState.Open;
+            return new(RefState.Open);
+        }
+    }
+
+    /// <summary>The names of the tags of a repository; none where it does not tell.</summary>
+    private async Task<IReadOnlySet<string>> ListTagsAsync(GitProject project, CancellationToken cancellationToken)
+    {
+        const string prefix = "refs/tags/";
+        try
+        {
+            using var tags = await _api
+                .FindAsync($"repos/{project.Id}/git/matching-refs/tags/", cancellationToken)
+                .ConfigureAwait(false);
+            return (tags?.RootElement.Items() ?? [])
+                .Select(tag => tag.GetText("ref"))
+                .Where(name => name.StartsWith(prefix, StringComparison.Ordinal))
+                .Select(name => name[prefix.Length..])
+                .ToHashSet(StringComparer.Ordinal);
+        }
+        catch (GitProviderException exception) when (exception.Kind == GitFailureKind.Other)
+        {
+            return new HashSet<string>();
         }
     }
 
