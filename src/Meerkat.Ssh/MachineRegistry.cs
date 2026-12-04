@@ -83,30 +83,56 @@ public sealed class MachineRegistry
 
     public IReadOnlyList<SshMachine> Machines => Current.Machines;
 
-    private MachineSettings Current => _current ??= _store.Load<MachineSettings>(SettingsId);
+    private MachineSettings Current
+    {
+        get
+        {
+            if (_current is null)
+            {
+                _current = _store.Load<MachineSettings>(SettingsId);
+
+                // The settings file may have been edited, which must not send a password somewhere else.
+                foreach (var machine in _current.Machines)
+                {
+                    DiscardPasswordOfAnotherDestination(machine);
+                }
+            }
+
+            return _current;
+        }
+    }
 
     public SshMachine? Find(string id) => Current.Machines.FirstOrDefault(machine => machine.Id == id);
 
-    public bool HasPassword(SshMachine machine) => !string.IsNullOrEmpty(_secrets.Read(machine.SecretKey));
+    /// <summary>Whether a password is stored that belongs to the address, port and user of this machine.</summary>
+    public bool HasPassword(SshMachine machine) => PasswordFor(machine) is not null;
 
     /// <summary>The target to connect to, with the stored password where the machine signs in with one.</summary>
     public SshTarget GetTarget(SshMachine machine) =>
-        machine.ToTarget(machine.Authentication == SshAuthentication.Password ? _secrets.Read(machine.SecretKey) : null);
+        machine.ToTarget(machine.Authentication == SshAuthentication.Password ? PasswordFor(machine) : null);
 
     /// <summary>Adds the machine, or replaces the one with the same id.</summary>
-    /// <param name="newPassword">Replaces the stored password; null or empty keeps it.</param>
+    /// <param name="newPassword">
+    /// Replaces the stored password; null or empty keeps it, unless address, port or user changed: a password
+    /// is only ever kept for the destination it was entered for.
+    /// </param>
     public void Save(SshMachine machine, string? newPassword = null)
     {
+        // Loaded first: it notes the destination of passwords an earlier version stored, before anything changes.
+        var machines = Current.Machines;
         if (machine.Authentication != SshAuthentication.Password)
         {
-            _secrets.Delete(machine.SecretKey);
+            ForgetPassword(machine);
         }
         else if (!string.IsNullOrEmpty(newPassword))
         {
-            _secrets.Write(machine.SecretKey, newPassword);
+            StorePassword(machine, newPassword);
+        }
+        else
+        {
+            DiscardPasswordOfAnotherDestination(machine);
         }
 
-        var machines = Current.Machines;
         var index = machines.FindIndex(existing => existing.Id == machine.Id);
         if (index >= 0)
         {
@@ -127,7 +153,7 @@ public sealed class MachineRegistry
             return;
         }
 
-        _secrets.Delete(machine.SecretKey);
+        ForgetPassword(machine);
         Current.Machines.Remove(machine);
         Persist();
     }
@@ -150,12 +176,65 @@ public sealed class MachineRegistry
             return machine.Id;
         }
 
-        if (!string.IsNullOrEmpty(password) && !HasPassword(known))
+        if (!string.IsNullOrEmpty(password) && !HasPassword(known) && Destined(known) == Destined(machine))
         {
-            _secrets.Write(known.SecretKey, password);
+            StorePassword(known, password);
         }
 
         return known.Id;
+    }
+
+    // Where the destination a password was entered for is noted. It lies in the secret store beside the
+    // password, so that editing the settings file does not reach it.
+    private static string DestinationKey(SshMachine machine) => $"{machine.SecretKey}/destination";
+
+    // Host names do not differ by case, user names do.
+    private static string Destined(SshMachine machine) =>
+        $"{machine.User?.Trim()}|{machine.Address.Trim().ToLowerInvariant()}|{machine.Port}";
+
+    private string? PasswordFor(SshMachine machine)
+    {
+        // Loading notes where the passwords of an earlier version belong, so that it does not matter who asks first.
+        _ = Current;
+        var password = _secrets.Read(machine.SecretKey);
+        if (string.IsNullOrEmpty(password))
+        {
+            return null;
+        }
+
+        var destination = _secrets.Read(DestinationKey(machine));
+        return destination is null || destination == Destined(machine) ? password : null;
+    }
+
+    private void StorePassword(SshMachine machine, string password)
+    {
+        _secrets.Write(machine.SecretKey, password);
+        _secrets.Write(DestinationKey(machine), Destined(machine));
+    }
+
+    private void ForgetPassword(SshMachine machine)
+    {
+        _secrets.Delete(machine.SecretKey);
+        _secrets.Delete(DestinationKey(machine));
+    }
+
+    private void DiscardPasswordOfAnotherDestination(SshMachine machine)
+    {
+        if (string.IsNullOrEmpty(_secrets.Read(machine.SecretKey)))
+        {
+            return;
+        }
+
+        var destination = _secrets.Read(DestinationKey(machine));
+        if (destination is null)
+        {
+            // Stored by an earlier version of Meerkat, which noted none: it belongs to where the machine is now.
+            _secrets.Write(DestinationKey(machine), Destined(machine));
+        }
+        else if (destination != Destined(machine))
+        {
+            ForgetPassword(machine);
+        }
     }
 
     private void Persist()
