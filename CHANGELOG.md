@@ -60,6 +60,11 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - Git widget: a failed run of a branch that is merged into the default branch meanwhile no longer
   counts or raises a card, and is not shared with other widgets as a failure. Where it is recent
   enough to be listed, it is shown grey as "failed · merged".
+- Git widget: a failed run on a tag no longer counts once the same workflow succeeded on a newer tag. Where it
+  is recent enough to be listed, it is shown grey as "failed · superseded".
+- Git widget: finding out whether failed branches are merged or deleted takes a limited number of requests. What
+  was found to be open is asked again after five minutes, and at most ten branches are asked about per refresh,
+  so with many failures it can take a few refreshes until merged ones leave the list.
 
 ### Fixed
 

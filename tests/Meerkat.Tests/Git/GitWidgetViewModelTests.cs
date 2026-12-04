@@ -275,6 +275,24 @@ public class GitWidgetViewModelTests
     }
 
     [Fact]
+    public async Task ASupersededFailureOfATag_IsListedAtRestAndNeitherCountsNorAlarms()
+    {
+        var now = DateTimeOffset.Now;
+        GitLab.Runs.Add(Run("51", "v1.15.0", PipelineStatus.Failed, now.AddMinutes(-3)) with { IsSuperseded = true });
+        GitLab.Runs.Add(Run("52", "v1.16.0", PipelineStatus.Success, now));
+        var viewModel = await LoadAsync();
+
+        var superseded = viewModel.Pipelines[0];
+        Assert.Equal("failed · superseded", superseded.StatusText);
+        Assert.Equal(PipelineStatus.Canceled, superseded.Status);
+        Assert.False(superseded.IsFailed);
+        Assert.Empty(GitLab.StageRequests);
+        Assert.Equal(new WidgetStatus("Pipelines", "1/1", WidgetSeverity.Ok), viewModel.Status);
+        Assert.Empty(viewModel.Alerts);
+        await viewModel.StopAsync();
+    }
+
+    [Fact]
     public async Task AnActiveScheduleThatFailedOnAMergedBranch_StillCounts()
     {
         var now = DateTimeOffset.Now;

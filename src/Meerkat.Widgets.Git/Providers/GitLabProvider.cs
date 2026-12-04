@@ -18,15 +18,17 @@ public sealed class GitLabProvider(HttpClient client, Uri serverUrl) : IGitProvi
 
     private readonly GitApiClient _api = new(client, "GitLab");
 
-    // Answers that will not change, so that they are not asked for again on every refresh: runs whose branch
-    // is merged or gone, and which branches are the default ones.
-    private readonly ConcurrentDictionary<(string ProjectId, string RunId), RefState> _settled = new();
+    // What is known about the refs of failed runs, and which branches are the default ones, which stays.
+    private readonly RefLookups _refs = new();
     private readonly ConcurrentDictionary<(string ProjectId, string Branch), bool> _defaultBranches = new();
     private string? _userName;
 
     public GitProviderKind Kind => GitProviderKind.GitLab;
 
     public Uri TokenPageUrl => new(serverUrl, "/-/user_settings/personal_access_tokens");
+
+    /// <summary>Tells how old an answer about a branch is.</summary>
+    public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 
     public async Task<string> GetUserNameAsync(CancellationToken cancellationToken)
     {
@@ -67,14 +69,16 @@ public sealed class GitLabProvider(HttpClient client, Uri serverUrl) : IGitProvi
 
             // The list is newest first, so the first entry per branch is that branch's current state.
             return pipelines.RootElement.Items()
-                .Select(pipeline => ToRun(project, pipeline))
-                .GroupBy(run => run.Ref)
+                .Select(pipeline => (Run: ToRun(project, pipeline), Source: pipeline.GetText("source")))
+                .GroupBy(found => found.Run.Ref)
                 .Select(group => group.First())
-                .Select(run => new LatestRun(run, token => GetRefStateAsync(run, token)))
+                .Select(found => ToLatestRun(found.Run, found.Source))
                 .ToList();
         })).ConfigureAwait(false);
 
-        return await RunSelection.SelectAsync(perProject, BranchesPerProject, MaxPipelines, cancellationToken).ConfigureAwait(false);
+        return await RunSelection
+            .SelectAsync(perProject, BranchesPerProject, MaxPipelines, _refs, ListTagsAsync, TimeProvider.GetUtcNow(), cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<PipelineSchedule>> ListSchedulesAsync(
@@ -100,7 +104,10 @@ public sealed class GitLabProvider(HttpClient client, Uri serverUrl) : IGitProvi
             .OrderByDescending(schedule => schedule.LastRun?.UpdatedAt ?? DateTimeOffset.MinValue)];
     }
 
-    public async Task<IReadOnlyList<PipelineStage>> GetStagesAsync(PipelineRun run, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<PipelineStage>> GetStagesAsync(PipelineRun run, CancellationToken cancellationToken) =>
+        _refs.LimitedAsync(token => ReadStagesAsync(run, token), cancellationToken);
+
+    private async Task<IReadOnlyList<PipelineStage>> ReadStagesAsync(PipelineRun run, CancellationToken cancellationToken)
     {
         using var jobs = await _api
             .GetAsync($"projects/{Uri.EscapeDataString(run.Project.Id)}/pipelines/{run.Id}/jobs?per_page=100", cancellationToken)
@@ -198,23 +205,20 @@ public sealed class GitLabProvider(HttpClient client, Uri serverUrl) : IGitProvi
         })).ConfigureAwait(false);
     }
 
+    // GitLab has one set of jobs per project. Pipelines count as the same thing where they were started the same
+    // way, so that a scheduled or manual run does not stand for the one of a pushed tag.
+    private LatestRun ToLatestRun(PipelineRun run, string source) => new(
+        run,
+        run.Project.Id,
+        source,
+        _defaultBranches.ContainsKey((run.Project.Id, run.Ref)) ? null : token => AskAboutRefAsync(run, token));
+
     /// <summary>
     /// What became of the branch, tag or merge request a pipeline ran for. Where the question cannot be
     /// answered it counts as open: a failure is not to be hidden on a guess.
     /// </summary>
-    private async Task<RefState> GetRefStateAsync(PipelineRun run, CancellationToken cancellationToken)
+    private async Task<RefAnswer> AskAboutRefAsync(PipelineRun run, CancellationToken cancellationToken)
     {
-        var key = (run.Project.Id, run.Id);
-        if (_settled.TryGetValue(key, out var known))
-        {
-            return known;
-        }
-
-        if (_defaultBranches.ContainsKey((run.Project.Id, run.Ref)))
-        {
-            return RefState.Open;
-        }
-
         var projectUrl = $"projects/{Uri.EscapeDataString(run.Project.Id)}";
         try
         {
@@ -227,12 +231,12 @@ public sealed class GitLabProvider(HttpClient client, Uri serverUrl) : IGitProvi
                     .ConfigureAwait(false);
                 return mergeRequest?.RootElement.GetText("state") switch
                 {
-                    "merged" => _settled[key] = RefState.Merged,
-                    null => _settled[key] = RefState.Gone,
+                    "merged" => new(RefState.Merged, IsLasting: true),
+                    null => new(RefState.Gone, IsLasting: true),
 
-                    // A closed merge request may be opened again, so that answer is not remembered.
-                    "closed" => RefState.Gone,
-                    _ => RefState.Open,
+                    // A closed merge request may be opened again, so that answer is not kept for good.
+                    "closed" => new(RefState.Gone),
+                    _ => new(RefState.Open),
                 };
             }
 
@@ -243,20 +247,38 @@ public sealed class GitLabProvider(HttpClient client, Uri serverUrl) : IGitProvi
                 if (branch.RootElement.GetObject("default").ValueKind == JsonValueKind.True)
                 {
                     _defaultBranches[(run.Project.Id, run.Ref)] = true;
-                    return RefState.Open;
+                    return new(RefState.Open);
                 }
 
                 return branch.RootElement.GetObject("merged").ValueKind == JsonValueKind.True
-                    ? _settled[key] = RefState.Merged
-                    : RefState.Open;
+                    ? new(RefState.Merged, IsLasting: true)
+                    : new(RefState.Open);
             }
 
             using var tag = await _api.FindAsync($"{projectUrl}/repository/tags/{name}", cancellationToken).ConfigureAwait(false);
-            return tag is not null ? RefState.Open : _settled[key] = RefState.Gone;
+            return tag is not null ? new(RefState.Tag) : new(RefState.Gone, IsLasting: true);
         }
         catch (GitProviderException exception) when (exception.Kind == GitFailureKind.Other)
         {
-            return RefState.Open;
+            return new(RefState.Open);
+        }
+    }
+
+    /// <summary>The names of the newest tags of a project; none where it does not tell.</summary>
+    private async Task<IReadOnlySet<string>> ListTagsAsync(GitProject project, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var tags = await _api
+                .FindAsync(
+                    $"projects/{Uri.EscapeDataString(project.Id)}/repository/tags?order_by=updated&sort=desc&per_page=100",
+                    cancellationToken)
+                .ConfigureAwait(false);
+            return (tags?.RootElement.Items() ?? []).Select(tag => tag.GetText("name")).ToHashSet(StringComparer.Ordinal);
+        }
+        catch (GitProviderException exception) when (exception.Kind == GitFailureKind.Other)
+        {
+            return new HashSet<string>();
         }
     }
 
