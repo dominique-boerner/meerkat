@@ -64,7 +64,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
   is recent enough to be listed, it is shown grey as "failed · superseded".
 - Git widget: finding out whether failed branches are merged or deleted takes a limited number of requests. What
   was found to be open is asked again after five minutes, and at most ten branches are asked about per refresh,
-  so with many failures it can take a few refreshes until merged ones leave the list.
+  so with many failures it can take a few refreshes until merged ones leave the list. The jobs of a failed run
+  are read once, and again only after the run changed.
 
 ### Fixed
 

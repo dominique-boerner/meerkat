@@ -114,7 +114,7 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl) : IGitProvi
     }
 
     public Task<IReadOnlyList<PipelineStage>> GetStagesAsync(PipelineRun run, CancellationToken cancellationToken) =>
-        _refs.LimitedAsync(token => ReadStagesAsync(run, token), cancellationToken);
+        _refs.StagesAsync(run, token => ReadStagesAsync(run, token), cancellationToken);
 
     private async Task<IReadOnlyList<PipelineStage>> ReadStagesAsync(PipelineRun run, CancellationToken cancellationToken)
     {

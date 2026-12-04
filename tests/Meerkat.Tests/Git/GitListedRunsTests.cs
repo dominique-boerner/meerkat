@@ -395,6 +395,25 @@ public class GitListedRunsTests
     }
 
     [Fact]
+    public async Task GitLab_ReadsTheStagesOfAFailedRunOnceUntilItChanges()
+    {
+        _http.Respond("/api/v4/projects/7/pipelines/5/jobs", """[{"id":1,"stage":"test","name":"unit","status":"failed"}]""");
+        var run = new PipelineRun(Core, "5", "#5", "a", null, PipelineStatus.Failed, Noon, null, "https://gitlab.example.com/p/5");
+        using var provider = GitLab();
+
+        await provider.GetStagesAsync(run, CancellationToken.None);
+        var again = await provider.GetStagesAsync(run, CancellationToken.None);
+
+        Assert.Equal("test", Assert.Single(again).Name);
+        Assert.Single(_http.Requests);
+
+        // Run again and failed again.
+        await provider.GetStagesAsync(run with { UpdatedAt = Noon.AddMinutes(1) }, CancellationToken.None);
+
+        Assert.Equal(2, _http.Requests.Count);
+    }
+
+    [Fact]
     public async Task GitLab_AFailedTagIsSupersededOnceANewerTagSucceeded()
     {
         Pipelines(

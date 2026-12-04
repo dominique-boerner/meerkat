@@ -22,6 +22,9 @@ internal sealed class RefLookups
     private readonly ConcurrentDictionary<(string Project, string Repository, string Ref), (RefState State, DateTimeOffset AskedAt)> _recent = new();
     private readonly ConcurrentDictionary<string, (IReadOnlySet<string> Names, DateTimeOffset AskedAt)> _tags = new();
 
+    // The stages of a failed run, which stand still until the run changes.
+    private readonly ConcurrentDictionary<(string Project, string RunId), (DateTimeOffset UpdatedAt, IReadOnlyList<PipelineStage> Stages)> _failedStages = new();
+
     /// <summary>Sends a request once fewer than a few others are on their way.</summary>
     public async Task<TResult> LimitedAsync<TResult>(
         Func<CancellationToken, Task<TResult>> request,
@@ -36,6 +39,28 @@ internal sealed class RefLookups
         {
             _requests.Release();
         }
+    }
+
+    /// <summary>The stages of a run; those of a failed run are read once and then only after it changed.</summary>
+    public async Task<IReadOnlyList<PipelineStage>> StagesAsync(
+        PipelineRun run,
+        Func<CancellationToken, Task<IReadOnlyList<PipelineStage>>> readAsync,
+        CancellationToken cancellationToken)
+    {
+        var key = (run.Project.Id, run.Id);
+        var hasFailed = run.Status == PipelineStatus.Failed;
+        if (hasFailed && _failedStages.TryGetValue(key, out var known) && known.UpdatedAt == run.UpdatedAt)
+        {
+            return known.Stages;
+        }
+
+        var stages = await LimitedAsync(readAsync, cancellationToken).ConfigureAwait(false);
+        if (hasFailed)
+        {
+            _failedStages[key] = (run.UpdatedAt, stages);
+        }
+
+        return stages;
     }
 
     /// <param name="failed">The failed runs, newest first.</param>
