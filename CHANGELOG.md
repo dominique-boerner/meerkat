@@ -76,6 +76,11 @@ The section of a version becomes the text of its GitHub release and is what Meer
   Plugins no longer get the tokens and passwords Meerkat stores for itself from the secret store
   they are given; this does not confine what an approved plugin can do.
 
+### Fixed
+
+- Meerkat no longer forgets where the tab of a widget was, that the widget was switched off and what it
+  may share while the widget is not there, such as that of a plugin that could not be loaded.
+
 ## [1.17.0] - 2026-12-01
 
 ### Added
