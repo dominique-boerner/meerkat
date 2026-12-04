@@ -617,7 +617,7 @@ public sealed class OverlayShell(
     {
         // Disabled widgets have no tab; they keep their place relative to each other behind the visible ones.
         ApplyWidgetOrder([.. panel.Widgets.Select(entry => entry.Id)]);
-        settings.Current.WidgetOrder = [.. _hostedWidgets.Select(hosted => hosted.Entry.Id)];
+        settings.Current.WidgetOrder = AbsentWidgets.KeepOrder(settings.Current.WidgetOrder, _hostedWidgets.Select(hosted => hosted.Entry.Id));
         Save("Saving the widget order failed");
         RefreshStatus();
     }

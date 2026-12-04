@@ -343,6 +343,18 @@ public sealed class OverlayShellTests : IDisposable
         },
         System.IO.Path.Combine(AppContext.BaseDirectory, "extensions"));
 
+    [Fact]
+    public Task ArrangingTheTabs_KeepsThePlaceOfAWidgetThatIsNotThere() => RunShellAsync((shell, provider) =>
+    {
+        var settings = provider.GetRequiredService<SettingsService>();
+        settings.Current.WidgetOrder = ["fake", "of-a-plugin-that-is-not-there"];
+
+        provider.GetRequiredService<PanelViewModel>().CommitOrder();
+
+        Assert.Equal(["fake", "of-a-plugin-that-is-not-there"], settings.Current.WidgetOrder);
+        return Task.CompletedTask;
+    });
+
     private static async Task UntilAsync(Func<bool> isThere)
     {
         for (var attempt = 0; attempt < 500 && !isThere(); attempt++)
