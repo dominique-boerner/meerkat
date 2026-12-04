@@ -15,7 +15,12 @@ public interface IGitProvider : IDisposable
 
     Task<IReadOnlyList<GitProject>> ListProjectsAsync(CancellationToken cancellationToken);
 
-    /// <summary>Returns the latest run per branch of the given projects, newest first.</summary>
+    /// <summary>
+    /// Returns the latest run per branch of the given projects, newest first. Not all of them: the newest of
+    /// every project and every one that failed, filled up with the newest of the rest. A failure of a merged
+    /// branch is not one of these, nor one on a tag that a newer tag made good; where it is listed all the same,
+    /// it is marked as merged or superseded.
+    /// </summary>
     Task<IReadOnlyList<PipelineRun>> ListPipelinesAsync(
         IReadOnlyList<GitProject> projects,
         bool onlyMine,
