@@ -50,6 +50,19 @@ internal sealed class GitApiClient(HttpClient client, string providerName, HttpC
         using var response = await SendAsync(HttpMethod.Post, relativeUrl, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Like <see cref="GetAsync"/>, but returns null where the server says there is no such thing.</summary>
+    public async Task<JsonDocument?> FindAsync(string relativeUrl, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await GetAsync(relativeUrl, cancellationToken).ConfigureAwait(false);
+        }
+        catch (GitProviderException exception) when (exception.Status == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
     private async Task<HttpResponseMessage> SendAsync(
         HttpMethod method,
         string relativeUrl,
@@ -105,7 +118,7 @@ internal sealed class GitApiClient(HttpClient client, string providerName, HttpC
                 GitFailureKind.Other,
                 response.StatusCode == HttpStatusCode.Forbidden
                     ? $"{providerName} responded with 403. The access token may lack the required scope."
-                    : $"{providerName} responded with {status}.");
+                    : $"{providerName} responded with {status}.") { Status = response.StatusCode };
         }
     }
 

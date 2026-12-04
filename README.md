@@ -142,7 +142,8 @@ The pictures show sample data.
 **Git widget**
 
 - Shows the pipelines of your GitLab projects or the workflow runs of your GitHub repositories,
-  one row per branch, with status and age
+  one row per branch, with status and age: the newest ones, the newest of every project and every
+  branch whose latest run failed, unless it is merged already or it is a tag and a newer tag succeeded
 - Explains failed runs with their stages, a link to the job log and a retry button
 - Lists merge or pull requests waiting for your review and the ones you opened
 - Shows the pipeline schedules of your GitLab projects, or the workflows GitHub starts on a
