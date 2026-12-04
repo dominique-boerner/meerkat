@@ -328,7 +328,8 @@ the machine is used for.
 
 Meerkat keeps itself up to date. At startup and once a day it asks the GitHub API for the releases of
 this repository, downloads a newer version in the background and verifies it against the published
-SHA-256 checksum. Nothing is installed without your consent:
+SHA-256 checksum. A version that carries a [signing key](docs/signing-updates.md) also requires that
+checksum file to be signed with it. Nothing is installed without your consent:
 
 - A hint below the status bar and a dot on the tray icon show that an update is ready.
 - A card in the panel offers to restart and install now, or to install when Meerkat exits.

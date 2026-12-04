@@ -92,6 +92,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - The SSH key of a machine that is not in `known_hosts` yet is no longer accepted unseen. Meerkat
   shows its fingerprint and connects only after you confirmed it, also after *Trust new key*. Machines
   that are already known are connected to as before.
+- The updater can require releases to be signed. A version that carries the public key of the
+  maintainer installs an update only if its checksums are signed with the matching private key.
 
 ## [1.17.0] - 2026-12-01
 
