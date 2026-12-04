@@ -9,6 +9,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-12-04
+
 ### Added
 
 - Notes widget: notes can be sorted into folders, and folders into folders. A folder is a subfolder of
@@ -75,9 +77,6 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - Git widget: a failed scheduled run marks the *Schedules* tab, and the button of its card opens that
   tab. Schedules that are switched off no longer count in the status bar, raise no card and are not
   drawn as failed.
-
-### Fixed
-
 - Meerkat no longer forgets where the tab of a widget was, that the widget was switched off and what it
   may share while the widget is not there, such as that of a plugin that could not be loaded.
 
