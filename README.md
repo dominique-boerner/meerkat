@@ -407,7 +407,9 @@ GitLab or GitHub Enterprise Server, enter its address as server URL. Only `https
 accepted, because the token is sent with every request.
 
 The token is stored in the Windows Credential Manager under `Meerkat:git/...`, never in
-`settings.json`. The widget only talks to the server you configured.
+`settings.json`. The widget only talks to the server you configured, with one exception: where that
+server keeps the log of a job elsewhere, as GitHub does, the log is loaded from there over `https`,
+without your token.
 
 *Share with other widgets* at the end of the page lets plugins read what this widget knows: the
 pipelines it shows, and for one that failed its stages and the last 40 lines of the log of up to
