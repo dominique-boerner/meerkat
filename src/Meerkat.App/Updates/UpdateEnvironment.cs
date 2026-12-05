@@ -3,7 +3,12 @@ using System.Reflection;
 
 namespace Meerkat.App.Updates;
 
-public sealed record UpdateEnvironment(SemanticVersion InstalledVersion, bool IsSelfContained, string StagingDirectory)
+/// <param name="SigningKeys">Public keys a release has to be signed with; null or empty accepts unsigned ones.</param>
+public sealed record UpdateEnvironment(
+    SemanticVersion InstalledVersion,
+    bool IsSelfContained,
+    string StagingDirectory,
+    IReadOnlyList<string>? SigningKeys = null)
 {
     private const string SelfContainedMetadataKey = "SelfContained";
 
@@ -22,6 +27,6 @@ public sealed record UpdateEnvironment(SemanticVersion InstalledVersion, bool Is
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "Meerkat",
             "updates");
-        return new UpdateEnvironment(installedVersion, isSelfContained, stagingDirectory);
+        return new UpdateEnvironment(installedVersion, isSelfContained, stagingDirectory, UpdateSignature.ReadBuiltInKeys());
     }
 }
