@@ -15,5 +15,9 @@
   <ItemGroup>
     <!-- A widget hands its views to the shell as controls of Avalonia. -->
     <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
+    <!-- The theme of the shell stands on it for every control it does not style itself. -->
+    <PackageReference Include="Avalonia.Themes.Simple" Version="$(AvaloniaVersion)" />
+    <!-- The icon font the theme names; see tools/IconFont. -->
+    <AvaloniaResource Include="Assets/**/*" />
   </ItemGroup>
 </Project>

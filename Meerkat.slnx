@@ -19,5 +19,6 @@
     <Project Path="tests/Meerkat.Platform.Tests/Meerkat.Platform.Tests.csproj" />
     <Project Path="tests/Meerkat.Platform.Windows.Tests/Meerkat.Platform.Windows.Tests.csproj" />
     <Project Path="tests/Meerkat.Tests/Meerkat.Tests.csproj" />
+    <Project Path="tests/Meerkat.Views.Tests/Meerkat.Views.Tests.csproj" />
   </Folder>
 </Solution>

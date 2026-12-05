@@ -21,7 +21,7 @@ public sealed record WidgetStatus(string Label, string Summary, WidgetSeverity S
 /// explains trouble the user is about to run into, such as a disturbance of a service they depend on.
 /// </param>
 /// <param name="Icon">
-/// A glyph from the Segoe Fluent Icons font that tells what the alert is about, where that is something
+/// A glyph of the icon font of the theme that tells what the alert is about, where that is something
 /// else than the widget as a whole; null uses the icon of the widget.
 /// </param>
 public sealed record WidgetAlert(WidgetSeverity Severity, string Title, string Detail, DateTimeOffset Since, bool Prominent = false, string? Icon = null)

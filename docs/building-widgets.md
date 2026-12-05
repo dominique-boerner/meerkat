@@ -121,7 +121,7 @@ public sealed class DiskWidget(IOverlayState overlayState) : IOverlayWidget
 |---|---|
 | `Id` | Stable identifier. Used as the key for the stored settings, so do not change it after release. |
 | `Title` | Shown below the widget's icon in the panel and in the settings. |
-| `Icon` | A glyph from the Segoe Fluent Icons font for the panel. |
+| `Icon` | A glyph of the icon font of the theme for the panel, by its code point in Segoe Fluent Icons. The font has the icons listed in `MeerkatIcons.codepoints.txt` and no others. |
 | `View` | The widget's page in the panel. Created lazily on the UI thread; return the same instance on every call. |
 | `HeaderView` | Optional content above the page, for example a summary and buttons. |
 | `Status` | The widget's chip in the status bar: a label, a compact figure and a severity. Return null while there is nothing to report. |
@@ -631,7 +631,7 @@ you do with them, and let the user choose among the machines on your page.
 
 ## Styling
 
-`Meerkat.Abstractions` ships the theme used by the shell (`Themes/OverlayTheme.xaml`). Buttons, text
+`Meerkat.Abstractions` ships the theme used by the shell (`Themes/OverlayTheme.axaml`). Buttons, text
 boxes, combo boxes, check boxes, sliders and scroll bars are styled automatically. Reference colors,
 fonts and named styles with `DynamicResource` so your widget matches the rest of Meerkat:
 

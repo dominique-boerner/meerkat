@@ -8,7 +8,7 @@ public interface IOverlayWidget
 
     string Title { get; }
 
-    /// <summary>A glyph from the Segoe Fluent Icons font, shown next to the title in the panel.</summary>
+    /// <summary>A glyph of the icon font of the theme, by its code point in Segoe Fluent Icons, shown next to the title in the panel.</summary>
     string Icon => "";
 
     /// <summary>The widget's page in the panel. Created lazily on the UI thread; return the same instance on every call.</summary>

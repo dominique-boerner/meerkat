@@ -21,6 +21,10 @@ The section of a version becomes the text of its GitHub release and is what Meer
 ### Added
 
 - Contracts: `IPowerStatus` tells a widget whether the computer runs on battery.
+- Contracts: the theme of the shell for Avalonia, with the keys it had before. What was a named style
+  is a control theme: `Theme="{DynamicResource Overlay.IconButton}"`. New is `Overlay.UiFont`.
+- Contracts: an icon font of their own, built from Fluent UI System Icons, so icons look the same on
+  Windows and on Linux. It has the icons Meerkat uses at the code points of Segoe Fluent Icons.
 
 ## [1.19.0] - 2026-12-05
 

@@ -61,3 +61,7 @@ jobs:
 
       - name: Test
         run: dotnet test tests/Meerkat.Platform.Tests/Meerkat.Platform.Tests.csproj --configuration Release
+
+      # The theme in a window without a display, with the fonts of Linux.
+      - name: Test the theme
+        run: dotnet test tests/Meerkat.Views.Tests/Meerkat.Views.Tests.csproj --configuration Release

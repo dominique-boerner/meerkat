@@ -1,0 +1,81 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Logging;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
+
+namespace Meerkat.Views.Tests;
+
+/// <summary>Runs a test on the UI thread of an application of its own, in a window no display shows.</summary>
+internal static class Headless
+{
+    private static readonly Lazy<HeadlessUnitTestSession> Session = new(() => HeadlessUnitTestSession.StartNew(typeof(Headless)));
+
+    // Found by HeadlessUnitTestSession through reflection. Skia lays text out as on a screen, so lines wrap.
+    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<TestApp>()
+        .UseSkia()
+        .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+
+    /// <summary>Fails the test if Avalonia complained meanwhile, above all about a binding that does not resolve.</summary>
+    public static Task Run(Action test) => Session.Value.Dispatch(
+        () =>
+        {
+            var log = new Complaints();
+            var previous = Logger.Sink;
+            Logger.Sink = log;
+            try
+            {
+                test();
+            }
+            finally
+            {
+                Logger.Sink = previous;
+            }
+
+            Assert.Empty(log.Messages);
+        },
+        CancellationToken.None);
+
+    public static Window Show(Control content, double width = 560, double height = 520)
+    {
+        var window = new Window { Content = content, Width = width, Height = height };
+        window.Show();
+        Settle();
+        return window;
+    }
+
+    /// <summary>Lets layout, bindings and everything that was posted happen.</summary>
+    public static void Settle()
+    {
+        for (var pass = 0; pass < 3; pass++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        }
+
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    public static IEnumerable<T> All<T>(this Visual root)
+        where T : Visual => root.GetVisualDescendants().OfType<T>();
+
+    private sealed class Complaints : ILogSink
+    {
+        public List<string> Messages { get; } = [];
+
+        public bool IsEnabled(LogEventLevel level, string area) => level >= LogEventLevel.Warning;
+
+        public void Log(LogEventLevel level, string area, object? source, string messageTemplate) => Log(level, area, source, messageTemplate, []);
+
+        public void Log(LogEventLevel level, string area, object? source, string messageTemplate, params object?[] propertyValues)
+        {
+            if (IsEnabled(level, area))
+            {
+                Messages.Add($"{area}: {messageTemplate} [{string.Join(", ", propertyValues)}]");
+            }
+        }
+    }
+}
