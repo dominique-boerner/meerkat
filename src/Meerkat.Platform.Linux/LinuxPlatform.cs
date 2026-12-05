@@ -21,10 +21,14 @@ public static class LinuxPlatform
         services.AddSingleton<IInstallationRecord>(_ => new NoInstallationRecord());
         services.AddSingleton<IScreenCaptureExclusion>(_ => new NoScreenCaptureExclusion());
         services.AddSingleton<IMonitorNames>(_ => new NoMonitorNames());
-        services.AddSingleton<IPointerPosition>(_ => new NoPointerPosition());
         services.AddSingleton<ISystemAnimations>(_ => new SystemAnimationsAlwaysOn());
         services.AddSingleton<IGlobalShortcuts>(_ => new NoGlobalShortcuts());
-        services.AddSingleton<IOverlayWindows>(_ => new PlainOverlayWindows());
+
+        // One connection to the X server answers both. Without an X server the windows stay as the
+        // toolkit makes them and the pointer has no place, which the shell can live with.
+        services.AddSingleton<IOverlayWindows>(_ => X11OverlayWindows.TryOpen() is { } x11 ? x11 : new PlainOverlayWindows());
+        services.AddSingleton<IPointerPosition>(provider =>
+            provider.GetRequiredService<IOverlayWindows>() as IPointerPosition ?? new NoPointerPosition());
         return services;
     }
 }
