@@ -3,6 +3,7 @@ using System.Globalization;
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Meerkat.App.Overlay;
 using Meerkat.App.Plugins;
 using Meerkat.App.Settings;
 using Meerkat.Platform;
@@ -174,9 +175,11 @@ public sealed partial class SettingsViewModel : ObservableObject
         IAutostart? autostart = null,
         string? hotkeyWarning = null,
         IReadOnlyList<PluginViewModel>? plugins = null,
-        bool canHideFromScreenCapture = true)
+        bool canHideFromScreenCapture = true,
+        ShortcutAssignment shortcutAssignment = ShortcutAssignment.ByApplication)
     {
         CanHideFromScreenCapture = canHideFromScreenCapture;
+        HotkeyInfo = ShortcutTexts.Info(shortcutAssignment);
         Plugins = plugins ?? [];
         _settings = settings;
         _autostart = autostart;
@@ -283,11 +286,12 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public string OpacityText => $"{Math.Round(Opacity * 100).ToString(CultureInfo.CurrentCulture)} %";
 
-    public string HotkeyInfo => "Click a field and press the new key combination. Esc keeps the current one. While Meerkat is hidden with its hotkey, nothing is polled.";
+    /// <summary>How the keys are changed, which differs with who decides about them.</summary>
+    public string HotkeyInfo { get; }
 
     public string MonitorInfo => "Status bar and panel appear on this monitor. To move the status bar, drag it by the handle at its end; its place is remembered relative to the screen, so it fits every monitor.";
 
-    public string AutostartInfo => "Adds Meerkat to your startup apps. If you move Meerkat.exe afterwards, switch this off and on again.";
+    public string AutostartInfo => "Starts Meerkat when you sign in. If you move Meerkat afterwards, switch this off and on again.";
 
     public string ScreenCaptureInfo => "Others do not see Meerkat when you share your screen or record it: not the status bar, the panel or any other of its windows. You go on seeing all of it. Your own screenshots leave Meerkat out as well while this is on.";
 

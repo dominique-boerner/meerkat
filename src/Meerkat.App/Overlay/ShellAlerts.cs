@@ -1,4 +1,5 @@
 using Meerkat.Abstractions;
+using Meerkat.Platform;
 
 namespace Meerkat.App.Overlay;
 
@@ -13,12 +14,16 @@ public static class ShellAlerts
 
     /// <summary>Null when every shortcut got its combination.</summary>
     /// <param name="failed">The combinations no shortcut got, as the user reads them.</param>
-    public static WidgetAlert? ForShortcuts(IReadOnlyList<string> failed, DateTimeOffset since) => failed.Count == 0
+    /// <param name="assignment">Who decides about the keys, which is who the card speaks of.</param>
+    public static WidgetAlert? ForShortcuts(
+        IReadOnlyList<string> failed,
+        DateTimeOffset since,
+        ShortcutAssignment assignment = ShortcutAssignment.ByApplication) => failed.Count == 0
         ? null
         : new WidgetAlert(
             WidgetSeverity.Warning,
-            $"{string.Join(" and ", failed)} could not be registered",
-            $"Another application may already be using {(failed.Count == 1 ? "it" : "them")}. Choose another combination in the settings.",
+            ShortcutTexts.Title(failed, assignment),
+            ShortcutTexts.Advice(failed, assignment),
             since,
             Prominent: true,
             Icon);

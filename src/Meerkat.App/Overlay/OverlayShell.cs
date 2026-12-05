@@ -658,7 +658,8 @@ public sealed class OverlayShell(
             autostart,
             _hotkeyWarning,
             [.. plugins.Plugins.Select(plugin => new PluginViewModel(plugin, apps.Describe(plugin.Name)))],
-            captureExclusion.IsSupported)
+            captureExclusion.IsSupported,
+            shortcuts.Assignment)
         {
             SuspendHotkeys = shortcuts.Suspend,
             OpenSettingsFile = OpenSettingsFile,
@@ -858,14 +859,12 @@ public sealed class OverlayShell(
             TextOf(TogglePanelShortcut, current.TogglePanelHotkey),
             TextOf(ToggleVisibilityShortcut, current.ToggleVisibilityHotkey));
 
-        var warning = failed.Count > 0
-            ? $"{string.Join(" and ", failed)} could not be registered; another application may already be using it."
-            : null;
+        var warning = ShortcutTexts.Warning(failed, shortcuts.Assignment);
 
         // Shortcuts are applied on several occasions; the card keeps its age for as long as it says the same.
         if (warning != _hotkeyWarning)
         {
-            _shortcutAlert = ShellAlerts.ForShortcuts(failed, DateTimeOffset.Now);
+            _shortcutAlert = ShellAlerts.ForShortcuts(failed, DateTimeOffset.Now, shortcuts.Assignment);
             RefreshStatus();
         }
 

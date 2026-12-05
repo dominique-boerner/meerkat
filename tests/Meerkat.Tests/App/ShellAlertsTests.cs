@@ -1,5 +1,6 @@
 using Meerkat.Abstractions;
 using Meerkat.App.Overlay;
+using Meerkat.Platform;
 
 namespace Meerkat.Tests.App;
 
@@ -30,6 +31,39 @@ public sealed class ShellAlertsTests
 
         Assert.Equal("Ctrl+Alt+M and Ctrl+Alt+H could not be registered", alert?.Title);
         Assert.StartsWith("Another application may already be using them.", alert?.Detail);
+    }
+
+    [Fact]
+    public void WhereTheSystemAssignsTheKeys_TheCardSpeaksOfTheDesktopAndNotOfAnotherApplication()
+    {
+        var one = ShellAlerts.ForShortcuts(["Ctrl+Alt+M"], Now, ShortcutAssignment.BySystem);
+        var two = ShellAlerts.ForShortcuts(["Ctrl+Alt+M", "Ctrl+Alt+H"], Now, ShortcutAssignment.BySystem);
+
+        Assert.Equal("Ctrl+Alt+M is not assigned", one?.Title);
+        Assert.Equal("Your desktop gave it no keys, or it offers no global shortcuts to applications. Its settings are where keys are assigned.", one?.Detail);
+        Assert.Equal("Ctrl+Alt+M and Ctrl+Alt+H are not assigned", two?.Title);
+        Assert.StartsWith("Your desktop gave them no keys", two?.Detail);
+    }
+
+    [Fact]
+    public void TheSettings_SayTheSameAsTheCard()
+    {
+        Assert.Null(ShortcutTexts.Warning([], ShortcutAssignment.ByApplication));
+        Assert.Null(ShortcutTexts.Warning([], ShortcutAssignment.BySystem));
+        Assert.Equal(
+            "Ctrl+Alt+M could not be registered; another application may already be using it.",
+            ShortcutTexts.Warning(["Ctrl+Alt+M"], ShortcutAssignment.ByApplication));
+        Assert.Equal(
+            "Ctrl+Alt+M and Ctrl+Alt+H are not assigned: your desktop gave them no keys, or it offers no global shortcuts to applications.",
+            ShortcutTexts.Warning(["Ctrl+Alt+M", "Ctrl+Alt+H"], ShortcutAssignment.BySystem));
+    }
+
+    [Fact]
+    public void HowAShortcutIsChanged_IsToldForWhoDecidesAboutTheKeys()
+    {
+        Assert.StartsWith("Click a field and press the new key combination.", ShortcutTexts.Info(ShortcutAssignment.ByApplication));
+        Assert.StartsWith("Your desktop hands out the global shortcuts", ShortcutTexts.Info(ShortcutAssignment.BySystem));
+        Assert.DoesNotContain("Click a field", ShortcutTexts.Info(ShortcutAssignment.BySystem));
     }
 
     [Fact]
