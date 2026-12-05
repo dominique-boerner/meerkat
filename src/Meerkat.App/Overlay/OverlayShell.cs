@@ -336,6 +336,12 @@ public sealed class OverlayShell(
             case RemoteCommand.Search:
                 OpenActionSearch();
                 return null;
+            case RemoteCommand.ToggleVisibility:
+                ToggleVisibility();
+                return null;
+            case RemoteCommand.CaptureNote:
+            case RemoteCommand.CaptureTask:
+                return InvokeRemoteHotkey(RemoteCommands.Get(command));
             case RemoteCommand.Quit:
                 // Not awaited: whoever asked hears back before Meerkat is gone.
                 Dispatcher.UIThread.Post(() => _ = ExitAsync(restart: false));
@@ -354,6 +360,21 @@ public sealed class OverlayShell(
             default:
                 return null;
         }
+    }
+
+    // Only running widgets answer, as with their hotkeys.
+    private string? InvokeRemoteHotkey(RemoteCommandInfo command)
+    {
+        foreach (var hosted in _hostedWidgets.Where(hosted => hosted.IsActive))
+        {
+            if (hosted.Hotkeys.FirstOrDefault(hotkey => hotkey.SettingsKey == command.WidgetHotkey) is { } hotkey)
+            {
+                InvokeWidgetHotkey(hosted, hotkey);
+                return null;
+            }
+        }
+
+        return $"{command.Title}: the widget that does this is switched off.\n";
     }
 
     private void TogglePanel() => SetPanelOpen(!state.IsPanelOpen);

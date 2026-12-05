@@ -150,8 +150,11 @@ public sealed class SingleInstanceTests : IDisposable
         Assert.Equal(RemoteCommand.TogglePanel, command);
         Assert.False(RemoteCommands.TryParse("togle", out _));
         Assert.False(RemoteCommands.TryParse(null, out _));
-        Assert.Equal(["toggle", "search", "status", "quit"], RemoteCommands.All.Select(info => info.Name));
-        Assert.Contains("  status  Tell what Meerkat shows\n", RemoteCommands.Usage);
+        Assert.Equal(
+            ["toggle", "search", "visibility", "capture-note", "capture-task", "status", "quit"],
+            RemoteCommands.All.Select(info => info.Name));
+        Assert.Contains("  status        Tell what Meerkat shows\n", RemoteCommands.Usage);
+        Assert.Contains("  capture-note  Quick note\n", RemoteCommands.Usage);
     }
 
     private Task<string?> Receive(RemoteCommand command)

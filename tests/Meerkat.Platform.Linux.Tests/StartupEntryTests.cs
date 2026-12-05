@@ -55,7 +55,7 @@ public sealed class StartupEntryTests : IDisposable
     {
         var entry = DesktopEntry.ForApplication("/opt/Meerkat", "/opt/meerkat.png");
 
-        Assert.Contains("Actions=toggle;search;quit;\n", entry);
+        Assert.Contains("Actions=toggle;search;visibility;capture-note;capture-task;quit;\n", entry);
         Assert.Contains("[Desktop Action toggle]\nName=Open or close the panel\nExec=\"/opt/Meerkat\" toggle\n", entry);
         Assert.Contains("Icon=/opt/meerkat.png\n", entry);
     }

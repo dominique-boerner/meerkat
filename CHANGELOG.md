@@ -9,6 +9,12 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Added
+
+- A running Meerkat can also be told `meerkat visibility`, `meerkat capture-note` and
+  `meerkat capture-task`, to show or hide it and to open the windows for a quick note and a new task.
+  On Linux the entry in the start menu offers them, so that each can be given a keyboard shortcut.
+
 ## [2.0.0] - 2026-12-05
 
 ### Changed

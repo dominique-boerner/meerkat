@@ -9,6 +9,15 @@ public enum RemoteCommand
     /// <summary>Opens the search for actions.</summary>
     Search,
 
+    /// <summary>Shows what Meerkat has on the screen, or hides it.</summary>
+    ToggleVisibility,
+
+    /// <summary>Opens the small window of the Notes widget for a quick note.</summary>
+    CaptureNote,
+
+    /// <summary>Opens the small window of the Notes widget for a new task.</summary>
+    CaptureTask,
+
     /// <summary>Ends Meerkat.</summary>
     Quit,
 
@@ -18,7 +27,8 @@ public enum RemoteCommand
 
 /// <param name="Name">What is typed after "meerkat".</param>
 /// <param name="Title">What the command does, as shown to the user.</param>
-public sealed record RemoteCommandInfo(RemoteCommand Command, string Name, string Title);
+/// <param name="WidgetHotkey">For a command that does what a hotkey of a widget does: "widget/hotkey".</param>
+public sealed record RemoteCommandInfo(RemoteCommand Command, string Name, string Title, string? WidgetHotkey = null);
 
 public static class RemoteCommands
 {
@@ -26,12 +36,15 @@ public static class RemoteCommands
     [
         new(RemoteCommand.TogglePanel, "toggle", "Open or close the panel"),
         new(RemoteCommand.Search, "search", "Search actions"),
+        new(RemoteCommand.ToggleVisibility, "visibility", "Show or hide Meerkat"),
+        new(RemoteCommand.CaptureNote, "capture-note", "Quick note", "notes/quick-note"),
+        new(RemoteCommand.CaptureTask, "capture-task", "New task", "notes/new-task"),
         new(RemoteCommand.Status, "status", "Tell what Meerkat shows"),
         new(RemoteCommand.Quit, "quit", "Quit Meerkat"),
     ];
 
     public static string Usage =>
-        "Usage: meerkat [command]\n" + string.Concat(All.Select(info => $"  {info.Name,-8}{info.Title}\n"));
+        "Usage: meerkat [command]\n" + string.Concat(All.Select(info => $"  {info.Name,-14}{info.Title}\n"));
 
     public static RemoteCommandInfo Get(RemoteCommand command) => All.First(info => info.Command == command);
 

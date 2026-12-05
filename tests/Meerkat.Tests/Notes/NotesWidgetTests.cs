@@ -1,4 +1,5 @@
 using Meerkat.Abstractions;
+using Meerkat.Platform.Remote;
 using Meerkat.Tests.Docker;
 using Meerkat.Widgets.Notes;
 using Meerkat.Widgets.Notes.Settings;
@@ -35,6 +36,12 @@ public sealed class NotesWidgetTests
         Assert.Equal(("notes", "Notes"), (_widget.Id, _widget.Title));
         Assert.NotNull(_widget.SettingsPage);
     }
+
+    [Fact]
+    public void TheCommandsForCapturing_NameHotkeysOfThisWidget() =>
+        Assert.Equal(
+            _widget.Hotkeys.Select(hotkey => $"{_widget.Id}/{hotkey.Id}"),
+            RemoteCommands.All.Select(info => info.WidgetHotkey).OfType<string>());
 
     [Fact]
     public async Task TextThatMatchedNoAction_IsKeptAsAQuickNote()
