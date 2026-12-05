@@ -662,6 +662,13 @@ public sealed class OverlayShell(
                 OpenFolder = OpenFolder,
                 OpenUrl = commands.OpenUrl,
                 ShowLog = OpenErrorLog,
+                SetEnabled = enabled => NotePlugin(settings.Current.DisabledPlugins, plugin.Name, !enabled),
+
+                // Only what the user installed is the user's to remove.
+                SetRemoval = IsInFolder(plugin.Directory, paths.UserPluginDirectory)
+                    ? pending => NotePlugin(settings.Current.PluginsToRemove, plugin.Name, pending)
+                    : null,
+                IsRemovalPending = settings.Current.PluginsToRemove.Contains(plugin.Name, StringComparer.OrdinalIgnoreCase),
             };
         }
 
@@ -696,6 +703,7 @@ public sealed class OverlayShell(
             OpenSettingsFile = OpenSettingsFile,
             OpenPluginsFolder = OpenPluginsFolder,
             Registry = registry,
+            RestartApplication = () => _ = ExitAsync(restart: true),
         };
         viewModel.Applied += async (_, _) =>
         {
@@ -750,6 +758,31 @@ public sealed class OverlayShell(
         catch (Exception exception)
         {
             errorLog.Write("Opening the settings file failed", exception);
+        }
+    }
+
+    private static bool IsInFolder(string directory, string folder) =>
+        string.Equals(
+            Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory))),
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)),
+            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+
+    /// <summary>Puts the name of a plugin on a list of the settings or takes it off, and stores that.</summary>
+    private void NotePlugin(List<string> names, string name, bool listed)
+    {
+        names.RemoveAll(known => string.Equals(known, name, StringComparison.OrdinalIgnoreCase));
+        if (listed)
+        {
+            names.Add(name);
+        }
+
+        try
+        {
+            settings.Save();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            errorLog.Write($"What was chosen for plugin '{name}' could not be stored", exception);
         }
     }
 

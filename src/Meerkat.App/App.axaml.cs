@@ -178,9 +178,16 @@ public sealed partial class App : Application
         services.AddNotesWidget();
 
         // Loaded before anything is shown, but only created by the shell, which keeps a failing one apart.
-        services.AddSingleton(provider => new PluginCatalog(
-            provider.GetRequiredService<IAppPaths>().PluginDirectories,
-            provider.GetRequiredService<ErrorLog>()));
+        services.AddSingleton(provider =>
+        {
+            var paths = provider.GetRequiredService<IAppPaths>();
+            var settings = provider.GetRequiredService<SettingsService>();
+            var errorLog = provider.GetRequiredService<ErrorLog>();
+
+            // What the user asked to remove goes now, while nothing of it is in use.
+            PluginChanges.Apply(settings, paths.UserPluginDirectory, errorLog);
+            return new PluginCatalog(paths.PluginDirectories, errorLog, settings.Current.DisabledPlugins);
+        });
 
         return services.BuildServiceProvider();
     }

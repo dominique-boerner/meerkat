@@ -24,6 +24,9 @@ public sealed class PluginInfo(string name, string directory)
     /// <summary>What the plugin says about itself in the file it brought along; null if it brought none.</summary>
     public PluginDescription? Description { get; internal set; }
 
+    /// <summary>True for a plugin the user switched off: it was found, and nothing of it was loaded.</summary>
+    public bool IsDisabled { get; internal set; }
+
     /// <summary>The titles of the widgets the plugin added.</summary>
     public IReadOnlyList<string> Widgets { get; internal set; } = [];
 
@@ -51,8 +54,10 @@ public sealed class PluginCatalog
     private readonly ErrorLog? _errorLog;
 
     /// <param name="roots">The folders plugins are installed into, the one that wins a name twice first.</param>
-    public PluginCatalog(IEnumerable<string> roots, ErrorLog? errorLog = null)
+    /// <param name="disabled">Names of the plugins the user switched off; they are found, and not loaded.</param>
+    public PluginCatalog(IEnumerable<string> roots, ErrorLog? errorLog = null, IEnumerable<string>? disabled = null)
     {
+        var off = new HashSet<string>(disabled ?? [], StringComparer.OrdinalIgnoreCase);
         _errorLog = errorLog;
         var plugins = new List<PluginInfo>();
         foreach (var directory in roots.Where(System.IO.Directory.Exists).SelectMany(root => System.IO.Directory.EnumerateDirectories(root).Order(StringComparer.OrdinalIgnoreCase)))
@@ -61,6 +66,11 @@ public sealed class PluginCatalog
             if (plugins.Any(known => string.Equals(known.Name, plugin.Name, StringComparison.OrdinalIgnoreCase)))
             {
                 plugin.Report("Another plugin of the same name was found first; this one is not used.");
+            }
+            else if (off.Contains(plugin.Name))
+            {
+                plugin.IsDisabled = true;
+                plugin.Version = ReadVersion(Path.Combine(directory, plugin.Name + ".dll"));
             }
             else
             {
@@ -193,6 +203,21 @@ public sealed class PluginCatalog
         {
             plugin.Report(exception is BadImageFormatException ? $"{plugin.Name}.dll is not a .NET assembly." : $"It could not be loaded: {exception.Message}");
             _errorLog?.Write($"Plugin '{plugin.Name}' could not be loaded", exception);
+        }
+    }
+
+    // Without loading it: the file says the same as the assembly does about itself.
+    private static string? ReadVersion(string path)
+    {
+        try
+        {
+            return File.Exists(path) && System.Diagnostics.FileVersionInfo.GetVersionInfo(path).ProductVersion is { Length: > 0 } stated
+                ? stated.Split('+')[0]
+                : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
         }
     }
 

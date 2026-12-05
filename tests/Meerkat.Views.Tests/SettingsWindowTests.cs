@@ -253,6 +253,56 @@ public sealed class SettingsWindowTests : IDisposable
         window.Close();
     });
 
+    [Fact]
+    public Task APlugin_IsSwitchedOffAndRemoved_ForTheNextStart() => Headless.Run(() =>
+    {
+        var root = Directory.CreateTempSubdirectory("meerkat-settings-").FullName;
+        Directory.CreateDirectory(Path.Combine(root, "Acme.Deploys"));
+        var noted = new List<string>();
+        var plugin = new PluginViewModel(Assert.Single(new Meerkat.App.Plugins.PluginCatalog([root]).Plugins))
+        {
+            SetEnabled = enabled => noted.Add(enabled ? "on" : "off"),
+            SetRemoval = pending => noted.Add(pending ? "remove" : "keep"),
+        };
+        var restarts = 0;
+        var (window, viewModel) = Show(plugins: [plugin], restart: () => restarts++);
+        viewModel.SelectPlugins();
+        Headless.Settle(window);
+        var banner = window.FindControl<Border>("PluginRestart")!;
+        Assert.False(banner.IsEffectivelyVisible);
+
+        // The switch says what happens at the next start, and the page offers to restart.
+        window.Click(window.Visible<Avalonia.Controls.Primitives.ToggleButton>().Single());
+
+        Assert.Equal(["off"], noted);
+        Assert.Contains("Is switched off when Meerkat restarts.", Texts(window));
+        Assert.True(banner.IsEffectivelyVisible);
+        window.Click(window.ButtonWith("Restart now"));
+        Assert.Equal(1, restarts);
+
+        // Removing asks first.
+        window.Click(window.ButtonWith("Remove …"));
+        Assert.Contains(plugin.RemovalQuestion, Texts(window));
+        Picture(window, "remove");
+        window.Click(window.ButtonWith("Cancel"));
+        Assert.DoesNotContain(plugin.RemovalQuestion, Texts(window));
+        Assert.Equal(["off"], noted);
+
+        window.Click(window.ButtonWith("Remove …"));
+        window.Click(window.ButtonWith("Remove"));
+
+        Assert.Equal(["off", "remove"], noted);
+        Assert.Contains("Is removed when Meerkat restarts.", Texts(window));
+        Assert.DoesNotContain(window.Visible<Button>(), button => button.Content as string == "Remove …");
+        Picture(window, "pending");
+
+        window.Click(window.ButtonWith("Keep it"));
+
+        Assert.Equal(["off", "remove", "keep"], noted);
+        Assert.NotNull(window.ButtonWith("Remove …"));
+        window.Close();
+    });
+
     private static double Top(Control control, Window window) => control.TranslatePoint(default, window)!.Value.Y;
 
     private static double Left(Control control, Window window) => control.TranslatePoint(default, window)!.Value.X;
@@ -261,7 +311,8 @@ public sealed class SettingsWindowTests : IDisposable
         Func<IDisposable>? suspendHotkeys = null,
         PluginRegistryViewModel? registry = null,
         IReadOnlyList<PluginViewModel>? plugins = null,
-        bool fromPlugin = false)
+        bool fromPlugin = false,
+        Action? restart = null)
     {
         var store = new FakeStore();
         var machines = new MachinesPageViewModel(new MachineRegistry(store, store), new FakeSshClient(), ["build"]);
@@ -277,6 +328,7 @@ public sealed class SettingsWindowTests : IDisposable
         {
             SuspendHotkeys = suspendHotkeys,
             Registry = registry,
+            RestartApplication = restart,
         };
         var window = new SettingsWindow { DataContext = viewModel };
         window.Show();

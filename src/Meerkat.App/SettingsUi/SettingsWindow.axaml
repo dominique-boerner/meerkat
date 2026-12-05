@@ -98,6 +98,32 @@
             </Style>
         </ControlTheme>
 
+        <!-- On or off, as a switch: for what takes effect later, where a tick would look as if it were done. -->
+        <ControlTheme x:Key="Switch" TargetType="ToggleButton">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Background" Value="{DynamicResource Overlay.Border}" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border Width="36" Height="20" CornerRadius="10" Background="{TemplateBinding Background}">
+                        <Border Name="Knob"
+                                Width="14"
+                                Height="14"
+                                CornerRadius="7"
+                                Margin="3,0"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                Background="{DynamicResource Overlay.Text}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:checked">
+                <Setter Property="Background" Value="{DynamicResource Overlay.Accent}" />
+            </Style>
+            <Style Selector="^:checked /template/ Border#Knob">
+                <Setter Property="HorizontalAlignment" Value="Right" />
+            </Style>
+        </ControlTheme>
+
         <ControlTheme x:Key="NavigationEntry" TargetType="ListBoxItem">
             <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
             <Setter Property="Cursor" Value="Hand" />
@@ -189,6 +215,13 @@
         </Style>
         <Style Selector="Border.chip.state.problem > TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="Border.chip.state.off > TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <Style Selector="Button.strong">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
         <Style Selector="TextBlock.fine">
             <Setter Property="FontSize" Value="11" />
@@ -354,6 +387,19 @@
 
                             <!-- What plugins are there, and what others built. -->
                             <StackPanel IsVisible="{Binding IsPluginsSelected}">
+                                <!-- A plugin is loaded when Meerkat starts, so what was chosen here waits for that. -->
+                                <Border Name="PluginRestart" Classes="card" Margin="0,0,0,14" IsVisible="{Binding PluginsNeedRestart}">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right"
+                                                Theme="{DynamicResource Overlay.PrimaryButton}"
+                                                Content="Restart now"
+                                                VerticalAlignment="Center"
+                                                Margin="12,0,0,0"
+                                                Command="{Binding RestartCommand}"
+                                                IsVisible="{Binding CanRestart}" />
+                                        <TextBlock Text="What you changed about the plugins takes effect when Meerkat restarts." TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </Border>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                                     <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="INSTALLED" />
                                     <TextBlock Classes="fine" Margin="8,0,0,0" VerticalAlignment="Center" Text="{Binding PluginCount}" />
@@ -368,6 +414,13 @@
                                             <Border Classes="card" Classes.problem="{Binding HasProblem}" Margin="0,0,0,8">
                                                 <StackPanel>
                                                     <DockPanel>
+                                                        <ToggleButton DockPanel.Dock="Right"
+                                                                      Theme="{StaticResource Switch}"
+                                                                      VerticalAlignment="Top"
+                                                                      Margin="12,2,0,0"
+                                                                      IsChecked="{Binding IsEnabled}"
+                                                                      ToolTip.Tip="Whether Meerkat loads the plugin when it starts"
+                                                                      IsVisible="{Binding CanSwitch}" />
                                                         <Border DockPanel.Dock="Left" Classes="avatar">
                                                             <TextBlock Text="{Binding Icon}" FontFamily="{DynamicResource Overlay.IconFont}" />
                                                         </Border>
@@ -377,7 +430,7 @@
                                                                 <Border Classes="chip" IsVisible="{Binding Version, Converter={x:Static ObjectConverters.IsNotNull}}">
                                                                     <TextBlock Text="{Binding Version}" />
                                                                 </Border>
-                                                                <Border Classes="chip state" Classes.problem="{Binding HasProblem}">
+                                                                <Border Classes="chip state" Classes.problem="{Binding HasProblem}" Classes.off="{Binding IsOff}">
                                                                     <TextBlock Text="{Binding State}" />
                                                                 </Border>
                                                             </StackPanel>
@@ -404,13 +457,39 @@
                                                         </StackPanel>
                                                     </DockPanel>
                                                     <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0" Margin="48,10,0,0" Padding="0,8,0,0">
-                                                        <StackPanel Orientation="Horizontal" Spacing="22">
-                                                            <Button Theme="{StaticResource ActionLink}" Content="Settings" Command="{Binding SettingsCommand}" IsVisible="{Binding CanShowSettings}" />
-                                                            <Button Theme="{StaticResource ActionLink}" Content="Open folder" Command="{Binding FolderCommand}" ToolTip.Tip="{Binding Directory}" IsVisible="{Binding CanOpenFolder}" />
-                                                            <Button Theme="{StaticResource ActionLink}" Content="Repository" Command="{Binding RepositoryCommand}" ToolTip.Tip="{Binding RepositoryTip}" IsVisible="{Binding CanOpenRepository}" />
-                                                            <Button Theme="{StaticResource ActionLink}" Content="Show log" Command="{Binding LogCommand}" IsVisible="{Binding CanShowLog}" />
-                                                        </StackPanel>
+                                                        <DockPanel>
+                                                            <Button DockPanel.Dock="Right"
+                                                                    Theme="{StaticResource ActionLink}"
+                                                                    Classes="strong"
+                                                                    Content="Remove …"
+                                                                    Command="{Binding RemoveCommand}"
+                                                                    IsVisible="{Binding CanAskToRemove}" />
+                                                            <StackPanel Orientation="Horizontal" Spacing="22">
+                                                                <Button Theme="{StaticResource ActionLink}" Content="Settings" Command="{Binding SettingsCommand}" IsVisible="{Binding CanShowSettings}" />
+                                                                <Button Theme="{StaticResource ActionLink}" Content="Open folder" Command="{Binding FolderCommand}" ToolTip.Tip="{Binding Directory}" IsVisible="{Binding CanOpenFolder}" />
+                                                                <Button Theme="{StaticResource ActionLink}" Content="Repository" Command="{Binding RepositoryCommand}" ToolTip.Tip="{Binding RepositoryTip}" IsVisible="{Binding CanOpenRepository}" />
+                                                                <Button Theme="{StaticResource ActionLink}" Content="Show log" Command="{Binding LogCommand}" IsVisible="{Binding CanShowLog}" />
+                                                            </StackPanel>
+                                                        </DockPanel>
                                                     </Border>
+                                                    <!-- Removing asks first, in the card, and can be taken back until Meerkat restarts. -->
+                                                    <DockPanel Margin="48,8,0,0" IsVisible="{Binding IsConfirmingRemoval}">
+                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="12,0,0,0">
+                                                            <Button Theme="{DynamicResource Overlay.Button}" Content="Cancel" Command="{Binding CancelRemovalCommand}" />
+                                                            <Button Theme="{DynamicResource Overlay.PrimaryButton}" Content="Remove" Command="{Binding ConfirmRemovalCommand}" />
+                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding RemovalQuestion}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                    </DockPanel>
+                                                    <DockPanel Margin="48,8,0,0" IsVisible="{Binding RestartNote, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                                        <Button DockPanel.Dock="Right"
+                                                                Theme="{StaticResource ActionLink}"
+                                                                Classes="strong"
+                                                                Content="Keep it"
+                                                                Margin="12,0,0,0"
+                                                                Command="{Binding KeepPluginCommand}"
+                                                                IsVisible="{Binding IsRemovalPending}" />
+                                                        <TextBlock Foreground="{DynamicResource Overlay.Accent}" Text="{Binding RestartNote}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                    </DockPanel>
                                                 </StackPanel>
                                             </Border>
                                         </DataTemplate>

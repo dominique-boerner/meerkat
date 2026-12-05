@@ -271,7 +271,8 @@ data on its own. It is how a widget and the user say what is meant to be read, a
 that plays by the rules gets: what a widget shares through [reports](#reports) and nothing else.
 
 A plugin without a widget has no switch of its own. The settings list under *Plugins* what every
-plugin added, and removing its folder is how it is switched off.
+plugin added. The switch on its card there keeps Meerkat from loading it, and *Remove …* deletes
+its folder; both happen when Meerkat starts the next time, as a loaded plugin keeps its files open.
 
 ### What a plugin says about itself
 

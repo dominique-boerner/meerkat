@@ -36,6 +36,9 @@ The section of a version becomes the text of its GitHub release and is what Meer
   what others built, from the registry: who wrote a plugin, what it does, where it runs and whether
   it fits this Meerkat, with a link to its repository. That list can be searched. It is read from the
   website of Meerkat when you ask for it, and not before, and what was read is kept for the next time.
+- A plugin can be switched off and removed on the page *Plugins*. Meerkat does not load a plugin that
+  is switched off, and deletes the folder of one that was removed, when it starts the next time; the
+  page offers to restart. Only plugins in the folder of the user can be removed.
 - In the navigation of the settings a line sets the widgets apart from the pages of Meerkat, and a
   widget that a plugin added says so.
 - A registry of plugins in the repository of Meerkat: one file for each plugin its author wants listed,

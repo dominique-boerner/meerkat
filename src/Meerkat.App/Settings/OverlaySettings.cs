@@ -48,6 +48,12 @@ public sealed class OverlaySettings
 
     public List<string> DisabledWidgets { get; set; } = [];
 
+    /// <summary>Names of the plugins the user switched off; Meerkat does not load them when it starts.</summary>
+    public List<string> DisabledPlugins { get; set; } = [];
+
+    /// <summary>Names of the plugins whose folder is removed when Meerkat starts the next time.</summary>
+    public List<string> PluginsToRemove { get; set; } = [];
+
     /// <summary>
     /// Ids of the widgets the user allowed to share what they report with other widgets, such as
     /// plugins. None does until it is listed here.

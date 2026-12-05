@@ -93,12 +93,28 @@ public sealed partial class WidgetHotkeyViewModel(string settingsKey, string tit
 }
 
 /// <summary>A plugin as the settings show it: what it is, what it added, or why it does not work.</summary>
-public sealed partial class PluginViewModel
+public sealed partial class PluginViewModel : ObservableObject
 {
     // What stands where a plugin without a widget has no icon of its own: a package.
     public const string DefaultIcon = "";
 
     private readonly Uri? _repository;
+    private readonly bool _wasEnabled;
+
+    /// <summary>Whether the plugin is loaded the next time Meerkat starts.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NeedsRestart), nameof(RestartNote))]
+    private bool _isEnabled;
+
+    /// <summary>True once the user asked to remove the plugin: its folder goes when Meerkat starts the next time.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NeedsRestart), nameof(RestartNote), nameof(CanAskToRemove))]
+    private bool _isRemovalPending;
+
+    /// <summary>True while the card asks whether the plugin is really to be removed.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanAskToRemove))]
+    private bool _isConfirmingRemoval;
 
     /// <param name="extensions">What the plugin added to Meerkat besides widgets, a line each.</param>
     /// <param name="listed">What the list of plugins says about it, for a plugin that says nothing about itself.</param>
@@ -119,8 +135,11 @@ public sealed partial class PluginViewModel
         Problems = plugin.Problems.Count > 0 ? string.Join(Environment.NewLine, plugin.Problems) : null;
         Detail = string.Join(Environment.NewLine, adds.Concat(plugin.Problems));
         IsLoaded = adds.Count > 0;
+        IsOff = plugin.IsDisabled;
         Directory = plugin.Directory;
         _repository = description?.Repository;
+        _wasEnabled = !plugin.IsDisabled;
+        _isEnabled = _wasEnabled;
     }
 
     /// <summary>The name of the folder of the plugin, and of its assembly.</summary>
@@ -148,8 +167,11 @@ public sealed partial class PluginViewModel
     /// <summary>False if nothing of the plugin is in use.</summary>
     public bool IsLoaded { get; }
 
+    /// <summary>True for a plugin that was not loaded because the user switched it off.</summary>
+    public bool IsOff { get; }
+
     /// <summary>In a word, how the plugin does.</summary>
-    public string State => !IsLoaded ? "Not loaded" : HasProblem ? "Has problems" : "Active";
+    public string State => IsOff ? "Off" : !IsLoaded ? "Not loaded" : HasProblem ? "Has problems" : "Active";
 
     /// <summary>The widgets the plugin added and what else it extends, and below them whatever went wrong.</summary>
     public string Detail { get; }
@@ -171,6 +193,15 @@ public sealed partial class PluginViewModel
     /// <summary>Opens the file Meerkat writes what went wrong into.</summary>
     public Action? ShowLog { get; init; }
 
+    /// <summary>Notes whether the plugin is loaded from the next start on; null where that cannot be chosen.</summary>
+    public Action<bool>? SetEnabled { get; init; }
+
+    /// <summary>
+    /// Notes that the folder of the plugin is to be removed at the next start, or takes that back; null
+    /// for a plugin the user did not install, such as one an administrator put next to the program.
+    /// </summary>
+    public Action<bool>? SetRemoval { get; init; }
+
     public bool CanShowSettings => ShowSettings is not null;
 
     public bool CanOpenFolder => OpenFolder is not null;
@@ -180,7 +211,28 @@ public sealed partial class PluginViewModel
     /// <summary>The log is where the reasons are, so it is only offered for a plugin that has a problem.</summary>
     public bool CanShowLog => HasProblem && ShowLog is not null;
 
+    public bool CanSwitch => SetEnabled is not null;
+
+    public bool CanRemove => SetRemoval is not null;
+
+    /// <summary>False while the card already asks, and once the answer was yes.</summary>
+    public bool CanAskToRemove => CanRemove && !IsConfirmingRemoval && !IsRemovalPending;
+
     public string? RepositoryTip => _repository?.ToString();
+
+    /// <summary>True while what the user chose differs from what this Meerkat loaded.</summary>
+    public bool NeedsRestart => IsRemovalPending || IsEnabled != _wasEnabled;
+
+    /// <summary>What happens to the plugin when Meerkat starts the next time; null if nothing does.</summary>
+    public string? RestartNote =>
+        IsRemovalPending ? "Is removed when Meerkat restarts."
+        : IsEnabled == _wasEnabled ? null
+        : IsEnabled ? "Is switched on when Meerkat restarts."
+        : "Is switched off when Meerkat restarts.";
+
+    public string RemovalQuestion => $"Remove {Title}? Its folder is deleted when Meerkat restarts. What it stored in the settings stays.";
+
+    partial void OnIsEnabledChanged(bool value) => SetEnabled?.Invoke(value);
 
     [RelayCommand]
     private void Settings() => ShowSettings?.Invoke();
@@ -199,6 +251,33 @@ public sealed partial class PluginViewModel
 
     [RelayCommand]
     private void Log() => ShowLog?.Invoke();
+
+    [RelayCommand]
+    private void Remove() => IsConfirmingRemoval = CanRemove;
+
+    [RelayCommand]
+    private void CancelRemoval() => IsConfirmingRemoval = false;
+
+    [RelayCommand]
+    private void ConfirmRemoval()
+    {
+        IsConfirmingRemoval = false;
+        if (SetRemoval is not null)
+        {
+            SetRemoval(true);
+            IsRemovalPending = true;
+        }
+    }
+
+    [RelayCommand]
+    private void KeepPlugin()
+    {
+        if (SetRemoval is not null)
+        {
+            SetRemoval(false);
+            IsRemovalPending = false;
+        }
+    }
 }
 
 /// <summary>
@@ -278,6 +357,16 @@ public sealed partial class SettingsViewModel : ObservableObject
         CanHideFromScreenCapture = canHideFromScreenCapture;
         HotkeyInfo = ShortcutTexts.Info(shortcutAssignment);
         Plugins = plugins ?? [];
+        foreach (var plugin in Plugins)
+        {
+            plugin.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(PluginViewModel.NeedsRestart))
+                {
+                    OnPropertyChanged(nameof(PluginsNeedRestart));
+                }
+            };
+        }
         _settings = settings;
         _autostart = autostart;
         _widgetHotkeys = widgetHotkeys ?? [];
@@ -353,6 +442,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     public PluginRegistryViewModel? Registry { get; init; }
 
     public bool HasPlugins => Plugins.Count > 0;
+
+    /// <summary>True while a plugin was switched, or waits to be removed: that only happens when Meerkat starts.</summary>
+    public bool PluginsNeedRestart => Plugins.Any(plugin => plugin.NeedsRestart);
+
+    /// <summary>Ends Meerkat and starts it again; null where that cannot be done.</summary>
+    public Action? RestartApplication { get; init; }
+
+    public bool CanRestart => RestartApplication is not null;
 
     public string PluginCount => Plugins.Count.ToString(CultureInfo.CurrentCulture);
 
@@ -430,6 +527,9 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     /// <summary>Shows the page of the plugins.</summary>
     public void SelectPlugins() => SelectedItem = NavigationItems.First(item => item.Title == PluginsTitle && item.Widget is null);
+
+    [RelayCommand]
+    private void Restart() => RestartApplication?.Invoke();
 
     [RelayCommand]
     private void OpenFile() => OpenSettingsFile?.Invoke();
