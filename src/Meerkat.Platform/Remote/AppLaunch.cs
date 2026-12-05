@@ -8,6 +8,13 @@ public sealed record LaunchDecision(SingleInstance? Instance, RemoteCommand? Com
 
 public static class AppLaunch
 {
+    // How often a start without a command tries for a place that is held by nobody who answers, and how
+    // long it waits for an answer each time. A Meerkat that is still starting holds its place and answers
+    // late; after the last attempt it is taken to be there.
+    private const int PlaceAttempts = 3;
+
+    private static readonly TimeSpan HolderPatience = TimeSpan.FromMilliseconds(500);
+
     /// <summary>
     /// Decides at the start of the program, before any window, whether to run or only to pass the command
     /// line on to the Meerkat that runs already.
@@ -34,33 +41,42 @@ public static class AppLaunch
             command = parsed;
         }
 
-        var instance = SingleInstance.TryAcquire(socketPath);
-        if (instance is not null)
+        for (var attempt = 1; ; attempt++)
         {
-            if (command is not (RemoteCommand.Quit or RemoteCommand.Status))
+            var instance = SingleInstance.TryAcquire(socketPath);
+            if (instance is not null)
             {
-                return new LaunchDecision(instance, command, 0);
+                if (command is not (RemoteCommand.Quit or RemoteCommand.Status))
+                {
+                    return new LaunchDecision(instance, command, 0);
+                }
+
+                // Starting in order to quit, or to tell that nothing is shown yet, would be of no use to anybody.
+                instance.Dispose();
+                output.Write("Meerkat is not running.\n");
+                return new LaunchDecision(null, null, command == RemoteCommand.Status ? 1 : 0);
             }
 
-            // Starting in order to quit, or to tell that nothing is shown yet, would be of no use to anybody.
-            instance.Dispose();
-            output.Write("Meerkat is not running.\n");
-            return new LaunchDecision(null, null, command == RemoteCommand.Status ? 1 : 0);
-        }
+            if (command is { } requested)
+            {
+                if (SingleInstance.TrySendAsync(socketPath, requested).GetAwaiter().GetResult() is not { } answer)
+                {
+                    output.Write("The running Meerkat did not answer.\n");
+                    return new LaunchDecision(null, null, 1);
+                }
 
-        // A second start without a command does nothing.
-        if (command is not { } requested)
-        {
-            return new LaunchDecision(null, null, 0);
-        }
+                output.Write(answer);
+                return new LaunchDecision(null, null, 0);
+            }
 
-        if (SingleInstance.TrySendAsync(socketPath, requested).GetAwaiter().GetResult() is not { } answer)
-        {
-            output.Write("The running Meerkat did not answer.\n");
-            return new LaunchDecision(null, null, 1);
+            // A second start without a command does nothing. But the place may be held by one who only
+            // asks whether Meerkat runs, which takes it for a moment: a start at that very moment must not
+            // give up for it. So the holder is asked, and only a Meerkat answers.
+            if (attempt == PlaceAttempts
+                || SingleInstance.TrySendAsync(socketPath, RemoteCommand.Status, HolderPatience).GetAwaiter().GetResult() is not null)
+            {
+                return new LaunchDecision(null, null, 0);
+            }
         }
-
-        output.Write(answer);
-        return new LaunchDecision(null, null, 0);
     }
 }

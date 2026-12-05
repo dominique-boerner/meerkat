@@ -56,6 +56,33 @@ public sealed class AppLaunchTests : IDisposable
     }
 
     [Fact]
+    public async Task AStart_IsNotLostToOneWhoOnlyLooksWhetherMeerkatRuns()
+    {
+        // What "status" does where nothing runs: it takes the place to see that it is free, and gives it back.
+        var looking = SingleInstance.TryAcquire(Socket);
+        Assert.NotNull(looking);
+
+        var start = Task.Run(() => AppLaunch.Start([], Socket, _output));
+        await Task.Delay(TimeSpan.FromMilliseconds(200));
+        looking.Dispose();
+
+        using var instance = (await start.WaitAsync(Patience)).Instance;
+        Assert.NotNull(instance);
+    }
+
+    [Fact]
+    public async Task AStart_GivesUpForAMeerkatThatHoldsItsPlaceButDoesNotAnswerYet()
+    {
+        // As a Meerkat that is still starting: it has its place and takes no commands yet.
+        using var starting = SingleInstance.TryAcquire(Socket);
+        Assert.NotNull(starting);
+
+        var second = await Task.Run(() => AppLaunch.Start([], Socket, _output)).WaitAsync(Patience);
+
+        Assert.Equal((null, 0), (second.Instance, second.ExitCode));
+    }
+
+    [Fact]
     public void AStart_ThatOnlyAsksSomethingDoesNotRun()
     {
         Assert.Equal((null, 0), Decision("quit"));
