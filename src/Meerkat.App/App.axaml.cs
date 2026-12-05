@@ -193,12 +193,8 @@ public sealed partial class App : Application
             var errorLog = provider.GetRequiredService<ErrorLog>();
 
             // What the user asked to remove goes now, while nothing of it is in use.
-<<<<<<< HEAD
             // And what was fetched moves in.
             PluginChanges.Apply(settings, paths.UserPluginDirectory, errorLog, PluginStaging(paths));
-=======
-            PluginChanges.Apply(settings, paths.UserPluginDirectory, errorLog);
->>>>>>> origin/main
             return new PluginCatalog(paths.PluginDirectories, errorLog, settings.Current.DisabledPlugins);
         });
 

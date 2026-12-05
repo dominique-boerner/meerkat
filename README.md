@@ -588,12 +588,8 @@ Widgets implement a small interface. A widget of your own does not have to becom
 build it as a plugin against the package
 [`DominiqueBoerner.Meerkat.Abstractions`](https://www.nuget.org/packages/DominiqueBoerner.Meerkat.Abstractions)
 from nuget.org, copy the result into `%LocalAppData%\Meerkat\plugins\<name>`, and Meerkat loads it at its next start. The
-<<<<<<< HEAD
 *Plugins* page of the settings lists the plugins it found, switches them off, removes them, installs
 what others listed and opens
-=======
-*Plugins* page of the settings lists the plugins it found, switches them off, removes them and opens
->>>>>>> origin/main
 that folder.
 
 A template creates such a plugin, ready to be built and tried:
