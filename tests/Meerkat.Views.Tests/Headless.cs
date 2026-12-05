@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Logging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -61,6 +62,42 @@ internal static class Headless
 
     public static IEnumerable<T> All<T>(this Visual root)
         where T : Visual => root.GetVisualDescendants().OfType<T>();
+
+    public static IEnumerable<T> Visible<T>(this Visual root)
+        where T : Visual => root.All<T>().Where(visual => visual.IsEffectivelyVisible);
+
+    /// <summary>Clicks the middle of a control, as a user would.</summary>
+    public static void Click(this Window window, Control control)
+    {
+        Settle();
+        var middle = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)
+            ?? throw new InvalidOperationException("The control is not in the window.");
+        window.MouseMove(middle, RawInputModifiers.None);
+        window.MouseDown(middle, MouseButton.Left, RawInputModifiers.None);
+        window.MouseUp(middle, MouseButton.Left, RawInputModifiers.None);
+        Settle();
+    }
+
+    public static void Press(this Window window, Key key, RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        window.KeyPress(key, modifiers, PhysicalKey.None, null);
+
+        // The key may just have closed the window.
+        if (window.IsVisible)
+        {
+            window.KeyRelease(key, modifiers, PhysicalKey.None, null);
+        }
+
+        Settle();
+    }
+
+    public static void Type(this Window window, string text)
+    {
+        window.KeyTextInput(text);
+        Settle();
+    }
+
+    public static object? Focused(this Window window) => window.FocusManager?.GetFocusedElement();
 
     private sealed class Complaints : ILogSink
     {

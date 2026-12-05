@@ -1,9 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <!-- Controls of WPF, left out of the build until the views that use them are ported. -->
-    <Compile Remove="Views/HighlightTextBlock.cs;Views/MarkdownTextBlock.cs" />
-  </ItemGroup>
-  <ItemGroup>
     <ProjectReference Include="..\Meerkat.Abstractions\Meerkat.Abstractions.csproj" />
   </ItemGroup>
   <ItemGroup>

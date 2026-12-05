@@ -1,29 +1,25 @@
 <Window x:Class="Meerkat.Widgets.Notes.Views.QuickCaptureWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Meerkat"
         Width="620"
         SizeToContent="Height"
-        WindowStyle="None"
-        AllowsTransparency="True"
+        WindowDecorations="None"
+        TransparencyLevelHint="Transparent"
         Background="Transparent"
         Topmost="True"
         ShowInTaskbar="False"
-        ResizeMode="NoResize"
+        CanResize="False"
         WindowStartupLocation="CenterScreen"
-        FontFamily="Segoe UI"
-        FontSize="12"
-        Foreground="{DynamicResource Overlay.Text}">
+        FontSize="12">
     <!-- The margin leaves room for the shadow, which a borderless window would otherwise clip. -->
     <Border Margin="24"
             Background="{DynamicResource Overlay.SurfaceSolid}"
             BorderBrush="{DynamicResource Overlay.Border}"
             BorderThickness="1"
             CornerRadius="10"
-            Padding="16,12">
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="24" ShadowDepth="4" Opacity="0.45" />
-        </Border.Effect>
+            Padding="16,12"
+            BoxShadow="0 4 24 0 #73000000">
         <StackPanel>
             <DockPanel>
                 <TextBlock x:Name="Glyph"
@@ -39,8 +35,7 @@
                          Background="Transparent"
                          BorderThickness="0"
                          Padding="0,6"
-                         TextChanged="OnInputChanged"
-                         PreviewKeyDown="OnInputKeyDown" />
+                         TextChanged="OnInputChanged" />
             </DockPanel>
             <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,8,0,0">
                 <DockPanel>
@@ -50,7 +45,7 @@
                         <TextBlock Text="Esc" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="11" VerticalAlignment="Center" />
                         <TextBlock Text=" discard" Foreground="{DynamicResource Overlay.TextMuted}" />
                     </StackPanel>
-                    <TextBlock x:Name="Hint" Foreground="{DynamicResource Overlay.TextMuted}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="Hint" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
             </Border>
         </StackPanel>

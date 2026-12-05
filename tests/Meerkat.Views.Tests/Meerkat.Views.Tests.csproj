@@ -21,4 +21,8 @@
     <ProjectReference Include="../../samples/Meerkat.Plugins.Sample/Meerkat.Plugins.Sample.csproj" />
     <ProjectReference Include="../../src/Meerkat.App/Meerkat.App.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The stores and clocks the tests of the view models use, so that both test the same widget. -->
+    <Compile Include="../Meerkat.Tests/Notes/NotesFakes.cs" LinkBase="Shared" />
+  </ItemGroup>
 </Project>
