@@ -10,7 +10,6 @@ using Meerkat.App.Hotkeys;
 using Meerkat.App.Plugins;
 using Meerkat.App.Settings;
 using Meerkat.App.SettingsUi;
-using Meerkat.App.Startup;
 using Meerkat.App.Tray;
 using Meerkat.App.Updates;
 using Meerkat.Platform;

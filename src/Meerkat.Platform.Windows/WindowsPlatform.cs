@@ -15,6 +15,8 @@ public static class WindowsPlatform
 
         services.AddSingleton<IAppPaths, WindowsAppPaths>(_ => new WindowsAppPaths());
         services.AddSingleton<IWidgetSecretStore>(_ => new CredentialManagerSecretStore());
+        services.AddSingleton<IAutostart>(_ => new RegistryAutostart(
+            Environment.ProcessPath ?? throw new InvalidOperationException("The path of the running program is unknown.")));
         return services;
     }
 }

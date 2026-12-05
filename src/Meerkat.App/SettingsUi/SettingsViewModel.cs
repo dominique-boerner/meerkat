@@ -6,7 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using Meerkat.App.Hotkeys;
 using Meerkat.App.Plugins;
 using Meerkat.App.Settings;
-using Meerkat.App.Startup;
+using Meerkat.Platform;
 using Meerkat.App.Updates;
 
 namespace Meerkat.App.SettingsUi;

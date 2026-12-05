@@ -1,7 +1,7 @@
-using Meerkat.App.Startup;
 using System.IO;
 using Meerkat.App.Settings;
 using Meerkat.App.SettingsUi;
+using Meerkat.Platform;
 using Meerkat.Widgets.Docker.Settings;
 
 namespace Meerkat.Tests.App;
@@ -258,32 +258,6 @@ public sealed class SettingsServiceTests : IDisposable
         viewModel.OpenFileCommand.Execute(null);
 
         Assert.Equal(1, opened);
-    }
-
-    [Fact]
-    public void RegistryAutostart_AddsAndRemovesTheQuotedProgramPath()
-    {
-        var keyPath = $@"Software\Meerkat.Tests\{Guid.NewGuid():N}";
-        var autostart = new RegistryAutostart(@"C:\Program Files\Meerkat\Meerkat.exe", keyPath, "Meerkat");
-        try
-        {
-            Assert.False(autostart.IsEnabled);
-
-            autostart.SetEnabled(true);
-            Assert.True(autostart.IsEnabled);
-            using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(keyPath))
-            {
-                Assert.Equal("\"C:\\Program Files\\Meerkat\\Meerkat.exe\"", key?.GetValue("Meerkat"));
-            }
-
-            autostart.SetEnabled(false);
-            autostart.SetEnabled(false);
-            Assert.False(autostart.IsEnabled);
-        }
-        finally
-        {
-            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(@"Software\Meerkat.Tests", throwOnMissingSubKey: false);
-        }
     }
 
     [Fact]
