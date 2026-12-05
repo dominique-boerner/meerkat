@@ -11,6 +11,14 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ### Added
 
+- Git widget: servers behind Cloudflare Access. A connection can have the client id and client secret
+  of a service token, which are sent along with every request to its server. The secret is kept where
+  the access token is and belongs to the host and port it was entered for.
+
+## [1.18.0] - 2026-12-04
+
+### Added
+
 - Notes widget: notes can be sorted into folders, and folders into folders. A folder is a subfolder of
   the folder with the notes, so other tools see the same order. Click a folder to show or hide what is
   in it; the buttons above the list add a note or a folder and close all folders at once. The menu of a folder, behind *⋯* or a right click, adds a note or a
@@ -48,9 +56,6 @@ The section of a version becomes the text of its GitHub release and is what Meer
   Meerkat, and a plugin built against an earlier version works as before.
 - Plugins: `IMeerkatApp.Notes.NoteMenu` takes entries for the menu of a note in the Notes widget as
   `Contribution<NoteContext>`, with the title, the folders and the file of the note.
-- Git widget: servers behind Cloudflare Access. A connection can have the client id and client secret
-  of a service token, which are sent along with every request to its server. The secret is kept where
-  the access token is and belongs to the host and port it was entered for.
 
 ### Changed
 
@@ -78,9 +83,6 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - Git widget: a failed scheduled run marks the *Schedules* tab, and the button of its card opens that
   tab. Schedules that are switched off no longer count in the status bar, raise no card and are not
   drawn as failed.
-
-### Fixed
-
 - Meerkat no longer forgets where the tab of a widget was, that the widget was switched off and what it
   may share while the widget is not there, such as that of a plugin that could not be loaded.
 
@@ -88,6 +90,12 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 - A stored SSH password is now kept only for the address, port and user it was entered for. After
   changing one of them, on the *Machines* page or in the settings file, enter the password again.
+- The SSH key of a machine that is not in `known_hosts` yet is no longer accepted unseen. Meerkat
+  shows its fingerprint and connects only after you confirmed it, also after *Trust new key*. Machines
+  that are already known are connected to as before.
+- The updater can require releases to be signed. A version that carries the public key of the
+  maintainer installs an update only if its checksums are signed with the matching private key. This
+  version carries that key: an update to a later version is installed only if it is signed.
 
 ## [1.17.0] - 2026-12-01
 

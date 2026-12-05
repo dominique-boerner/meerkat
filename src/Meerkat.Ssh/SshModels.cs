@@ -19,7 +19,10 @@ public enum HostKeyPolicy
     /// <summary>Connect only to hosts whose key is already in known_hosts.</summary>
     Strict,
 
-    /// <summary>Additionally accept the key of a host seen for the first time. Never accepts a changed key.</summary>
+    /// <summary>
+    /// Additionally offers the key of a host seen for the first time to the user and trusts it once they
+    /// confirmed it. Never accepts a changed key. Where nobody can be asked, this is <see cref="Strict"/>.
+    /// </summary>
     AcceptNew,
 }
 

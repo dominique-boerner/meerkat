@@ -60,6 +60,14 @@ jobs:
         shell: pwsh
         run: ./build/Publish-Release.ps1 -Version $env:VERSION
 
+      # With the key of the author, which GitHub knows only as a secret. The updater checks the
+      # signature; see docs/signing-updates.md.
+      - name: Sign the checksums
+        shell: pwsh
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: ./build/Sign-Release.ps1
+
       # States, signed by GitHub, that the downloads were built by this workflow from this commit.
       # Anybody can check a download against it with "gh attestation verify".
       - name: Attest where the downloads come from
