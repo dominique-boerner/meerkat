@@ -34,8 +34,11 @@ public static class PluginChanges
 
             try
             {
-                var directory = Path.Combine(userPluginDirectory, name);
-                if (Directory.Exists(directory))
+                // By its name whatever its case, as the settings may be written by hand and Linux tells the two apart.
+                var directory = Directory.Exists(userPluginDirectory)
+                    ? Directory.EnumerateDirectories(userPluginDirectory).FirstOrDefault(found => string.Equals(Path.GetFileName(found), name, StringComparison.OrdinalIgnoreCase))
+                    : null;
+                if (directory is not null)
                 {
                     Directory.Delete(directory, recursive: true);
                 }
