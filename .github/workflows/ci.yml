@@ -38,6 +38,12 @@ jobs:
       - name: Test
         run: dotnet test Meerkat.slnx --configuration Release --no-build
 
+      # The tests take Meerkat apart; this starts what was built, with the windows, the tray and the
+      # shortcuts of the system, and tells it to open its panel, to search, and to quit.
+      - name: Check that Meerkat starts
+        shell: pwsh
+        run: ./build/Test-Start.ps1
+
       # What plugins are built against must not change without ContractVersion: the package of a
       # version that is on nuget.org cannot be replaced.
       - name: Check the contracts against their version
