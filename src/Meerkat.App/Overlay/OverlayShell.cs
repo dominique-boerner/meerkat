@@ -36,7 +36,7 @@ public sealed class OverlayShell(
     ISshClient ssh,
     PluginCatalog plugins,
     IServiceProvider services,
-    CaptureExclusion captureExclusion,
+    IScreenCaptureExclusion captureExclusion,
     IAppPaths paths,
     ErrorLog errorLog)
 {
@@ -596,7 +596,7 @@ public sealed class OverlayShell(
             autostart,
             _hotkeyWarning,
             [.. plugins.Plugins.Select(plugin => new PluginViewModel(plugin, apps.Describe(plugin.Name)))],
-            CaptureExclusion.IsSupported)
+            captureExclusion.IsSupported)
         {
             SuspendHotkeys = shortcuts.Suspend,
             OpenSettingsFile = OpenSettingsFile,

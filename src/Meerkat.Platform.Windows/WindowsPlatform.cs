@@ -20,6 +20,7 @@ public static class WindowsPlatform
         services.AddSingleton<IUpdateInstaller>(_ => ExecutableSwapInstaller.ForCurrentProcess());
         services.AddSingleton<IInstallationRecord>(_ => new SetupRegistration(Environment.ProcessPath));
         services.AddSingleton<IGlobalShortcuts>(_ => new WindowsGlobalShortcuts());
+        services.AddSingleton<IScreenCaptureExclusion>(_ => new CaptureExclusion(new ProcessCaptureWindows()));
         return services;
     }
 

@@ -119,8 +119,6 @@ public partial class App : Application
         services.AddSingleton<WidgetReports>();
         services.AddSingleton<MeerkatApps>();
         services.AddSingleton(provider => provider.GetRequiredService<MeerkatApps>().For(MeerkatApps.BuiltIn));
-        services.AddSingleton<ICaptureWindows, ProcessCaptureWindows>();
-        services.AddSingleton<CaptureExclusion>();
         services.AddSingleton<TrayIconService>();
         services.AddSingleton<OverlayShell>();
 

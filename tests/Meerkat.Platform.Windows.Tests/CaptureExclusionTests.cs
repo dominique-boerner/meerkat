@@ -1,6 +1,4 @@
-using Meerkat.App.Overlay;
-
-namespace Meerkat.Tests.App;
+namespace Meerkat.Platform.Windows.Tests;
 
 /// <summary>Meerkat is left out of what others see of the screen, without touching windows nobody sees.</summary>
 public sealed class CaptureExclusionTests

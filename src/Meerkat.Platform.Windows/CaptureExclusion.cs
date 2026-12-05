@@ -1,6 +1,6 @@
-using Meerkat.App.Interop;
+using System.Runtime.InteropServices;
 
-namespace Meerkat.App.Overlay;
+namespace Meerkat.Platform.Windows;
 
 /// <summary>What <see cref="CaptureExclusion"/> needs of Windows: the windows of this program and what a capture makes of them.</summary>
 public interface ICaptureWindows
@@ -29,15 +29,11 @@ public interface ICaptureWindows
 /// the owners WPF gives windows that stay out of the taskbar. Windows draws such a window on the screen,
 /// empty and impossible to close, once what captures make of it was changed and changed back.
 /// </remarks>
-public sealed class CaptureExclusion(ICaptureWindows windows) : IDisposable
+public sealed class CaptureExclusion(ICaptureWindows windows) : IScreenCaptureExclusion, IDisposable
 {
     private IDisposable? _watch;
 
-    /// <summary>
-    /// Windows leaves a window out of captures from version 2004 of Windows 10 on. Before that it can
-    /// only blacken it, which would blacken the whole screen: the status bar's window spans all of it.
-    /// </summary>
-    public static bool IsSupported => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041);
+    public bool IsSupported => windows.CanExclude;
 
     public bool IsEnabled { get; private set; }
 
@@ -81,16 +77,18 @@ public sealed class ProcessCaptureWindows : ICaptureWindows
 {
     private readonly uint _processId = (uint)Environment.ProcessId;
 
-    public bool CanExclude => CaptureExclusion.IsSupported;
+    // Windows leaves a window out of captures from version 2004 of Windows 10 on. Before that it can
+    // only blacken it, which would blacken the whole screen: the window of the status bar spans all of it.
+    public bool CanExclude => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041);
 
     public IReadOnlyList<IntPtr> GetVisibleWindows()
     {
         var found = new List<IntPtr>();
-        NativeMethods.EnumWindows(
+        EnumWindows(
             (window, _) =>
             {
-                NativeMethods.GetWindowThreadProcessId(window, out var processId);
-                if (processId == _processId && NativeMethods.IsWindowVisible(window))
+                GetWindowThreadProcessId(window, out var processId);
+                if (processId == _processId && IsWindowVisible(window))
                 {
                     found.Add(window);
                 }
@@ -102,17 +100,54 @@ public sealed class ProcessCaptureWindows : ICaptureWindows
     }
 
     public bool IsExcluded(IntPtr window) =>
-        NativeMethods.GetWindowDisplayAffinity(window, out var affinity) && affinity == NativeMethods.WdaExcludeFromCapture;
+        GetWindowDisplayAffinity(window, out var affinity) && affinity == WdaExcludeFromCapture;
 
     public void SetExcluded(IntPtr window, bool excluded) =>
-        NativeMethods.SetWindowDisplayAffinity(window, excluded ? NativeMethods.WdaExcludeFromCapture : NativeMethods.WdaNone);
+        SetWindowDisplayAffinity(window, excluded ? WdaExcludeFromCapture : WdaNone);
 
     public IDisposable WatchShown(Action<IntPtr> onShown) => new ShownWatch(_processId, onShown);
+
+    private const uint WdaNone = 0x0;
+    private const uint WdaExcludeFromCapture = 0x11;
+
+    private const uint EventObjectShow = 0x8002;
+    private const uint WinEventOutOfContext = 0;
+    private const int ObjIdWindow = 0;
+
+    private delegate void WinEventProc(IntPtr hook, uint eventType, IntPtr hWnd, int objectId, int childId, uint threadId, uint time);
+
+    private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr parameter);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowDisplayAffinity(IntPtr hWnd, uint affinity);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowDisplayAffinity(IntPtr hWnd, out uint affinity);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetWinEventHook(uint eventMin, uint eventMax, IntPtr module, WinEventProc callback, uint processId, uint threadId, uint flags);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool UnhookWinEvent(IntPtr hook);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr parameter);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowVisible(IntPtr hWnd);
 
     private sealed class ShownWatch : IDisposable
     {
         // Kept in a field: Windows calls it for as long as the hook is set, and must find it alive.
-        private readonly NativeMethods.WinEventProc _onWindowEvent;
+        private readonly WinEventProc _onWindowEvent;
         private readonly Action<IntPtr> _onShown;
         private IntPtr _hook;
 
@@ -120,21 +155,21 @@ public sealed class ProcessCaptureWindows : ICaptureWindows
         {
             _onShown = onShown;
             _onWindowEvent = OnWindowEvent;
-            _hook = NativeMethods.SetWinEventHook(
-                NativeMethods.EventObjectShow,
-                NativeMethods.EventObjectShow,
+            _hook = SetWinEventHook(
+                EventObjectShow,
+                EventObjectShow,
                 IntPtr.Zero,
                 _onWindowEvent,
                 processId,
                 0,
-                NativeMethods.WinEventOutOfContext);
+                WinEventOutOfContext);
         }
 
         public void Dispose()
         {
             if (_hook != IntPtr.Zero)
             {
-                NativeMethods.UnhookWinEvent(_hook);
+                UnhookWinEvent(_hook);
                 _hook = IntPtr.Zero;
             }
         }
@@ -144,9 +179,9 @@ public sealed class ProcessCaptureWindows : ICaptureWindows
             // Only windows themselves, not what lies in them. The event comes after the fact, so the window
             // may be hidden again by now; and one that is not a top-level window is refused by Windows.
             if (window != IntPtr.Zero
-                && objectId == NativeMethods.ObjIdWindow
+                && objectId == ObjIdWindow
                 && childId == 0
-                && NativeMethods.IsWindowVisible(window))
+                && IsWindowVisible(window))
             {
                 _onShown(window);
             }
