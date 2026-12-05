@@ -1,8 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- How Windows does what Meerkat.Platform asks for. Nothing but the start of the program refers to it. -->
+  <!--
+    How Windows does what Meerkat.Platform asks for. Nothing but the start of the program refers to it.
+    It needs nothing of the Windows flavor of .NET, only calls into Windows and the registry, so it
+    targets what the program targets, which is one for every system. It is only ever used on Windows.
+  -->
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Tells the compiler that calling Windows is fine here, and whoever calls in from elsewhere that it is not. -->
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>windows</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
   <ItemGroup>
     <!-- Some of what a widget may ask for, such as keeping a secret, is answered by the operating system. -->
     <ProjectReference Include="..\Meerkat.Abstractions\Meerkat.Abstractions.csproj" />

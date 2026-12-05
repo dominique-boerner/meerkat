@@ -59,6 +59,11 @@ jobs:
       - name: Build
         run: dotnet build src/Meerkat.Platform/Meerkat.Platform.csproj --configuration Release
 
+      # The program is one for every system and refers to what Windows does as well, so that has to
+      # build here, though it is never used here.
+      - name: Build what Windows does
+        run: dotnet build src/Meerkat.Platform.Windows/Meerkat.Platform.Windows.csproj --configuration Release
+
       - name: Test
         run: dotnet test tests/Meerkat.Platform.Tests/Meerkat.Platform.Tests.csproj --configuration Release
 
