@@ -1,89 +1,60 @@
-using System.Windows;
-using Meerkat.Abstractions;
-using Meerkat.App.Interop;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Platform;
 using Meerkat.App.Overlay;
-using Meerkat.App.Updates;
-using Microsoft.Win32;
-using Drawing = System.Drawing;
-using WinForms = System.Windows.Forms;
 
 namespace Meerkat.App.Tray;
 
+/// <summary>The icon in the tray of the desktop with its menu.</summary>
 public sealed class TrayIconService : IDisposable
 {
-    private const string PersonalizeKey = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
-    private const string SystemUsesLightThemeValue = "SystemUsesLightTheme";
-
-    private static readonly Drawing.Color Surface = Drawing.Color.FromArgb(0x1C, 0x1F, 0x26);
-    private static readonly Drawing.Color Hover = Drawing.Color.FromArgb(0x2B, 0x30, 0x3A);
-    private static readonly Drawing.Color Text = Drawing.Color.FromArgb(0xE6, 0xE8, 0xEC);
-    private static readonly Drawing.Color TextMuted = Drawing.Color.FromArgb(0x8B, 0x93, 0xA1);
-    private static readonly Drawing.Color Accent = Drawing.Color.FromArgb(0x5B, 0xB6, 0xFF);
-
-    private const float BadgeSizeRatio = 0.42f;
-
     private readonly OverlayState _state;
-    private readonly WinForms.NotifyIcon _notifyIcon;
-    private readonly WinForms.ContextMenuStrip _menu;
-    private readonly WinForms.ToolStripMenuItem _visibilityItem;
-    private readonly WinForms.ToolStripMenuItem _panelItem;
+    private readonly TrayIcon _trayIcon;
+    private readonly NativeMenuItem _visibilityItem;
+    private readonly NativeMenuItem _panelItem;
 
-    private readonly UpdateViewModel _update;
-    private readonly WinForms.ToolStripMenuItem _updateItem;
-    private readonly WinForms.ToolStripSeparator _updateSeparator = new();
+    // Named after the icon's own color: the light icon is for a dark panel and vice versa.
+    private readonly WindowIcon _lightIcon = LoadIcon("meerkat-tray-light.ico");
+    private readonly WindowIcon _darkIcon = LoadIcon("meerkat-tray-dark.ico");
 
-    // Named after the icon's own color: the light icon is for a dark taskbar and vice versa.
-    private readonly Drawing.Icon _lightIcon = LoadIcon("meerkat-tray-light.ico");
-    private readonly Drawing.Icon _darkIcon = LoadIcon("meerkat-tray-dark.ico");
-    private readonly Drawing.Icon _lightBadgedIcon;
-    private readonly Drawing.Icon _darkBadgedIcon;
-
-    public TrayIconService(OverlayState state, UpdateViewModel update)
+    public TrayIconService(OverlayState state)
     {
         _state = state;
-        _update = update;
-        _lightBadgedIcon = AddBadge(_lightIcon);
-        _darkBadgedIcon = AddBadge(_darkIcon);
+        _panelItem = CreateItem(string.Empty, () => TogglePanelRequested?.Invoke(this, EventArgs.Empty));
+        _visibilityItem = CreateItem(string.Empty, () => ToggleVisibilityRequested?.Invoke(this, EventArgs.Empty));
 
-        _updateItem = CreateItem(_update.RunTrayAction);
-        _updateItem.ForeColor = Accent;
-        _updateItem.Font = new Drawing.Font(_updateItem.Font, Drawing.FontStyle.Bold);
-
-        _visibilityItem = CreateItem(() => ToggleVisibilityRequested?.Invoke(this, EventArgs.Empty));
-        _panelItem = CreateItem(() => TogglePanelRequested?.Invoke(this, EventArgs.Empty));
-        var settingsItem = CreateItem(() => SettingsRequested?.Invoke(this, EventArgs.Empty));
-        settingsItem.Text = "Settings …";
-        var exitItem = CreateItem(() => ExitRequested?.Invoke(this, EventArgs.Empty));
-        exitItem.Text = "Exit";
-
-        _menu = new WinForms.ContextMenuStrip
+        var menu = new NativeMenu
         {
-            Renderer = new WinForms.ToolStripProfessionalRenderer(new DarkColorTable()),
-            ShowImageMargin = false,
-            BackColor = Surface,
-            ForeColor = Text,
+            Items =
+            {
+                new NativeMenuItem("MEERKAT") { IsEnabled = false },
+                _panelItem,
+                _visibilityItem,
+                new NativeMenuItemSeparator(),
+                CreateItem("Settings …", () => SettingsRequested?.Invoke(this, EventArgs.Empty)),
+                new NativeMenuItemSeparator(),
+                CreateItem("Exit", () => ExitRequested?.Invoke(this, EventArgs.Empty)),
+            },
         };
-        _menu.Items.Add(new WinForms.ToolStripLabel("MEERKAT")
-        {
-            ForeColor = TextMuted,
-            Font = new Drawing.Font(_menu.Font.FontFamily, 7.5f, Drawing.FontStyle.Bold),
-        });
-        _menu.Items.AddRange([_updateItem, _updateSeparator, _panelItem, _visibilityItem, new WinForms.ToolStripSeparator(), settingsItem, new WinForms.ToolStripSeparator(), exitItem]);
 
-        _notifyIcon = new WinForms.NotifyIcon
+        _trayIcon = new TrayIcon
         {
             Icon = SelectIcon(),
-            Text = "Meerkat",
-            ContextMenuStrip = _menu,
-            Visible = true,
+            ToolTipText = "Meerkat",
+            Menu = menu,
         };
-        _notifyIcon.DoubleClick += (_, _) => TogglePanelRequested?.Invoke(this, EventArgs.Empty);
 
-        SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+        // A single click: not every tray tells of a double one.
+        _trayIcon.Clicked += (_, _) => TogglePanelRequested?.Invoke(this, EventArgs.Empty);
+        TrayIcon.SetIcons(Application.Current!, [_trayIcon]);
+
+        if (Application.Current!.PlatformSettings is { } platform)
+        {
+            platform.ColorValuesChanged += OnColorValuesChanged;
+        }
+
         _state.Changed += OnStateChanged;
-        _update.PropertyChanged += OnUpdateChanged;
         OnStateChanged(this, EventArgs.Empty);
-        OnUpdateChanged(this, EventArgs.Empty);
     }
 
     public event EventHandler? ToggleVisibilityRequested;
@@ -94,121 +65,52 @@ public sealed class TrayIconService : IDisposable
 
     public event EventHandler? ExitRequested;
 
+    /// <summary>The menu of the icon, for tests.</summary>
+    internal NativeMenu Menu => _trayIcon.Menu!;
+
     public void Dispose()
     {
-        SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
-        _state.Changed -= OnStateChanged;
-        _update.PropertyChanged -= OnUpdateChanged;
-
-        // Hiding first removes the icon immediately instead of leaving a ghost until the tray is hovered.
-        _notifyIcon.Visible = false;
-        _notifyIcon.Dispose();
-        _menu.Dispose();
-        _lightIcon.Dispose();
-        _darkIcon.Dispose();
-
-        // Icons created from a bitmap handle do not own it, so it has to be released explicitly.
-        foreach (var badgedIcon in new[] { _lightBadgedIcon, _darkBadgedIcon })
+        if (Application.Current is { } application)
         {
-            NativeMethods.DestroyIcon(badgedIcon.Handle);
-            badgedIcon.Dispose();
-        }
-    }
+            if (application.PlatformSettings is { } platform)
+            {
+                platform.ColorValuesChanged -= OnColorValuesChanged;
+            }
 
-    /// <summary>Draws the accent dot that marks a pending update onto a copy of the icon.</summary>
-    private static Drawing.Icon AddBadge(Drawing.Icon icon)
-    {
-        using var bitmap = icon.ToBitmap();
-        using (var graphics = Drawing.Graphics.FromImage(bitmap))
-        using (var brush = new Drawing.SolidBrush(Accent))
-        {
-            graphics.SmoothingMode = Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            var diameter = bitmap.Width * BadgeSizeRatio;
-            graphics.FillEllipse(brush, bitmap.Width - diameter, 0, diameter, diameter);
+            _state.Changed -= OnStateChanged;
+
+            // Hiding first removes the icon immediately instead of leaving a ghost behind.
+            _trayIcon.IsVisible = false;
+            TrayIcon.SetIcons(application, []);
         }
 
-        return Drawing.Icon.FromHandle(bitmap.GetHicon());
+        _trayIcon.Dispose();
     }
 
-    private static WinForms.ToolStripMenuItem CreateItem(Action onClick)
+    private static NativeMenuItem CreateItem(string header, Action onClick)
     {
-        var item = new WinForms.ToolStripMenuItem { ForeColor = Text };
+        var item = new NativeMenuItem(header);
         item.Click += (_, _) => onClick();
         return item;
     }
 
-    private static Drawing.Icon LoadIcon(string fileName)
+    private static WindowIcon LoadIcon(string fileName)
     {
-        var resource = Application.GetResourceStream(new Uri($"Assets/{fileName}", UriKind.Relative))
-            ?? throw new InvalidOperationException($"Icon resource '{fileName}' is missing.");
-        using var stream = resource.Stream;
-        return new Drawing.Icon(stream, WinForms.SystemInformation.SmallIconSize);
+        using var stream = AssetLoader.Open(new Uri($"avares://Meerkat/Assets/{fileName}"));
+        return new WindowIcon(stream);
     }
 
-    private static bool IsTaskbarLight()
-    {
-        using var key = Registry.CurrentUser.OpenSubKey(PersonalizeKey);
-        return key?.GetValue(SystemUsesLightThemeValue) is 1;
-    }
+    private static string WithHotkey(string text, string hotkey) => hotkey.Length > 0 ? $"{text} ({hotkey})" : text;
 
-    private Drawing.Icon SelectIcon() => (IsTaskbarLight(), _update.HasUpdate) switch
-    {
-        (true, true) => _darkBadgedIcon,
-        (true, false) => _darkIcon,
-        (false, true) => _lightBadgedIcon,
-        (false, false) => _lightIcon,
-    };
+    private WindowIcon SelectIcon() =>
+        Application.Current?.PlatformSettings?.GetColorValues().ThemeVariant == PlatformThemeVariant.Light ? _darkIcon : _lightIcon;
 
-    private void OnUpdateChanged(object? sender, EventArgs e)
-    {
-        var actionText = _update.TrayActionText;
-        _updateItem.Text = actionText ?? string.Empty;
-        _updateItem.Visible = actionText is not null;
-        _updateItem.Enabled = _update.IsReady || _update.IsAvailable;
-        _updateSeparator.Visible = actionText is not null;
-        _notifyIcon.Icon = SelectIcon();
-    }
-
-    private void OnUserPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e)
-    {
-        // Switching between the light and dark Windows theme is reported in the General category.
-        if (e.Category == UserPreferenceCategory.General)
-        {
-            _notifyIcon.Icon = SelectIcon();
-        }
-    }
+    private void OnColorValuesChanged(object? sender, PlatformColorValues e) => _trayIcon.Icon = SelectIcon();
 
     private void OnStateChanged(object? sender, EventArgs e)
     {
-        _visibilityItem.Text = _state.IsVisible ? "Hide Meerkat" : "Show Meerkat";
-        _visibilityItem.ShortcutKeyDisplayString = _state.VisibilityHotkeyText;
-        _panelItem.Text = _state.IsPanelOpen ? "Close panel" : "Open panel";
-        _panelItem.ShortcutKeyDisplayString = _state.PanelHotkeyText;
-        _panelItem.Enabled = _state.IsVisible;
-    }
-
-    private sealed class DarkColorTable : WinForms.ProfessionalColorTable
-    {
-        public override Drawing.Color ToolStripDropDownBackground => Surface;
-
-        public override Drawing.Color MenuBorder => Hover;
-
-        public override Drawing.Color MenuItemBorder => Hover;
-
-        public override Drawing.Color MenuItemSelected => Hover;
-
-        public override Drawing.Color MenuItemSelectedGradientBegin => Hover;
-
-        public override Drawing.Color MenuItemSelectedGradientEnd => Hover;
-
-        public override Drawing.Color SeparatorDark => Hover;
-
-        public override Drawing.Color SeparatorLight => Hover;
-
-        public override Drawing.Color ImageMarginGradientBegin => Surface;
-
-        public override Drawing.Color ImageMarginGradientMiddle => Surface;
-
-        public override Drawing.Color ImageMarginGradientEnd => Surface;
+        _visibilityItem.Header = WithHotkey(_state.IsVisible ? "Hide Meerkat" : "Show Meerkat", _state.VisibilityHotkeyText);
+        _panelItem.Header = WithHotkey(_state.IsPanelOpen ? "Close panel" : "Open panel", _state.PanelHotkeyText);
+        _panelItem.IsEnabled = _state.IsVisible;
     }
 }

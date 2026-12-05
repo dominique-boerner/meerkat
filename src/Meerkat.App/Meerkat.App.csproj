@@ -1,34 +1,39 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <!--
-      A library for now: the windows of the shell are still those of WPF and are not built, so there
-      is nothing to start. It becomes the program again with the first window that is ported.
-    -->
+    <!-- A program without a console; on other systems than Windows this is a plain program. -->
+    <OutputType>WinExe</OutputType>
     <AssemblyName>Meerkat</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\meerkat-app.ico</ApplicationIcon>
+    <!-- App.Main is not generated as in WPF; Program.Main is the only start. -->
+    <StartupObject>Meerkat.App.Program</StartupObject>
+    <!-- The windows of the shell are made by the shell, with what they need; nothing loads them by their address. -->
+    <NoWarn>$(NoWarn);AVLN3001</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <!--
       What shows the windows of WPF or asks Windows about them. Left out of the build until the shell
       is ported; each file is the model for what takes its place.
     -->
-    <Compile Remove="Program.cs" />
     <Compile Remove="Interop/NativeMethods.cs" />
-    <Compile Remove="Overlay/MonitorLocator.cs" />
-    <Compile Remove="Overlay/OverlayShell.cs" />
     <Compile Remove="Security/HostKeyDialog.cs" />
     <Compile Remove="SettingsUi/HotkeyBox.cs" />
-    <Compile Remove="Tray/TrayIconService.cs" />
   </ItemGroup>
   <ItemGroup>
+    <AvaloniaResource Include="Assets\*.ico" />
     <EmbeddedResource Include="Updates\update-signing-keys.pem" LogicalName="update-signing-keys.pem" />
   </ItemGroup>
   <ItemGroup>
     <!-- Tells the updater at run time which of the two release archives this build came from. -->
     <AssemblyMetadata Include="SelfContained" Value="$(SelfContained)" />
+    <!-- The windows of the shell are shown to the tests as they are. -->
+    <InternalsVisibleTo Include="Meerkat.Views.Tests" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Meerkat.Abstractions\Meerkat.Abstractions.csproj" />
     <ProjectReference Include="..\Meerkat.Platform\Meerkat.Platform.csproj" />
+    <!-- Only the start of the program refers to it, to choose what answers the interfaces of Meerkat.Platform. -->
+    <ProjectReference Include="..\Meerkat.Platform.Windows\Meerkat.Platform.Windows.csproj" />
     <ProjectReference Include="..\Meerkat.Ssh\Meerkat.Ssh.csproj" />
     <ProjectReference Include="..\Meerkat.Widgets.Docker\Meerkat.Widgets.Docker.csproj" />
     <ProjectReference Include="..\Meerkat.Widgets.Git\Meerkat.Widgets.Git.csproj" />
@@ -37,6 +42,7 @@
     <ProjectReference Include="..\Meerkat.Widgets.Services\Meerkat.Widgets.Services.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
   </ItemGroup>

@@ -506,11 +506,11 @@ The pin button of the scratchpad shows its tasks below the status bar; a click o
 
 ## Building from source
 
-> **`main` is being moved from WPF to Avalonia**, so that Meerkat runs on Linux as well. Until the
-> windows of the shell are ported, `main` builds and its tests run, but there is no program to start:
-> `dotnet run` below does not work. To try Meerkat from source, build the tag `v1.19.0`, the last
-> version on WPF. The views of WPF are still in the repository, as the model for their port, and are
-> not built.
+> **`main` is being moved from WPF to Avalonia**, so that Meerkat runs on Linux as well. `main` starts
+> again, with the status bar and the icon in the tray; the panel, the action search, the settings and
+> the pages of the widgets are placeholders until they are ported. To use Meerkat from source, build
+> the tag `v1.19.0`, the last version on WPF. The views of WPF are still in the repository, as the
+> model for their port, and are not built.
 
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) or newer.
 

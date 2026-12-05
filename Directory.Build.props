@@ -9,6 +9,11 @@
     <!-- One version of Avalonia for the contracts, the shell and every widget. -->
     <AvaloniaVersion>12.2.1</AvaloniaVersion>
     <!--
+      Bindings are looked up when a view runs, as in WPF, so the views can be ported as they are. A
+      binding that does not resolve is a warning of Avalonia then, which the tests of the views fail on.
+    -->
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <!--
       The views of WPF stay in the repository as the model for their port to Avalonia, one by one.
       Until a view is ported, its code is left out of the build.
     -->

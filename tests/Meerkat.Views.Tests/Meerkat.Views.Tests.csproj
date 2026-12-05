@@ -19,5 +19,6 @@
     <ProjectReference Include="..\..\src\Meerkat.Abstractions\Meerkat.Abstractions.csproj" />
     <!-- The plugin others start from: what it shows has to work with the theme as it is. -->
     <ProjectReference Include="../../samples/Meerkat.Plugins.Sample/Meerkat.Plugins.Sample.csproj" />
+    <ProjectReference Include="../../src/Meerkat.App/Meerkat.App.csproj" />
   </ItemGroup>
 </Project>

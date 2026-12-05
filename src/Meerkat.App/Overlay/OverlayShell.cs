@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.IO;
-using System.Windows;
-using System.Windows.Threading;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using Meerkat.Abstractions;
 using Meerkat.App.Actions;
@@ -13,7 +15,6 @@ using Meerkat.App.Tray;
 using Meerkat.App.Updates;
 using Meerkat.Platform;
 using Meerkat.Ssh;
-using Microsoft.Win32;
 
 namespace Meerkat.App.Overlay;
 
@@ -38,6 +39,7 @@ public sealed class OverlayShell(
     PluginCatalog plugins,
     IServiceProvider services,
     IScreenCaptureExclusion captureExclusion,
+    IOverlayWindows overlayWindows,
     IAppPaths paths,
     ErrorLog errorLog)
 {
@@ -69,10 +71,12 @@ public sealed class OverlayShell(
 
     public async Task StartAsync()
     {
-        _statusBarWindow = new StatusBarWindow { DataContext = statusBar };
-        _statusBarWindow.PositionChanged += (_, position) => SaveStatusBarPosition(position.X, position.Y);
+        _statusBarWindow = new StatusBarWindow(overlayWindows) { DataContext = statusBar };
+        _statusBarWindow.BarMoved += (_, position) => SaveStatusBarPosition(position.X, position.Y);
+        _statusBarWindow.Closing += (_, e) => KeepOpen(e, () => { });
         _panelWindow = new PanelWindow { DataContext = panel };
         _panelWindow.Dismissed += (_, _) => SetPanelOpen(false);
+        _panelWindow.Closing += (_, e) => KeepOpen(e, () => SetPanelOpen(false));
         _panelWindow.WidthRequested += (_, width) => ResizePanel(width);
         _panelWindow.WidthCommitted += (_, _) => SavePanelWidth();
 
@@ -103,7 +107,7 @@ public sealed class OverlayShell(
         commands.WidgetRequested += (_, widgetId) => ShowWidget(widgetId);
         updates.RestartRequested += async (_, _) => await ExitAsync(restart: true);
         updateViewModel.PropertyChanged += (_, _) => RefreshStatus();
-        SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+        _statusBarWindow.Screens.Changed += OnScreensChanged;
 
         foreach (var widget in widgets)
         {
@@ -136,19 +140,16 @@ public sealed class OverlayShell(
         shortcuts.Activated += OnShortcutActivated;
 
         ApplySettings();
-        _statusBarWindow.Show();
+        _statusBarWindow.Reveal();
 
         // The settings file may be edited by hand; what is saved there counts as much as a change in the window.
-        var dispatcher = _statusBarWindow.Dispatcher;
         settings.Reloaded += async (_, _) => await OnSettingsReloadedAsync();
-        settings.Watch(reload => dispatcher.BeginInvoke(reload));
+        settings.Watch(reload => Dispatcher.UIThread.Post(reload));
 
-        // Showing the window lets WPF apply its own initial placement, so the monitor bounds are enforced again.
-        _statusBarWindow.MoveToBounds(MonitorLocator.ResolveWorkingArea(settings.Current.Monitor));
         state.SetVisible(true);
 
         // Ages such as "4 min ago" move on even when no widget reports anything new.
-        _ageTimer = new DispatcherTimer(AgeRefreshInterval, DispatcherPriority.Background, (_, _) => RefreshStatus(), _statusBarWindow.Dispatcher);
+        _ageTimer = new DispatcherTimer(AgeRefreshInterval, DispatcherPriority.Background, (_, _) => RefreshStatus());
 
         _ = updates.RunAsync(_lifetime.Token);
         await SyncWidgetsAsync();
@@ -165,7 +166,7 @@ public sealed class OverlayShell(
                 [.. widget.Hotkeys.Select(hotkey => new HostedHotkey($"{widget.Id}/{hotkey.Id}", hotkey))]);
 
             // Widgets may report from a background thread; everything the shell shows is updated on the UI thread.
-            widget.StatusChanged += (_, _) => _statusBarWindow?.Dispatcher.BeginInvoke(RefreshStatus);
+            widget.StatusChanged += (_, _) => Dispatcher.UIThread.Post(RefreshStatus);
             _hostedWidgets.Add(hosted);
         }
         catch (Exception exception)
@@ -475,7 +476,7 @@ public sealed class OverlayShell(
         state.SetPanelOpen(isOpen);
         if (isOpen)
         {
-            _panelWindow.MoveToBounds(MonitorLocator.ResolvePanelBounds(settings.Current.Monitor, settings.Current.EffectivePanelWidth));
+            _panelWindow.MoveToBounds(ResolvePanelBounds());
             _panelWindow.Open();
         }
         else
@@ -487,7 +488,7 @@ public sealed class OverlayShell(
     private void ResizePanel(double? width)
     {
         settings.Current.PanelWidth = width ?? OverlaySettings.DefaultPanelWidth;
-        _panelWindow?.MoveToBounds(MonitorLocator.ResolvePanelBounds(settings.Current.Monitor, settings.Current.EffectivePanelWidth));
+        _panelWindow?.MoveToBounds(ResolvePanelBounds());
     }
 
     private void SavePanelWidth()
@@ -558,11 +559,11 @@ public sealed class OverlayShell(
         {
             // Everything disappears at once; a panel still sliding out would look like a glitch.
             SetPanelOpen(false, animated: false);
-            _statusBarWindow.Hide();
+            _statusBarWindow.Conceal();
         }
         else
         {
-            _statusBarWindow.Show();
+            _statusBarWindow.Reveal();
         }
 
         state.SetVisible(!state.IsVisible);
@@ -598,7 +599,7 @@ public sealed class OverlayShell(
     {
         var viewModel = new SettingsViewModel(
             settings,
-            MonitorLocator.GetOptions(),
+            MonitorLocator.GetOptions(GetScreens()),
             [.. _hostedWidgets.Select(hosted => new WidgetPageViewModel(
                 hosted.Entry.Id,
                 hosted.Entry.Title,
@@ -652,7 +653,7 @@ public sealed class OverlayShell(
         }
     }
 
-    private FrameworkElement? CreateSettingsView(HostedWidget hosted)
+    private Control? CreateSettingsView(HostedWidget hosted)
     {
         try
         {
@@ -738,7 +739,7 @@ public sealed class OverlayShell(
 
         var current = settings.Current;
         captureExclusion.SetEnabled(current.HideFromScreenCapture);
-        _statusBarWindow.Opacity = Math.Clamp(current.Opacity, MinimumOpacity, 1.0);
+        _statusBarWindow.BarOpacity = Math.Clamp(current.Opacity, MinimumOpacity, 1.0);
         _statusBarWindow.SetPosition(current.StatusBarX, current.StatusBarY);
         ApplyBounds();
 
@@ -846,13 +847,13 @@ public sealed class OverlayShell(
         }
 
         // The system may tell from a thread of its own; everything the shell does happens on the UI thread.
-        if (_statusBarWindow?.Dispatcher is not { } dispatcher || dispatcher.CheckAccess())
+        if (Dispatcher.UIThread.CheckAccess())
         {
             Run();
         }
         else
         {
-            dispatcher.BeginInvoke(Run);
+            Dispatcher.UIThread.Post(Run);
         }
     }
 
@@ -873,16 +874,39 @@ public sealed class OverlayShell(
 
     private void ApplyBounds()
     {
-        var monitor = settings.Current.Monitor;
-        _statusBarWindow?.MoveToBounds(MonitorLocator.ResolveWorkingArea(monitor));
+        if (_statusBarWindow is null || _isExiting)
+        {
+            return;
+        }
+
+        _statusBarWindow.SetWorkingArea(ResolveMonitor().WorkingArea);
         if (state.IsPanelOpen)
         {
-            _panelWindow?.MoveToBounds(MonitorLocator.ResolvePanelBounds(monitor, settings.Current.EffectivePanelWidth));
+            _panelWindow?.MoveToBounds(ResolvePanelBounds());
         }
     }
 
-    private void OnDisplaySettingsChanged(object? sender, EventArgs e) =>
-        _statusBarWindow?.Dispatcher.BeginInvoke(ApplyBounds);
+    private IReadOnlyList<ScreenInfo> GetScreens() => _statusBarWindow is { } window ? MonitorLocator.From(window.Screens) : [];
+
+    private ScreenInfo ResolveMonitor() => MonitorLocator.Resolve(GetScreens(), settings.Current.Monitor);
+
+    private PixelRect ResolvePanelBounds()
+    {
+        var monitor = ResolveMonitor();
+        return ScreenGeometry.DockRight(monitor.WorkingArea, monitor.Scaling, settings.Current.EffectivePanelWidth);
+    }
+
+    private void OnScreensChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(ApplyBounds);
+
+    // The windows of the overlay are hidden and shown again, never closed: a closed one could not return.
+    private void KeepOpen(WindowClosingEventArgs e, Action instead)
+    {
+        if (!_isExiting && !e.IsProgrammatic && e.CloseReason == WindowCloseReason.WindowClosing)
+        {
+            e.Cancel = true;
+            instead();
+        }
+    }
 
     private async Task ExitAsync(bool restart)
     {
@@ -903,7 +927,10 @@ public sealed class OverlayShell(
             updates.InstallPendingOnExit();
         }
 
-        SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        if (_statusBarWindow is not null)
+        {
+            _statusBarWindow.Screens.Changed -= OnScreensChanged;
+        }
 
         foreach (var hosted in _hostedWidgets.Where(hosted => hosted.IsActive))
         {
@@ -914,7 +941,7 @@ public sealed class OverlayShell(
         _settingsWindow?.Close();
         _panelWindow?.Close();
         _statusBarWindow?.Close();
-        Application.Current.Shutdown();
+        (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown();
     }
 
     /// <param name="SettingsKey">Key of the user's combination in the settings.</param>
