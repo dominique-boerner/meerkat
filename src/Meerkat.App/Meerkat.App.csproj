@@ -13,6 +13,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="Assets\*.ico" />
+    <EmbeddedResource Include="Updates\update-signing-keys.pem" LogicalName="update-signing-keys.pem" />
   </ItemGroup>
   <ItemGroup>
     <!-- Tells the updater at run time which of the two release archives this build came from. -->
