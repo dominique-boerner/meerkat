@@ -16,8 +16,7 @@ The section of a version becomes the text of its GitHub release and is what Meer
   view, its header and its settings page, and targets `net10.0`. A plugin built against 1.x is not
   loaded; the settings say that it has to be rebuilt.
 - `main` is not complete while the user interface moves to Avalonia: every window is there, but the
-  animations do not follow the setting of the system yet, and the action search opens on the monitor of
-  Meerkat instead of the one the pointer is on. The last complete version is 1.19.0.
+  animations do not follow the setting of the system yet. The last complete version is 1.19.0.
 
 ### Added
 

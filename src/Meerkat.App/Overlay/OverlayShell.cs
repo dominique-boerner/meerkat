@@ -41,6 +41,7 @@ public sealed class OverlayShell(
     IScreenCaptureExclusion captureExclusion,
     IOverlayWindows overlayWindows,
     IMonitorNames monitorNames,
+    IPointerPosition pointer,
     IAppPaths paths,
     ErrorLog errorLog)
 {
@@ -337,7 +338,9 @@ public sealed class OverlayShell(
         viewModel.WidgetRequested += (_, widgetId) => ShowWidget(widgetId);
         _paletteWindow = new ActionPaletteWindow(viewModel, overlayWindows);
         _paletteWindow.Closed += (_, _) => _paletteWindow = null;
-        _paletteWindow.Open(ResolveMonitor());
+        // Called up by a key, so it appears where the user looks, which need not be the monitor of Meerkat.
+        var at = pointer.Current is { } position ? new PixelPoint(position.X, position.Y) : (PixelPoint?)null;
+        _paletteWindow.Open(MonitorLocator.At(GetScreens(), at, settings.Current.Monitor));
         return viewModel;
     }
 

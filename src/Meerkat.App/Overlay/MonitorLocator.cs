@@ -34,10 +34,10 @@ public static class MonitorLocator
         ?? monitors.FirstOrDefault()
         ?? Fallback;
 
-    /// <summary>The monitor a point lies on; the primary one if it lies on none or is not known.</summary>
-    public static ScreenInfo At(IReadOnlyList<ScreenInfo> monitors, PixelPoint? point) =>
+    /// <summary>The monitor a point lies on; the one of that name if it lies on none or is not known.</summary>
+    public static ScreenInfo At(IReadOnlyList<ScreenInfo> monitors, PixelPoint? point, string? name) =>
         (point is { } at ? monitors.FirstOrDefault(monitor => monitor.Bounds.Contains(at)) : null)
-        ?? Resolve(monitors, null);
+        ?? Resolve(monitors, name);
 
     public static IReadOnlyList<MonitorOption> GetOptions(IReadOnlyList<ScreenInfo> monitors)
     {

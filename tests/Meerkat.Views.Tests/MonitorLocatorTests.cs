@@ -53,6 +53,24 @@ public sealed class MonitorLocatorTests
     }
 
     [Fact]
+    public void MonitorOfThePointer_IsTheOneThePointerIsOn_AndTheOneOfTheSettingsWhereThatIsNotKnown()
+    {
+        ScreenInfo[] monitors =
+        [
+            new("OUTPUT1", Left, Left, 1.5, IsPrimary: true),
+            new("OUTPUT2", Right, Right, 1, IsPrimary: false),
+        ];
+
+        Assert.Equal(Right, MonitorLocator.At(monitors, new PixelPoint(4000, 500), "OUTPUT1").Bounds);
+        Assert.Equal(Left, MonitorLocator.At(monitors, new PixelPoint(100, 2000), "OUTPUT2").Bounds);
+
+        // The system does not tell, or the pointer is between two monitors.
+        Assert.Equal(Right, MonitorLocator.At(monitors, null, "OUTPUT2").Bounds);
+        Assert.Equal(Right, MonitorLocator.At(monitors, new PixelPoint(4000, 1500), "OUTPUT2").Bounds);
+        Assert.Equal(Left, MonitorLocator.At(monitors, null, null).Bounds);
+    }
+
+    [Fact]
     public void Choice_TellsTwoMonitorsOfTheSameModelApart()
     {
         ScreenInfo[] monitors =
