@@ -1,0 +1,578 @@
+<UserControl x:Class="Meerkat.Widgets.Git.Views.GitWidgetView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Meerkat.Widgets.Git.ViewModels"
+             xmlns:git="using:Meerkat.Widgets.Git.Providers"
+             Foreground="{DynamicResource Overlay.Text}"
+             FontSize="12">
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="DangerSurface" Color="#24FF6B6B" />
+        <SolidColorBrush x:Key="SuccessSurface" Color="#1F3FCF8E" />
+        <SolidColorBrush x:Key="AccentSurface" Color="#225BB6FF" />
+
+        <ControlTheme x:Key="LinkButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Accent}" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="Button">
+                    <TextBlock Background="Transparent" Text="{TemplateBinding Content}" TextDecorations="Underline" />
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
+
+        <!-- Round status badge; expects a PipelineStatus as content. -->
+        <DataTemplate x:Key="StatusBadge">
+            <Grid Width="16"
+                  Height="16"
+                  Classes="badge"
+                  Classes.success="{Binding Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static git:PipelineStatus.Success}}"
+                  Classes.failed="{Binding Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static git:PipelineStatus.Failed}}"
+                  Classes.running="{Binding Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static git:PipelineStatus.Running}}"
+                  Classes.canceled="{Binding Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static git:PipelineStatus.Canceled}}">
+                <Ellipse Classes="circle" />
+                <TextBlock Classes="glyph"
+                           FontFamily="{DynamicResource Overlay.IconFont}"
+                           FontSize="8"
+                           FontWeight="Bold"
+                           Foreground="{DynamicResource Overlay.SurfaceSolid}"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center" />
+                <Ellipse Classes="runningDot"
+                         Width="5"
+                         Height="5"
+                         Fill="{DynamicResource Overlay.SurfaceSolid}" />
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="StageChip">
+            <StackPanel Orientation="Horizontal"
+                        Margin="0,0,0,4"
+                        Classes="stage"
+                        Classes.success="{Binding Status, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static git:PipelineStatus.Success}}"
+                        Classes.failed="{Binding Status, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static git:PipelineStatus.Failed}}"
+                        Classes.running="{Binding Status, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static git:PipelineStatus.Running}}"
+                        Classes.waiting="{Binding Status, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static git:PipelineStatus.Waiting}}">
+                <TextBlock Classes="arrow"
+                           Text="→"
+                           Margin="7,0"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource Overlay.TextMuted}" />
+                <Border Classes="chip" CornerRadius="10" Padding="8,2" BorderThickness="1">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Classes="mark" Margin="0,0,3,0" FontSize="10.5" VerticalAlignment="Center" />
+                        <TextBlock Classes="stageName"
+                                   Text="{Binding Name}"
+                                   FontFamily="{DynamicResource Overlay.MonoFont}"
+                                   FontSize="10.5"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- What the actions of plugins said about a run, below the row of the run; expects a ReportActionsViewModel. -->
+        <DataTemplate x:Key="ReportResults">
+            <ItemsControl ItemsSource="{Binding Results}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Classes="reportResult"
+                                Classes.failure="{Binding IsFailure}"
+                                Background="{DynamicResource Overlay.SurfaceRaised}"
+                                BorderBrush="{DynamicResource Overlay.Border}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="10,8"
+                                Margin="0,8,0,0">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right"
+                                            Theme="{StaticResource LinkButton}"
+                                            Content="Dismiss"
+                                            Margin="10,0,0,0"
+                                            Command="{Binding DismissCommand}" />
+                                    <!-- Whose answer this is: the label of the action and the plugin it comes from. -->
+                                    <TextBlock Classes="source"
+                                               Text="{Binding SourceText}"
+                                               FontSize="10.5"
+                                               FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                                <TextBlock Classes="message" Text="{Binding Message}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                <TextBlock Classes="detail"
+                                           Text="{Binding Detail}"
+                                           FontFamily="{DynamicResource Overlay.MonoFont}"
+                                           FontSize="10.5"
+                                           TextWrapping="Wrap"
+                                           Margin="0,6,0,0"
+                                           Foreground="{DynamicResource Overlay.TextMuted}"
+                                           IsVisible="{Binding HasDetail}" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </DataTemplate>
+
+        <!-- One line per pipeline; failed ones are expanded with their stages and actions. -->
+        <DataTemplate x:Key="PipelineRow">
+            <StackPanel>
+                <Border Background="{StaticResource DangerSurface}"
+                        BorderBrush="{DynamicResource Overlay.Danger}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="10,8"
+                        Margin="0,2,0,6"
+                        Classes="failedCard"
+                        IsVisible="{Binding IsFailed}">
+                    <StackPanel>
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                                <!-- One button per action a plugin offers on the run, in the order they were added. -->
+                                <ItemsControl Classes="reportActions" ItemsSource="{Binding ReportActions.Actions}" Focusable="False" VerticalAlignment="Center">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Content="{Binding ButtonText}"
+                                                    ToolTip.Tip="{Binding OwnerText}"
+                                                    Margin="0,0,8,0"
+                                                    Command="{Binding RunCommand}"
+                                                    IsEnabled="{Binding IsIdle}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button Content="Open job log"
+                                        Command="{Binding $parent[UserControl].DataContext.OpenUrlCommand}"
+                                        CommandParameter="{Binding JobLogUrl}" />
+                                <Button Content="Retry"
+                                        Margin="8,0,0,0"
+                                        Command="{Binding $parent[UserControl].DataContext.RetryCommand}"
+                                        CommandParameter="{Binding}" />
+                            </StackPanel>
+                            <ContentControl DockPanel.Dock="Left"
+                                            Content="{Binding Status}"
+                                            ContentTemplate="{StaticResource StatusBadge}"
+                                            Margin="0,0,10,0"
+                                            VerticalAlignment="Center"
+                                            Focusable="False" />
+                            <StackPanel>
+                                <TextBlock TextTrimming="CharacterEllipsis">
+                                    <Run Text="{Binding ProjectName, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding RefText, Mode=OneWay}" FontFamily="{DynamicResource Overlay.MonoFont}" />
+                                </TextBlock>
+                                <TextBlock Text="{Binding DetailText}" FontSize="11" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </DockPanel>
+                        <ItemsControl Classes="stages"
+                                      ItemsSource="{Binding Stages}"
+                                      ItemTemplate="{StaticResource StageChip}"
+                                      Margin="0,8,0,0"
+                                      Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <ContentControl Content="{Binding ReportActions}" ContentTemplate="{StaticResource ReportResults}" Focusable="False" />
+                    </StackPanel>
+                </Border>
+
+                <Grid Margin="6,6,4,6" ColumnDefinitions="Auto,*,150,80,Auto" Classes="pipelineLine" IsVisible="{Binding IsNotFailed}">
+                    <ContentControl Grid.Column="0"
+                                    Content="{Binding Status}"
+                                    ContentTemplate="{StaticResource StatusBadge}"
+                                    Margin="0,0,10,0"
+                                    VerticalAlignment="Center"
+                                    Focusable="False" />
+                    <TextBlock Grid.Column="1" Margin="0,0,10,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                        <Run Text="{Binding ProjectName, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" " /><Run Text="{Binding RefText, Mode=OneWay}" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="10.5" Foreground="{DynamicResource Overlay.TextMuted}" />
+                    </TextBlock>
+                    <TextBlock Grid.Column="2"
+                               Classes="statusText"
+                               Classes.success="{Binding Status, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static git:PipelineStatus.Success}}"
+                               Classes.failed="{Binding Status, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static git:PipelineStatus.Failed}}"
+                               Classes.running="{Binding Status, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static git:PipelineStatus.Running}}"
+                               Text="{Binding StatusText}"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="3" Text="{Binding TimeText}" Foreground="{DynamicResource Overlay.TextMuted}" VerticalAlignment="Center" />
+                    <Button Grid.Column="4"
+                            Theme="{StaticResource LinkButton}"
+                            Content="Open"
+                            VerticalAlignment="Center"
+                            Command="{Binding $parent[UserControl].DataContext.OpenUrlCommand}"
+                            CommandParameter="{Binding WebUrl}" />
+                </Grid>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- One line per schedule, with the state of its last run. -->
+        <DataTemplate x:Key="ScheduleRow">
+            <StackPanel Margin="6,6,4,6">
+                <Grid ColumnDefinitions="Auto,*,90,80,Auto,Auto">
+                    <ContentControl Grid.Column="0"
+                                    Content="{Binding Status}"
+                                    ContentTemplate="{StaticResource StatusBadge}"
+                                    Margin="0,0,10,0"
+                                    VerticalAlignment="Center"
+                                    Focusable="False" />
+                    <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                        <TextBlock TextTrimming="CharacterEllipsis">
+                            <Run Text="{Binding ProjectName, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding Name, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Text="{Binding DetailText}"
+                                   FontFamily="{DynamicResource Overlay.MonoFont}"
+                                   FontSize="10.5"
+                                   Foreground="{DynamicResource Overlay.TextMuted}"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2"
+                               Classes="statusText"
+                               Classes.success="{Binding Status, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static git:PipelineStatus.Success}}"
+                               Classes.failed="{Binding Status, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static git:PipelineStatus.Failed}}"
+                               Classes.running="{Binding Status, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static git:PipelineStatus.Running}}"
+                               Text="{Binding StatusText}"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="3" Text="{Binding TimeText}" Foreground="{DynamicResource Overlay.TextMuted}" VerticalAlignment="Center" />
+                    <!-- Only a run that failed has a report, and so only its row has actions. -->
+                    <ItemsControl Grid.Column="4" Classes="reportActions" ItemsSource="{Binding ReportActions.Actions}" Focusable="False" VerticalAlignment="Center">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Theme="{StaticResource LinkButton}"
+                                        Content="{Binding ButtonText}"
+                                        ToolTip.Tip="{Binding OwnerText}"
+                                        Margin="0,0,12,0"
+                                        Command="{Binding RunCommand}"
+                                        IsEnabled="{Binding IsIdle}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Grid.Column="5"
+                            Theme="{StaticResource LinkButton}"
+                            Content="Open"
+                            VerticalAlignment="Center"
+                            Command="{Binding $parent[UserControl].DataContext.OpenUrlCommand}"
+                            CommandParameter="{Binding WebUrl}" />
+                </Grid>
+                <ContentControl Content="{Binding ReportActions}"
+                                ContentTemplate="{StaticResource ReportResults}"
+                                Margin="26,0,0,0"
+                                Focusable="False" />
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="ChangeRequestRow">
+            <Grid Margin="6,6,4,6" ColumnDefinitions="*,80,Auto">
+                <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                    <TextBlock TextTrimming="CharacterEllipsis">
+                        <Run Text="{Binding Reference, Mode=OneWay}" FontFamily="{DynamicResource Overlay.MonoFont}" Foreground="{DynamicResource Overlay.TextMuted}" /><Run Text=" " /><Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" />
+                    </TextBlock>
+                    <TextBlock FontSize="10.5" Foreground="{DynamicResource Overlay.TextMuted}" TextTrimming="CharacterEllipsis">
+                        <Run Text="{Binding ProjectName, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Author, Mode=OneWay}" />
+                    </TextBlock>
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="{Binding TimeText}" Foreground="{DynamicResource Overlay.TextMuted}" VerticalAlignment="Center" />
+                <Button Grid.Column="2"
+                        Theme="{StaticResource LinkButton}"
+                        Content="Open"
+                        VerticalAlignment="Center"
+                        Command="{Binding $parent[UserControl].DataContext.OpenUrlCommand}"
+                        CommandParameter="{Binding WebUrl}" />
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="FailureCard">
+            <Border BorderBrush="{DynamicResource Overlay.Border}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="12,10"
+                    Margin="6,2,4,8"
+                    Classes="failure"
+                    Classes.key="{Binding Icon, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:GitFailureIcon.Key}}"
+                    Classes.clock="{Binding Icon, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:GitFailureIcon.Clock}}">
+                <StackPanel>
+                    <DockPanel>
+                        <TextBlock Classes="failureIcon"
+                                   DockPanel.Dock="Left"
+                                   FontFamily="{DynamicResource Overlay.IconFont}"
+                                   FontSize="13"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0" />
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" />
+                    </DockPanel>
+                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="21,4,0,0" />
+                    <StackPanel Classes="actions" Orientation="Horizontal" Margin="21,10,0,0">
+                        <Button Theme="{DynamicResource Overlay.PrimaryButton}"
+                                Content="Renew token"
+                                Margin="0,0,8,0"
+                                Command="{Binding $parent[UserControl].DataContext.RenewTokenCommand}"
+                                IsVisible="{Binding CanRenewToken}" />
+                        <Button Content="Settings"
+                                Command="{Binding $parent[UserControl].DataContext.OpenSettingsCommand}"
+                                IsVisible="{Binding CanOpenSettings}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate x:Key="TabButton">
+            <Button Classes="tab"
+                    Classes.selected="{Binding IsSelected}"
+                    Classes.attention="{Binding NeedsAttention}"
+                    Command="{Binding $parent[UserControl].DataContext.SelectTabCommand}"
+                    CommandParameter="{Binding}"
+                    AutomationProperties.Name="{Binding Label}"
+                    Focusable="False"
+                    Cursor="Hand"
+                    IsVisible="{Binding IsVisible}">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border Name="Chrome" CornerRadius="5" Padding="10,5" Margin="0,0,4,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Label}" FontWeight="SemiBold" Foreground="{DynamicResource Overlay.Text}" VerticalAlignment="Center" />
+                                <Border Name="Badge" CornerRadius="8" Padding="6,0" Margin="7,1,0,0" MinWidth="18" VerticalAlignment="Center">
+                                    <TextBlock Name="BadgeText"
+                                               Text="{Binding Count}"
+                                               FontSize="10.5"
+                                               FontWeight="SemiBold"
+                                               HorizontalAlignment="Center" />
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                    </ControlTemplate>
+                </Button.Template>
+            </Button>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <!-- Tab goes through everything in the lists, as on Windows; an Avalonia list takes one stop only. -->
+        <Style Selector="ItemsControl">
+            <Setter Property="KeyboardNavigation.TabNavigation" Value="Continue" />
+        </Style>
+
+        <!-- Status badge. -->
+        <Style Selector="Grid.badge > Ellipse.circle">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <Style Selector="Grid.badge > TextBlock.glyph">
+            <Setter Property="Text" Value="&#xE769;" />
+        </Style>
+        <Style Selector="Grid.badge > Ellipse.runningDot">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Grid.badge.success > Ellipse.circle">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+        <Style Selector="Grid.badge.success > TextBlock.glyph">
+            <Setter Property="Text" Value="&#xE73E;" />
+        </Style>
+        <Style Selector="Grid.badge.failed > Ellipse.circle">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <Style Selector="Grid.badge.failed > TextBlock.glyph">
+            <Setter Property="Text" Value="&#xE711;" />
+        </Style>
+        <Style Selector="Grid.badge.running > Ellipse.circle">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Accent}" />
+        </Style>
+        <Style Selector="Grid.badge.running > TextBlock.glyph">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Grid.badge.running > Ellipse.runningDot">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="Grid.badge.canceled > TextBlock.glyph">
+            <Setter Property="Text" Value="&#xE738;" />
+        </Style>
+
+        <!-- Status text colored like its badge. -->
+        <Style Selector="TextBlock.statusText">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+        </Style>
+        <Style Selector="TextBlock.statusText.success">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+        <Style Selector="TextBlock.statusText.failed">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <Style Selector="TextBlock.statusText.running">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Accent}" />
+        </Style>
+
+        <!-- Stage chips; the first one has no arrow in front of it. -->
+        <Style Selector="ItemsControl.stages > ContentPresenter:nth-child(1) TextBlock.arrow">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="StackPanel.stage Border.chip">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
+        </Style>
+        <Style Selector="StackPanel.stage TextBlock.mark">
+            <Setter Property="Text" Value="–" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <Style Selector="StackPanel.stage TextBlock.stageName">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <Style Selector="StackPanel.stage.success Border.chip">
+            <Setter Property="Background" Value="{StaticResource SuccessSurface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+        <Style Selector="StackPanel.stage.success TextBlock.mark">
+            <Setter Property="Text" Value="✓" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+        <Style Selector="StackPanel.stage.success TextBlock.stageName">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+        </Style>
+        <Style Selector="StackPanel.stage.failed Border.chip">
+            <Setter Property="Background" Value="{StaticResource DangerSurface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <Style Selector="StackPanel.stage.failed TextBlock.mark">
+            <Setter Property="Text" Value="✕" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <Style Selector="StackPanel.stage.failed TextBlock.stageName">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+        </Style>
+        <Style Selector="StackPanel.stage.running Border.chip">
+            <Setter Property="Background" Value="{StaticResource AccentSurface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Accent}" />
+        </Style>
+        <Style Selector="StackPanel.stage.running TextBlock.mark">
+            <Setter Property="Text" Value="●" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Accent}" />
+        </Style>
+        <Style Selector="StackPanel.stage.running TextBlock.stageName">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+        </Style>
+        <Style Selector="StackPanel.stage.waiting TextBlock.mark">
+            <Setter Property="Text" Value="‖" />
+        </Style>
+
+        <!-- The answer of a plugin to an action on a run. -->
+        <Style Selector="Border.reportResult TextBlock.source">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Accent}" />
+        </Style>
+        <Style Selector="Border.reportResult.failure TextBlock.source">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+
+        <!-- Failure card. -->
+        <Style Selector="Border.failure TextBlock.failureIcon">
+            <Setter Property="Text" Value="&#xEA39;" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <Style Selector="Border.failure.key TextBlock.failureIcon">
+            <Setter Property="Text" Value="&#xE8D7;" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="Border.failure.clock TextBlock.failureIcon">
+            <Setter Property="Text" Value="&#xE823;" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <Style Selector="Border.failure.clock StackPanel.actions">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+
+        <!-- Tabs. -->
+        <Style Selector="Button.tab /template/ Border#Chrome">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.tab /template/ Border#Badge">
+            <Setter Property="Background" Value="{DynamicResource Overlay.Border}" />
+        </Style>
+        <Style Selector="Button.tab /template/ TextBlock#BadgeText">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <Style Selector="Button.tab.selected /template/ Border#Chrome">
+            <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
+        </Style>
+        <Style Selector="Button.tab.attention /template/ Border#Badge">
+            <Setter Property="Background" Value="{DynamicResource Overlay.Accent}" />
+        </Style>
+        <Style Selector="Button.tab.attention /template/ TextBlock#BadgeText">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.OnAccent}" />
+        </Style>
+
+        <!-- Data that could not be refreshed stays visible but is marked as possibly outdated. -->
+        <Style Selector="Grid.lists.stale">
+            <Setter Property="Opacity" Value="0.45" />
+        </Style>
+    </UserControl.Styles>
+
+    <DockPanel>
+        <TextBlock x:Name="ActionErrorText"
+                   DockPanel.Dock="Bottom"
+                   Text="{Binding ActionError}"
+                   Foreground="{DynamicResource Overlay.Danger}"
+                   FontSize="11"
+                   TextWrapping="Wrap"
+                   Margin="6,4,4,0"
+                   IsVisible="{Binding ActionError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+        <!-- A content template is applied even to null content, so the card must be hidden explicitly. -->
+        <ContentControl x:Name="FailureHost"
+                        DockPanel.Dock="Top"
+                        Content="{Binding Failure}"
+                        ContentTemplate="{StaticResource FailureCard}"
+                        Focusable="False"
+                        IsVisible="{Binding Failure, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+        <ItemsControl x:Name="TabList"
+                      DockPanel.Dock="Top"
+                      ItemsSource="{Binding Tabs}"
+                      ItemTemplate="{StaticResource TabButton}"
+                      Margin="2,0,0,6"
+                      Focusable="False">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <!-- Wraps where the fonts of a system are too wide for one row in a narrow panel. -->
+                    <WrapPanel />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+        </ItemsControl>
+
+        <Grid x:Name="Lists" Classes="lists" Classes.stale="{Binding IsStale}">
+            <ScrollViewer x:Name="PipelineList"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Focusable="False"
+                          IsVisible="{Binding ShowPipelines}">
+                <ItemsControl ItemsSource="{Binding Pipelines}" ItemTemplate="{StaticResource PipelineRow}" Focusable="False" />
+            </ScrollViewer>
+
+            <ScrollViewer x:Name="ReviewRequestList"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Focusable="False"
+                          IsVisible="{Binding ShowReviewRequests}">
+                <ItemsControl ItemsSource="{Binding ReviewRequests}" ItemTemplate="{StaticResource ChangeRequestRow}" Focusable="False" />
+            </ScrollViewer>
+
+            <ScrollViewer x:Name="MyChangeRequestList"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Focusable="False"
+                          IsVisible="{Binding ShowMyChangeRequests}">
+                <ItemsControl ItemsSource="{Binding MyChangeRequests}" ItemTemplate="{StaticResource ChangeRequestRow}" Focusable="False" />
+            </ScrollViewer>
+
+            <ScrollViewer x:Name="ScheduleList"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Focusable="False"
+                          IsVisible="{Binding ShowSchedules}">
+                <ItemsControl ItemsSource="{Binding Schedules}" ItemTemplate="{StaticResource ScheduleRow}" Focusable="False" />
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</UserControl>

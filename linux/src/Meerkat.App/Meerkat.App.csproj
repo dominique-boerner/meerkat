@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The shell of Meerkat on Linux: view models and logic come from src/, everything bound to Windows is written anew. -->
+  <Import Project="../../Linux.Views.props" />
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Meerkat</AssemblyName>
+    <RootNamespace>Meerkat.App</RootNamespace>
+    <StartupObject>Meerkat.App.Program</StartupObject>
+    <UseAppHost>true</UseAppHost>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <SharedApp>$(SharedSources)Meerkat.App/</SharedApp>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The shared placement of the status bar is written with these three types of WPF; Avalonia's have the same shape. -->
+    <Using Include="Avalonia.Point" Alias="Point" />
+    <Using Include="Avalonia.Size" Alias="Size" />
+    <Using Include="Avalonia.Thickness" Alias="Thickness" />
+  </ItemGroup>
+  <ItemGroup>
+    <!--
+      Listed file by file: what is not here is either written anew for Linux or, like the updater, left out,
+      as there are no releases for Linux to update from.
+    -->
+    <Compile Include="$(SharedApp)Actions/ActionPaletteViewModel.cs;$(SharedApp)Actions/ActionSearch.cs" LinkBase="Shared/Actions" />
+    <Compile Include="$(SharedApp)ApplicationRestart.cs" Link="Shared/ApplicationRestart.cs" />
+    <Compile Include="$(SharedApp)Diagnostics/ErrorLog.cs" Link="Shared/Diagnostics/ErrorLog.cs" />
+    <Compile Include="$(SharedApp)Overlay/MeerkatApp.cs;$(SharedApp)Overlay/WidgetReports.cs;$(SharedApp)Overlay/OverlayCommands.cs;$(SharedApp)Overlay/OverlayState.cs;$(SharedApp)Overlay/PanelViewModel.cs;$(SharedApp)Overlay/StatusBarPlacement.cs;$(SharedApp)Overlay/StatusBarViewModel.cs" LinkBase="Shared/Overlay" />
+    <Compile Include="$(SharedApp)Plugins/*.cs" LinkBase="Shared/Plugins" />
+    <Compile Include="$(SharedApp)Settings/*.cs" LinkBase="Shared/Settings" />
+    <Compile Include="$(SharedApp)SettingsUi/MachinesPageViewModel.cs;$(SharedApp)SettingsUi/SettingsViewModel.cs" LinkBase="Shared/SettingsUi" />
+  </ItemGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="$(SharedApp)Assets/*.ico" Link="Assets/%(Filename)%(Extension)" />
+    <!-- Next to the program, for the desktop entry, which cannot name a file inside the assembly. -->
+    <None Include="$(SharedSources)../assets/logo/meerkat-tile.svg" Link="meerkat.svg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Meerkat.App.Linux.Tests" />
+    <InternalsVisibleTo Include="Meerkat.Screenshots" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Meerkat.Abstractions/Meerkat.Abstractions.csproj" />
+    <ProjectReference Include="../Meerkat.Platform/Meerkat.Platform.csproj" />
+    <ProjectReference Include="../Meerkat.Ssh/Meerkat.Ssh.csproj" />
+    <ProjectReference Include="../Meerkat.Widgets.Docker/Meerkat.Widgets.Docker.csproj" />
+    <ProjectReference Include="../Meerkat.Widgets.Git/Meerkat.Widgets.Git.csproj" />
+    <ProjectReference Include="../Meerkat.Widgets.Notes/Meerkat.Widgets.Notes.csproj" />
+    <ProjectReference Include="../Meerkat.Widgets.Server/Meerkat.Widgets.Server.csproj" />
+    <ProjectReference Include="../Meerkat.Widgets.Services/Meerkat.Widgets.Services.csproj" />
+  </ItemGroup>
+</Project>

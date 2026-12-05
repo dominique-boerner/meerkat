@@ -1,0 +1,246 @@
+using Avalonia.Controls;
+using Avalonia.Input;
+using Meerkat.Abstractions;
+using Meerkat.App.Diagnostics;
+using Meerkat.App.Overlay;
+using Meerkat.Widgets.Git;
+using Meerkat.Tests.Git;
+using Meerkat.Widgets.Git.Providers;
+using Meerkat.Widgets.Git.Settings;
+using Meerkat.Widgets.Git.ViewModels;
+using Meerkat.Widgets.Git.Views;
+using static Meerkat.Linux.Views.GitNotes.Tests.Headless;
+
+namespace Meerkat.Linux.Views.GitNotes.Tests;
+
+public sealed class GitViewTests
+{
+    private static readonly GitProject Project = new("1", "acme/core");
+
+    private readonly FakeGitProviderFactory _factory = new();
+    private readonly SettingsStore _store = new();
+    private readonly InMemorySecretStore _secrets = new();
+    private readonly Commands _commands = new();
+
+    [Fact]
+    public Task TheButtonsOfAFailedPipeline_ReachTheWidget() => Run(() =>
+    {
+        var (window, view, model) = ShowWidget();
+        Assert.False(view.FindControl<ContentControl>("FailureHost")!.IsVisible);
+        Assert.False(view.FindControl<TextBlock>("ActionErrorText")!.IsVisible);
+
+        window.Click(Button(view, "Open job log"));
+        Assert.Equal(new Uri("https://example.com/log"), _commands.Opened.Single());
+
+        window.Click(Button(view, "Retry"));
+        Assert.Equal(["7"], _factory.Providers[GitProviderKind.GitLab].Retried);
+
+        // The link of the successful run.
+        window.Click(view.Visible<Button>().Single(button => Equals(button.Content, "Open")));
+        Assert.Equal(new Uri("https://example.com/8"), _commands.Opened.Last());
+
+        model.ActionError = "Retry failed: no";
+        Settle();
+        Assert.True(view.FindControl<TextBlock>("ActionErrorText")!.IsVisible);
+    });
+
+    [Fact]
+    public Task AnActionOfAPlugin_IsAButtonOnAFailedRunAndItsAnswerCanBeDismissed() => Run(() =>
+    {
+        var errorLog = new ErrorLog(Path.Combine(Path.GetTempPath(), "meerkat-tests", "reports.log"));
+        var reports = new WidgetReports(errorLog);
+        var apps = new MeerkatApps(reports, errorLog);
+        apps.For("Acme.Hints").Reports.Actions.Add(new Contribution<WidgetReportContext>
+        {
+            Id = "why",
+            Label = "Why?",
+            Run = (_, _) => Task.FromResult(WidgetActionResult.Success("The database was down.", "refused")),
+        });
+        var (window, view, model) = ShowWidget(apps.For(MeerkatApps.BuiltIn));
+        var widget = new GitWidget(model, new GitSettingsPage(new GitSettingsSource(_store, _secrets), _factory));
+        reports.Attach(() => [new RunningWidget(widget, IsShared: true)]);
+        reports.Refresh();
+        Settle();
+
+        var button = Button(view, "Why?");
+        Assert.Equal("From the plugin Acme.Hints", ToolTip.GetTip(button));
+        window.Click(button);
+
+        var answer = view.Visible<Border>().Single(border => border.Classes.Contains("reportResult"));
+        Assert.Equal(
+            ["Why? · Acme.Hints", "The database was down.", "refused"],
+            answer.Visible<TextBlock>().Where(text => text.Classes.Count > 0).Select(text => text.Text));
+
+        window.Click(Button(view, "Dismiss"));
+        Assert.DoesNotContain(view.Visible<Border>(), border => border.Classes.Contains("reportResult"));
+    });
+
+    [Fact]
+    public Task TheStages_HaveAnArrowBetweenThemButNoneBeforeTheFirst() => Run(() =>
+    {
+        var (_, view, _) = ShowWidget();
+
+        var arrows = view.All<TextBlock>().Where(text => text.Classes.Contains("arrow")).Select(arrow => arrow.IsVisible);
+
+        Assert.Equal([false, true], arrows);
+    });
+
+    [Fact]
+    public Task TheTabs_SwitchTheList() => Run(() =>
+    {
+        var (window, view, model) = ShowWidget();
+        var tabs = view.Visible<Button>().Where(button => button.Classes.Contains("tab")).ToList();
+
+        // Without schedules there is no tab for them.
+        Assert.Equal(3, tabs.Count);
+
+        window.Click(tabs[1]);
+
+        Assert.Equal(GitTab.ReviewRequests, model.SelectedTab);
+        Assert.True(view.FindControl<ScrollViewer>("ReviewRequestList")!.IsVisible);
+        Assert.False(view.FindControl<ScrollViewer>("PipelineList")!.IsVisible);
+        Assert.Contains("selected", tabs[1].Classes);
+        Assert.DoesNotContain("selected", tabs[0].Classes);
+        Assert.Contains("attention", tabs[1].Classes);
+    });
+
+    [Fact]
+    public Task AFailure_ShowsItsCardAndGreysTheDataOut() => Run(() =>
+    {
+        var (window, view, model) = ShowWidget();
+        _factory.Providers[GitProviderKind.GitLab].Failure = new GitProviderException(GitFailureKind.Unauthorized, "No.");
+
+        model.RefreshAsync(CancellationToken.None).GetAwaiter().GetResult();
+        Settle();
+
+        Assert.True(view.FindControl<ContentControl>("FailureHost")!.IsVisible);
+        Assert.Equal(0.45, view.FindControl<Grid>("Lists")!.Opacity);
+        window.Click(Button(view, "Renew token"));
+        Assert.Equal(new Uri("https://git.example.com/tokens"), _commands.Opened.Single());
+        window.Click(Button(view, "Settings"));
+        Assert.Equal(1, _commands.SettingsOpened);
+    });
+
+    [Fact]
+    public Task TheChips_ChooseTheProvider() => Run(() =>
+    {
+        var (window, view, model) = ShowSettings(token: null);
+        Assert.True(view.FindControl<RadioButton>("GitLabChoice")!.IsChecked);
+        Assert.True(view.FindControl<TextBlock>("NoProjectsHint")!.IsVisible);
+        Assert.False(view.FindControl<Button>("RemoveTokenButton")!.IsVisible);
+        Assert.False(view.FindControl<TextBlock>("ConnectionStatusText")!.IsVisible);
+
+        window.Click(view.FindControl<RadioButton>("GitHubChoice")!);
+        Assert.Equal(GitProviderKind.GitHub, model.Provider);
+        Assert.Equal(GitWidgetSettings.DefaultGitHubUrl, view.FindControl<TextBox>("ServerUrlBox")!.Text);
+
+        window.Click(view.FindControl<RadioButton>("GitLabChoice")!);
+        Assert.Equal(GitProviderKind.GitLab, model.Provider);
+        Assert.False(view.FindControl<RadioButton>("GitHubChoice")!.IsChecked);
+    });
+
+    [Fact]
+    public Task ATypedToken_IsTestedAndStored() => Run(() =>
+    {
+        _factory.Providers[GitProviderKind.GitLab].Projects.AddRange([Project, new GitProject("2", "acme/web")]);
+        var (window, view, model) = ShowSettings(token: null);
+        var box = view.FindControl<TextBox>("TokenBox")!;
+
+        box.Focus();
+        window.Type("secret");
+        Assert.Equal("secret", model.Token);
+        window.Click(view.FindControl<Button>("TestButton")!);
+
+        Assert.Equal("secret", Assert.Single(_secrets.Secrets).Value);
+        Assert.True(view.FindControl<Button>("RemoveTokenButton")!.IsVisible);
+        Assert.True(view.FindControl<TextBlock>("ConnectionStatusText")!.IsVisible);
+        Assert.False(view.FindControl<TextBlock>("NoProjectsHint")!.IsVisible);
+        var projects = view.FindControl<ItemsControl>("ProjectList")!;
+        Assert.Equal(2, projects.Visible<CheckBox>().Count());
+
+        view.FindControl<TextBox>("ProjectFilterBox")!.Focus();
+        window.Type("web");
+        Assert.Single(projects.Visible<CheckBox>());
+    });
+
+    [Fact]
+    public Task ServerAndInterval_AreTakenOverWhenTheirFieldIsLeft() => Run(() =>
+    {
+        var (window, view, model) = ShowSettings(token: null);
+        var url = view.FindControl<TextBox>("ServerUrlBox")!;
+        var interval = view.FindControl<TextBox>("IntervalBox")!;
+
+        url.Focus();
+        url.SelectAll();
+        window.Type("https://git.example.com");
+        Assert.Equal(GitWidgetSettings.DefaultGitLabUrl, model.ServerUrl);
+
+        interval.Focus();
+        Settle();
+        Assert.Equal("https://git.example.com", model.ServerUrl);
+
+        interval.SelectAll();
+        window.Type("90");
+        url.Focus();
+        Settle();
+        Assert.Equal(90, model.IntervalSeconds);
+        Assert.Equal(90, _store.Git.IntervalSeconds);
+    });
+
+    private static Button Button(Control view, string content) => view.Visible<Button>().Single(button => Equals(button.Content, content));
+
+    private (Window, GitWidgetView, GitWidgetViewModel) ShowWidget(IMeerkatApp? app = null)
+    {
+        var provider = _factory.Providers[GitProviderKind.GitLab];
+        var now = DateTimeOffset.Now;
+        provider.Runs.Add(new PipelineRun(Project, "7", "#7", "main", null, PipelineStatus.Failed, now, now, "https://example.com/7"));
+        provider.Runs.Add(new PipelineRun(Project, "8", "#8", "dev", null, PipelineStatus.Success, now, now, "https://example.com/8"));
+        provider.Stages["7"] = [new("build", PipelineStatus.Success, null), new("test", PipelineStatus.Failed, "https://example.com/log")];
+        provider.ReviewRequests.Add(new ChangeRequest("acme/core", "!1", "Fix it", "Kim", now, "https://example.com/mr"));
+        _secrets.Write(_store.Git.SecretKey, "token");
+        var model = new GitWidgetViewModel(_factory, new GitSettingsSource(_store, _secrets), new Hidden(), _commands, TimeProvider.System, app);
+        var view = new GitWidgetView { DataContext = model };
+        var window = Show(view);
+        model.Start();
+        model.RefreshAsync(CancellationToken.None).GetAwaiter().GetResult();
+        Settle();
+        return (window, view, model);
+    }
+
+    private (Window, GitSettingsView, GitSettingsPageViewModel) ShowSettings(string? token)
+    {
+        if (token is not null)
+        {
+            _secrets.Write(_store.Git.SecretKey, token);
+        }
+
+        var view = (GitSettingsView)new GitSettingsPage(new GitSettingsSource(_store, _secrets), _factory).CreateView();
+        return (Show(view, 620, 400), view, (GitSettingsPageViewModel)view.DataContext!);
+    }
+
+    private sealed class Hidden : IOverlayState
+    {
+        public bool IsVisible => false;
+
+        public bool IsPanelOpen => false;
+
+        public string PanelHotkeyText => string.Empty;
+
+        public event EventHandler? Changed
+        {
+            add { }
+            remove { }
+        }
+    }
+
+    private sealed class Commands : IOverlayCommands
+    {
+        public List<Uri> Opened { get; } = [];
+
+        public int SettingsOpened { get; private set; }
+
+        public void OpenSettings() => SettingsOpened++;
+
+        public void OpenUrl(Uri url) => Opened.Add(url);
+    }
+}

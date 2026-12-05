@@ -130,7 +130,8 @@ public class RemoteDockerTests
         viewModel.Start();
         await viewModel.RefreshCommand.ExecuteAsync(null);
 
-        Assert.Equal(["Default distribution", "build-01"], viewModel.Sources.Select(source => source.Label));
+        var local = OperatingSystem.IsWindows() ? "Default distribution" : "This computer";
+        Assert.Equal([local, "build-01"], viewModel.Sources.Select(source => source.Label));
         Assert.All(viewModel.Sources, source => Assert.True(source.ShowHeading));
         Assert.Equal(new WidgetStatus("Docker", "2/4", WidgetSeverity.Warning), viewModel.Status);
         Assert.Equal("2 of 4 running", viewModel.Summary);

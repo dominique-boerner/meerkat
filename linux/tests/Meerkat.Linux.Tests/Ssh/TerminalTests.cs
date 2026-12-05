@@ -1,0 +1,69 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using Meerkat.Ssh;
+
+namespace Meerkat.Linux.Tests.Ssh;
+
+/// <summary>Which terminal shows an interactive session.</summary>
+public sealed class TerminalTests
+{
+    private static readonly string[] SshArguments = ["-p", "2222", "build.example.org"];
+
+    [Fact]
+    public void Konsole_ComesFirstAndRunsSsh()
+    {
+        var commands = OpenSshClient.TerminalCommands(SshArguments, isWindows: false);
+
+        Assert.Equal(["konsole", "x-terminal-emulator", "gnome-terminal", "xterm"], commands.Select(command => command.FileName));
+        Assert.Equal("-e", commands[0].Arguments[0]);
+        Assert.Equal(["sh", "ssh", .. SshArguments], commands[0].Arguments.Skip(4));
+    }
+
+    [Fact]
+    public void Windows_KeepsItsTerminals()
+    {
+        var commands = OpenSshClient.TerminalCommands(SshArguments, isWindows: true);
+
+        Assert.Equal(["wt.exe", OperatingSystem.IsWindows() ? "ssh.exe" : "ssh"], commands.Select(command => command.FileName));
+    }
+
+    [Fact]
+    public void ATerminalThatIsNotInstalled_IsPassedOver()
+    {
+        var tried = new List<string>();
+
+        OpenSshClient.OpenFirst(OpenSshClient.TerminalCommands(SshArguments, isWindows: false), (fileName, _) =>
+        {
+            tried.Add(fileName);
+            if (fileName != "gnome-terminal")
+            {
+                throw new Win32Exception(2);
+            }
+        });
+
+        Assert.Equal(["konsole", "x-terminal-emulator", "gnome-terminal"], tried);
+        Assert.Throws<Win32Exception>(() => OpenSshClient.OpenFirst(
+            OpenSshClient.TerminalCommands(SshArguments, isWindows: false),
+            (_, _) => throw new Win32Exception(2)));
+    }
+
+    [Fact]
+    public async Task TheShellThatKeepsTheWindowOpen_NeverReadsTheArgumentsAsItsScript()
+    {
+        // The same wrapper around a program that prints its arguments instead of connecting anywhere.
+        var script = OpenSshClient.TerminalCommands([], isWindows: false)[0].Arguments[3];
+        var startInfo = new ProcessStartInfo("sh") { RedirectStandardOutput = true, RedirectStandardInput = true };
+        foreach (var argument in (string[])["-c", script, "sh", "printf", "[%s]", "a b", "$(echo no)", "; exit 9"])
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
+        using var process = Process.Start(startInfo)!;
+        process.StandardInput.Close();
+        var output = await process.StandardOutput.ReadToEndAsync();
+        await process.WaitForExitAsync();
+
+        Assert.Equal("[a b][$(echo no)][; exit 9]", output);
+        Assert.Equal(0, process.ExitCode);
+    }
+}

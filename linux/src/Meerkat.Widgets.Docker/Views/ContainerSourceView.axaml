@@ -1,0 +1,371 @@
+<UserControl x:Class="Meerkat.Widgets.Docker.Views.ContainerSourceView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:abstractions="using:Meerkat.Abstractions"
+             xmlns:vm="using:Meerkat.Widgets.Docker.ViewModels"
+             Foreground="{DynamicResource Overlay.Text}"
+             FontSize="12">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.value">
+            <Setter Property="FontFamily" Value="{DynamicResource Overlay.MonoFont}" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+        </Style>
+        <Style Selector="TextBlock.value.sub">
+            <Setter Property="FontSize" Value="9.5" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+
+        <!-- The heading of a section. -->
+        <Style Selector="TextBlock.chevron">
+            <Setter Property="Text" Value="&#xE76C;" />
+        </Style>
+        <Style Selector="TextBlock.chevron.open">
+            <Setter Property="Text" Value="&#xE70D;" />
+        </Style>
+        <Style Selector="Ellipse.severity">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+        <Style Selector="Ellipse.severity.warning">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="Ellipse.severity.error">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+
+        <!-- The card of a source that cannot be asked. -->
+        <Style Selector="TextBlock.failure">
+            <Setter Property="Text" Value="&#xEA39;" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <Style Selector="TextBlock.failure.warning">
+            <Setter Property="Text" Value="&#xE7BA;" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+
+        <!-- A row of the list. -->
+        <Style Selector="Border.row">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Border.row.target">
+            <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Accent}" />
+        </Style>
+        <Style Selector="StackPanel.state > Ellipse">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <Style Selector="StackPanel.state > TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <Style Selector="StackPanel.state.running > Ellipse">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+        <Style Selector="StackPanel.state.running > TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+        <Style Selector="StackPanel.state.restarting > Ellipse">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="StackPanel.state.restarting > TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="StackPanel.state.paused > Ellipse">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="StackPanel.state.paused > TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="StackPanel.state.crashed > Ellipse">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <Style Selector="StackPanel.state.crashed > TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.Resources>
+        <ControlTheme x:Key="SectionHeading" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Padding" Value="6,5" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="Button">
+                    <Border Name="Chrome"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Name="PART_ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalContentAlignment="Stretch" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#Chrome">
+                <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceRaised}" />
+            </Style>
+        </ControlTheme>
+
+        <DataTemplate x:Key="FailureTemplate">
+            <StackPanel Margin="8,4,4,0">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Left"
+                               Classes="failure"
+                               Classes.warning="{Binding IsWarning}"
+                               FontFamily="{DynamicResource Overlay.IconFont}"
+                               FontSize="13"
+                               VerticalAlignment="Center"
+                               Margin="0,0,8,0" />
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" />
+                </DockPanel>
+                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="21,4,0,0" />
+                <Border Background="{DynamicResource Overlay.SurfaceRaised}" CornerRadius="4" Padding="8,6" Margin="0,10,0,0">
+                    <TextBlock Text="{Binding Detail}"
+                               FontFamily="{DynamicResource Overlay.MonoFont}"
+                               FontSize="10.5"
+                               Foreground="{DynamicResource Overlay.TextMuted}"
+                               TextWrapping="Wrap"
+                               TextTrimming="CharacterEllipsis"
+                               MaxHeight="58" />
+                </Border>
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                    <Button Content="Retry" Command="{Binding $parent[UserControl].DataContext.RefreshCommand}" />
+                    <Button Content="{Binding SettingsAction}"
+                            Margin="8,0,0,0"
+                            IsVisible="{Binding SettingsAction, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            Command="{Binding $parent[UserControl].DataContext.OpenSettingsCommand}" />
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="ContainerRowTemplate">
+            <Border Classes="row"
+                    Classes.target="{Binding IsLogTarget}"
+                    Padding="6,5,4,5"
+                    CornerRadius="4"
+                    BorderThickness="2,0,0,0"
+                    ToolTip.Tip="{Binding Status}">
+                <Grid ColumnDefinitions="*,78,62,74,Auto">
+                    <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Image}"
+                                   FontFamily="{DynamicResource Overlay.MonoFont}"
+                                   FontSize="9.5"
+                                   Foreground="{DynamicResource Overlay.TextMuted}"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+
+                    <!-- A crash is only ever told of a stopped container, so its class comes last and wins. -->
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center"
+                                Classes="state"
+                                Classes.running="{Binding StatusKind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:ContainerStatusKind.Running}}"
+                                Classes.restarting="{Binding StatusKind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:ContainerStatusKind.Restarting}}"
+                                Classes.paused="{Binding StatusKind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:ContainerStatusKind.Paused}}"
+                                Classes.crashed="{Binding HasCrashed}">
+                        <Ellipse Width="6" Height="6" Margin="0,1,6,0" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding StatusText}" FontSize="11" FontWeight="SemiBold" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                        <TextBlock Classes="value" Text="{Binding CpuText}" />
+                        <ProgressBar Theme="{DynamicResource Overlay.Meter}"
+                                     MinWidth="0"
+                                     Margin="14,4,0,0"
+                                     Maximum="100"
+                                     Value="{Binding CpuPercent, Mode=OneWay}" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                        <TextBlock Classes="value" Text="{Binding MemoryText}" />
+                        <TextBlock Classes="value sub" Text="{Binding MemoryPercentText}" />
+                    </StackPanel>
+
+                    <Panel Grid.Column="4" Width="84" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Theme="{DynamicResource Overlay.IconButton}"
+                                    Content="&#xE8FD;"
+                                    ToolTip.Tip="Show logs"
+                                    Command="{Binding $parent[UserControl].DataContext.ShowLogsCommand}"
+                                    CommandParameter="{Binding}" />
+                            <!-- Starting and stopping is only offered where the source allows it; a remote host is read-only unless the user decided otherwise. -->
+                            <StackPanel Orientation="Horizontal" IsVisible="{Binding $parent[UserControl].DataContext.CanControl, FallbackValue=False}">
+                                <Button Theme="{DynamicResource Overlay.IconButton}"
+                                        Content="&#xE768;"
+                                        ToolTip.Tip="Start"
+                                        IsVisible="{Binding IsStopped}"
+                                        Command="{Binding $parent[UserControl].DataContext.StartContainerCommand}"
+                                        CommandParameter="{Binding}" />
+                                <Button Theme="{DynamicResource Overlay.IconButton}"
+                                        Content="&#xE71A;"
+                                        ToolTip.Tip="Stop"
+                                        IsVisible="{Binding IsRunning}"
+                                        Command="{Binding $parent[UserControl].DataContext.StopContainerCommand}"
+                                        CommandParameter="{Binding}" />
+                                <Button Theme="{DynamicResource Overlay.IconButton}"
+                                        Content="&#xE72C;"
+                                        ToolTip.Tip="Restart"
+                                        Command="{Binding $parent[UserControl].DataContext.RestartContainerCommand}"
+                                        CommandParameter="{Binding}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Panel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <!-- The containers of one Docker instance. Several of these share the page, so none scrolls on its own. -->
+    <StackPanel>
+        <!-- The heading folds the section up and down; folded, it still tells how the source is doing. -->
+        <Button x:Name="Heading"
+                Theme="{StaticResource SectionHeading}"
+                Command="{Binding ToggleExpandedCommand}"
+                Margin="0,0,0,6"
+                ToolTip.Tip="Show or hide the containers of this source"
+                ToolTip.ShowDelay="900"
+                IsVisible="{Binding ShowHeading}">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Theme="{DynamicResource Overlay.Hint}" Text="{Binding Summary}" />
+                <TextBlock Classes="chevron"
+                           Classes.open="{Binding IsExpanded}"
+                           FontFamily="{DynamicResource Overlay.IconFont}"
+                           FontSize="9"
+                           Foreground="{DynamicResource Overlay.TextMuted}"
+                           VerticalAlignment="Center"
+                           Width="14" />
+                <Ellipse Classes="severity"
+                         Classes.warning="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Warning}}"
+                         Classes.error="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Error}}"
+                         Width="7"
+                         Height="7"
+                         Margin="0,1,8,0"
+                         VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource Overlay.Text}" />
+                    <TextBlock Theme="{DynamicResource Overlay.Hint}" Text="read-only" Margin="10,1,0,0" IsVisible="{Binding !CanControl}" />
+                </StackPanel>
+            </DockPanel>
+        </Button>
+
+        <StackPanel IsVisible="{Binding IsContentVisible}">
+            <!-- A content template is applied even to null content, so the card must be hidden explicitly. -->
+            <ContentControl x:Name="FailureCard"
+                            Content="{Binding Failure}"
+                            ContentTemplate="{StaticResource FailureTemplate}"
+                            Focusable="False"
+                            IsVisible="{Binding Failure, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+            <StackPanel IsVisible="{Binding Failure, Converter={x:Static ObjectConverters.IsNull}}">
+                <!-- What broke comes before everything else: a container that ended on its own. -->
+                <ItemsControl ItemsSource="{Binding CrashedContainers}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource Overlay.DangerSurface}"
+                                    BorderBrush="{DynamicResource Overlay.Danger}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="12,8"
+                                    Margin="0,0,0,10">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right"
+                                            Content="Start"
+                                            VerticalAlignment="Center"
+                                            Margin="6,0,0,0"
+                                            IsVisible="{Binding $parent[UserControl].DataContext.CanControl, FallbackValue=False}"
+                                            Command="{Binding $parent[UserControl].DataContext.StartContainerCommand}"
+                                            CommandParameter="{Binding}" />
+                                    <Button DockPanel.Dock="Right"
+                                            Content="Logs"
+                                            VerticalAlignment="Center"
+                                            Command="{Binding $parent[UserControl].DataContext.ShowLogsCommand}"
+                                            CommandParameter="{Binding}" />
+                                    <TextBlock DockPanel.Dock="Left"
+                                               Text="&#xE7BA;"
+                                               FontFamily="{DynamicResource Overlay.IconFont}"
+                                               FontSize="14"
+                                               Foreground="{DynamicResource Overlay.Danger}"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,10,0" />
+                                    <StackPanel Margin="0,0,8,0">
+                                        <TextBlock Text="{Binding Crash.Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Crash.Detail}" FontSize="11" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- A container in a restart loop needs a decision, so it comes before the list as well. -->
+                <ItemsControl ItemsSource="{Binding RestartingContainers}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource Overlay.WarningSurface}"
+                                    BorderBrush="{DynamicResource Overlay.Warning}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="12,8"
+                                    Margin="0,0,0,10">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right"
+                                            Content="Stop"
+                                            VerticalAlignment="Center"
+                                            IsVisible="{Binding $parent[UserControl].DataContext.CanControl, FallbackValue=False}"
+                                            Command="{Binding $parent[UserControl].DataContext.StopContainerCommand}"
+                                            CommandParameter="{Binding}" />
+                                    <TextBlock DockPanel.Dock="Left"
+                                               Text="&#xE7BA;"
+                                               FontFamily="{DynamicResource Overlay.IconFont}"
+                                               FontSize="14"
+                                               Foreground="{DynamicResource Overlay.Warning}"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,10,0" />
+                                    <StackPanel Margin="0,0,8,0">
+                                        <TextBlock Text="{Binding Name, StringFormat='{}{0} keeps restarting'}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Status}" FontSize="11" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <Grid ColumnDefinitions="*,78,62,74,Auto" Margin="8,2,4,4">
+                    <TextBlock Grid.Column="0" Theme="{DynamicResource Overlay.ColumnHeader}" Text="CONTAINER" />
+                    <TextBlock Grid.Column="1" Theme="{DynamicResource Overlay.ColumnHeader}" Text="STATUS" />
+                    <TextBlock Grid.Column="2" Theme="{DynamicResource Overlay.ColumnHeader}" Text="CPU" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="3" Theme="{DynamicResource Overlay.ColumnHeader}" Text="RAM" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="4"
+                               Width="84"
+                               Theme="{DynamicResource Overlay.ColumnHeader}"
+                               Text="ACTIONS"
+                               TextAlignment="Right" />
+                </Grid>
+
+                <ItemsControl ItemsSource="{Binding Containers}" ItemTemplate="{StaticResource ContainerRowTemplate}" Focusable="False" />
+                <TextBlock x:Name="NoContainers"
+                           Text="No containers"
+                           Theme="{DynamicResource Overlay.Hint}"
+                           HorizontalAlignment="Center"
+                           Margin="0,6"
+                           IsVisible="{Binding IsEmpty}" />
+
+                <TextBlock x:Name="Error"
+                           Text="{Binding ErrorMessage}"
+                           Foreground="{DynamicResource Overlay.Danger}"
+                           FontSize="11"
+                           TextWrapping="Wrap"
+                           TextTrimming="CharacterEllipsis"
+                           MaxHeight="34"
+                           Margin="8,4,4,0"
+                           IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

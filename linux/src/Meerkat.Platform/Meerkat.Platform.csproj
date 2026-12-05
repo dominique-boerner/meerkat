@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What the shell of Linux needs from the operating system; the counterpart of the parts of Meerkat.App that talk to Windows. -->
+  <ItemGroup>
+    <!-- The same combinations of keys and the same contract for the autostart as on Windows. -->
+    <Compile Include="$(SharedSources)Meerkat.App/Hotkeys/HotkeyGesture.cs" Link="Shared/HotkeyGesture.cs" />
+    <Compile Include="$(SharedSources)Meerkat.App/Startup/IAutostart.cs" Link="Shared/IAutostart.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The version Avalonia brings along, so that the application holds only one. -->
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.94.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Meerkat.Abstractions/Meerkat.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

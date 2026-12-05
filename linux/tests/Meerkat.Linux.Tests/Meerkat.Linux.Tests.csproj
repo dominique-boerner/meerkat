@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../Linux.Views.props" />
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <SharedTests>$(MSBuildThisFileDirectory)../../../tests/Meerkat.Tests/</SharedTests>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The tests of the shared logic run unchanged; what tests the shell of Windows stays there. -->
+    <Compile Include="$(SharedTests)Docker/**/*.cs;$(SharedTests)Git/**/*.cs;$(SharedTests)Notes/**/*.cs;$(SharedTests)Server/**/*.cs;$(SharedTests)Services/**/*.cs" LinkBase="Shared" />
+    <Compile Include="$(SharedTests)App/HotkeyGestureTests.cs" Link="Shared/App/HotkeyGestureTests.cs" />
+    <!-- Some of them let a widget talk to the real shell side of reports and note menus, which is plain code. -->
+    <Compile Include="$(SharedSources)Meerkat.App/Diagnostics/ErrorLog.cs;$(SharedSources)Meerkat.App/Overlay/MeerkatApp.cs;$(SharedSources)Meerkat.App/Overlay/WidgetReports.cs" LinkBase="Shared/Shell" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Meerkat.Abstractions/Meerkat.Abstractions.csproj" />
+    <ProjectReference Include="../../src/Meerkat.Platform/Meerkat.Platform.csproj" />
+    <ProjectReference Include="../../src/Meerkat.Ssh/Meerkat.Ssh.csproj" />
+    <ProjectReference Include="../../src/Meerkat.Widgets.Docker/Meerkat.Widgets.Docker.csproj" />
+    <ProjectReference Include="../../src/Meerkat.Widgets.Git/Meerkat.Widgets.Git.csproj" />
+    <ProjectReference Include="../../src/Meerkat.Widgets.Notes/Meerkat.Widgets.Notes.csproj" />
+    <ProjectReference Include="../../src/Meerkat.Widgets.Server/Meerkat.Widgets.Server.csproj" />
+    <ProjectReference Include="../../src/Meerkat.Widgets.Services/Meerkat.Widgets.Services.csproj" />
+  </ItemGroup>
+</Project>
