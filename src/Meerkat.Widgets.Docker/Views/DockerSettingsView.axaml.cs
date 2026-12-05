@@ -1,8 +1,8 @@
-using System.Windows.Controls;
+using Avalonia.Controls;
 
 namespace Meerkat.Widgets.Docker.Views;
 
-public partial class DockerSettingsView : UserControl
+public sealed partial class DockerSettingsView : UserControl
 {
     public DockerSettingsView() => InitializeComponent();
 }

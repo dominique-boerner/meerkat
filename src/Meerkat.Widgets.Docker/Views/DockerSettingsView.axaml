@@ -1,0 +1,356 @@
+<UserControl x:Class="Meerkat.Widgets.Docker.Views.DockerSettingsView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.error">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="MaxHeight" Value="46" />
+        </Style>
+        <Style Selector="TextBlock.result">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Success}" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="TextBlock.result.failed">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <Style Selector="Border.badge">
+            <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceRaised}" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.Resources>
+        <ControlTheme x:Key="LinkButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Accent}" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="Button">
+                    <TextBlock Background="{TemplateBinding Background}"
+                               Foreground="{TemplateBinding Foreground}"
+                               Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
+                               TextDecorations="Underline" />
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
+
+        <!-- While the list is open a click on the button only closes it, which the list does by itself. -->
+        <ControlTheme x:Key="PickerButton" TargetType="ToggleButton" BasedOn="{StaticResource Overlay.Button}">
+            <Style Selector="^:checked">
+                <Setter Property="IsHitTestVisible" Value="False" />
+            </Style>
+        </ControlTheme>
+
+        <!-- A machine offered by "+ Machine". -->
+        <ControlTheme x:Key="PickerEntry" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="Button">
+                    <Border Name="Chrome" Background="{TemplateBinding Background}" CornerRadius="4" Padding="8,5">
+                        <ContentPresenter Name="PART_ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#Chrome">
+                <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
+            </Style>
+        </ControlTheme>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" FontSize="10.5" Text="THIS COMPUTER" Margin="0,0,0,4" />
+        <Grid ColumnDefinitions="170,Auto,*" RowDefinitions="Auto,Auto">
+            <!-- Only where the Docker of this computer is reached through a distribution there is one to choose. -->
+            <TextBlock x:Name="DistributionLabel"
+                       Grid.Row="0"
+                       Grid.Column="0"
+                       Theme="{DynamicResource Overlay.FormLabel}"
+                       Text="WSL distribution" />
+            <ComboBox x:Name="Distribution"
+                      Grid.Row="0"
+                      Grid.Column="1"
+                      Margin="0,5"
+                      Width="190"
+                      HorizontalAlignment="Left"
+                      ItemsSource="{Binding Distributions}"
+                      SelectedItem="{Binding SelectedDistribution}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding DisplayName}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+
+            <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal">
+                <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="Refresh" />
+                <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding RefreshInfo}" />
+            </StackPanel>
+            <Border Grid.Row="1"
+                    Grid.Column="1"
+                    Margin="0,5"
+                    HorizontalAlignment="Left"
+                    CornerRadius="5"
+                    BorderThickness="1"
+                    BorderBrush="{DynamicResource Overlay.Border}"
+                    Background="{DynamicResource Overlay.SurfaceRaised}">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton Theme="{DynamicResource Overlay.Segment}" GroupName="DockerRefresh" Content="Fast" IsChecked="{Binding IsFast}" />
+                    <RadioButton Theme="{DynamicResource Overlay.Segment}" GroupName="DockerRefresh" Content="Normal" IsChecked="{Binding IsNormal}" />
+                    <RadioButton Theme="{DynamicResource Overlay.Segment}" GroupName="DockerRefresh" Content="Economical" IsChecked="{Binding IsEconomical}" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- The machines are entered elsewhere, once for all widgets; here one of them is picked and what the widget does with it. -->
+        <DockPanel Margin="0,20,0,4">
+            <Panel DockPanel.Dock="Right">
+                <ToggleButton x:Name="AddMachineButton"
+                              Theme="{StaticResource PickerButton}"
+                              Content="+ Machine"
+                              IsChecked="{Binding IsPickerOpen}"
+                              IsEnabled="{Binding CanAddMachine}"
+                              ToolTip.Tip="{Binding AddMachineHint}"
+                              ToolTip.ShowOnDisabled="True" />
+                <Popup x:Name="Picker"
+                       IsOpen="{Binding IsPickerOpen, Mode=TwoWay}"
+                       IsLightDismissEnabled="True"
+                       PlacementTarget="{Binding #AddMachineButton}"
+                       Placement="BottomEdgeAlignedLeft"
+                       VerticalOffset="4">
+                    <Border Background="{DynamicResource Overlay.SurfaceRaised}"
+                            BorderBrush="{DynamicResource Overlay.Border}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="4"
+                            MinWidth="220">
+                        <ItemsControl ItemsSource="{Binding AvailableMachines}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Theme="{StaticResource PickerEntry}"
+                                            Command="{Binding #Root.DataContext.AddMachineCommand}"
+                                            CommandParameter="{Binding}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" Foreground="{DynamicResource Overlay.Text}" />
+                                            <TextBlock Text="{Binding Destination}"
+                                                       FontFamily="{DynamicResource Overlay.MonoFont}"
+                                                       FontSize="10.5"
+                                                       Foreground="{DynamicResource Overlay.TextMuted}" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </Popup>
+            </Panel>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" FontSize="10.5" Text="OTHER MACHINES" VerticalAlignment="Center" />
+                <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding MachinesInfo}" />
+            </StackPanel>
+        </DockPanel>
+        <ItemsControl ItemsSource="{Binding Machines}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1" Padding="0,7">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right"
+                                        Theme="{StaticResource LinkButton}"
+                                        Content="Edit"
+                                        VerticalAlignment="Center"
+                                        Margin="12,0,0,0"
+                                        Command="{Binding ToggleOpenCommand}" />
+                                <Border DockPanel.Dock="Right" Classes="badge">
+                                    <TextBlock Text="{Binding AccessText}" FontSize="11" Foreground="{DynamicResource Overlay.TextMuted}" />
+                                </Border>
+                                <StackPanel Margin="0,0,10,0">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Overlay.Text}" />
+                                    <TextBlock Text="{Binding Destination}"
+                                               FontFamily="{DynamicResource Overlay.MonoFont}"
+                                               FontSize="10.5"
+                                               TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource Overlay.TextMuted}" />
+                                </StackPanel>
+                            </DockPanel>
+
+                            <Border Margin="0,8,0,2"
+                                    Padding="14,12"
+                                    CornerRadius="6"
+                                    BorderThickness="1"
+                                    BorderBrush="{DynamicResource Overlay.Border}"
+                                    Background="{DynamicResource Overlay.SurfaceRaised}"
+                                    IsVisible="{Binding IsOpen}">
+                                <StackPanel>
+                                    <CheckBox Content="Allow starting, stopping and restarting containers" IsChecked="{Binding AllowActions}" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                        <CheckBox Content="Scan images for vulnerabilities" IsChecked="{Binding ScanImages}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Scanner.Text}"
+                                                   FontSize="11"
+                                                   VerticalAlignment="Center"
+                                                   Margin="14,0,8,0"
+                                                   Foreground="{DynamicResource Overlay.TextMuted}" />
+                                        <Button Theme="{StaticResource LinkButton}"
+                                                Content="Install Trivy"
+                                                VerticalAlignment="Center"
+                                                Command="{Binding Scanner.InstallCommand}"
+                                                ToolTip.Tip="{Binding #Root.DataContext.ScannerInfo}"
+                                                IsVisible="{Binding Scanner.CanInstall}" />
+                                    </StackPanel>
+                                    <TextBlock Classes="error"
+                                               Text="{Binding Scanner.Error}"
+                                               Margin="0,6,0,0"
+                                               IsVisible="{Binding Scanner.Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                    <TextBlock Classes="result"
+                                               Classes.failed="{Binding IsCheckFailed}"
+                                               Text="{Binding CheckResult}"
+                                               Margin="0,8,0,0"
+                                               IsVisible="{Binding CheckResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                    <DockPanel Margin="0,12,0,0">
+                                        <Button DockPanel.Dock="Right"
+                                                Content="Remove"
+                                                Foreground="{DynamicResource Overlay.Danger}"
+                                                ToolTip.Tip="Takes the machine off the Docker widget. It stays on the Machines page."
+                                                Command="{Binding #Root.DataContext.RemoveMachineCommand}"
+                                                CommandParameter="{Binding}" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Theme="{DynamicResource Overlay.PrimaryButton}"
+                                                    Content="Connect and check"
+                                                    Command="{Binding CheckCommand}"
+                                                    IsVisible="{Binding CanCheck}" />
+                                            <Button Content="Close" Margin="8,0,0,0" Command="{Binding ToggleOpenCommand}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel x:Name="NoMachines" Orientation="Horizontal" Margin="0,2,0,0" IsVisible="{Binding !HasMachines}">
+            <TextBlock Theme="{DynamicResource Overlay.Hint}" Text="{Binding NoMachinesHint}" VerticalAlignment="Center" />
+            <!-- With no machine entered anywhere, "+ Machine" has nothing to offer; the way on is the Machines page. -->
+            <Button Theme="{StaticResource LinkButton}"
+                    Content="Open Machines page"
+                    VerticalAlignment="Center"
+                    Margin="8,0,0,0"
+                    Command="{Binding OpenMachinesPageCommand}"
+                    IsVisible="{Binding CanOpenMachinesPage}" />
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" Margin="0,20,0,4">
+            <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" FontSize="10.5" Text="IMAGE SCAN" VerticalAlignment="Center" />
+            <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding ScannerInfo}" />
+        </StackPanel>
+        <Grid ColumnDefinitions="170,Auto,*" RowDefinitions="Auto,Auto,Auto">
+            <TextBlock Grid.Row="0" Grid.Column="0" Theme="{DynamicResource Overlay.FormLabel}" Text="This computer" />
+            <StackPanel Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,5">
+                <CheckBox Content="Scan images" IsChecked="{Binding ScanLocalImages}" VerticalAlignment="Center" Margin="0,0,16,0" />
+                <TextBlock Text="{Binding LocalScanner.Text}"
+                           FontSize="11"
+                           VerticalAlignment="Center"
+                           Margin="0,0,8,0"
+                           Foreground="{DynamicResource Overlay.TextMuted}" />
+                <Button Theme="{StaticResource LinkButton}"
+                        Content="Install Trivy"
+                        VerticalAlignment="Center"
+                        Command="{Binding LocalScanner.InstallCommand}"
+                        ToolTip.Tip="{Binding ScannerInfo}"
+                        IsVisible="{Binding LocalScanner.CanInstall}" />
+            </StackPanel>
+
+            <TextBlock Grid.Row="1" Grid.Column="0" Theme="{DynamicResource Overlay.FormLabel}" Text="Report from" />
+            <ComboBox x:Name="Threshold"
+                      Grid.Row="1"
+                      Grid.Column="1"
+                      Margin="0,5"
+                      Width="190"
+                      HorizontalAlignment="Left"
+                      ItemsSource="{Binding Thresholds}"
+                      SelectedItem="{Binding SelectedThreshold}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding DisplayName}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+
+            <TextBlock Grid.Row="2" Grid.Column="0" Theme="{DynamicResource Overlay.FormLabel}" Text="Scan daily at" />
+            <TextBox x:Name="DailyScanTime"
+                     Grid.Row="2"
+                     Grid.Column="1"
+                     Margin="0,5"
+                     Width="80"
+                     HorizontalAlignment="Left"
+                     FontFamily="{DynamicResource Overlay.MonoFont}"
+                     Text="{Binding DailyScanTime}" />
+            <TextBlock Grid.Row="2"
+                       Grid.Column="2"
+                       Classes="error"
+                       Text="{Binding DailyScanTimeError}"
+                       Margin="10,0,0,0"
+                       VerticalAlignment="Center"
+                       IsVisible="{Binding DailyScanTimeError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </Grid>
+        <TextBlock Classes="error"
+                   Text="{Binding LocalScanner.Error}"
+                   Margin="170,0,0,0"
+                   IsVisible="{Binding LocalScanner.Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <CheckBox Margin="0,8,0,0" IsChecked="{Binding OnlyFixable}" Content="Only vulnerabilities with an available fix" />
+        <CheckBox Margin="0,8,0,0" IsChecked="{Binding SkipOnBattery}" Content="Do not scan this computer on battery power" />
+
+        <StackPanel IsVisible="{Binding HasIgnored}">
+            <Button x:Name="IgnoredLink"
+                    Theme="{StaticResource LinkButton}"
+                    Content="{Binding IgnoredLinkText}"
+                    HorizontalAlignment="Left"
+                    Margin="0,10,0,0"
+                    Command="{Binding ToggleIgnoredListCommand}" />
+            <ItemsControl ItemsSource="{Binding Ignored}" Focusable="False" Margin="0,6,0,0" IsVisible="{Binding IsIgnoredListOpen}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1" Padding="0,6">
+                            <Grid ColumnDefinitions="170,*,Auto,Auto">
+                                <TextBlock Text="{Binding Id}"
+                                           FontFamily="{DynamicResource Overlay.MonoFont}"
+                                           FontSize="11"
+                                           VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Overlay.Text}" />
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding Package}"
+                                           FontFamily="{DynamicResource Overlay.MonoFont}"
+                                           FontSize="11"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource Overlay.TextMuted}" />
+                                <TextBlock Grid.Column="2"
+                                           Text="{Binding IgnoredAt, StringFormat='ignored {0:d}'}"
+                                           FontSize="11"
+                                           Margin="12,0"
+                                           VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Overlay.TextMuted}" />
+                                <Button Grid.Column="3"
+                                        Theme="{StaticResource LinkButton}"
+                                        Content="Restore"
+                                        VerticalAlignment="Center"
+                                        Command="{Binding #Root.DataContext.RestoreIgnoredCommand}"
+                                        CommandParameter="{Binding}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

@@ -127,6 +127,24 @@ internal static class Headless
 
     public static object? Focused(this Window window) => window.FocusManager?.GetFocusedElement();
 
+    /// <summary>Lets bindings and layout catch up; scrolling to the end takes more than one pass.</summary>
+    public static void Settle(Window window)
+    {
+        for (var pass = 0; pass < 5; pass++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+        }
+    }
+
+    public static Point Middle(Window window, Control control) =>
+        control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)
+        ?? throw new InvalidOperationException("The control is not in the window.");
+
+    /// <summary>The button the user sees with this tooltip.</summary>
+    public static Button WithTip(Visual root, string tip) =>
+        root.Visible<Button>().First(button => ToolTip.GetTip(button) as string == tip);
+
     private sealed class Complaints : ILogSink
     {
         public List<string> Messages { get; } = [];

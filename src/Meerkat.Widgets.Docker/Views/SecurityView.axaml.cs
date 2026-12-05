@@ -1,8 +1,8 @@
-using System.Windows.Controls;
+using Avalonia.Controls;
 
 namespace Meerkat.Widgets.Docker.Views;
 
-public partial class SecurityView : UserControl
+public sealed partial class SecurityView : UserControl
 {
     public SecurityView() => InitializeComponent();
 }
