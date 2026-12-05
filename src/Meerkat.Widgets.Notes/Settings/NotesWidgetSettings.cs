@@ -13,7 +13,7 @@ public enum CompletedTaskHandling
 
 public sealed class NotesWidgetSettings
 {
-    /// <summary>Folder with the notes; null selects "Meerkat\Notes" in the user's documents.</summary>
+    /// <summary>Folder with the notes; null selects the folder "Meerkat/Notes" in the user's documents.</summary>
     public string? Directory { get; set; }
 
     public CompletedTaskHandling CompletedTasks { get; set; } = CompletedTaskHandling.Archive;
@@ -31,8 +31,32 @@ public sealed class NotesWidgetSettings
     public double? ListWidth { get; set; }
 
     public string GetDirectory() => string.IsNullOrWhiteSpace(Directory)
-        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Meerkat", "Notes")
-        : Environment.ExpandEnvironmentVariables(Directory.Trim());
+        ? Path.Combine(Folder(Environment.SpecialFolder.MyDocuments), "Meerkat", "Notes")
+        : Expand(Directory.Trim());
+
+    private static string Expand(string directory)
+    {
+        // A home folder is written "~" or "$HOME" outside Windows, where .NET only knows the %NAME% form.
+        if (!OperatingSystem.IsWindows())
+        {
+            foreach (var home in (string[])["~", "$HOME", "${HOME}"])
+            {
+                if (directory == home || directory.StartsWith(home + "/", StringComparison.Ordinal))
+                {
+                    directory = Folder(Environment.SpecialFolder.UserProfile) + directory[home.Length..];
+                    break;
+                }
+            }
+        }
+
+        return Environment.ExpandEnvironmentVariables(directory);
+    }
+
+    // On Linux a folder that does not exist yet, such as ~/Documents on a new account, would otherwise come
+    // back as an empty text and the notes would land wherever Meerkat was started.
+    private static string Folder(Environment.SpecialFolder folder) => Environment.GetFolderPath(
+        folder,
+        OperatingSystem.IsWindows() ? Environment.SpecialFolderOption.None : Environment.SpecialFolderOption.DoNotVerify);
 }
 
 public sealed class NotesSettingsSource
