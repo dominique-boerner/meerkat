@@ -4,6 +4,7 @@ using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Meerkat.App.Diagnostics;
 using Meerkat.App.Settings;
+using Meerkat.Platform;
 
 namespace Meerkat.App.Updates;
 

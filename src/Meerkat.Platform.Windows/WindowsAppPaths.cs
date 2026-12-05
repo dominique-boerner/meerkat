@@ -30,4 +30,6 @@ public sealed class WindowsAppPaths(string roamingProfile, string localProfile, 
         Path.Combine(localProfile, FolderName, "plugins"),
         Path.Combine(programDirectory, "plugins"),
     ];
+
+    public string UpdateStagingDirectory { get; } = Path.Combine(localProfile, FolderName, "updates");
 }

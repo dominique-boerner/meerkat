@@ -57,7 +57,7 @@ public partial class App : Application
 
         try
         {
-            SetupRegistration.ForCurrentProcess().Refresh();
+            _services.GetRequiredService<IInstallationRecord>().Refresh(_services.GetRequiredService<UpdateEnvironment>().InstalledVersion);
         }
         catch (Exception exception) when (exception is System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
@@ -110,8 +110,7 @@ public partial class App : Application
         services.AddSingleton<IOverlayState>(provider => provider.GetRequiredService<OverlayState>());
         services.AddSingleton<ApplicationRestart>();
         services.AddSingleton<IReleaseFeed, GitHubReleaseFeed>();
-        services.AddSingleton<IUpdateInstaller>(_ => ExecutableSwapInstaller.ForCurrentProcess());
-        services.AddSingleton(_ => UpdateEnvironment.ForCurrentProcess());
+        services.AddSingleton(provider => UpdateEnvironment.ForCurrentProcess(provider.GetRequiredService<IAppPaths>().UpdateStagingDirectory));
         services.AddSingleton<UpdateService>();
         services.AddSingleton<UpdateViewModel>();
         services.AddSingleton<StatusBarViewModel>();

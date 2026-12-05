@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Meerkat.Platform;
 
 namespace Meerkat.App.Updates;
 

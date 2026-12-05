@@ -1,7 +1,6 @@
-using System.IO;
 using Microsoft.Win32;
 
-namespace Meerkat.App.Updates;
+namespace Meerkat.Platform.Windows;
 
 /// <summary>
 /// The entry the setup leaves under "Installed apps". Windows and winget read the installed version from
@@ -11,8 +10,7 @@ namespace Meerkat.App.Updates;
 /// <param name="executablePath">The running program; the entry is only touched if it belongs to this copy.</param>
 public sealed class SetupRegistration(
     string? executablePath,
-    SemanticVersion version,
-    string uninstallKeyPath = SetupRegistration.DefaultUninstallKeyPath)
+    string uninstallKeyPath = SetupRegistration.DefaultUninstallKeyPath) : IInstallationRecord
 {
     /// <summary>Follows from the AppId in build/installer/Meerkat.iss, which must never change.</summary>
     public const string DefaultUninstallKeyPath =
@@ -25,12 +23,9 @@ public sealed class SetupRegistration(
     private static readonly string[] MajorValues = ["MajorVersion", "VersionMajor"];
     private static readonly string[] MinorValues = ["MinorVersion", "VersionMinor"];
 
-    public static SetupRegistration ForCurrentProcess() =>
-        new(Environment.ProcessPath, UpdateEnvironment.ForCurrentProcess().InstalledVersion);
-
     /// <summary>Makes the entry name the version that is running. Does nothing for a copy that was not installed by the setup.</summary>
     /// <returns>True if the entry was changed.</returns>
-    public bool Refresh()
+    public bool Refresh(SemanticVersion runningVersion)
     {
         if (Path.GetDirectoryName(executablePath) is not { } directory)
         {
@@ -45,15 +40,15 @@ public sealed class SetupRegistration(
             return false;
         }
 
-        var current = version.ToString();
+        var current = runningVersion.ToString();
         if (key.GetValue(VersionValue) as string == current)
         {
             return false;
         }
 
         key.SetValue(VersionValue, current);
-        SetExisting(key, MajorValues, version.Major);
-        SetExisting(key, MinorValues, version.Minor);
+        SetExisting(key, MajorValues, runningVersion.Major);
+        SetExisting(key, MinorValues, runningVersion.Minor);
         return true;
     }
 

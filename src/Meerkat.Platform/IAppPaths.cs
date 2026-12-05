@@ -15,4 +15,7 @@ public interface IAppPaths
     /// administrator can install plugins for everybody who uses the computer.
     /// </summary>
     IReadOnlyList<string> PluginDirectories { get; }
+
+    /// <summary>Where a downloaded version waits until it is installed.</summary>
+    string UpdateStagingDirectory { get; }
 }

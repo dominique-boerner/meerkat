@@ -1,11 +1,12 @@
-using Meerkat.App.Updates;
 using Microsoft.Win32;
 
-namespace Meerkat.Tests.App;
+namespace Meerkat.Platform.Windows.Tests;
 
 public sealed class SetupRegistrationTests : IDisposable
 {
     private const string ExecutablePath = @"C:\Users\someone\AppData\Local\Programs\Meerkat\Meerkat.exe";
+
+    private static readonly SemanticVersion Running = new(2, 3, 1);
 
     // A key of its own, so that removing it does not take the keys of other tests along.
     private readonly string _keyPath = $@"Software\Meerkat.Tests.Setup\{Guid.NewGuid():N}";
@@ -17,9 +18,9 @@ public sealed class SetupRegistrationTests : IDisposable
     {
         // What the setup of 1.2.0 wrote, with the trailing backslash it puts after the folder.
         WriteEntry(@"C:\Users\someone\AppData\Local\Programs\Meerkat\", "1.2.0", major: 1, minor: 2);
-        var registration = new SetupRegistration(ExecutablePath, FakeReleaseFeed.Parse("2.3.1"), _keyPath);
+        var registration = new SetupRegistration(ExecutablePath, _keyPath);
 
-        Assert.True(registration.Refresh());
+        Assert.True(registration.Refresh(Running));
 
         using var key = Registry.CurrentUser.OpenSubKey(_keyPath);
         Assert.Equal("2.3.1", key?.GetValue("DisplayVersion"));
@@ -27,7 +28,7 @@ public sealed class SetupRegistrationTests : IDisposable
         Assert.Equal(3, key?.GetValue("MinorVersion"));
         Assert.Null(key?.GetValue("VersionMajor"));
 
-        Assert.False(registration.Refresh());
+        Assert.False(registration.Refresh(Running));
     }
 
     [Fact]
@@ -35,7 +36,7 @@ public sealed class SetupRegistrationTests : IDisposable
     {
         WriteEntry(@"D:\Tools\Meerkat\", "1.2.0", major: 1, minor: 2);
 
-        Assert.False(new SetupRegistration(ExecutablePath, FakeReleaseFeed.Parse("2.3.1"), _keyPath).Refresh());
+        Assert.False(new SetupRegistration(ExecutablePath, _keyPath).Refresh(Running));
 
         using var key = Registry.CurrentUser.OpenSubKey(_keyPath);
         Assert.Equal("1.2.0", key?.GetValue("DisplayVersion"));
@@ -44,8 +45,8 @@ public sealed class SetupRegistrationTests : IDisposable
     [Fact]
     public void Refresh_DoesNothingForACopyThatWasNotInstalled()
     {
-        Assert.False(new SetupRegistration(ExecutablePath, FakeReleaseFeed.Parse("2.3.1"), _keyPath).Refresh());
-        Assert.False(new SetupRegistration(null, FakeReleaseFeed.Parse("2.3.1"), _keyPath).Refresh());
+        Assert.False(new SetupRegistration(ExecutablePath, _keyPath).Refresh(Running));
+        Assert.False(new SetupRegistration(null, _keyPath).Refresh(Running));
 
         using var key = Registry.CurrentUser.OpenSubKey(_keyPath);
         Assert.Null(key);

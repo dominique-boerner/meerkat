@@ -1,5 +1,5 @@
-using System.IO;
 using System.Reflection;
+using Meerkat.Platform;
 
 namespace Meerkat.App.Updates;
 
@@ -12,7 +12,8 @@ public sealed record UpdateEnvironment(
 {
     private const string SelfContainedMetadataKey = "SelfContained";
 
-    public static UpdateEnvironment ForCurrentProcess()
+    /// <param name="stagingDirectory">Where a downloaded version waits until it is installed.</param>
+    public static UpdateEnvironment ForCurrentProcess(string stagingDirectory)
     {
         var assembly = typeof(UpdateEnvironment).Assembly;
         var informationalVersion = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
@@ -23,10 +24,6 @@ public sealed record UpdateEnvironment(
             .Any(attribute => attribute.Key == SelfContainedMetadataKey
                               && string.Equals(attribute.Value, bool.TrueString, StringComparison.OrdinalIgnoreCase));
 
-        var stagingDirectory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Meerkat",
-            "updates");
         return new UpdateEnvironment(installedVersion, isSelfContained, stagingDirectory, UpdateSignature.ReadBuiltInKeys());
     }
 }

@@ -5,6 +5,7 @@ using System.Text;
 using Meerkat.App.Diagnostics;
 using Meerkat.App.Settings;
 using Meerkat.App.Updates;
+using Meerkat.Platform;
 
 namespace Meerkat.Tests.App;
 

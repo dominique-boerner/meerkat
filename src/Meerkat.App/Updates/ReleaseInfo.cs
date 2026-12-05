@@ -1,3 +1,5 @@
+using Meerkat.Platform;
+
 namespace Meerkat.App.Updates;
 
 public sealed record ReleaseInfo(

@@ -25,6 +25,12 @@ public sealed class WindowsAppPathsTests
     }
 
     [Fact]
+    public void ADownloadedVersion_WaitsInTheLocalProfile()
+    {
+        Assert.Equal(@"C:\Users\ada\AppData\Local\Meerkat\updates", _paths.UpdateStagingDirectory);
+    }
+
+    [Fact]
     public void WithoutFolders_ThoseOfTheCurrentUserAreUsed()
     {
         var paths = new WindowsAppPaths();

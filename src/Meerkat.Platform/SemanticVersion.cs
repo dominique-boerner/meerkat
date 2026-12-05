@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 
-namespace Meerkat.App.Updates;
+namespace Meerkat.Platform;
 
 /// <summary>A version as used in release tags, e.g. 1.2.0 or 1.2.0-beta.1.</summary>
 public readonly record struct SemanticVersion(int Major, int Minor, int Patch, string Prerelease = "")

@@ -1,26 +1,8 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.IO;
+using System.Security.Cryptography;
 
-namespace Meerkat.App.Updates;
-
-public interface IUpdateInstaller
-{
-    /// <summary>False for builds that cannot replace themselves, such as multi-file development builds.</summary>
-    bool IsSupported { get; }
-
-    /// <summary>
-    /// True where the folder of the program may only be written to by an administrator, as under
-    /// "Program Files". Installing then makes Windows ask for administrator rights.
-    /// </summary>
-    bool NeedsAdministrator => false;
-
-    /// <summary>Puts the staged executable in place of the installed one.</summary>
-    void Install(string stagedExecutablePath);
-
-    /// <summary>Removes what a previous installation left behind.</summary>
-    void RemoveLeftovers();
-}
+namespace Meerkat.Platform.Windows;
 
 /// <summary>
 /// Updates a single-file application in place. Windows does not allow overwriting a running executable,
@@ -105,7 +87,7 @@ public sealed class ExecutableSwapInstaller(
         int exitCode;
         try
         {
-            exitCode = (runElevated ?? RunElevated)(executablePath, [InstallArgument, stagedExecutablePath, ChecksumFile.ComputeHash(stagedExecutablePath)]);
+            exitCode = (runElevated ?? RunElevated)(executablePath, [InstallArgument, stagedExecutablePath, ComputeHash(stagedExecutablePath)]);
         }
         catch (Win32Exception exception) when (exception.NativeErrorCode == ElevationDeclined)
         {
@@ -148,7 +130,7 @@ public sealed class ExecutableSwapInstaller(
         File.Copy(stagedExecutablePath, incomingPath, overwrite: true);
         try
         {
-            if (expectedHash is not null && !string.Equals(expectedHash, ChecksumFile.ComputeHash(incomingPath), StringComparison.OrdinalIgnoreCase))
+            if (expectedHash is not null && !string.Equals(expectedHash, ComputeHash(incomingPath), StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidDataException("The downloaded file changed after it was verified.");
             }
@@ -184,6 +166,13 @@ public sealed class ExecutableSwapInstaller(
         using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("The program could not be started with administrator rights.");
         process.WaitForExit();
         return process.ExitCode;
+    }
+
+    // Only compared with what this class computed itself, in the program that asks and in the one that swaps.
+    private static string ComputeHash(string filePath)
+    {
+        using var stream = File.OpenRead(filePath);
+        return Convert.ToHexStringLower(SHA256.HashData(stream));
     }
 
     private static bool CanWrite(string directory)

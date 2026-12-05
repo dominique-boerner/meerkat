@@ -1,4 +1,4 @@
-using Meerkat.App.Updates;
+using Meerkat.Platform.Windows;
 using Meerkat.Ssh;
 
 namespace Meerkat.App;
@@ -17,7 +17,7 @@ public static class Program
 
         // Where the program folder belongs to administrators, an update starts this executable once more with
         // their rights, only to put the new version in place. That instance, too, does its job and exits.
-        if (ExecutableSwapInstaller.TryRunElevatedInstall(args, Environment.ProcessPath) is { } exitCode)
+        if (WindowsPlatform.TryRunAsHelper(args) is { } exitCode)
         {
             return exitCode;
         }

@@ -17,6 +17,16 @@ public static class WindowsPlatform
         services.AddSingleton<IWidgetSecretStore>(_ => new CredentialManagerSecretStore());
         services.AddSingleton<IAutostart>(_ => new RegistryAutostart(
             Environment.ProcessPath ?? throw new InvalidOperationException("The path of the running program is unknown.")));
+        services.AddSingleton<IUpdateInstaller>(_ => ExecutableSwapInstaller.ForCurrentProcess());
+        services.AddSingleton<IInstallationRecord>(_ => new SetupRegistration(Environment.ProcessPath));
         return services;
     }
+
+    /// <summary>
+    /// Does the work of a program that Windows started for one task of the platform only, such as putting
+    /// an update in place with administrator rights. Call this at the very start of the program.
+    /// </summary>
+    /// <returns>Null if the program was started for something else; otherwise the exit code to end with.</returns>
+    public static int? TryRunAsHelper(IReadOnlyList<string> arguments) =>
+        ExecutableSwapInstaller.TryRunElevatedInstall(arguments, Environment.ProcessPath);
 }
