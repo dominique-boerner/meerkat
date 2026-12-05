@@ -40,6 +40,27 @@ internal static class Headless
         },
         CancellationToken.None);
 
+    /// <summary>As <see cref="Run(Action)"/>, for a test that waits for the widget it shows.</summary>
+    public static Task Run(Func<Task> test) => Session.Value.Dispatch(
+        async () =>
+        {
+            var log = new Complaints();
+            var previous = Logger.Sink;
+            Logger.Sink = log;
+            try
+            {
+                await test();
+            }
+            finally
+            {
+                Logger.Sink = previous;
+            }
+
+            Assert.Empty(log.Messages);
+            return true;
+        },
+        CancellationToken.None);
+
     public static Window Show(Control content, double width = 560, double height = 520)
     {
         var window = new Window { Content = content, Width = width, Height = height };
@@ -62,6 +83,13 @@ internal static class Headless
 
     public static IEnumerable<T> All<T>(this Visual root)
         where T : Visual => root.GetVisualDescendants().OfType<T>();
+
+    /// <summary>The only element of the type that carries the style class.</summary>
+    public static T Classed<T>(this Visual root, string name)
+        where T : Control => root.All<T>().Single(element => element.Classes.Contains(name));
+
+    public static Button ButtonWith(this Visual root, string content) =>
+        root.All<Button>().Single(button => button.IsEffectivelyVisible && button.Content as string == content);
 
     public static IEnumerable<T> Visible<T>(this Visual root)
         where T : Visual => root.All<T>().Where(visual => visual.IsEffectivelyVisible);
