@@ -42,7 +42,8 @@ try the Docker widget with, and how to fill the Git widget with made-up data.
   after what Meerkat does, such as `AMachine_IsAddedOnceItAnswered`, and must not need the network,
   Docker, SSH or a window: the folders of the tests hold fakes for all of these. What talks to
   Windows itself is in `src/Meerkat.Platform.Windows` and is tested against the real system, in
-  `tests/Meerkat.Platform.Windows.Tests`. What is the same on every system is tested in
+  `tests/Meerkat.Platform.Windows.Tests`; for Linux it is `src/Meerkat.Platform.Linux` and
+  `tests/Meerkat.Platform.Linux.Tests`. What is the same on every system is tested in
   `tests/Meerkat.Platform.Tests`, which also run on Linux.
 - **A build without warnings.** Warnings are errors here, and the code style of `.editorconfig` is
   checked by the build.
