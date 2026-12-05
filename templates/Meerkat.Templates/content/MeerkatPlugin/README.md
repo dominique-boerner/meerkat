@@ -33,5 +33,12 @@ Whoever uses the plugin copies the output of `dotnet build --configuration Relea
 named `Acme.Plugin` below `%LocalAppData%\Meerkat\plugins`. To install it for everybody who uses a
 computer, the folder goes into `plugins` next to `Meerkat.exe` instead.
 
+On GitHub, `.github/workflows/release.yml` does the packing: push a tag that names the version of
+`Acme.Plugin.csproj`, such as `v1.0.0`, and it publishes a release with `Acme.Plugin.zip`. The
+release also says what an entry in the
+[registry of Meerkat](https://github.com/dominique-boerner/meerkat/blob/main/docs/building-widgets.md#getting-listed)
+has to name, so that Meerkat can install the plugin from its settings. Started by hand, the workflow
+builds and packs without publishing.
+
 The plugin is built against a version of the contracts, named in `Acme.Plugin.csproj`. A Meerkat
 that brings an older one refuses it, so raise that version only when the plugin needs what was added.

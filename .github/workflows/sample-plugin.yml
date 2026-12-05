@@ -1,0 +1,115 @@
+name: Sample plugin
+
+# Pushing a tag such as sample-v1.0.0 builds samples/Meerkat.Plugins.Sample and publishes it as a
+# release of its own: a zip with the files of the plugin at its top, which is what an entry of the
+# registry names as its download. A plugin in a repository of its own does the same with the
+# workflow the template brings, there for a tag such as v1.0.0.
+#
+# Meerkat does not take such a release for one of itself: its tag is no version.
+on:
+  push:
+    tags: ['sample-v[0-9]+.[0-9]+.[0-9]+*']
+  # By hand: builds and packs the plugin and says what would be published, and publishes nothing.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Publish the sample plugin
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      PLUGIN: Meerkat.Plugins.Sample
+      PROJECT: samples/Meerkat.Plugins.Sample/Meerkat.Plugins.Sample.csproj
+      DESCRIPTION: registry/plugins/Meerkat.Plugins.Sample.xml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      # The version is written down twice, in the project and in what the plugin says about itself,
+      # and a tag names it a third time. A release where they differ would offer an update forever.
+      - name: Check the version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          version=$(dotnet msbuild "$PROJECT" -getProperty:Version)
+          described=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$DESCRIPTION")
+          if [ "$version" != "$described" ]; then
+            echo "::error::The project says $version, $DESCRIPTION says '$described'."
+            exit 1
+          fi
+          if [ "$REF_TYPE" = "tag" ] && [ "$REF_NAME" != "sample-v$version" ]; then
+            echo "::error::The tag is $REF_NAME, the project says $version: expected sample-v$version."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      # Packed from the folder of the project: a folder for all projects would also hold the
+      # contracts, which Meerkat brings itself.
+      - name: Build
+        run: |
+          dotnet build "$PROJECT" --configuration Release
+          output=$(dotnet msbuild "$PROJECT" -property:Configuration=Release -getProperty:TargetDir)
+          echo "OUTPUT=$output" >> "$GITHUB_ENV"
+
+      # What Meerkat unpacks into the folder of the plugin: the assembly and what lies next to it,
+      # at the top of the zip and not in a folder.
+      - name: Pack
+        run: |
+          cd "$OUTPUT"
+          for file in "$PLUGIN.dll" "$PLUGIN.xml"; do
+            if [ ! -f "$file" ]; then
+              echo "::error::The build did not write $file."
+              exit 1
+            fi
+          done
+          zip -r -X "$RUNNER_TEMP/$PLUGIN.zip" . --exclude "*.pdb"
+          sha256=$(sha256sum "$RUNNER_TEMP/$PLUGIN.zip" | cut -d ' ' -f 1)
+          echo "SHA256=$sha256" >> "$GITHUB_ENV"
+
+      # What goes into the entry of the registry, after Contracts.
+      - name: Say what the registry needs
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          {
+            echo "<Version>$VERSION</Version>"
+            echo "<Download>"
+            echo "  <Url>$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/sample-v$VERSION/$PLUGIN.zip</Url>"
+            echo "  <Sha256>$SHA256</Sha256>"
+            echo "</Download>"
+          } > "$RUNNER_TEMP/entry.xml"
+          {
+            echo "The sample plugin of Meerkat, built from \`samples/$PLUGIN\`. Meerkat installs it from the page *Plugins* of its settings."
+            echo
+            echo "What its entry in the registry names:"
+            echo
+            echo '```xml'
+            cat "$RUNNER_TEMP/entry.xml"
+            echo '```'
+          } > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$EVENT_NAME" != "push" ]; then
+            echo >> "$GITHUB_STEP_SUMMARY"
+            echo "Started by hand: nothing is published." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # Not the latest release: that stays the last one of Meerkat.
+      - name: Publish
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" "$RUNNER_TEMP/$PLUGIN.zip" \
+            --title "Sample plugin $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --latest=false \
+            --verify-tag

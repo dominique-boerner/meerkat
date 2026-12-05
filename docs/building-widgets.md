@@ -361,6 +361,12 @@ SHA-256 of that zip in lower case, from `sha256sum Acme.Deploys.zip` or
 installed, so a new version of the plugin needs a pull request that changes `Version`, `Url` and
 `Sha256`. Link to the file of one release, not to an address that changes what it serves.
 
+A plugin made from the template brings a workflow for GitHub that builds such a zip:
+`.github/workflows/release.yml` publishes a release with it when a tag such as `v1.4.0` is pushed,
+and the release says what `Version`, `Url` and `Sha256` are. The sample plugin of this repository
+is published the same way, by `.github/workflows/sample-plugin.yml` for a tag such as
+`sample-v1.0.0`.
+
 The README of the plugin should say what a reader has to know before installing it: what it can
 change and on which machines, what it sends where, and how it is built and installed.
 

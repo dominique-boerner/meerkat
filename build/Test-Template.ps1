@@ -47,6 +47,15 @@ try {
             throw "The template did not create $file."
         }
     }
+    # The workflow that publishes the plugin is named after the project as well.
+    $workflow = Join-Path $plugin '.github\workflows\release.yml'
+    if (-not (Test-Path $workflow)) {
+        throw 'The template did not create .github/workflows/release.yml.'
+    }
+    if (-not [System.IO.File]::ReadAllText($workflow).Contains("PLUGIN: $name")) {
+        throw "The workflow does not build $name."
+    }
+
     $source = [System.IO.File]::ReadAllText($widget)
     foreach ($expected in "namespace $name;", 'class DeploysWidget', '"contoso-deploys"') {
         if (-not $source.Contains($expected)) {
