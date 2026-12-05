@@ -1,5 +1,6 @@
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Runtime.Loader;
 
 namespace Meerkat.App.Plugins;
@@ -11,8 +12,6 @@ namespace Meerkat.App.Plugins;
 /// </summary>
 internal sealed class PluginLoadContext(string directory) : AssemblyLoadContext(Path.GetFileName(directory))
 {
-    private const string NativeDirectory = @"runtimes\win-x64\native";
-
     public string Directory { get; } = directory;
 
     /// <summary>Whether the plugin brings an assembly of that name itself.</summary>
@@ -47,16 +46,24 @@ internal sealed class PluginLoadContext(string directory) : AssemblyLoadContext(
 
     protected override IntPtr LoadUnmanagedDll(string unmanagedDllName)
     {
-        var fileName = unmanagedDllName.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? unmanagedDllName : unmanagedDllName + ".dll";
-        foreach (var candidate in new[] { Path.Combine(Directory, fileName), Path.Combine(Directory, NativeDirectory, fileName) })
-        {
-            if (File.Exists(candidate))
-            {
-                return LoadUnmanagedDllFromPath(candidate);
-            }
-        }
+        var candidate = NativeCandidates(Directory, unmanagedDllName, OperatingSystem.IsWindows(), RuntimeInformation.ProcessArchitecture)
+            .FirstOrDefault(File.Exists);
+        return candidate is null ? IntPtr.Zero : LoadUnmanagedDllFromPath(candidate);
+    }
 
-        return IntPtr.Zero;
+    /// <summary>
+    /// Where a native library of the plugin may be, the first that exists being the one: beside the plugin,
+    /// then where a build puts the libraries of one system, such as "runtimes/linux-x64/native".
+    /// </summary>
+    internal static IEnumerable<string> NativeCandidates(string directory, string name, bool isWindows, Architecture architecture)
+    {
+        // Windows asks for "sqlite3" and means "sqlite3.dll". Elsewhere a library is asked for by its full
+        // name, or without the "lib" in front and the ".so" behind.
+        string[] fileNames = isWindows
+            ? [name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? name : name + ".dll"]
+            : [name, name + ".so", "lib" + name + ".so"];
+        var native = Path.Combine("runtimes", $"{(isWindows ? "win" : "linux")}-{architecture.ToString().ToLowerInvariant()}", "native");
+        return fileNames.SelectMany(fileName => new[] { Path.Combine(directory, fileName), Path.Combine(directory, native, fileName) });
     }
 
     private string? FindManaged(AssemblyName name)
