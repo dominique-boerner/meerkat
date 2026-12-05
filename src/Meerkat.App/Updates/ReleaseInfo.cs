@@ -7,7 +7,8 @@ public sealed record ReleaseInfo(
     string AssetName,
     string AssetUrl,
     long AssetSize,
-    string ChecksumsUrl);
+    string ChecksumsUrl,
+    string? SignatureUrl = null);
 
 public interface IReleaseFeed
 {
@@ -17,4 +18,7 @@ public interface IReleaseFeed
     Task DownloadAsync(string url, string destinationPath, IProgress<long> progress, CancellationToken cancellationToken);
 
     Task<string> GetTextAsync(string url, CancellationToken cancellationToken);
+
+    /// <summary>The content exactly as published, which a signature is checked against.</summary>
+    Task<byte[]> GetBytesAsync(string url, CancellationToken cancellationToken);
 }

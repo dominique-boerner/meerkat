@@ -1,6 +1,7 @@
 using System.IO;
 using System.IO.Compression;
 using System.Security.Cryptography;
+using System.Text;
 using Meerkat.App.Diagnostics;
 using Meerkat.App.Settings;
 using Meerkat.App.Updates;
@@ -19,6 +20,12 @@ internal sealed class FakeReleaseFeed : IReleaseFeed
     public string? PublishedHash { get; set; }
 
     public int Downloads { get; private set; }
+
+    /// <summary>Signs the published checksums, as the release workflow does with the key of the author.</summary>
+    public ECDsa? SigningKey { get; set; }
+
+    /// <summary>Publishes this as the signature, e.g. one of other content.</summary>
+    public byte[]? PublishedSignature { get; set; }
 
     public static ReleaseInfo CreateRelease(string version, string notes = "") => new(
         Parse(version),
@@ -42,11 +49,17 @@ internal sealed class FakeReleaseFeed : IReleaseFeed
         progress.Report(_archive.Length);
     }
 
-    public Task<string> GetTextAsync(string url, CancellationToken cancellationToken)
+    public Task<string> GetTextAsync(string url, CancellationToken cancellationToken) => Task.FromResult(Checksums);
+
+    public Task<byte[]> GetBytesAsync(string url, CancellationToken cancellationToken)
     {
-        var hash = PublishedHash ?? Convert.ToHexStringLower(SHA256.HashData(_archive));
-        return Task.FromResult($"{hash}  {Latest?.AssetName}\n");
+        var content = Encoding.ASCII.GetBytes(Checksums);
+        return Task.FromResult(url == Latest?.SignatureUrl
+            ? PublishedSignature ?? SigningKey!.SignData(content, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence)
+            : content);
     }
+
+    private string Checksums => $"{PublishedHash ?? Convert.ToHexStringLower(SHA256.HashData(_archive))}  {Latest?.AssetName}\n";
 
     private static byte[] CreateArchive(string entryName, string content)
     {
@@ -93,7 +106,12 @@ internal sealed class UpdateTestContext : IDisposable
     private readonly bool _ownsDirectory;
 
     /// <param name="previousSession">Shares its files, standing in for an earlier run of the application.</param>
-    public UpdateTestContext(string installedVersion = "1.0.0", bool isSupported = true, UpdateTestContext? previousSession = null)
+    /// <param name="signingKeys">Public keys built into the installed version.</param>
+    public UpdateTestContext(
+        string installedVersion = "1.0.0",
+        bool isSupported = true,
+        UpdateTestContext? previousSession = null,
+        IReadOnlyList<string>? signingKeys = null)
     {
         _ownsDirectory = previousSession is null;
         _directory = previousSession?._directory
@@ -104,7 +122,7 @@ internal sealed class UpdateTestContext : IDisposable
             Feed,
             Installer,
             Settings,
-            new UpdateEnvironment(FakeReleaseFeed.Parse(installedVersion), IsSelfContained: false, Path.Combine(_directory, "updates")),
+            new UpdateEnvironment(FakeReleaseFeed.Parse(installedVersion), IsSelfContained: false, Path.Combine(_directory, "updates"), signingKeys),
             new ErrorLog(Path.Combine(_directory, "error.log")));
         ViewModel = new UpdateViewModel(Service, Settings);
     }
