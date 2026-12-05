@@ -13,9 +13,8 @@ public sealed class DiskWidget(IOverlayState overlayState) : IOverlayWidget
     private const double WarningThresholdGigabytes = 20;
 
     private DispatcherTimer? _timer;
-    // Plain text for now: DiskView.xaml next to this file is the view of WPF and is ported with the theme.
-    private TextBlock? _view;
-    private string _text = string.Empty;
+    private DiskView? _view;
+    private (string Drive, double Free, double Total) _shown;
     private DateTimeOffset? _lowSince;
 
     public event EventHandler? StatusChanged;
@@ -26,7 +25,8 @@ public sealed class DiskWidget(IOverlayState overlayState) : IOverlayWidget
 
     public string Icon => "\uEDA2";
 
-    public Control View => _view ??= new TextBlock { Text = _text };
+    // Made when the panel first shows the page, which may be after the first reading.
+    public Control View => _view ??= Show(new DiskView());
 
     public WidgetStatus? Status { get; private set; }
 
@@ -66,12 +66,18 @@ public sealed class DiskWidget(IOverlayState overlayState) : IOverlayWidget
         Alerts = isLow
             ? [new WidgetAlert(WidgetSeverity.Warning, "The home directory is almost full", $"{freeGigabytes:0} GB free", _lowSince!.Value)]
             : [];
-        _text = $"{freeGigabytes:0.0} GB free of {drive.TotalSize / 1e9:0} GB";
+        _shown = (drive.Name, freeGigabytes, drive.TotalSize / 1e9);
         if (_view is not null)
         {
-            _view.Text = _text;
+            Show(_view);
         }
 
         StatusChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private DiskView Show(DiskView view)
+    {
+        view.Show(_shown.Drive, _shown.Free, _shown.Total);
+        return view;
     }
 }

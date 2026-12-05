@@ -1,19 +1,18 @@
 # DominiqueBoerner.Meerkat.Abstractions
 
 The contracts a widget for [Meerkat](https://github.com/dominique-boerner/meerkat) implements, and
-the theme of its shell. Meerkat is a desktop overlay for developers on Windows, built from widgets;
+the theme of its shell. Meerkat is a desktop overlay for developers, built from widgets with Avalonia;
 with this package you build a widget of your own as a plugin, without the source of Meerkat.
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
-    <UseWPF>true</UseWPF>
+    <TargetFramework>net10.0</TargetFramework>
     <EnableDynamicLoading>true</EnableDynamicLoading>
   </PropertyGroup>
   <ItemGroup>
     <!-- Meerkat brings the contracts itself, so they are built against but not copied. -->
-    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="1.5.0" ExcludeAssets="runtime" />
+    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="2.0.0" ExcludeAssets="runtime" />
   </ItemGroup>
 </Project>
 ```
@@ -33,12 +32,14 @@ describes the interface, the services of the shell and the theme.
 |---|---|
 | `IOverlayWidget` | The widget: its page, its entry in the status bar, alerts, actions, hotkeys |
 | `IOverlayState`, `IOverlayCommands` | Whether Meerkat is visible, and asking the shell to open something |
-| `IWidgetSettingsStore`, `IWidgetSecretStore` | Settings in the settings file, secrets in the Windows Credential Manager |
+| `IWidgetSettingsStore`, `IWidgetSecretStore` | Settings in the settings file, secrets in the keyring of the system |
 | `IMeerkatApp`, `IMeerkatPlugin` | The places where a plugin adds to what Meerkat and its widgets show, and the entry of a plugin without a widget |
 | `Contribution<TContext>` | The shape of everything a plugin adds: a label, and what to do once the user asked for it |
 | `Notes.IMeerkatNotes`, `Notes.NoteContext` | The menu of a note in the Notes widget, for a plugin to add entries to |
 | `WidgetReport`, `IMeerkatReports` | What a widget lets plugins read once the user allowed it, and the actions plugins offer on it |
-| `Themes/OverlayTheme.axaml` | Colors, fonts and styles of the shell, reached with keys such as `Overlay.Text` |
+| `WidgetMachineAction`, `IWidgetMachineActions` | What a widget does for one of the shared machines, offered where the machine is shown |
+| `IPowerStatus` | Whether the computer runs on battery |
+| `Themes/OverlayTheme.axaml` | Colors, fonts and control themes of the shell for Avalonia, reached with keys such as `Overlay.Text`, and the icon font they name |
 
 ## Versions
 

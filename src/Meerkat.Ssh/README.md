@@ -8,8 +8,8 @@ plugin has to reach other computers.
 ```xml
 <ItemGroup>
   <!-- Meerkat brings both itself, so they are built against but not copied. -->
-  <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="1.5.0" ExcludeAssets="runtime" />
-  <PackageReference Include="DominiqueBoerner.Meerkat.Ssh" Version="1.5.0" ExcludeAssets="runtime" />
+  <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="2.0.0" ExcludeAssets="runtime" />
+  <PackageReference Include="DominiqueBoerner.Meerkat.Ssh" Version="2.0.0" ExcludeAssets="runtime" />
 </ItemGroup>
 ```
 

@@ -28,9 +28,6 @@ Add a class library next to the existing widgets and reference the abstractions:
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <UseWPF>true</UseWPF>
-  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Meerkat.Abstractions\Meerkat.Abstractions.csproj" />
   </ItemGroup>
@@ -41,21 +38,20 @@ The target framework and code analysis settings are inherited from `Directory.Bu
 
 ## 2. Implement `IOverlayWidget`
 
-This widget watches the free space of a drive. It reports a status for the status bar, raises an alert
+This widget watches the free space of the home directory. It reports a status for the status bar, raises an alert
 when space runs low, and shows a line of text as its page.
 
 ```csharp
 using System.IO;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Threading;
+using Avalonia.Controls;
+using Avalonia.Threading;
 using Meerkat.Abstractions;
 
 public sealed class DiskWidget(IOverlayState overlayState) : IOverlayWidget
 {
     private const double WarningThresholdGigabytes = 20;
 
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(30) };
+    private DispatcherTimer? _timer;
     private TextBlock? _view;
     private DateTimeOffset? _lowSince;
 
@@ -67,7 +63,7 @@ public sealed class DiskWidget(IOverlayState overlayState) : IOverlayWidget
 
     public string Icon => "";
 
-    public FrameworkElement View => _view ??= new TextBlock();
+    public Control View => _view ??= new TextBlock();
 
     public WidgetStatus? Status { get; private set; }
 
@@ -75,7 +71,8 @@ public sealed class DiskWidget(IOverlayState overlayState) : IOverlayWidget
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        _timer.Tick += OnTick;
+        // Made here: the timer belongs to the UI thread, which starts the widget.
+        _timer ??= new DispatcherTimer(TimeSpan.FromSeconds(30), DispatcherPriority.Background, OnTick);
         _timer.Start();
         Refresh();
         return Task.CompletedTask;
@@ -83,8 +80,7 @@ public sealed class DiskWidget(IOverlayState overlayState) : IOverlayWidget
 
     public Task StopAsync(CancellationToken cancellationToken)
     {
-        _timer.Stop();
-        _timer.Tick -= OnTick;
+        _timer?.Stop();
         return Task.CompletedTask;
     }
 
@@ -99,17 +95,18 @@ public sealed class DiskWidget(IOverlayState overlayState) : IOverlayWidget
 
     private void Refresh()
     {
-        var freeGigabytes = new DriveInfo("C").AvailableFreeSpace / 1e9;
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var freeGigabytes = new DriveInfo(home).AvailableFreeSpace / 1e9;
         var isLow = freeGigabytes < WarningThresholdGigabytes;
         _lowSince = isLow ? _lowSince ?? DateTimeOffset.Now : null;
 
         Status = new WidgetStatus("Disk", $"{freeGigabytes:0} GB", isLow ? WidgetSeverity.Warning : WidgetSeverity.Ok);
         Alerts = isLow
-            ? [new WidgetAlert(WidgetSeverity.Warning, "Drive C: is almost full", $"{freeGigabytes:0} GB free", _lowSince!.Value)]
+            ? [new WidgetAlert(WidgetSeverity.Warning, "The home directory is almost full", $"{freeGigabytes:0} GB free", _lowSince!.Value)]
             : [];
         if (_view is not null)
         {
-            _view.Text = $"{freeGigabytes:0.0} GB free on C:";
+            _view.Text = $"{freeGigabytes:0.0} GB free";
         }
 
         StatusChanged?.Invoke(this, EventArgs.Empty);
@@ -121,7 +118,7 @@ public sealed class DiskWidget(IOverlayState overlayState) : IOverlayWidget
 |---|---|
 | `Id` | Stable identifier. Used as the key for the stored settings, so do not change it after release. |
 | `Title` | Shown below the widget's icon in the panel and in the settings. |
-| `Icon` | A glyph of the icon font of the theme for the panel, by its code point in Segoe Fluent Icons. The font has the icons listed in `MeerkatIcons.codepoints.txt` and no others. |
+| `Icon` | A glyph of the icon font of the theme for the panel, by its code point in Segoe Fluent Icons. See [Icons](#icons). |
 | `View` | The widget's page in the panel. Created lazily on the UI thread; return the same instance on every call. |
 | `HeaderView` | Optional content above the page, for example a summary and buttons. |
 | `Status` | The widget's chip in the status bar: a label, a compact figure and a severity. Return null while there is nothing to report. |
@@ -217,14 +214,13 @@ for widgets that reach other machines. The assemblies in them are named `Meerkat
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
-    <UseWPF>true</UseWPF>
+    <TargetFramework>net10.0</TargetFramework>
     <!-- Copies the libraries the plugin uses next to it, where Meerkat looks for them. -->
     <EnableDynamicLoading>true</EnableDynamicLoading>
   </PropertyGroup>
   <ItemGroup>
     <!-- Meerkat brings the contracts itself, so they are built against but not copied. -->
-    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="1.5.0" ExcludeAssets="runtime" />
+    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="2.0.0" ExcludeAssets="runtime" />
   </ItemGroup>
 </Project>
 ```
@@ -239,12 +235,12 @@ widget from step 2 works as it is. Its constructor may ask for the
 `MachineRegistry` when the project references `Meerkat.Ssh`. Build the project, copy the output into
 a folder below the plugins folder, and restart Meerkat.
 
-`samples/Meerkat.Plugins.Sample` is such a plugin, with a page written in XAML. It references the
+`samples/Meerkat.Plugins.Sample` is such a plugin, with a page written in XAML (`DiskView.axaml`). It references the
 project instead of the package only because it lives in this repository.
 
 ### What is shared and what is not
 
-- Whatever Meerkat brings itself is shared with the plugin: the contracts, WPF, and the libraries
+- Whatever Meerkat brings itself is shared with the plugin: the contracts, Avalonia, and the libraries
   Meerkat uses. A copy of one of them in the plugin's folder is ignored.
 - Everything else is loaded from the plugin's folder and belongs to that plugin alone, so two plugins
   may bring different versions of the same library.
@@ -259,14 +255,14 @@ does. Meerkat loads a plugin built against the same major version and a minor ve
 
 | Built against | Meerkat brings | |
 |---|---|---|
-| 1.0 | 1.3 | Loaded: a minor version only adds |
-| 1.4 | 1.3 | Refused: the plugin may use what this Meerkat lacks; update Meerkat |
-| 1.x | 2.0 | Refused: something a plugin may use changed; rebuild the plugin against 2.0 |
+| 2.0 | 2.3 | Loaded: a minor version only adds |
+| 2.4 | 2.3 | Refused: the plugin may use what this Meerkat lacks; update Meerkat |
+| 1.x | 2.0 | Refused: something a plugin may use changed; rebuild the plugin against 2.0, see [Moving a plugin to 2.0](moving-plugins-to-2.md) |
 
 ### Trust
 
 A plugin is code that runs as part of Meerkat with all rights of the user: it can read files, reach
-the network and read what other widgets stored in the Credential Manager. Meerkat only loads what
+the network and read what other widgets stored in the keyring of the system. Meerkat only loads what
 lies in the two folders and never fetches a plugin itself. Install only plugins whose source you
 trust.
 
@@ -504,7 +500,7 @@ public IReadOnlyList<WidgetReport> Reports =>
     {
         Id = "drive:C",
         Kind = "drive-low",
-        Title = "Drive C: is almost full",
+        Title = "The home directory is almost full",
         Severity = WidgetSeverity.Warning,
         Since = _lowSince,
         Read = async cancellationToken => $"C: has {await MeasureAsync(cancellationToken):0.0} GB free of 512 GB.",
@@ -613,12 +609,12 @@ Request these through constructor injection.
 | `IWidgetMachineActions` | Read what other widgets offer for a machine, for a widget that shows machines. |
 | `IOverlayState` | Read whether Meerkat is visible and whether the panel is open, and react to changes through `Changed`. |
 | `IWidgetSettingsStore` | Load and save a settings object for your widget. It is stored as JSON in the user's settings file. |
-| `IWidgetSecretStore` | Keep secrets such as access tokens in the Windows Credential Manager instead of the settings file. |
+| `IWidgetSecretStore` | Keep secrets such as access tokens in the keyring of the system (on Windows the Credential Manager) instead of the settings file. |
 | `IOverlayCommands` | Ask the shell to open the settings window, the page of the settings on which machines are entered, a web address in the browser or the page of a widget in the panel. |
 | `IMeerkatApp` | Add to what Meerkat and its widgets show, and read what widgets share, see [Extending Meerkat](#extending-meerkat). |
 
 A widget that needs to reach other machines can reference the `Meerkat.Ssh` project and request
-`ISshClient`. It runs commands through the OpenSSH client of Windows, so the user's SSH configuration,
+`ISshClient`. It runs commands through the OpenSSH client of the system, so the user's SSH configuration,
 agent and `known_hosts` apply, and it never accepts a host key on its own. Poll with
 `HostKeyPolicy.Strict`; use `AcceptNew` only for something the user just asked for, as it asks them to
 confirm the fingerprint of a host that is not known yet.
@@ -663,7 +659,7 @@ The settings window has no save button, so a page stores every change itself:
 - Something that takes several fields, such as a new entry of a list, is a draft until the user
   confirms it; store the list then.
 - Keep explanations out of the page. Put them into the tooltip of a small info symbol next to the
-  label: `<ContentControl Style="{DynamicResource Overlay.Info}" ToolTip="…" />`.
+  label: `<ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="…" />`.
 
 The settings file can also be edited by hand while Meerkat runs. `IWidgetSettingsStore.Reloaded` is
 raised when that happened; load your settings again then instead of keeping the object you had.
@@ -682,7 +678,7 @@ fonts and named styles with `DynamicResource` so your widget matches the rest of
 <TextBlock Text="12 running"
            Foreground="{DynamicResource Overlay.TextMuted}"
            FontFamily="{DynamicResource Overlay.MonoFont}" />
-<Button Style="{DynamicResource Overlay.IconButton}" Content="&#xE72C;" ToolTip="Refresh" />
+<Button Theme="{DynamicResource Overlay.IconButton}" Content="&#xE72C;" ToolTip.Tip="Refresh" />
 ```
 
 Commonly used keys:
@@ -690,8 +686,40 @@ Commonly used keys:
 | Kind | Keys |
 |---|---|
 | Brushes | `Overlay.Text`, `Overlay.TextMuted`, `Overlay.Accent`, `Overlay.Success`, `Overlay.Warning`, `Overlay.Danger`, `Overlay.SurfaceRaised`, `Overlay.Border`, `Overlay.Hover` |
-| Fonts | `Overlay.MonoFont`, `Overlay.IconFont` |
-| Styles | `Overlay.Button`, `Overlay.PrimaryButton`, `Overlay.IconButton`, `Overlay.Chip`, `Overlay.Meter`, `Overlay.ColumnHeader`, `Overlay.Hint`, `Overlay.FormLabel` |
+| Fonts | `Overlay.UiFont`, `Overlay.MonoFont`, `Overlay.IconFont` |
+| Control themes | `Overlay.Button`, `Overlay.PrimaryButton`, `Overlay.IconButton`, `Overlay.Chip`, `Overlay.Meter`, `Overlay.ColumnHeader`, `Overlay.Hint`, `Overlay.FormLabel` |
+
+A named style is a control theme, set with `Theme`, and an element has only one. For variations of
+your own on top of it, use classes and a style in your view: `<TextBlock Classes="value" />` with
+`<Style Selector="TextBlock.value">`.
+
+### Icons
+
+`Icon` of a widget or an alert, and every text in `Overlay.IconFont`, is a glyph of the icon font
+that comes with the theme. It has these icons, at the code points they have in Segoe Fluent Icons,
+and no others; a code point that is not in the list shows nothing:
+
+| Code point | Icon | Code point | Icon | Code point | Icon |
+|---|---|---|---|---|---|
+| `E70B` | QuickNote | `E74D` | Delete | `E8BB` | ChromeClose |
+| `E70D` | ChevronDown | `E765` | KeyboardClassic | `E8D7` | Permissions |
+| `E70E` | ChevronUp | `E768` | Play | `E8F4` | NewFolder |
+| `E710` | Add | `E769` | Pause | `E8FD` | BulletedList |
+| `E711` | Cancel | `E76C` | ChevronRight | `E916` | Stopwatch |
+| `E712` | More | `E774` | Globe | `E930` | Completed |
+| `E713` | Setting | `E7B8` | Package | `E943` | Code |
+| `E718` | Pin | `E7BA` | Warning | `E977` | PC1 |
+| `E71A` | Stop | `E7C3` | Page | `E9D9` | Diagnostic |
+| `E721` | Search | `E823` | Recent | `E9F9` | ReportDocument |
+| `E72C` | Refresh | `E838` | FolderOpen | `EA18` | Shield |
+| `E72E` | Lock | `E840` | Pinned | `EA39` | ErrorBadge |
+| `E738` | Remove | `E8A5` | Document | `ED1A` | Hide |
+| `E73A` | CheckboxComposite | `E8A7` | OpenInNewWindow | `EDA2` | HardDrive |
+| `E73E` | CheckMark | `E8B7` | Folder | | |
+| `E749` | Print | | | | |
+
+For an icon that is not among them, a plugin brings a font of its own as an `AvaloniaResource` and
+names it in its view; the icon of the widget in the panel can only be one of the list.
 
 The panel provides the background; your view only provides the content. The page is about 560
 device-independent pixels wide.
