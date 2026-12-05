@@ -1,5 +1,6 @@
 using System.IO;
 using System.IO.Compression;
+using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Meerkat.App.Diagnostics;
 using Meerkat.App.Settings;
@@ -35,6 +36,9 @@ public sealed partial class UpdateService(
     private const string ExtractedDirectoryName = "app";
     private const string VerifiedMarkerName = ".verified";
 
+    // In the marker of a download whose signature was checked.
+    private const string SignedMark = "signed";
+
     private static readonly TimeSpan StartupDelay = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan CheckInterval = TimeSpan.FromHours(24);
 
@@ -64,6 +68,8 @@ public sealed partial class UpdateService(
     public event EventHandler? RestartRequested;
 
     public SemanticVersion InstalledVersion => environment.InstalledVersion;
+
+    private bool RequiresSignature => environment.SigningKeys is { Count: > 0 };
 
     /// <summary>True where installing makes Windows ask for administrator rights.</summary>
     public bool NeedsAdministrator => _needsAdministrator.Value;
@@ -251,10 +257,12 @@ public sealed partial class UpdateService(
         }
 
         Directory.CreateDirectory(directory);
+
+        // Asked first: an archive that cannot be trusted anyway need not be downloaded.
+        var checksums = await ReadChecksumsAsync(release, cancellationToken).ConfigureAwait(false);
         var archivePath = Path.Combine(directory, release.AssetName);
         await feed.DownloadAsync(release.AssetUrl, archivePath, progress, cancellationToken).ConfigureAwait(false);
 
-        var checksums = await feed.GetTextAsync(release.ChecksumsUrl, cancellationToken).ConfigureAwait(false);
         var expectedHash = ChecksumFile.FindHash(checksums, release.AssetName)
             ?? throw new InvalidDataException($"The release provides no checksum for {release.AssetName}.");
         if (!string.Equals(expectedHash, ChecksumFile.ComputeHash(archivePath), StringComparison.OrdinalIgnoreCase))
@@ -272,8 +280,29 @@ public sealed partial class UpdateService(
             throw new InvalidDataException($"The release archive does not contain {ExecutableName}.");
         }
 
-        await File.WriteAllTextAsync(Path.Combine(directory, VerifiedMarkerName), expectedHash, cancellationToken).ConfigureAwait(false);
+        var marker = RequiresSignature ? $"{expectedHash}\n{SignedMark}" : expectedHash;
+        await File.WriteAllTextAsync(Path.Combine(directory, VerifiedMarkerName), marker, cancellationToken).ConfigureAwait(false);
         return executable;
+    }
+
+    /// <summary>The published checksums; with a signing key built in, only if their signature is right.</summary>
+    private async Task<string> ReadChecksumsAsync(ReleaseInfo release, CancellationToken cancellationToken)
+    {
+        if (environment.SigningKeys is not { Count: > 0 } keys)
+        {
+            return await feed.GetTextAsync(release.ChecksumsUrl, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (release.SignatureUrl is null)
+        {
+            throw new InvalidDataException("The release is not signed.");
+        }
+
+        var checksums = await feed.GetBytesAsync(release.ChecksumsUrl, cancellationToken).ConfigureAwait(false);
+        var signature = await feed.GetBytesAsync(release.SignatureUrl, cancellationToken).ConfigureAwait(false);
+        return UpdateSignature.IsValid(keys, checksums, signature)
+            ? Encoding.UTF8.GetString(checksums)
+            : throw new InvalidDataException("The signature of the release does not match.");
     }
 
     /// <summary>Reuses a download from an earlier session so it does not have to be fetched again.</summary>
@@ -281,7 +310,14 @@ public sealed partial class UpdateService(
     {
         var directory = GetStagingDirectory(release);
         var executable = Path.Combine(directory, ExtractedDirectoryName, ExecutableName);
-        return File.Exists(Path.Combine(directory, VerifiedMarkerName)) && File.Exists(executable) ? executable : null;
+        var marker = Path.Combine(directory, VerifiedMarkerName);
+        if (!File.Exists(marker) || !File.Exists(executable))
+        {
+            return null;
+        }
+
+        // A download an earlier version without a key left behind has had no signature checked.
+        return !RequiresSignature || File.ReadLines(marker).Contains(SignedMark) ? executable : null;
     }
 
     private string GetStagingDirectory(ReleaseInfo release) =>
