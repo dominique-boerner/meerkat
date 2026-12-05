@@ -50,5 +50,6 @@ public interface IGitProvider : IDisposable
 public interface IGitProviderFactory
 {
     /// <summary>Returns null when no access token is available yet.</summary>
-    IGitProvider? Create(Settings.GitWidgetSettings settings, string? token);
+    /// <param name="cloudflareAccess">Sent along to a server behind Cloudflare Access; null otherwise.</param>
+    IGitProvider? Create(Settings.GitWidgetSettings settings, string? token, CloudflareAccessCredentials? cloudflareAccess = null);
 }

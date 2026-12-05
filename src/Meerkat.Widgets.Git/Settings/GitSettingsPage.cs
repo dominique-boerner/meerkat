@@ -67,6 +67,18 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
     private bool _hasStoredToken;
 
     [ObservableProperty]
+    private string _cloudflareClientId;
+
+    /// <summary>A newly entered client secret of Cloudflare Access; empty keeps the stored one.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowStoredCloudflareSecretPlaceholder))]
+    private string _cloudflareSecret = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowStoredCloudflareSecretPlaceholder))]
+    private bool _hasStoredCloudflareSecret;
+
+    [ObservableProperty]
     private bool _onlyMyBranches;
 
     [ObservableProperty]
@@ -91,12 +103,14 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
         _serverUrl = current.ServerUrl;
         _onlyMyBranches = current.OnlyMyBranches;
         _intervalSeconds = current.IntervalSeconds;
+        _cloudflareClientId = current.CloudflareAccessClientId;
         foreach (var project in current.Projects)
         {
             AddProject(project, isSelected: true);
         }
 
         _hasStoredToken = !string.IsNullOrEmpty(settingsSource.ReadToken(current));
+        _hasStoredCloudflareSecret = !string.IsNullOrEmpty(settingsSource.ReadCloudflareSecret(current));
 
         // With a stored token the page connects right away, so the connection and all projects are visible
         // without the user having to ask for them.
@@ -134,6 +148,17 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
     /// <summary>The token itself is never read back into the page; dots stand in for it.</summary>
     public bool ShowStoredTokenPlaceholder => HasStoredToken && Token.Length == 0;
 
+    public bool ShowStoredCloudflareSecretPlaceholder => HasStoredCloudflareSecret && CloudflareSecret.Length == 0;
+
+    /// <summary>False for github.com, whose API is on another host and never gets the service token.</summary>
+    public bool CanUseCloudflareAccess =>
+        !(IsGitHub && string.Equals(ServerUrl.Trim().TrimEnd('/'), GitWidgetSettings.DefaultGitHubUrl, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Tells which server the client secret is entered for.</summary>
+    public string CloudflareServerHint => ToSettings().CloudflareAccessServer is { } server
+        ? $"Sent over HTTPS to {server} only."
+        : "Needs a server URL that starts with https://.";
+
     public GitWidgetSettings ToSettings() => new()
     {
         Provider = Provider,
@@ -141,6 +166,7 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
         Projects = [.. Projects.Where(option => option.IsSelected).Select(option => option.Project)],
         OnlyMyBranches = OnlyMyBranches,
         IntervalSeconds = IntervalSeconds,
+        CloudflareAccessClientId = CloudflareClientId?.Trim() ?? string.Empty,
     };
 
     [RelayCommand]
@@ -152,6 +178,8 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
         _settingsSource.RemoveToken(ToSettings());
         HasStoredToken = false;
         Token = string.Empty;
+        HasStoredCloudflareSecret = false;
+        CloudflareSecret = string.Empty;
         ConnectionState = GitConnectionState.NotConnected;
         ConnectionStatus = "The token was removed.";
 
@@ -159,11 +187,38 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    [RelayCommand]
+    private void RemoveCloudflareSecret()
+    {
+        _settingsSource.RemoveCloudflareSecret(ToSettings());
+        HasStoredCloudflareSecret = false;
+        CloudflareSecret = string.Empty;
+        ConnectionState = GitConnectionState.NotConnected;
+        ConnectionStatus = "The Cloudflare Access client secret was removed.";
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    partial void OnCloudflareClientIdChanged(string value) => Changed?.Invoke(this, EventArgs.Empty);
+
     partial void OnOnlyMyBranchesChanged(bool value) => Changed?.Invoke(this, EventArgs.Empty);
 
     partial void OnIntervalSecondsChanged(double value) => Changed?.Invoke(this, EventArgs.Empty);
 
-    partial void OnServerUrlChanged(string value) => Changed?.Invoke(this, EventArgs.Empty);
+    partial void OnServerUrlChanged(string? oldValue, string newValue)
+    {
+        var settings = ToSettings();
+        var before = new GitWidgetSettings { ServerUrl = oldValue?.Trim() ?? string.Empty };
+        if (before.CloudflareAccessServer != settings.CloudflareAccessServer)
+        {
+            // A client secret is entered for one server. What was typed for the last one must not reach the next.
+            CloudflareSecret = string.Empty;
+            HasStoredCloudflareSecret = !string.IsNullOrEmpty(_settingsSource.ReadCloudflareSecret(settings));
+        }
+
+        OnPropertyChanged(nameof(CloudflareServerHint));
+        OnPropertyChanged(nameof(CanUseCloudflareAccess));
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
 
     partial void OnProjectFilterChanged(string value)
     {
@@ -181,7 +236,16 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
         {
             var settings = ToSettings();
             var token = string.IsNullOrWhiteSpace(Token) ? _settingsSource.ReadToken(settings) : Token;
-            using var provider = _providerFactory.Create(settings, token)
+            var newSecret = CloudflareSecret.Trim();
+            if (newSecret.Length > 0 && settings.CloudflareAccessClientId.Length == 0)
+            {
+                throw new GitProviderException(GitFailureKind.Other, "Enter the Cloudflare Access client id too.");
+            }
+
+            var cloudflareAccess = newSecret.Length > 0
+                ? new CloudflareAccessCredentials(settings.CloudflareAccessClientId, newSecret)
+                : _settingsSource.ReadCloudflareAccess(settings);
+            using var provider = _providerFactory.Create(settings, token, cloudflareAccess)
                 ?? throw new GitProviderException(GitFailureKind.Unauthorized, "Enter an access token first.");
 
             var userName = await provider.GetUserNameAsync(CancellationToken.None);
@@ -200,11 +264,23 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
             ConnectionStatus = $"Connected as {userName}";
 
             // A token that just proved itself is kept; one that failed never reaches the secret store.
-            if (!string.IsNullOrWhiteSpace(Token))
+            // Likewise the client secret, unless the server URL was changed meanwhile and so emptied it.
+            var newToken = string.IsNullOrWhiteSpace(Token) ? null : Token;
+            var provenSecret = newSecret.Length > 0 && CloudflareSecret.Trim() == newSecret ? newSecret : null;
+            if (newToken is not null || provenSecret is not null)
             {
-                _settingsSource.Update(settings, Token);
-                HasStoredToken = true;
-                Token = string.Empty;
+                _settingsSource.Update(settings, newToken, provenSecret);
+                if (newToken is not null)
+                {
+                    HasStoredToken = true;
+                    Token = string.Empty;
+                }
+
+                if (provenSecret is not null)
+                {
+                    HasStoredCloudflareSecret = true;
+                    CloudflareSecret = string.Empty;
+                }
             }
         }
         catch (Exception exception)
@@ -246,6 +322,7 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
         // Projects belong to one provider and mean nothing to the other.
         Projects.Clear();
         Provider = kind;
+        OnPropertyChanged(nameof(CanUseCloudflareAccess));
 
         // Tokens are stored per provider and server, so the other provider may or may not have one.
         HasStoredToken = !string.IsNullOrEmpty(_settingsSource.ReadToken(ToSettings()));

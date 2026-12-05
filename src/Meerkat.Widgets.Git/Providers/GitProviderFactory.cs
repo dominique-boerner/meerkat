@@ -25,7 +25,7 @@ public sealed class GitProviderFactory : IGitProviderFactory
     /// <summary>A handler that leaves redirects to the client of the API, which stays with the configured server.</summary>
     public static SocketsHttpHandler CreateHandler() => new() { AllowAutoRedirect = false };
 
-    public IGitProvider? Create(GitWidgetSettings settings, string? token)
+    public IGitProvider? Create(GitWidgetSettings settings, string? token, CloudflareAccessCredentials? cloudflareAccess = null)
     {
         if (Environment.GetEnvironmentVariable(DemoEnvironmentVariable) == "1")
         {
@@ -45,13 +45,14 @@ public sealed class GitProviderFactory : IGitProviderFactory
 
         var client = CreateClient();
 
-        // For logs that lie on another server: it is given no token.
+        // For logs that lie on another server: it is given neither token.
         var downloads = CreateClient();
 
         if (settings.Provider == GitProviderKind.GitLab)
         {
             client.BaseAddress = new Uri(serverUrl, "/api/v4/");
             client.DefaultRequestHeaders.Add("PRIVATE-TOKEN", token.Trim());
+            AddCloudflareAccess(client, serverUrl, cloudflareAccess);
             return new GitLabProvider(client, serverUrl, downloads);
         }
 
@@ -62,6 +63,7 @@ public sealed class GitProviderFactory : IGitProviderFactory
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Trim());
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         client.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
+        AddCloudflareAccess(client, serverUrl, cloudflareAccess);
         return new GitHubProvider(client, serverUrl, downloads);
     }
 
@@ -70,5 +72,17 @@ public sealed class GitProviderFactory : IGitProviderFactory
         var client = new HttpClient(_createHandler()) { Timeout = RequestTimeout };
         client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Meerkat", "1.0"));
         return client;
+    }
+
+    // The service token belongs to the configured server, so it stays away from an API on another host,
+    // as that of github.com is.
+    private static void AddCloudflareAccess(HttpClient client, Uri serverUrl, CloudflareAccessCredentials? cloudflareAccess)
+    {
+        if (cloudflareAccess is not null
+            && client.BaseAddress!.Port == serverUrl.Port
+            && string.Equals(client.BaseAddress.Host, serverUrl.Host, StringComparison.OrdinalIgnoreCase))
+        {
+            CloudflareAccess.AddTo(client, cloudflareAccess);
+        }
     }
 }
