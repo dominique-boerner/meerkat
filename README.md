@@ -448,6 +448,10 @@ installed or changed on the machine. Per machine you can list the systemd servic
 the disk usage at which Meerkat shows a hint or an error. *Refresh* sets how often the machines are
 checked: every 15, 30 or 120 seconds.
 
+A machine that is switched off from time to time can be ticked as *May be switched off*. While
+nothing answers at its address it is then shown grey as off, without a notice. A refused sign-in, a
+changed host key or a full disk are reported as for any other machine.
+
 ### Services widget
 
 Open the settings, choose *Services* and add a service, either one of the suggestions or your own

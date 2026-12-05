@@ -60,6 +60,35 @@ public class ServerViewTests
     });
 
     [Fact]
+    public Task MachineThatIsOff_IsShownGreyWithoutAFailureCard() => Headless.Run(async () =>
+    {
+        var probe = new FakeProbe { Failure = new ProbeException(ProbeFailureKind.Unreachable, "SSH timeout") { IsNoAnswer = true } };
+        var (viewModel, window) = ShowWidget(new ServerMachineUse { MachineId = "build", MayBeOff = true }, probe);
+
+        await viewModel.CheckAsync(viewModel.Hosts[0], CancellationToken.None);
+        Headless.Settle();
+
+        Assert.True(window.Classed<Border>("idle").IsVisible);
+        Assert.False(window.Classed<Border>("failure").IsVisible);
+        Assert.Equal("· off", IdleText(window));
+        Assert.DoesNotContain(window.All<Button>(), button => button.Content as string == "Resume" && button.IsEffectivelyVisible);
+        await viewModel.StopAsync();
+    });
+
+    [Fact]
+    public Task MayBeOff_IsTickedInTheDetailsOfAMachine() => Headless.Run(() =>
+    {
+        var model = Settings(chosen: 1);
+        model.Machines[0].IsOpen = true;
+        var window = Headless.Show(new ServerSettingsView { DataContext = model }, 640, 900);
+
+        window.Click(window.Classed<CheckBox>("mayBeOff"));
+
+        Assert.True(model.Machines[0].MayBeOff);
+        Assert.True(Assert.Single(model.ToSettings().Machines).MayBeOff);
+    });
+
+    [Fact]
     public Task WithoutHosts_InvitesToAddSome() => Headless.Run(async () =>
     {
         var store = new FakeStore();

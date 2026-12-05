@@ -14,6 +14,10 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - A running Meerkat can also be told `meerkat visibility`, `meerkat capture-note` and
   `meerkat capture-task`, to show or hide it and to open the windows for a quick note and a new task.
   On Linux the entry in the start menu offers them, so that each can be given a keyboard shortcut.
+- Server: a machine can be marked as one that may be switched off, with a tick in its details in the
+  settings. While nothing answers at its address it is shown grey as off instead of raising an error;
+  the status bar still counts it among the watched machines that are not online, without changing its
+  color. Refused sign-ins, changed host keys and problems of a running machine are reported as before.
 
 ## [2.0.0] - 2026-12-05
 
