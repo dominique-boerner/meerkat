@@ -2,14 +2,6 @@ using Microsoft.Win32;
 
 namespace Meerkat.App.Startup;
 
-/// <summary>Whether Meerkat starts on its own when the user signs in to Windows.</summary>
-public interface IAutostart
-{
-    bool IsEnabled { get; }
-
-    void SetEnabled(bool isEnabled);
-}
-
 /// <summary>
 /// Uses the "Run" key of the current user, the same place Windows shows under "Startup apps". It needs no
 /// administrator rights and no installer, and the user can switch the entry off there as well.

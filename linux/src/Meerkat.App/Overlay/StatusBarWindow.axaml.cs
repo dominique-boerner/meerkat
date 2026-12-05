@@ -1,0 +1,394 @@
+using System.Collections.Specialized;
+using System.ComponentModel;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Platform;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Meerkat.App.Animation;
+using Meerkat.App.Interop;
+
+namespace Meerkat.App.Overlay;
+
+/// <summary>
+/// The always-visible status display. Its bar and cards can be clicked to open the panel, but the window
+/// never becomes the active one, so the application the user works in keeps the keyboard focus.
+/// </summary>
+public partial class StatusBarWindow : Window
+{
+    // Gap between the bar and the cards, which each card brings along as its top margin.
+    private const double CardGap = 6;
+
+    // Wide enough for a title and a line of detail; cards with more text shorten it.
+    private const double CardWidth = 390;
+
+    private static readonly TimeSpan FlyOutDuration = TimeSpan.FromMilliseconds(180);
+    private static readonly TimeSpan MenuCheckInterval = TimeSpan.FromMilliseconds(350);
+
+    private readonly IWindowSystem _windowSystem;
+    private readonly DispatcherTimer _menuTimer;
+
+    private double _positionX = StatusBarPlacement.DefaultX;
+    private double _positionY = StatusBarPlacement.DefaultY;
+    private PixelRect? _workingArea;
+
+    private PixelPoint? _dragStartCursor;
+    private Point _dragStartBar;
+    private bool _hasMoved;
+
+    private Control? _menuCardElement;
+    private AlertCardViewModel? _menuCard;
+    private int _menuIdleChecks;
+    private PixelPoint? _menuOpenedAt;
+
+    private StatusBarViewModel? _viewModel;
+    private IReadOnlyList<PixelRect> _clickable = [];
+
+    public StatusBarWindow()
+        : this(NoWindowSystem.Instance)
+    {
+    }
+
+    public StatusBarWindow(IWindowSystem windowSystem)
+    {
+        _windowSystem = windowSystem;
+        InitializeComponent();
+
+        // A dock is kept above other windows, out of the lists of windows and on every virtual desktop.
+        X11Properties.SetNetWmWindowType(this, X11NetWmWindowType.Dock);
+
+        Bar.SizeChanged += (_, _) => OnBarSizeChanged();
+        Group.SizeChanged += (_, _) => ApplyPlacement();
+        ScalingChanged += (_, _) => Dispatcher.UIThread.Post(ApplyPlacement);
+        LayoutUpdated += (_, _) => UpdateClickableArea();
+
+        Grip.PointerPressed += OnGripPressed;
+        Grip.PointerMoved += OnGripMoved;
+        Grip.PointerReleased += OnGripReleased;
+        Grip.PointerCaptureLost += (_, _) => EndDrag();
+
+        _menuTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = MenuCheckInterval };
+        _menuTimer.Tick += (_, _) => CloseMenuWhenLeft();
+    }
+
+    /// <summary>Raised when the user has dragged the bar by its handle to a new place, with the position as fractions of the screen.</summary>
+    public event EventHandler<(double X, double Y)>? BarMoved;
+
+    /// <summary>Opacity of the bar and its cards; the menu is always opaque.</summary>
+    public double BarOpacity
+    {
+        get => Group.Opacity;
+        set => Group.Opacity = value;
+    }
+
+    /// <summary>The menu of a card, for what draws or tests the window.</summary>
+    internal Avalonia.Controls.Primitives.Popup Menu => CardMenu;
+
+    /// <summary>Places the bar; see <see cref="StatusBarPlacement"/> for the meaning of the two fractions.</summary>
+    public void SetPosition(double x, double y)
+    {
+        _positionX = x;
+        _positionY = y;
+        ApplyPlacement();
+    }
+
+    /// <summary>The part of the monitor the bar may use, in pixels of the X screen.</summary>
+    public void SetWorkingArea(PixelRect workingArea)
+    {
+        _workingArea = workingArea;
+        ApplyPlacement();
+    }
+
+    /// <summary>Shows the window, telling the window manager again what kind of window it is.</summary>
+    public void Reveal()
+    {
+        _windowSystem.Configure(this, OverlayWindowKind.StatusBar);
+        ApplyPlacement();
+        Show();
+        _windowSystem.Configure(this, OverlayWindowKind.StatusBar);
+
+        // The window manager may have placed the window itself when it appeared.
+        Dispatcher.UIThread.Post(ApplyPlacement, DispatcherPriority.Background);
+    }
+
+    public void Conceal()
+    {
+        CloseMenu();
+        Hide();
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (_viewModel is not null)
+        {
+            _viewModel.PropertyChanged -= OnViewModelChanged;
+            _viewModel.Alerts.CollectionChanged -= OnCardsChanged;
+            _viewModel.Cards.CollectionChanged -= OnCardsChanged;
+        }
+
+        _viewModel = DataContext as StatusBarViewModel;
+        if (_viewModel is not null)
+        {
+            _viewModel.PropertyChanged += OnViewModelChanged;
+            _viewModel.Alerts.CollectionChanged += OnCardsChanged;
+            _viewModel.Cards.CollectionChanged += OnCardsChanged;
+        }
+
+        UpdateCardsVisibility();
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _menuTimer.Stop();
+        DataContext = null;
+        base.OnClosed(e);
+    }
+
+    private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(StatusBarViewModel.MoreHintsCount))
+        {
+            UpdateCardsVisibility();
+        }
+    }
+
+    private void OnCardsChanged(object? sender, NotifyCollectionChangedEventArgs e) => UpdateCardsVisibility();
+
+    // Without cards their panel must take no width, or the window would reach beyond the bar.
+    private void UpdateCardsVisibility() =>
+        CardsPanel.IsVisible = _viewModel is { } viewModel
+            && (viewModel.Alerts.Count > 0 || viewModel.Cards.Count > 0 || viewModel.MoreHintsCount is not null);
+
+    private void OnBarSizeChanged()
+    {
+        // The bar takes the room its chips need, however many widgets report. The cards keep a fixed
+        // width so that long texts are shortened, and only widen to stay flush with a longer bar.
+        CardsPanel.Width = Math.Max(CardWidth, Bar.Bounds.Width);
+        ApplyPlacement();
+    }
+
+    private void ApplyPlacement()
+    {
+        var bar = Bar.Bounds.Size;
+        if (_workingArea is not { } workingArea || bar.Width <= 0 || Group.Bounds.Width <= 0)
+        {
+            return;
+        }
+
+        var placement = StatusBarPlacement.Compute(_positionX, _positionY, ScreenGeometry.ToUnits(workingArea, RenderScaling), bar);
+        var horizontal = placement.GrowsLeft ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        Bar.HorizontalAlignment = horizontal;
+        CardsPanel.HorizontalAlignment = horizontal;
+
+        // Above the bar the gap belongs below the last card instead of above the first one.
+        var dock = placement.GrowsUp ? Dock.Bottom : Dock.Top;
+        DockPanel.SetDock(Bar, dock);
+        DockPanel.SetDock(CardsPanel, dock);
+        CardsPanel.Margin = placement.GrowsUp ? new Thickness(0, -CardGap, 0, CardGap) : default;
+
+        var position = ScreenGeometry.PlaceStatusBar(_positionX, _positionY, workingArea, RenderScaling, Group.Bounds.Size, bar);
+        if (Position != position)
+        {
+            Position = position;
+        }
+    }
+
+    // Beside a short bar and between the cards the window is empty; clicks there belong to what lies below.
+    private void UpdateClickableArea()
+    {
+        var scaling = RenderScaling;
+        var rectangles = this.GetVisualDescendants()
+            .OfType<Control>()
+            .Where(control => control.Classes.Contains("hit") && control.IsEffectivelyVisible)
+            .Select(control => control.TranslatePoint(default, this) is { } topLeft
+                ? PixelRect.FromRect(new Rect(topLeft, control.Bounds.Size), scaling)
+                : default)
+            .Where(rectangle => rectangle.Width > 0 && rectangle.Height > 0)
+            .ToList();
+        if (rectangles.Count > 0 && !rectangles.SequenceEqual(_clickable))
+        {
+            _clickable = rectangles;
+            _windowSystem.SetClickableArea(this, rectangles);
+        }
+    }
+
+    private void OnDismissClick(object? sender, RoutedEventArgs e)
+    {
+        // The button lies in the card it puts away.
+        if ((sender as Control)?.Parent is Control card)
+        {
+            FlyOut(card, viewModel => viewModel.DismissAlertCommand);
+        }
+    }
+
+    /// <summary>Lets a card leave to the right and puts it away once it is gone.</summary>
+    private void FlyOut(Control card, Func<StatusBarViewModel, System.Windows.Input.ICommand> command)
+    {
+        if (card.DataContext is not AlertCardViewModel alert || DataContext is not StatusBarViewModel viewModel)
+        {
+            return;
+        }
+
+        // Out of reach while it leaves, so that a second click cannot put it away twice.
+        card.IsHitTestVisible = false;
+        var transform = new TranslateTransform();
+        card.RenderTransform = transform;
+        var distance = card.Bounds.Width + 40;
+        new Tween().Start(
+            FlyOutDuration,
+            progress =>
+            {
+                transform.X = distance * progress * progress;
+                card.Opacity = 1 - progress;
+            },
+            () => command(viewModel).Execute(alert));
+    }
+
+    private void OnCardPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.InitialPressMouseButton != MouseButton.Right || sender is not Control { DataContext: AlertCardViewModel card } element)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        OpenMenu(element, card);
+    }
+
+    internal void OpenMenu(Control element, AlertCardViewModel card)
+    {
+        CardMenu.IsOpen = false;
+        _menuCard = card;
+        _menuCardElement = element;
+        _menuIdleChecks = 0;
+        _menuOpenedAt = _windowSystem.GetPointerPosition();
+        CardMenu.PlacementTarget = element;
+        CardMenu.IsOpen = true;
+        _menuTimer.Start();
+    }
+
+    private void OnCardMenuClick(object? sender, RoutedEventArgs e)
+    {
+        var card = _menuCard;
+        var element = _menuCardElement;
+        CloseMenu();
+        if (card is null || element is null || DataContext is not StatusBarViewModel viewModel)
+        {
+            return;
+        }
+
+        switch ((sender as Control)?.Tag)
+        {
+            case "Dismiss":
+                FlyOut(element, shown => shown.DismissAlertCommand);
+                break;
+            case "Hour":
+                FlyOut(element, shown => shown.MuteAlertForAnHourCommand);
+                break;
+            case "Tomorrow":
+                FlyOut(element, shown => shown.MuteAlertUntilTomorrowCommand);
+                break;
+            default:
+                viewModel.OpenAlertCommand.Execute(card);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// A menu normally closes when the user clicks elsewhere. This window never becomes the active one, so
+    /// it does not hear of clicks elsewhere; the menu closes once the pointer has left it and the cards instead.
+    /// </summary>
+    private void CloseMenuWhenLeft()
+    {
+        // Near a screen edge the menu opens under the pointer, which then is over neither until it moves. Only a
+        // pointer that has not moved counts as such: over windows of Wayland X no longer learns where it is.
+        var isUntouched = _menuOpenedAt is { } openedAt && _windowSystem.GetPointerPosition() == openedAt;
+        if (isUntouched || CardMenuContent.IsPointerOver || CardsPanel.IsPointerOver)
+        {
+            _menuIdleChecks = 0;
+        }
+        else if (++_menuIdleChecks >= 2)
+        {
+            CloseMenu();
+        }
+    }
+
+    private void CloseMenu()
+    {
+        _menuTimer.Stop();
+        _menuCard = null;
+        _menuCardElement = null;
+        CardMenu.IsOpen = false;
+    }
+
+    // Marking the press as handled keeps it from the bar, which would otherwise take it as the start of a click.
+    private void OnGripPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(Grip).Properties.IsLeftButtonPressed || _workingArea is not { } workingArea)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        e.Pointer.Capture(Grip);
+        _dragStartCursor = GetCursor(e);
+        _dragStartBar = ScreenGeometry.BarTopLeft(_positionX, _positionY, ScreenGeometry.ToUnits(workingArea, RenderScaling), Bar.Bounds.Size);
+        _hasMoved = false;
+    }
+
+    private void OnGripMoved(object? sender, PointerEventArgs e)
+    {
+        if (_dragStartCursor is not { } start || _workingArea is not { } workingArea)
+        {
+            return;
+        }
+
+        var cursor = GetCursor(e);
+        var offset = new Point((cursor.X - start.X) / RenderScaling, (cursor.Y - start.Y) / RenderScaling);
+        if (offset == default && !_hasMoved)
+        {
+            return;
+        }
+
+        _hasMoved = true;
+        (_positionX, _positionY) = StatusBarPlacement.FromBarPosition(
+            _dragStartBar + offset,
+            ScreenGeometry.ToUnits(workingArea, RenderScaling),
+            Bar.Bounds.Size);
+        ApplyPlacement();
+    }
+
+    private void OnGripReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_dragStartCursor is null)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        e.Pointer.Capture(null);
+        EndDrag();
+    }
+
+    private void EndDrag()
+    {
+        if (_dragStartCursor is null)
+        {
+            return;
+        }
+
+        _dragStartCursor = null;
+        if (_hasMoved)
+        {
+            BarMoved?.Invoke(this, (_positionX, _positionY));
+        }
+    }
+
+    // The window moves under the pointer while it is dragged, so only the position on the screen says how far it went.
+    private PixelPoint GetCursor(PointerEventArgs e) => _windowSystem.GetPointerPosition() ?? this.PointToScreen(e.GetPosition(this));
+}

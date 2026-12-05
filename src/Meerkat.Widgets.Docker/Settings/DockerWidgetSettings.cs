@@ -192,7 +192,7 @@ public sealed class DockerWidgetSettings
     private const int MinimumLogLines = 100;
     private const int MaximumLogLines = 100_000;
 
-    /// <summary>WSL distribution name; null or empty uses the default distribution.</summary>
+    /// <summary>WSL distribution name; null or empty uses the default distribution. Only used on Windows.</summary>
     public string? Distribution { get; set; }
 
     public RefreshRate Refresh { get; set; } = RefreshRate.Normal;

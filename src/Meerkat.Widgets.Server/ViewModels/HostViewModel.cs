@@ -17,6 +17,9 @@ public enum HostState
     HostKeyChanged,
     HostKeyUnknown,
     Paused,
+
+    /// <summary>Does not answer, which is expected of a machine that may be switched off.</summary>
+    Off,
 }
 
 public sealed record ServiceChipViewModel(string Name, string StateText, bool IsActive);
@@ -45,6 +48,7 @@ public sealed partial class HostViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsHostKeyProblem))]
     [NotifyPropertyChangedFor(nameof(IsIdle))]
     [NotifyPropertyChangedFor(nameof(IsPaused))]
+    [NotifyPropertyChangedFor(nameof(IsOff))]
     private HostState _state;
 
     [ObservableProperty]
@@ -101,6 +105,10 @@ public sealed partial class HostViewModel : ObservableObject
     [ObservableProperty]
     private string _compactDisk = string.Empty;
 
+    /// <summary>What follows the name of a machine that is off.</summary>
+    [ObservableProperty]
+    private string _offText = string.Empty;
+
     [ObservableProperty]
     private string _failureTitle = string.Empty;
 
@@ -113,6 +121,16 @@ public sealed partial class HostViewModel : ObservableObject
     [ObservableProperty]
     private bool _isBusy;
 
+    [ObservableProperty]
+    private IReadOnlyList<HostNotice> _notices = [];
+
+    /// <summary>The menu entry the user is asked about before it runs.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAsking))]
+    [NotifyPropertyChangedFor(nameof(Question))]
+    [NotifyPropertyChangedFor(nameof(QuestionDetail))]
+    private ServerMenuEntry? _pendingEntry;
+
     public HostViewModel(ServerHost host)
     {
         Host = host;
@@ -120,6 +138,16 @@ public sealed partial class HostViewModel : ObservableObject
     }
 
     public ServerHost Host { get; }
+
+    public bool IsAsking => PendingEntry is not null;
+
+    public string Question => PendingEntry is { } entry ? $"Run “{entry.DisplayName}” for {Name}?" : string.Empty;
+
+    /// <summary>What would be run.</summary>
+    public string QuestionDetail => PendingEntry?.CommandText ?? string.Empty;
+
+    /// <summary>The context menu of the machine, filled by the widget.</summary>
+    public IReadOnlyList<HostMenuEntry> Menu { get; set; } = [];
 
     public string Name => Host.Name;
 
@@ -131,10 +159,12 @@ public sealed partial class HostViewModel : ObservableObject
 
     public bool IsHostKeyProblem => State is HostState.HostKeyChanged or HostState.HostKeyUnknown;
 
-    /// <summary>Nothing to show but the name: not checked yet, or paused.</summary>
-    public bool IsIdle => State is HostState.Pending or HostState.Paused;
+    /// <summary>Nothing to show but the name: not checked yet, paused or off.</summary>
+    public bool IsIdle => State is HostState.Pending or HostState.Paused or HostState.Off;
 
     public bool IsPaused => State == HostState.Paused;
+
+    public bool IsOff => State == HostState.Off;
 
     public IReadOnlyList<WidgetAlert> Alerts { get; private set; } = [];
 
@@ -196,6 +226,7 @@ public sealed partial class HostViewModel : ObservableObject
             ProbeFailureKind.HostKeyChanged => HostState.HostKeyChanged,
             ProbeFailureKind.HostKeyUnknown => HostState.HostKeyUnknown,
             ProbeFailureKind.AuthenticationFailed => HostState.AuthenticationFailed,
+            _ when Host.MayBeOff && failure is { IsNoAnswer: true } => HostState.Off,
             _ => HostState.Unreachable,
         };
 
@@ -232,6 +263,12 @@ public sealed partial class HostViewModel : ObservableObject
             };
             FooterText = $"{authentication} · response {snapshot.ResponseTime.TotalMilliseconds.ToString("0", CultureInfo.CurrentCulture)} ms"
                 + $" · checked {FormatAge(now - checkedAt)} ago";
+        }
+        else if (IsOff)
+        {
+            OffText = _lastContact is { } seen
+                ? $"· off · last contact {seen.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture)}"
+                : "· off";
         }
         else if (IsConnectionFailure)
         {

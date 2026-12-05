@@ -14,6 +14,15 @@ public static class NotePath
     /// <summary>The top level: the folder of the notes itself.</summary>
     public const string Root = "";
 
+    /// <summary>
+    /// Whether two paths are the same. Only on Windows is that regardless of the letter case; elsewhere
+    /// "Work" and "work" are two folders, which another program may well have put next to each other.
+    /// </summary>
+    public static StringComparison Comparison { get; } = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+    /// <summary><see cref="Comparison"/> for sets and dictionaries.</summary>
+    public static StringComparer Comparer { get; } = StringComparer.FromComparison(Comparison);
+
     /// <summary>The folder a note or a folder is in; <see cref="Root"/> for one at the top level.</summary>
     public static string Folder(string path) => path.LastIndexOf(Separator) is var at and >= 0 ? path[..at] : Root;
 
@@ -28,8 +37,8 @@ public static class NotePath
     /// <summary>True if the path is the folder itself or anything below it. Everything is within <see cref="Root"/>.</summary>
     public static bool IsWithin(string path, string folder) =>
         folder.Length == 0
-        || string.Equals(path, folder, StringComparison.OrdinalIgnoreCase)
-        || path.StartsWith(folder + Separator, StringComparison.OrdinalIgnoreCase);
+        || string.Equals(path, folder, Comparison)
+        || path.StartsWith(folder + Separator, Comparison);
 
     /// <summary>The path something has after the folder it is within was moved or renamed.</summary>
     public static string Rebase(string path, string folder, string newFolder) => newFolder + path[folder.Length..];

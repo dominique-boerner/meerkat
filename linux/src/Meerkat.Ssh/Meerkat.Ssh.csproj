@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../Linux.Views.props" />
+  <PropertyGroup>
+    <!-- Plugins are checked against the version of their contract, which is not the version of the application. -->
+    <AssemblyVersion>$(ContractVersion).0</AssemblyVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Everything of the Windows project that is not a view. -->
+    <Compile Include="$(SharedSources)Meerkat.Ssh/**/*.cs" Exclude="$(SharedSources)Meerkat.Ssh/bin/**;$(SharedSources)Meerkat.Ssh/obj/**;$(SharedSources)Meerkat.Ssh/**/*.xaml.cs;$(SharedSources)Meerkat.Ssh/Views/**" LinkBase="Shared" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Meerkat.Linux.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Meerkat.Abstractions/Meerkat.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

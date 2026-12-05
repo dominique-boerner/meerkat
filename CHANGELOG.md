@@ -9,6 +9,23 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Added
+
+- Linux: Meerkat now also builds and runs on Linux (x64), as an app of its own next to the one for Windows,
+  with the status bar, the side panel, the action search, the settings and all five widgets. There is
+  no download yet: build it with `linux/publish.sh` and install it with `linux/install.sh`. The README
+  says what it needs and what differs.
+- Server: a machine can be marked as one that may be switched off (`MayBeOff`). While it does not
+  answer it is shown grey as off instead of raising an error; the status bar counts it among the watched
+  machines that are not online, without changing its color. Refused sign-ins, changed host keys and
+  problems of a running machine are reported as before. The checkbox is offered on Linux; on Windows
+  the field is set in the settings file.
+- Server: menu entries of your own per machine that start a program on this computer, set in the
+  settings file as `MenuEntries` with `Title`, `Program`, `Arguments` and `AskFirst`. They are
+  offered in the action search and, on Linux, in the context menu of the machine. The program is
+  started without a shell and goes on when Meerkat quits; if it fails, the last lines of its error
+  output are shown.
+
 ## [1.18.0] - 2026-12-04
 
 ### Added

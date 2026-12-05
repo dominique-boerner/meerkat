@@ -11,7 +11,7 @@ namespace Meerkat.App.Plugins;
 /// </summary>
 internal sealed class PluginLoadContext(string directory) : AssemblyLoadContext(Path.GetFileName(directory))
 {
-    private const string NativeDirectory = @"runtimes\win-x64\native";
+    private static readonly string NativeDirectory = Path.Combine("runtimes", OperatingSystem.IsWindows() ? "win-x64" : "linux-x64", "native");
 
     public string Directory { get; } = directory;
 
@@ -47,8 +47,8 @@ internal sealed class PluginLoadContext(string directory) : AssemblyLoadContext(
 
     protected override IntPtr LoadUnmanagedDll(string unmanagedDllName)
     {
-        var fileName = unmanagedDllName.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? unmanagedDllName : unmanagedDllName + ".dll";
-        foreach (var candidate in new[] { Path.Combine(Directory, fileName), Path.Combine(Directory, NativeDirectory, fileName) })
+        foreach (var candidate in NativeFileNames(unmanagedDllName).SelectMany(fileName =>
+                     new[] { Path.Combine(Directory, fileName), Path.Combine(Directory, NativeDirectory, fileName) }))
         {
             if (File.Exists(candidate))
             {
@@ -57,6 +57,18 @@ internal sealed class PluginLoadContext(string directory) : AssemblyLoadContext(
         }
 
         return IntPtr.Zero;
+    }
+
+    /// <summary>The file names a library that is asked for by this name may have.</summary>
+    private static string[] NativeFileNames(string name)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return [name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? name : name + ".dll"];
+        }
+
+        // On Linux a library is asked for by its full name, or without the "lib" and the ".so".
+        return [name, name + ".so", "lib" + name + ".so"];
     }
 
     private string? FindManaged(AssemblyName name)

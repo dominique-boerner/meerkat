@@ -9,7 +9,7 @@ using Meerkat.Widgets.Docker.Settings;
 namespace Meerkat.Widgets.Docker.ViewModels;
 
 /// <summary>
-/// The Docker page: the local Docker instance in WSL, followed by the instances on other machines the
+/// The Docker page: the local Docker instance, followed by the instances on other machines the
 /// user added. Each source polls on its own; this class adds them up for the shell.
 /// </summary>
 public sealed partial class DockerWidgetViewModel(

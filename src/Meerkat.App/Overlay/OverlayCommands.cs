@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Meerkat.Abstractions;
 using Meerkat.App.Diagnostics;
 
@@ -31,7 +30,7 @@ public sealed class OverlayCommands(ErrorLog errorLog) : IOverlayCommands
 
         try
         {
-            Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true });
+            DesktopOpen.Open(url.AbsoluteUri);
         }
         catch (Exception exception)
         {

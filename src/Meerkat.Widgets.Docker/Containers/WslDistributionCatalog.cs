@@ -7,6 +7,12 @@ public interface IWslDistributionCatalog
     Task<IReadOnlyList<string>> ListAsync(CancellationToken cancellationToken);
 }
 
+/// <summary>For computers without WSL, where there is no distribution to choose.</summary>
+public sealed class NoWslDistributionCatalog : IWslDistributionCatalog
+{
+    public Task<IReadOnlyList<string>> ListAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<string>>([]);
+}
+
 public sealed class WslDistributionCatalog(IProcessRunner processRunner) : IWslDistributionCatalog
 {
     public async Task<IReadOnlyList<string>> ListAsync(CancellationToken cancellationToken)

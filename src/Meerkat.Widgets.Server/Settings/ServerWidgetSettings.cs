@@ -1,3 +1,4 @@
+using System.IO;
 using System.Text.Json.Serialization;
 using Meerkat.Abstractions;
 using Meerkat.Ssh;
@@ -11,6 +12,31 @@ public enum RefreshRate
     Fast,
     Normal,
     Economical,
+}
+
+/// <summary>
+/// An entry of the user's own in the context menu of a machine, which starts a program on this computer.
+/// Only set by hand in the settings file.
+/// </summary>
+public sealed class ServerMenuEntry
+{
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>A path, which may start with "~", or the name of a program in the PATH.</summary>
+    public string Program { get; set; } = string.Empty;
+
+    /// <summary>Handed to the program one by one, without a shell.</summary>
+    public List<string> Arguments { get; set; } = [];
+
+    /// <summary>Ask before the program is run.</summary>
+    public bool AskFirst { get; set; }
+
+    [JsonIgnore]
+    public string DisplayName => string.IsNullOrWhiteSpace(Title) ? Path.GetFileName(Program) : Title.Trim();
+
+    /// <summary>What is run, for the user to read.</summary>
+    [JsonIgnore]
+    public string CommandText => string.Join(' ', [Program, .. Arguments ?? []]);
 }
 
 /// <summary>What the Server widget watches on one of the machines the user entered.</summary>
@@ -30,6 +56,12 @@ public sealed class ServerMachineUse
     public double DiskErrorPercent { get; set; } = 95;
 
     public bool IsPaused { get; set; }
+
+    /// <summary>The machine is expected to be off at times: not reaching it then is no problem.</summary>
+    public bool MayBeOff { get; set; }
+
+    /// <summary>The user's own entries in the context menu of the machine.</summary>
+    public List<ServerMenuEntry> MenuEntries { get; set; } = [];
 }
 
 /// <summary>A machine of the shared list together with what this widget watches on it.</summary>
@@ -62,6 +94,10 @@ public sealed class ServerHost
 
     public bool IsPaused { get; set; }
 
+    public bool MayBeOff { get; set; }
+
+    public List<ServerMenuEntry> MenuEntries { get; set; } = [];
+
     /// <summary>Under this key the machine's password is kept in the secret store, never in the settings file.</summary>
     [JsonIgnore]
     public string SecretKey => $"machine/{Id}";
@@ -80,6 +116,10 @@ public sealed class ServerHost
         DiskWarningPercent = use.DiskWarningPercent,
         DiskErrorPercent = use.DiskErrorPercent,
         IsPaused = use.IsPaused,
+        MayBeOff = use.MayBeOff,
+
+        // Written by hand: an entry that names no program is left out instead of failing later.
+        MenuEntries = [.. (use.MenuEntries ?? []).Where(entry => !string.IsNullOrWhiteSpace(entry?.Program))],
     };
 
     /// <param name="password">Needed for password sign-in only; comes from the secret store.</param>

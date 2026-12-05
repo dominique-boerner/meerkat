@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../Linux.Views.props" />
+  <ItemGroup>
+    <!-- Everything of the Windows project that is not a view. -->
+    <Compile Include="$(SharedSources)Meerkat.Widgets.Notes/**/*.cs" Exclude="$(SharedSources)Meerkat.Widgets.Notes/bin/**;$(SharedSources)Meerkat.Widgets.Notes/obj/**;$(SharedSources)Meerkat.Widgets.Notes/**/*.xaml.cs;$(SharedSources)Meerkat.Widgets.Notes/Views/**" LinkBase="Shared" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Meerkat.Linux.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Meerkat.Abstractions/Meerkat.Abstractions.csproj" />
+
+  </ItemGroup>
+</Project>

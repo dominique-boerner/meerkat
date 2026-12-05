@@ -1,5 +1,7 @@
 using Meerkat.Abstractions;
+#if WINDOWS
 using Meerkat.App.Security;
+#endif
 using Meerkat.Tests.Docker;
 using Meerkat.Widgets.Git;
 using Meerkat.Widgets.Git.Providers;
@@ -507,6 +509,8 @@ public class GitWidgetViewModelTests
         Assert.Equal(expected, RelativeTime.Format(TimeSpan.FromSeconds(seconds)));
     }
 
+    // Needs the Credential Manager of Windows.
+#if WINDOWS
     [Fact]
     public void CredentialManager_RoundTripsASecret()
     {
@@ -530,6 +534,7 @@ public class GitWidgetViewModelTests
         Assert.Null(store.Read(key));
         store.Delete(key);
     }
+#endif
 
     [Fact]
     public async Task APipelineTheProviderRefusesToRunAgain_IsReportedWithTheReason()
