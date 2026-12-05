@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Avalonia;
 using Avalonia.Controls;
@@ -88,12 +89,23 @@ public static class Program
         var builder = AppBuilder.Configure(create).UsePlatformDetect().LogToTrace();
         if (OperatingSystem.IsLinux())
         {
-            // On X11 the class of the windows names the desktop entry, so the desktop knows whose they are.
-            builder = builder.With(new X11PlatformOptions { WmClass = LinuxApplication.Id });
+            builder = builder.With(X11Options(NativeLibrary.TryLoad("libgtk-3.so.0", out _)));
         }
 
         return builder.StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
     }
+
+    [SupportedOSPlatform("linux")]
+    internal static X11PlatformOptions X11Options(bool hasGtk) => new()
+    {
+        // On X11 the class of the windows names the desktop entry, so the desktop knows whose they are.
+        WmClass = LinuxApplication.Id,
+
+        // The file chooser of the desktop portal is a window of another process, which can end up below the
+        // windows Meerkat keeps above all others. The GTK dialog is a window of Meerkat itself and stays
+        // above the window that asked for it. Without GTK the portal is all there is to ask with.
+        UseDBusFilePicker = !hasGtk,
+    };
 
     [SupportedOSPlatform("windows")]
     private static void AddWindows(IServiceCollection services) => services.AddWindowsPlatform();
