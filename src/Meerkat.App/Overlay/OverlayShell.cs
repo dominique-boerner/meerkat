@@ -40,6 +40,7 @@ public sealed class OverlayShell(
     PluginCatalog plugins,
     IPluginListSource pluginList,
     IPluginListStore pluginListStore,
+    PluginInstaller pluginInstaller,
     IServiceProvider services,
     IScreenCaptureExclusion captureExclusion,
     IOverlayWindows overlayWindows,
@@ -650,7 +651,9 @@ public sealed class OverlayShell(
             OperatingSystem.IsWindows() ? "windows" : "linux",
             PluginContract.Offered[PluginContract.WidgetAssemblyName].Major,
             commands.OpenUrl,
-            pluginListStore);
+            pluginListStore,
+            versionOf: name => plugins.Plugins.FirstOrDefault(plugin => string.Equals(plugin.Name, name, StringComparison.OrdinalIgnoreCase))?.Version,
+            installer: pluginInstaller);
         SettingsViewModel? viewModel = null;
         PluginViewModel Describe(PluginInfo plugin)
         {

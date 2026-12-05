@@ -135,6 +135,10 @@ public sealed partial class App : Application
         _services = null;
     }
 
+    // Next to the folder of the plugins, so that moving a plugin in is a rename and not a copy.
+    private static string PluginStaging(IAppPaths paths) =>
+        Path.Combine(Path.GetDirectoryName(paths.UserPluginDirectory)!, "plugins-waiting");
+
     private static ServiceProvider ConfigureServices(Action<IServiceCollection> addPlatform)
     {
         var services = new ServiceCollection();
@@ -150,6 +154,10 @@ public sealed partial class App : Application
         services.AddSingleton<ApplicationRestart>();
         services.AddSingleton<IReleaseFeed, GitHubReleaseFeed>();
         services.AddSingleton<IPluginListSource, WebPluginListSource>();
+        services.AddSingleton<IPluginDownloadSource, WebPluginDownloadSource>();
+        services.AddSingleton(provider => new PluginInstaller(
+            provider.GetRequiredService<IPluginDownloadSource>(),
+            PluginStaging(provider.GetRequiredService<IAppPaths>())));
         // Next to the folder of the plugins, with the rest of what Meerkat keeps for the user.
         services.AddSingleton<IPluginListStore>(provider => new FilePluginListStore(
             Path.Combine(Path.GetDirectoryName(provider.GetRequiredService<IAppPaths>().UserPluginDirectory)!, "plugin-list.xml")));
@@ -185,7 +193,8 @@ public sealed partial class App : Application
             var errorLog = provider.GetRequiredService<ErrorLog>();
 
             // What the user asked to remove goes now, while nothing of it is in use.
-            PluginChanges.Apply(settings, paths.UserPluginDirectory, errorLog);
+            // And what was fetched moves in.
+            PluginChanges.Apply(settings, paths.UserPluginDirectory, errorLog, PluginStaging(paths));
             return new PluginCatalog(paths.PluginDirectories, errorLog, settings.Current.DisabledPlugins);
         });
 

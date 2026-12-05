@@ -8,7 +8,7 @@ namespace Meerkat.App.Plugins;
 
 /// <summary>
 /// The list of plugins the website of Meerkat publishes, built from the registry in its repository.
-/// It names plugins and links to them; nothing is installed from it.
+/// It names plugins and links to them, and for some what to fetch to install them.
 /// </summary>
 public static class PluginList
 {

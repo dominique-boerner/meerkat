@@ -303,6 +303,68 @@ public sealed class SettingsWindowTests : IDisposable
         window.Close();
     });
 
+    [Fact]
+    public Task APlugin_IsInstalledFromTheList_AfterTheQuestion() => Headless.Run(() =>
+    {
+        var root = Directory.CreateTempSubdirectory("meerkat-settings-").FullName;
+        using var zipped = new MemoryStream();
+        using (var archive = new System.IO.Compression.ZipArchive(zipped, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        {
+            using var writer = new StreamWriter(archive.CreateEntry("Acme.Deploys.dll").Open());
+            writer.Write("assembly");
+        }
+
+        var zip = zipped.ToArray();
+        var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(zip));
+        var installer = new Meerkat.App.Plugins.PluginInstaller(new Download(zip), Path.Combine(root, "plugins-waiting"));
+        var source = new ListSource { Download = $"<Version>1.4.0</Version><Download><Url>https://example.org/Acme.Deploys.zip</Url><Sha256>{hash}</Sha256></Download>" };
+        var restarts = 0;
+        var (window, viewModel) = Show(
+            registry: new PluginRegistryViewModel(source, [], "windows", 2, _ => { }, installer: installer),
+            restart: () => restarts++);
+        viewModel.SelectPlugins();
+        Headless.Settle(window);
+        window.Click(window.FindControl<Button>("LoadPluginList")!);
+        Headless.Settle(window);
+
+        // Only the entry that names what to fetch, and fits, offers it.
+        Assert.Contains("1.4.0", Texts(window));
+        var install = Assert.Single(window.Visible<Button>(), button => button.Content as string == "Install");
+
+        window.Click(install);
+        Headless.Settle(window);
+
+        Assert.Contains(Texts(window), text => text?.StartsWith("Install Deploys 1.4.0 from example.org?", StringComparison.Ordinal) == true);
+        Assert.Empty(installer.Staged());
+        Picture(window, "install");
+
+        // The button of the question, which now is the only one that says Install.
+        window.Click(window.ButtonWith("Install"));
+        Headless.Settle(window);
+
+        Assert.Equal(["Acme.Deploys"], installer.Staged());
+        Assert.Contains("Is installed when Meerkat restarts.", Texts(window));
+        Assert.DoesNotContain(window.Visible<Button>(), button => button.Content as string == "Install");
+        Assert.True(window.FindControl<Border>("PluginRestart")!.IsEffectivelyVisible);
+        Picture(window, "staged");
+
+        window.Click(window.ButtonWith("Restart now"));
+        Assert.Equal(1, restarts);
+
+        window.Click(window.ButtonWith("Undo"));
+        Headless.Settle(window);
+
+        Assert.Empty(installer.Staged());
+        Assert.False(window.FindControl<Border>("PluginRestart")!.IsEffectivelyVisible);
+        Assert.NotNull(window.ButtonWith("Install"));
+        window.Close();
+    });
+
+    private sealed class Download(byte[] zip) : Meerkat.App.Plugins.IPluginDownloadSource
+    {
+        public Task<byte[]> ReadAsync(Uri url, CancellationToken cancellationToken) => Task.FromResult(zip);
+    }
+
     private static double Top(Control control, Window window) => control.TranslatePoint(default, window)!.Value.Y;
 
     private static double Left(Control control, Window window) => control.TranslatePoint(default, window)!.Value.X;
@@ -359,13 +421,16 @@ public sealed class SettingsWindowTests : IDisposable
     {
         public int Asked { get; private set; }
 
+        /// <summary>What the first entry says on top: its version and what to fetch.</summary>
+        public string Download { get; init; } = string.Empty;
+
         public Task<string> ReadAsync(CancellationToken cancellationToken)
         {
             Asked++;
             return Task.FromResult(
                 "<Plugins xmlns=\"https://dominique-boerner.github.io/meerkat/registry/1\">" +
                 "<Plugin><Id>Acme.Deploys</Id><Name>Deploys</Name><Author>Acme</Author><Description>Says which version runs where.</Description>" +
-                "<Repository>https://example.org/acme/deploys</Repository><Platforms><Platform>windows</Platform><Platform>linux</Platform></Platforms><Contracts>2</Contracts></Plugin>" +
+                "<Repository>https://example.org/acme/deploys</Repository><Platforms><Platform>windows</Platform><Platform>linux</Platform></Platforms><Contracts>2</Contracts>" + Download + "</Plugin>" +
                 "<Plugin><Id>Home.Printer</Id><Name>Printer</Name><Author>Somebody</Author><Description>Watches a printer.</Description>" +
                 "<Repository>https://example.org/home/printer</Repository><Platforms><Platform>linux</Platform></Platforms><Contracts>2</Contracts></Plugin>" +
                 "</Plugins>");

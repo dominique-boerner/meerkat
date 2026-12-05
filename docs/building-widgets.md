@@ -263,7 +263,10 @@ does. Meerkat loads a plugin built against the same major version and a minor ve
 
 A plugin is code that runs as part of Meerkat with all rights of the user: it can read files, reach
 the network and read what other widgets stored in the keyring of the system. Meerkat only loads what
-lies in the two folders and never fetches a plugin itself. Install only plugins whose source you
+lies in the two folders. It fetches a plugin only when you press *Install* on the page *Plugins*,
+and installs what it fetched only if it is the file the registry names by its SHA-256: that says
+the file is the one its author listed, not that anybody reviewed it. Install only plugins whose
+source you
 trust.
 
 The switch *Share with other widgets* is not a wall against a plugin, which could look for the same
@@ -373,7 +376,10 @@ Once the pull request is merged, the entry is part of
 them. The page *Plugins* of the settings shows that list once the user asks for it, and keeps what
 it read for the next time, with what fits
 the system and the contracts of the Meerkat that runs, and opens the repository of a plugin in the
-browser. The registry lists and links. Meerkat installs nothing from it, and being listed does not say
+browser. For an entry that names a `Download`, it offers *Install*, and *Update* once the entry
+names a later version than the one that is installed: the zip is fetched when the user confirms,
+checked against `Sha256`, and unpacked into the plugins folder when Meerkat starts the next time.
+Being listed does not say
 that a plugin was reviewed: what [Trust](#trust) says holds for every plugin on the list. An entry
 is removed when its repository is gone, or when the plugin does harm.
 

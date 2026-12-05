@@ -439,12 +439,29 @@ public sealed partial class SettingsViewModel : ObservableObject
     public IReadOnlyList<PluginViewModel> Plugins { get; }
 
     /// <summary>The plugins others built, from the registry; null leaves them out.</summary>
-    public PluginRegistryViewModel? Registry { get; init; }
+    public PluginRegistryViewModel? Registry
+    {
+        get;
+        init
+        {
+            field = value;
+            if (value is not null)
+            {
+                value.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName == nameof(PluginRegistryViewModel.NeedsRestart))
+                    {
+                        OnPropertyChanged(nameof(PluginsNeedRestart));
+                    }
+                };
+            }
+        }
+    }
 
     public bool HasPlugins => Plugins.Count > 0;
 
-    /// <summary>True while a plugin was switched, or waits to be removed: that only happens when Meerkat starts.</summary>
-    public bool PluginsNeedRestart => Plugins.Any(plugin => plugin.NeedsRestart);
+    /// <summary>True while a plugin was switched, waits to be removed or was fetched: that only takes effect when Meerkat starts.</summary>
+    public bool PluginsNeedRestart => Plugins.Any(plugin => plugin.NeedsRestart) || Registry?.NeedsRestart == true;
 
     /// <summary>Ends Meerkat and starts it again; null where that cannot be done.</summary>
     public Action? RestartApplication { get; init; }

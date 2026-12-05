@@ -46,7 +46,7 @@ public sealed class PluginInfo(string name, string directory)
 /// assembly of the same name; every public class in it that implements <see cref="IOverlayWidget"/>
 /// becomes a widget, and every one that implements <see cref="IMeerkatPlugin"/> is asked to extend
 /// what is there. Plugins run with all rights of the user, so only folders the user or an
-/// administrator filled are searched, and nothing is ever fetched from elsewhere.
+/// administrator filled are searched. The catalog fetches nothing; see <see cref="PluginInstaller"/> for what does.
 /// </summary>
 public sealed class PluginCatalog
 {

@@ -544,10 +544,46 @@
                                                 <DataTemplate DataType="local:ListedPluginViewModel">
                                                     <Border Classes="card" Margin="4">
                                                         <DockPanel>
+                                                            <!-- From the bottom up: what went wrong, what waits, the question, and the row of buttons. -->
+                                                            <TextBlock DockPanel.Dock="Bottom"
+                                                                       Margin="0,8,0,0"
+                                                                       Foreground="{DynamicResource Overlay.Danger}"
+                                                                       Text="{Binding Error}"
+                                                                       TextWrapping="Wrap"
+                                                                       IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                                            <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" IsVisible="{Binding IsStaged}">
+                                                                <Button DockPanel.Dock="Right"
+                                                                        Theme="{StaticResource ActionLink}"
+                                                                        Classes="strong"
+                                                                        Content="Undo"
+                                                                        Margin="12,0,0,0"
+                                                                        Command="{Binding DiscardCommand}" />
+                                                                <TextBlock Foreground="{DynamicResource Overlay.Accent}" Text="{Binding Waiting}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                            </DockPanel>
+                                                            <TextBlock DockPanel.Dock="Bottom"
+                                                                       Theme="{DynamicResource Overlay.Hint}"
+                                                                       Margin="0,8,0,0"
+                                                                       Text="Fetching and checking it …"
+                                                                       IsVisible="{Binding IsInstalling}" />
+                                                            <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0" IsVisible="{Binding IsConfirming}">
+                                                                <TextBlock Text="{Binding Question}" TextWrapping="Wrap" />
+                                                                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,8,0,0">
+                                                                    <Button Theme="{DynamicResource Overlay.Button}" Content="Cancel" Command="{Binding CancelInstallCommand}" />
+                                                                    <Button Theme="{DynamicResource Overlay.PrimaryButton}" Content="{Binding InstallText}" Command="{Binding ConfirmInstallCommand}" />
+                                                                </StackPanel>
+                                                            </StackPanel>
                                                             <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
                                                                 <Button DockPanel.Dock="Right"
-                                                                        Theme="{DynamicResource Overlay.Button}"
+                                                                        Theme="{DynamicResource Overlay.PrimaryButton}"
+                                                                        Classes="install"
+                                                                        Margin="14,0,0,0"
+                                                                        Content="{Binding InstallText}"
+                                                                        Command="{Binding InstallCommand}"
+                                                                        IsVisible="{Binding CanInstall}" />
+                                                                <Button DockPanel.Dock="Right"
+                                                                        Theme="{StaticResource ActionLink}"
                                                                         Content="Repository"
+                                                                        VerticalAlignment="Center"
                                                                         ToolTip.Tip="{Binding Repository}"
                                                                         Command="{Binding OpenCommand}" />
                                                                 <TextBlock Classes="fine" VerticalAlignment="Center" Text="{Binding Platforms}" />
@@ -559,6 +595,9 @@
                                                                 <StackPanel VerticalAlignment="Center">
                                                                     <StackPanel Orientation="Horizontal">
                                                                         <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                                        <Border Classes="chip" IsVisible="{Binding Version, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                                                            <TextBlock Text="{Binding Version}" />
+                                                                        </Border>
                                                                         <Border Classes="chip" IsVisible="{Binding IsInstalled}">
                                                                             <TextBlock Text="Installed" />
                                                                         </Border>
