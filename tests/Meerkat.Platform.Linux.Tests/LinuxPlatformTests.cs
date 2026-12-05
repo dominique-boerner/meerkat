@@ -21,7 +21,7 @@ public sealed class LinuxPlatformTests
     }
 
     [Fact]
-    public async Task WhatLinuxCannotDo_SaysSoTheWayItsInterfaceHasIt()
+    public void WhatLinuxCannotDo_SaysSoTheWayItsInterfaceHasIt()
     {
         Assert.False(new NoUpdateInstaller().IsSupported);
         Assert.Throws<NotSupportedException>(() => new NoUpdateInstaller().Install("/tmp/Meerkat"));
@@ -29,11 +29,5 @@ public sealed class LinuxPlatformTests
         Assert.Null(new NoMonitorNames().NameAt(new PixelRectangle(0, 0, 100, 100)));
         Assert.Null(new NoPointerPosition().Current);
         Assert.True(new SystemAnimationsAlwaysOn().AreEnabled);
-
-        var shortcuts = new NoGlobalShortcuts();
-        ShortcutGesture.TryCreate("M", ShortcutModifiers.Control | ShortcutModifiers.Alt, out var gesture);
-        var bindings = await shortcuts.BindAsync([new GlobalShortcut("toggle-panel", "Open or close the panel", gesture!)]);
-        Assert.Equal(new ShortcutBinding("toggle-panel", null), Assert.Single(bindings));
-        shortcuts.Suspend().Dispose();
     }
 }

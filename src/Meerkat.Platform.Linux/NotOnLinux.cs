@@ -54,33 +54,6 @@ internal sealed class SystemAnimationsAlwaysOn : ISystemAnimations
 }
 
 /// <summary>
-/// No shortcut is bound: every one comes back without a combination, which the shell shows as it does a
-/// combination that another program holds. Until the portal for shortcuts is asked, Meerkat is reached
-/// through its tray and through the commands of a second start.
-/// </summary>
-internal sealed class NoGlobalShortcuts : IGlobalShortcuts
-{
-    // Declared by the interface; nothing here ever raises it.
-    public event EventHandler<ShortcutActivatedEventArgs>? Activated
-    {
-        add { }
-        remove { }
-    }
-
-    public Task<IReadOnlyList<ShortcutBinding>> BindAsync(IReadOnlyList<GlobalShortcut> shortcuts, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<ShortcutBinding>>([.. shortcuts.Select(shortcut => new ShortcutBinding(shortcut.Id, null))]);
-
-    public IDisposable Suspend() => new Nothing();
-
-    private sealed class Nothing : IDisposable
-    {
-        public void Dispose()
-        {
-        }
-    }
-}
-
-/// <summary>
 /// The windows are left as the toolkit makes them: the status bar shows in the list of windows and takes
 /// the pointer over its whole area. What X11 can do about that is not asked yet.
 /// </summary>

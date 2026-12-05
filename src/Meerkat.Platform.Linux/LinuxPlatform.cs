@@ -22,7 +22,11 @@ public static class LinuxPlatform
         services.AddSingleton<IScreenCaptureExclusion>(_ => new NoScreenCaptureExclusion());
         services.AddSingleton<IMonitorNames>(_ => new NoMonitorNames());
         services.AddSingleton<ISystemAnimations>(_ => new SystemAnimationsAlwaysOn());
-        services.AddSingleton<IGlobalShortcuts>(_ => new NoGlobalShortcuts());
+
+        // The portal only knows an application that has a desktop entry, so one is written first.
+        services.AddSingleton<IGlobalShortcuts>(_ => new PortalGlobalShortcuts(
+            new DBusShortcutsPortal(LinuxApplication.Id),
+            () => DesktopEntry.Install(LinuxApplication.ExecutablePath)));
 
         // One connection to the X server answers both. Without an X server the windows stay as the
         // toolkit makes them and the pointer has no place, which the shell can live with.
