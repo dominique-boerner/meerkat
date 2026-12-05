@@ -25,6 +25,9 @@ The section of a version becomes the text of its GitHub release and is what Meer
   is a control theme: `Theme="{DynamicResource Overlay.IconButton}"`. New is `Overlay.UiFont`.
 - Contracts: an icon font of their own, built from Fluent UI System Icons, so icons look the same on
   Windows and on Linux. It has the icons Meerkat uses at the code points of Segoe Fluent Icons.
+- Contracts: a widget can offer actions for a machine with `IOverlayWidget.GetMachineActions`, such as
+  restarting a service on it or switching it on. A widget that shows machines reads what the others
+  offer with `IWidgetMachineActions` and shows it with the machine.
 
 ## [1.19.0] - 2026-12-05
 

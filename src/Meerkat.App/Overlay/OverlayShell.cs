@@ -25,6 +25,7 @@ public sealed class OverlayShell(
     OverlayCommands commands,
     WidgetReports widgetReports,
     MeerkatApps apps,
+    WidgetMachineActions machineActions,
     IEnumerable<IOverlayWidget> widgets,
     IGlobalShortcuts shortcuts,
     TrayIconService tray,
@@ -114,6 +115,11 @@ public sealed class OverlayShell(
         {
             RegisterWidget(widget);
         }
+
+        // Only what runs and works is asked for its actions for a machine.
+        machineActions.Attach(() => _hostedWidgets
+            .Where(hosted => hosted.IsActive && hosted.Entry.Failure is null)
+            .Select(hosted => hosted.Widget));
 
         // Only what runs and works is read, and only where the user allowed it.
         widgetReports.Attach(() => _hostedWidgets
@@ -265,6 +271,9 @@ public sealed class OverlayShell(
 
         statusBar.Update(reports, DateTimeOffset.Now, state.PanelHotkeyText, updateViewModel.Notice);
         panel.SetAttentionCount(widgetAlerts);
+
+        // What a widget offers for a machine follows its state.
+        machineActions.Refresh();
 
         // What a widget lets others read follows its state, and so does who may read it.
         widgetReports.Refresh();

@@ -119,6 +119,8 @@ public partial class App : Application
         services.AddSingleton<WidgetReports>();
         services.AddSingleton<MeerkatApps>();
         services.AddSingleton(provider => provider.GetRequiredService<MeerkatApps>().For(MeerkatApps.BuiltIn));
+        services.AddSingleton<WidgetMachineActions>();
+        services.AddSingleton<IWidgetMachineActions>(provider => provider.GetRequiredService<WidgetMachineActions>());
         services.AddSingleton<TrayIconService>();
         services.AddSingleton<OverlayShell>();
 
