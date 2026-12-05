@@ -1,6 +1,10 @@
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Metadata;
+using Avalonia.Controls.Primitives;
+using Avalonia.Data;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Meerkat.Platform;
 
 namespace Meerkat.App.SettingsUi;
@@ -9,77 +13,81 @@ namespace Meerkat.App.SettingsUi;
 /// A field that records a key combination instead of accepting typed text: click it, press the
 /// combination, done. Escape or moving the focus away keeps the previous value.
 /// </summary>
-public sealed class HotkeyBox : Control
+[PseudoClasses(":recording")]
+public sealed class HotkeyBox : TemplatedControl
 {
-    public static readonly DependencyProperty HotkeyProperty = DependencyProperty.Register(
-        nameof(Hotkey),
-        typeof(string),
-        typeof(HotkeyBox),
-        new FrameworkPropertyMetadata(
-            string.Empty,
-            FrameworkPropertyMetadataOptions.BindsTwoWayByDefault,
-            (sender, _) => ((HotkeyBox)sender).UpdateDisplayText()));
+    public static readonly StyledProperty<string> HotkeyProperty =
+        AvaloniaProperty.Register<HotkeyBox, string>(nameof(Hotkey), string.Empty, defaultBindingMode: BindingMode.TwoWay);
 
-    private static readonly DependencyPropertyKey IsRecordingPropertyKey = DependencyProperty.RegisterReadOnly(
-        nameof(IsRecording),
-        typeof(bool),
-        typeof(HotkeyBox),
-        new PropertyMetadata(false));
+    public static readonly DirectProperty<HotkeyBox, bool> IsRecordingProperty =
+        AvaloniaProperty.RegisterDirect<HotkeyBox, bool>(nameof(IsRecording), box => box.IsRecording);
 
-    private static readonly DependencyPropertyKey DisplayTextPropertyKey = DependencyProperty.RegisterReadOnly(
-        nameof(DisplayText),
-        typeof(string),
-        typeof(HotkeyBox),
-        new PropertyMetadata(string.Empty));
-
-    public static readonly DependencyProperty IsRecordingProperty = IsRecordingPropertyKey.DependencyProperty;
-
-    public static readonly DependencyProperty DisplayTextProperty = DisplayTextPropertyKey.DependencyProperty;
+    public static readonly DirectProperty<HotkeyBox, string> DisplayTextProperty =
+        AvaloniaProperty.RegisterDirect<HotkeyBox, string>(nameof(DisplayText), box => box.DisplayText);
 
     private const string RecordingPrompt = "Press a combination …";
     private const string EmptyText = "Not set";
 
+    private bool _isRecording;
+    private string _displayText = EmptyText;
+    private ShortcutModifiers _held;
+
     static HotkeyBox()
     {
-        FocusableProperty.OverrideMetadata(typeof(HotkeyBox), new FrameworkPropertyMetadata(true));
+        FocusableProperty.OverrideDefaultValue<HotkeyBox>(true);
+        HotkeyProperty.Changed.AddClassHandler<HotkeyBox>((box, _) => box.UpdateDisplayText());
     }
 
-    /// <summary>Raised when recording starts; the application's own hotkeys must be released meanwhile.</summary>
+    /// <summary>Raised when recording starts; the application's own hotkeys must be ignored meanwhile.</summary>
     public event EventHandler? RecordingStarted;
 
     public event EventHandler? RecordingStopped;
 
     public string Hotkey
     {
-        get => (string)GetValue(HotkeyProperty);
+        get => GetValue(HotkeyProperty);
         set => SetValue(HotkeyProperty, value);
     }
 
-    public bool IsRecording => (bool)GetValue(IsRecordingProperty);
-
-    /// <summary>What the field shows: the hotkey, or feedback on the combination being pressed.</summary>
-    public string DisplayText => (string)GetValue(DisplayTextProperty);
-
-    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+    public bool IsRecording
     {
-        base.OnMouseLeftButtonDown(e);
-        e.Handled = true;
-        Focus();
-        StartRecording();
+        get => _isRecording;
+        private set
+        {
+            SetAndRaise(IsRecordingProperty, ref _isRecording, value);
+            PseudoClasses.Set(":recording", value);
+        }
     }
 
-    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    /// <summary>What the field shows: the hotkey, or feedback on the combination being pressed.</summary>
+    public string DisplayText
     {
-        base.OnPreviewKeyDown(e);
+        get => _displayText;
+        private set => SetAndRaise(DisplayTextProperty, ref _displayText, value);
+    }
 
-        // Alt combinations arrive as Key.System with the real key in SystemKey.
-        var key = e.Key == Key.System ? e.SystemKey : e.Key;
-        var modifiers = Keyboard.Modifiers;
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            e.Handled = true;
+            Focus();
+            StartRecording();
+        }
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+
+        // The modifiers of Avalonia carry the numbers of those of the platform.
+        var modifiers = (ShortcutModifiers)(int)e.KeyModifiers;
 
         if (!IsRecording)
         {
             // Keyboard users start recording the way they would press a button.
-            if (key is Key.Enter or Key.Space && modifiers == ModifierKeys.None)
+            if (e.Key is Key.Enter or Key.Space && e.KeyModifiers == KeyModifiers.None)
             {
                 e.Handled = true;
                 StartRecording();
@@ -88,47 +96,62 @@ public sealed class HotkeyBox : Control
             return;
         }
 
-        if (key == Key.Tab && modifiers is ModifierKeys.None or ModifierKeys.Shift)
+        if (e.Key == Key.Tab && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift)
         {
             // Let the focus move on; losing it ends the recording.
             return;
         }
 
         e.Handled = true;
-        if (key == Key.Escape && modifiers == ModifierKeys.None)
+        if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
         {
             StopRecording();
         }
-        else if (ShortcutGesture.TryCreate(key.ToString(), ToShortcutModifiers(modifiers), out var gesture))
+        else if (ShortcutGesture.TryCreate(e.Key.ToString(), modifiers, out var gesture))
         {
             Hotkey = gesture.ToString();
             StopRecording();
         }
         else
         {
+            // Some systems report the modifiers as they were before the key went down.
+            _held = modifiers | ModifierOf(e.Key);
             UpdateDisplayText();
         }
     }
 
-    protected override void OnPreviewKeyUp(KeyEventArgs e)
+    protected override void OnKeyUp(KeyEventArgs e)
     {
-        base.OnPreviewKeyUp(e);
+        base.OnKeyUp(e);
         if (IsRecording)
         {
             // Releasing a modifier changes what is still being held.
             e.Handled = true;
+            _held = (ShortcutModifiers)(int)e.KeyModifiers & ~ModifierOf(e.Key);
             UpdateDisplayText();
         }
     }
 
-    protected override void OnLostKeyboardFocus(KeyboardFocusChangedEventArgs e)
+    protected override void OnLostFocus(FocusChangedEventArgs e)
     {
-        base.OnLostKeyboardFocus(e);
+        base.OnLostFocus(e);
         StopRecording();
     }
 
-    // WPF gives the four modifiers the same values as the platform does.
-    private static ShortcutModifiers ToShortcutModifiers(ModifierKeys modifiers) => (ShortcutModifiers)(int)modifiers;
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        StopRecording();
+    }
+
+    private static ShortcutModifiers ModifierOf(Key key) => key switch
+    {
+        Key.LeftCtrl or Key.RightCtrl => ShortcutModifiers.Control,
+        Key.LeftShift or Key.RightShift => ShortcutModifiers.Shift,
+        Key.LeftAlt or Key.RightAlt => ShortcutModifiers.Alt,
+        Key.LWin or Key.RWin => ShortcutModifiers.Meta,
+        _ => ShortcutModifiers.None,
+    };
 
     private void StartRecording()
     {
@@ -137,7 +160,8 @@ public sealed class HotkeyBox : Control
             return;
         }
 
-        SetValue(IsRecordingPropertyKey, true);
+        _held = ShortcutModifiers.None;
+        IsRecording = true;
         UpdateDisplayText();
         RecordingStarted?.Invoke(this, EventArgs.Empty);
     }
@@ -149,25 +173,22 @@ public sealed class HotkeyBox : Control
             return;
         }
 
-        SetValue(IsRecordingPropertyKey, false);
+        IsRecording = false;
         UpdateDisplayText();
         RecordingStopped?.Invoke(this, EventArgs.Empty);
     }
 
     private void UpdateDisplayText()
     {
-        string text;
         if (!IsRecording)
         {
-            text = string.IsNullOrEmpty(Hotkey) ? EmptyText : Hotkey;
+            DisplayText = string.IsNullOrEmpty(Hotkey) ? EmptyText : Hotkey;
         }
         else
         {
             // Echo the modifiers already held, so it is obvious that the field is listening.
-            var held = ShortcutGesture.FormatModifiers(ToShortcutModifiers(Keyboard.Modifiers));
-            text = held.Length > 0 ? $"{held}+…" : RecordingPrompt;
+            var held = ShortcutGesture.FormatModifiers(_held);
+            DisplayText = held.Length > 0 ? $"{held}+…" : RecordingPrompt;
         }
-
-        SetValue(DisplayTextPropertyKey, text);
     }
 }

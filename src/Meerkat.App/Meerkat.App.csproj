@@ -17,7 +17,6 @@
     -->
     <Compile Remove="Interop/NativeMethods.cs" />
     <Compile Remove="Security/HostKeyDialog.cs" />
-    <Compile Remove="SettingsUi/HotkeyBox.cs" />
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets\*.ico" />
