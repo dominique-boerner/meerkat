@@ -20,6 +20,8 @@
     <ProjectReference Include="..\..\src\Meerkat.Widgets.Notes\Meerkat.Widgets.Notes.csproj" />
     <ProjectReference Include="..\..\src\Meerkat.Widgets.Server\Meerkat.Widgets.Server.csproj" />
     <ProjectReference Include="..\..\src\Meerkat.Widgets.Services\Meerkat.Widgets.Services.csproj" />
+    <!-- What checks the registry of plugins in CI, tested like everything else. -->
+    <ProjectReference Include="..\..\tools\Registry\Meerkat.Registry.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- Built with the tests but not referenced: it is loaded the way Meerkat loads a plugin, from a folder. -->

@@ -29,6 +29,11 @@ jobs:
       - name: Build
         run: dotnet build Meerkat.slnx --configuration Release --no-restore
 
+      # An entry of the registry comes with a pull request of whoever wrote the plugin. Its form, the
+      # name of its file and that its Id is used once are checked here; see registry/README.md.
+      - name: Check the registry of plugins
+        run: dotnet run --project tools/Registry --configuration Release --no-build -- check registry
+
       # Creates a plugin with "dotnet new" from the template and builds it against the contracts
       # from nuget.org, as somebody outside this repository does.
       - name: Check that the plugin template builds

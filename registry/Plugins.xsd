@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The form of an entry in the registry of plugins, and of the list that is built from the entries.
+  It only checks the form: that an Id is used once and that a file is named like its Id is checked by
+  tools/Registry. The number at the end of the namespace moves when a reader of the old form could no
+  longer read the new one.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns="https://dominique-boerner.github.io/meerkat/registry/1"
+           xmlns:r="https://dominique-boerner.github.io/meerkat/registry/1"
+           targetNamespace="https://dominique-boerner.github.io/meerkat/registry/1"
+           elementFormDefault="qualified">
+
+  <!-- One file of registry/plugins. -->
+  <xs:element name="Plugin" type="Plugin">
+    <xs:unique name="PlatformOnce">
+      <xs:selector xpath="r:Platforms/r:Platform" />
+      <xs:field xpath="." />
+    </xs:unique>
+  </xs:element>
+
+  <!-- The list Meerkat reads: every entry, ordered by Id. -->
+  <xs:element name="Plugins">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="Plugin" type="Plugin" minOccurs="0" maxOccurs="unbounded" />
+      </xs:sequence>
+    </xs:complexType>
+    <xs:unique name="IdOnce">
+      <xs:selector xpath="r:Plugin" />
+      <xs:field xpath="r:Id" />
+    </xs:unique>
+  </xs:element>
+
+  <xs:complexType name="Plugin">
+    <xs:sequence>
+      <!-- The name of the assembly, and so of the folder the plugin is installed into. -->
+      <xs:element name="Id">
+        <xs:simpleType>
+          <xs:restriction base="xs:string">
+            <xs:pattern value="[A-Za-z0-9][A-Za-z0-9._\-]*" />
+            <xs:maxLength value="100" />
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:element>
+      <!-- What the plugin is called where it is listed. -->
+      <xs:element name="Name" type="Line60" />
+      <!-- Who wrote it: a person or an organization, as on the repository. -->
+      <xs:element name="Author" type="Line60" />
+      <!-- One or two sentences on what it is for. -->
+      <xs:element name="Description" type="Line240" />
+      <!-- Where its source and its README are. Meerkat links there and fetches nothing from it. -->
+      <xs:element name="Repository">
+        <xs:simpleType>
+          <xs:restriction base="xs:anyURI">
+            <xs:pattern value="https://[^\s]+" />
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:element>
+      <!-- Where it was tried and works. A plugin is expected to name both. -->
+      <xs:element name="Platforms">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="Platform" minOccurs="1" maxOccurs="2">
+              <xs:simpleType>
+                <xs:restriction base="xs:string">
+                  <xs:enumeration value="windows" />
+                  <xs:enumeration value="linux" />
+                </xs:restriction>
+              </xs:simpleType>
+            </xs:element>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <!-- The major version of the contracts it is built against. -->
+      <xs:element name="Contracts" type="xs:positiveInteger" />
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- Text on one line, with something in it and no space at either end. -->
+  <xs:simpleType name="Line">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[^\s]([^\n\r\t]*[^\s])?" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="Line60">
+    <xs:restriction base="Line">
+      <xs:maxLength value="60" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="Line240">
+    <xs:restriction base="Line">
+      <xs:maxLength value="240" />
+    </xs:restriction>
+  </xs:simpleType>
+</xs:schema>

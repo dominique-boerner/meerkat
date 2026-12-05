@@ -1,7 +1,8 @@
 name: Pages
 
-# Publishes the folder "site" as the website of the project, and next to it how much of the code the
-# tests cover: the README shows that figure, and reads it from the website.
+# Publishes the folder "site" as the website of the project, with the list of plugins that is built
+# from the registry, and next to it how much of the code the tests cover: the README shows that
+# figure, and reads it from the website.
 on:
   push:
     branches: [main]
@@ -69,6 +70,15 @@ jobs:
         with:
           name: coverage-badge
           path: site
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      # One list from the entries of the registry, and the schema it follows, at /registry/ of the
+      # website. An entry that is not in order stops the website from being published.
+      - name: Build the list of plugins
+        run: dotnet run --project tools/Registry --configuration Release -- build registry site/registry
 
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 

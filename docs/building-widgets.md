@@ -273,6 +273,57 @@ that plays by the rules gets: what a widget shares through [reports](#reports) a
 A plugin without a widget has no switch of its own. The settings list under *General* what every
 plugin added, and removing its folder is how it is switched off.
 
+### Getting listed
+
+The repository of Meerkat keeps a registry of plugins: a list of what others built, with a link to
+each. To have a plugin of yours on it, open a pull request that adds one file,
+`registry/plugins/<Id>.xml`:
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<Plugin xmlns="https://dominique-boerner.github.io/meerkat/registry/1">
+  <Id>Acme.Deploys</Id>
+  <Name>Deploys</Name>
+  <Author>Acme</Author>
+  <Description>Says which version runs on which of your servers, and since when.</Description>
+  <Repository>https://github.com/acme/meerkat-deploys</Repository>
+  <Platforms>
+    <Platform>windows</Platform>
+    <Platform>linux</Platform>
+  </Platforms>
+  <Contracts>2</Contracts>
+</Plugin>
+```
+
+| | |
+|---|---|
+| `Id` | The name of the assembly, and so of the folder the plugin is installed into. The file is named like it. No other entry may have it, in whatever case. |
+| `Name`, `Author` | What the plugin is called and who wrote it, a line of up to 60 characters each. |
+| `Description` | One or two sentences on what it is for, up to 240 characters on one line. |
+| `Repository` | Where its source and its README are, as an `https` address. |
+| `Platforms` | Where you ran it and it works: `windows`, `linux` or both. |
+| `Contracts` | The major version of the contracts it is built against. |
+
+A plugin is expected to run on Windows and on Linux, as Meerkat does. Name one of them only if the
+plugin is about something the other does not have, and say so in its README; do not name one you
+did not try it on.
+
+The README of the plugin should say what a reader has to know before installing it: what it can
+change and on which machines, what it sends where, and how it is built and installed.
+
+CI checks an entry against `registry/Plugins.xsd`, that its file is named like its `Id`, and that
+the `Id` is not taken. The same check runs with:
+
+```
+dotnet run --project tools/Registry -- check registry
+```
+
+Once the pull request is merged, the entry is part of
+`https://dominique-boerner.github.io/meerkat/registry/PluginList.xml`, which is built from all of
+them. The registry lists and links. Meerkat installs nothing from it, and being listed does not say
+that a plugin was reviewed: what [Trust](#trust) says holds for every plugin on the list. An entry
+is removed when its repository is gone, or when the plugin does harm.
+
 ## Status and alerts
 
 The status bar is always visible, so the shell is strict about what reaches it:

@@ -27,6 +27,10 @@ The section of a version becomes the text of its GitHub release and is what Meer
   `status` is only seen where the output is redirected.
 - Contracts: `IPowerStatus` tells a widget whether the computer runs on battery.
 - `docs/moving-plugins-to-2.md` says what a plugin built against 1.x has to change.
+- A registry of plugins in the repository of Meerkat: one file for each plugin its author wants listed,
+  with where it runs and the contracts it is built against, and one list of them all on the website.
+  It names plugins and links to them; nothing is installed from it. *Getting listed* in
+  `docs/building-widgets.md` says how a plugin gets on it.
 - Contracts: the theme of the shell for Avalonia, with the keys it had before. What was a named style
   is a control theme: `Theme="{DynamicResource Overlay.IconButton}"`. New is `Overlay.UiFont`.
 - Contracts: an icon font of their own, built from Fluent UI System Icons, so icons look the same on

@@ -1,11 +1,15 @@
 name: Building a plugin
-description: A plugin of yours does not load or work, the contracts lack something, or you published one.
+description: A plugin of yours does not load or work, or the contracts lack something.
 body:
   - type: markdown
     attributes:
       value: |
         For those who build a widget as a plugin. If a plugin somebody else wrote does not work,
         tell its author first; Meerkat only loads it.
+
+        To have a plugin of yours listed, no issue is needed: add an entry to the registry with a
+        pull request, as [Getting listed](https://github.com/dominique-boerner/meerkat/blob/main/docs/building-widgets.md#getting-listed)
+        describes.
   - type: dropdown
     id: kind
     attributes:
@@ -15,7 +19,6 @@ body:
         - Something of the contracts does not do what it says
         - The contracts lack something my plugin needs
         - A package or the documentation is wrong or unclear
-        - I published a plugin and would like it listed
         - Something else
     validations:
       required: true
@@ -25,8 +28,7 @@ body:
       label: What are you building, and what happens?
       description: >-
         What the widget is for, what you tried and what Meerkat did. If the contracts lack something,
-        say what the widget cannot do without it. For a plugin to be listed, its repository and one
-        sentence about it are enough.
+        say what the widget cannot do without it.
     validations:
       required: true
   - type: input
@@ -34,7 +36,7 @@ body:
     attributes:
       label: Version of the contracts
       description: The version of DominiqueBoerner.Meerkat.Abstractions the plugin references.
-      placeholder: 1.4.0
+      placeholder: 2.0.0
   - type: input
     id: version
     attributes:

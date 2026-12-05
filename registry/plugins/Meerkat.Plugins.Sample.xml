@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Plugin xmlns="https://dominique-boerner.github.io/meerkat/registry/1">
+  <Id>Meerkat.Plugins.Sample</Id>
+  <Name>Disk</Name>
+  <Author>Dominique Börner</Author>
+  <Description>Shows how much of a drive is free. The plugin others start from: a widget with a status and a page, and little else.</Description>
+  <Repository>https://github.com/dominique-boerner/meerkat/tree/main/samples/Meerkat.Plugins.Sample</Repository>
+  <Platforms>
+    <Platform>windows</Platform>
+    <Platform>linux</Platform>
+  </Platforms>
+  <Contracts>2</Contracts>
+</Plugin>

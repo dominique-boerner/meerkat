@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Checks the entries of the registry of plugins and builds the list the website publishes from
+    them. How it is called stands at the head of Program.cs and in registry/README.md.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Meerkat.Registry</RootNamespace>
+  </PropertyGroup>
+</Project>
