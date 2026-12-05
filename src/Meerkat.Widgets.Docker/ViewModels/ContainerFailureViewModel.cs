@@ -55,7 +55,9 @@ public sealed record ContainerFailureViewModel(
                 SettingsAction: null),
             ContainerFailureKind.SshUnavailable => new ContainerFailureViewModel(
                 "SSH client not found",
-                "The OpenSSH client of Windows (ssh.exe) could not be started.",
+                OperatingSystem.IsWindows()
+                    ? "The OpenSSH client of Windows (ssh.exe) could not be started."
+                    : "The OpenSSH client (ssh) could not be started. Install it, for example with the package openssh-client.",
                 failure.Message,
                 IsWarning: true,
                 SettingsAction: null),

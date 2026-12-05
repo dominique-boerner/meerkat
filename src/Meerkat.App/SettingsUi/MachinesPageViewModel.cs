@@ -154,10 +154,10 @@ public sealed partial class MachinesPageViewModel : ObservableObject
     public string FormTitle => !IsEditing ? "Add machine" : $"Edit {(Name.Trim().Length > 0 ? Name.Trim() : "machine")}";
 
     public string MachinesInfo =>
-        "Machines are reached over SSH with the OpenSSH client of Windows, so your ~/.ssh/config, the SSH agent and known_hosts apply as in a terminal. Enter a machine once; the Docker and Server pages then choose what to use it for.";
+        $"Machines are reached over SSH with the OpenSSH client of {(OperatingSystem.IsWindows() ? "Windows" : "this computer")}, so your ~/.ssh/config, the SSH agent and known_hosts apply as in a terminal. Enter a machine once; the Docker and Server pages then choose what to use it for.";
 
     public string SignInInfo =>
-        "SSH agent: uses the keys from your agent or ~/.ssh/config. Key file: the key must need no passphrase, or its passphrase must be loaded in the agent. Password: kept in the Windows Credential Manager, never in the settings file; where the machine allows it, a key is the safer choice.";
+        $"SSH agent: uses the keys from your agent or ~/.ssh/config. Key file: the key must need no passphrase, or its passphrase must be loaded in the agent. Password: kept in {(OperatingSystem.IsWindows() ? "the Windows Credential Manager" : "the keyring of your desktop")}, never in the settings file; where the machine allows it, a key is the safer choice.";
 
     public string CheckInfo =>
         "Connects once to make sure the entries work. For a machine that is not in known_hosts yet, Meerkat shows the fingerprint of its key first and connects once you confirmed it; afterwards only while that key stays the same.";

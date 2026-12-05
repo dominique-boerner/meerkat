@@ -44,7 +44,7 @@ public enum ContainerFailureKind
     /// <summary>The user Meerkat signs in with may not talk to the Docker daemon of the host.</summary>
     PermissionDenied,
 
-    /// <summary>ssh.exe could not be started.</summary>
+    /// <summary>The ssh client could not be started.</summary>
     SshUnavailable,
 
     /// <summary>The host did not answer.</summary>

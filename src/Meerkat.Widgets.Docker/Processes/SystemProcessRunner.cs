@@ -4,6 +4,7 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading.Channels;
+using Meerkat.Ssh;
 
 namespace Meerkat.Widgets.Docker.Processes;
 
@@ -78,7 +79,7 @@ public sealed class SystemProcessRunner : IProcessRunner
 
     private static Process Start(string fileName, IReadOnlyList<string> arguments)
     {
-        var startInfo = new ProcessStartInfo(fileName)
+        var startInfo = new ProcessStartInfo(ProgramPath.Resolve(fileName))
         {
             UseShellExecute = false,
             CreateNoWindow = true,
