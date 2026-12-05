@@ -40,6 +40,7 @@ public sealed class OverlayShell(
     IServiceProvider services,
     IScreenCaptureExclusion captureExclusion,
     IOverlayWindows overlayWindows,
+    IMonitorNames monitorNames,
     IAppPaths paths,
     ErrorLog errorLog)
 {
@@ -886,7 +887,7 @@ public sealed class OverlayShell(
         }
     }
 
-    private IReadOnlyList<ScreenInfo> GetScreens() => _statusBarWindow is { } window ? MonitorLocator.From(window.Screens) : [];
+    private IReadOnlyList<ScreenInfo> GetScreens() => _statusBarWindow is { } window ? MonitorLocator.From(window.Screens, monitorNames) : [];
 
     private ScreenInfo ResolveMonitor() => MonitorLocator.Resolve(GetScreens(), settings.Current.Monitor);
 

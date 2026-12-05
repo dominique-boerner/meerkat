@@ -1,19 +1,31 @@
 using Avalonia;
 using Avalonia.Controls;
 using Meerkat.App.SettingsUi;
+using Meerkat.Platform;
 
 namespace Meerkat.App.Overlay;
 
 /// <summary>A monitor as the system reports it.</summary>
 /// <param name="Name">What the monitor is known by in the settings.</param>
-public sealed record ScreenInfo(string? Name, PixelRect Bounds, PixelRect WorkingArea, double Scaling, bool IsPrimary);
+/// <param name="Model">What the monitor calls itself, where that is known and is not already its name.</param>
+public sealed record ScreenInfo(string? Name, PixelRect Bounds, PixelRect WorkingArea, double Scaling, bool IsPrimary, string? Model = null);
 
 public static class MonitorLocator
 {
     private static readonly ScreenInfo Fallback = new(null, new PixelRect(0, 0, 1920, 1080), new PixelRect(0, 0, 1920, 1080), 1, IsPrimary: true);
 
-    public static IReadOnlyList<ScreenInfo> From(Screens screens) =>
-        [.. screens.All.Select(screen => new ScreenInfo(screen.DisplayName, screen.Bounds, screen.WorkingArea, screen.Scaling, screen.IsPrimary))];
+    /// <summary>
+    /// The monitors, under the names the system has for them. Where it has none, a monitor goes by what
+    /// it calls itself, which two of the same model share.
+    /// </summary>
+    public static IReadOnlyList<ScreenInfo> From(Screens screens, IMonitorNames names) =>
+        [.. screens.All.Select(screen =>
+        {
+            var bounds = screen.Bounds;
+            return names.NameAt(new PixelRectangle(bounds.X, bounds.Y, bounds.Width, bounds.Height)) is { } name
+                ? new ScreenInfo(name, bounds, screen.WorkingArea, screen.Scaling, screen.IsPrimary, screen.DisplayName)
+                : new ScreenInfo(screen.DisplayName, bounds, screen.WorkingArea, screen.Scaling, screen.IsPrimary);
+        })];
 
     /// <summary>The monitor of that name; the primary one when it is gone.</summary>
     public static ScreenInfo Resolve(IReadOnlyList<ScreenInfo> monitors, string? name) =>
@@ -39,6 +51,20 @@ public static class MonitorLocator
 
     // The size the desktop works with, which is not that of the monitor where it is scaled.
     private static string Describe(ScreenInfo monitor) =>
-        $"{monitor.Name} – {Math.Round(monitor.Bounds.Width / monitor.Scaling)} × {Math.Round(monitor.Bounds.Height / monitor.Scaling)}"
+        $"{Label(monitor)} – {Math.Round(monitor.Bounds.Width / monitor.Scaling)} × {Math.Round(monitor.Bounds.Height / monitor.Scaling)}"
         + (monitor.IsPrimary ? " (primary)" : string.Empty);
+
+    // The name of the system is that of an output, of which the number is all that says something. It is
+    // what tells two monitors of the same model apart.
+    private static string Label(ScreenInfo monitor)
+    {
+        var name = monitor.Name ?? string.Empty;
+        if (monitor.Model is not { Length: > 0 } model)
+        {
+            return name;
+        }
+
+        var number = new string([.. name.Where(char.IsAsciiDigit)]);
+        return $"{(number.Length > 0 ? number : name)} · {model}";
+    }
 }

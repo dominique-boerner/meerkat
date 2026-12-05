@@ -16,7 +16,7 @@ The section of a version becomes the text of its GitHub release and is what Meer
   view, its header and its settings page, and targets `net10.0`. A plugin built against 1.x is not
   loaded; the settings say that it has to be rebuilt.
 - `main` is not complete while the user interface moves to Avalonia: every window is there, but the tray
-  offers no update yet and a monitor chosen by its name is not found. The last complete version is 1.19.0.
+  offers no update yet. The last complete version is 1.19.0.
 
 ### Added
 
