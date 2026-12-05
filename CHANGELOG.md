@@ -41,6 +41,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
   page offers to restart. Only plugins in the folder of the user can be removed.
 - In the navigation of the settings a line sets the widgets apart from the pages of Meerkat, and a
   widget that a plugin added says so.
+- An entry of the registry may name the version of the plugin and what to fetch to install it: the
+  address of a zip and its SHA-256.
 - A registry of plugins in the repository of Meerkat: one file for each plugin its author wants listed,
   with where it runs and the contracts it is built against, and one list of them all on the website.
   It names plugins and links to them; nothing is installed from it. *Getting listed* in

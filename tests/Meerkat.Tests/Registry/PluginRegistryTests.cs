@@ -92,7 +92,7 @@ public sealed class PluginRegistryTests : IDisposable
     [InlineData("https://example.org/acme/deploys", "javascript:alert(1)")]
     [InlineData("<Id>Acme.Deploys</Id>", "<Id>Acme/Deploys</Id>")]
     [InlineData("<Id>Acme.Deploys</Id>", "<Id>../Acme.Deploys</Id>")]
-    [InlineData("</Plugin>", "<Download>https://example.org/acme.zip</Download></Plugin>")]
+    [InlineData("</Plugin>", "<Installer>https://example.org/acme.msi</Installer></Plugin>")]
     public void Entry_ThatDoesNotKeepToTheForm_IsRefused(string good, string bad)
     {
         var entry = Entry("Acme.Deploys");
@@ -224,6 +224,47 @@ public sealed class PluginRegistryTests : IDisposable
 
     private void Write(string fileName, string text) =>
         File.WriteAllText(Path.Combine(_registry.Path, PluginRegistry.EntriesFolder, fileName + ".xml"), text);
+
+    private const string Hash = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
+
+    [Theory]
+    [InlineData("<Version>1.0.0</Version>")]
+    [InlineData("<Version>2.1</Version>")]
+    [InlineData("<Version>1.4.0-preview.2</Version>")]
+    [InlineData("<Download><Url>https://example.org/acme/deploys/releases/1.0.0/Acme.Deploys.zip</Url><Sha256>" + Hash + "</Sha256></Download>")]
+    [InlineData("<Version>1.0.0</Version><Download><Url>https://example.org/Acme.Deploys.zip</Url><Sha256>" + Hash + "</Sha256></Download>")]
+    public void Entry_MayNameItsVersion_AndWhatToFetchToInstallIt(string more)
+    {
+        Write("Acme.Deploys", Entry("Acme.Deploys").Replace("</Plugin>", more + "</Plugin>", StringComparison.Ordinal));
+
+        var content = PluginRegistry.Read(_registry.Path);
+
+        Assert.Empty(content.Problems);
+        Assert.Single(content.Entries);
+    }
+
+    [Theory]
+    // A version is numbers.
+    [InlineData("<Version>latest</Version>")]
+    [InlineData("<Version>1</Version>")]
+    // What is fetched comes over https, is a zip, and is named with all of its SHA-256 in lower case.
+    [InlineData("<Download><Url>http://example.org/Acme.Deploys.zip</Url><Sha256>" + Hash + "</Sha256></Download>")]
+    [InlineData("<Download><Url>https://example.org/Acme.Deploys.exe</Url><Sha256>" + Hash + "</Sha256></Download>")]
+    [InlineData("<Download><Url>https://example.org/Acme.Deploys.zip</Url></Download>")]
+    [InlineData("<Download><Url>https://example.org/Acme.Deploys.zip</Url><Sha256>9f86d081</Sha256></Download>")]
+    [InlineData("<Download><Url>https://example.org/Acme.Deploys.zip</Url><Sha256>9F86D081884C7D659A2FEAA0C55AD015A3BF4F1B2B0B822CD15D6C15B0F00A08</Sha256></Download>")]
+    [InlineData("<Download><Sha256>" + Hash + "</Sha256></Download>")]
+    // In this order, after the contracts.
+    [InlineData("<Download><Url>https://example.org/Acme.Deploys.zip</Url><Sha256>" + Hash + "</Sha256></Download><Version>1.0.0</Version>")]
+    public void VersionAndDownload_ThatDoNotKeepToTheForm_AreRefused(string more)
+    {
+        Write("Acme.Deploys", Entry("Acme.Deploys").Replace("</Plugin>", more + "</Plugin>", StringComparison.Ordinal));
+
+        var content = PluginRegistry.Read(_registry.Path);
+
+        Assert.Empty(content.Entries);
+        Assert.NotEmpty(content.Problems);
+    }
 
     private static string Entry(string id, string platforms = "<Platform>windows</Platform><Platform>linux</Platform>") =>
         $"""

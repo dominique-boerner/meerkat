@@ -10,4 +10,5 @@
     <Platform>linux</Platform>
   </Platforms>
   <Contracts>2</Contracts>
+  <Version>1.0.0</Version>
 </Plugin>
