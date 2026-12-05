@@ -10,6 +10,7 @@ using Meerkat.App.Startup;
 using Meerkat.App.Tray;
 using Meerkat.App.Updates;
 using Meerkat.App.Security;
+using Meerkat.Platform;
 using Meerkat.Platform.Windows;
 using Meerkat.Ssh;
 using Meerkat.Widgets.Docker;
@@ -39,7 +40,9 @@ public partial class App : Application
             return;
         }
 
-        var errorLog = new ErrorLog(AppPaths.ErrorLogFile);
+        // Nothing is created yet; the error log comes first, as where it is written depends on the system.
+        _services = ConfigureServices();
+        var errorLog = _services.GetRequiredService<ErrorLog>();
 
         // Widget code runs on the shell's dispatcher; a failing widget handler must not take the shell down.
         DispatcherUnhandledException += (_, args) =>
@@ -65,7 +68,6 @@ public partial class App : Application
 
         try
         {
-            _services = ConfigureServices(errorLog);
             await _services.GetRequiredService<OverlayShell>().StartAsync();
         }
         catch (Exception exception)
@@ -95,15 +97,15 @@ public partial class App : Application
         base.OnExit(e);
     }
 
-    private static ServiceProvider ConfigureServices(ErrorLog errorLog)
+    private static ServiceProvider ConfigureServices()
     {
         var services = new ServiceCollection();
 
         // The one place that knows the operating system; everything else asks Meerkat.Platform.
         services.AddWindowsPlatform();
 
-        services.AddSingleton(errorLog);
-        services.AddSingleton(_ => new SettingsService(AppPaths.SettingsFile));
+        services.AddSingleton(provider => new ErrorLog(provider.GetRequiredService<IAppPaths>().ErrorLogFile));
+        services.AddSingleton(provider => new SettingsService(provider.GetRequiredService<IAppPaths>().SettingsFile));
         services.AddSingleton<IWidgetSettingsStore>(provider => provider.GetRequiredService<SettingsService>());
         services.AddSingleton<OverlayState>();
         services.AddSingleton<IOverlayState>(provider => provider.GetRequiredService<OverlayState>());
@@ -139,7 +141,9 @@ public partial class App : Application
         services.AddNotesWidget();
 
         // Loaded before anything is shown, but only created by the shell, which keeps a failing one apart.
-        services.AddSingleton(_ => new PluginCatalog(AppPaths.PluginDirectories, errorLog));
+        services.AddSingleton(provider => new PluginCatalog(
+            provider.GetRequiredService<IAppPaths>().PluginDirectories,
+            provider.GetRequiredService<ErrorLog>()));
 
         return services.BuildServiceProvider();
     }

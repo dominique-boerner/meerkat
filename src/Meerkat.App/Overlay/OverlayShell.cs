@@ -13,6 +13,7 @@ using Meerkat.App.SettingsUi;
 using Meerkat.App.Startup;
 using Meerkat.App.Tray;
 using Meerkat.App.Updates;
+using Meerkat.Platform;
 using Meerkat.Ssh;
 using Microsoft.Win32;
 
@@ -38,6 +39,7 @@ public sealed class OverlayShell(
     PluginCatalog plugins,
     IServiceProvider services,
     CaptureExclusion captureExclusion,
+    IAppPaths paths,
     ErrorLog errorLog)
 {
     private const int TogglePanelHotkeyId = 1;
@@ -285,7 +287,7 @@ public sealed class OverlayShell(
     {
         try
         {
-            Process.Start(new ProcessStartInfo(AppPaths.ErrorLogFile) { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(paths.ErrorLogFile) { UseShellExecute = true });
         }
         catch (Exception exception)
         {
@@ -664,8 +666,8 @@ public sealed class OverlayShell(
         try
         {
             // Nobody has the folder before the first plugin; it is created so that there is a place to put one.
-            Directory.CreateDirectory(AppPaths.UserPluginDirectory);
-            Process.Start(new ProcessStartInfo(AppPaths.UserPluginDirectory) { UseShellExecute = true });
+            Directory.CreateDirectory(paths.UserPluginDirectory);
+            Process.Start(new ProcessStartInfo(paths.UserPluginDirectory) { UseShellExecute = true });
         }
         catch (Exception exception)
         {

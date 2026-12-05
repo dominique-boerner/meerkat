@@ -38,7 +38,9 @@ try the Docker widget with, and how to fill the Git widget with made-up data.
 
 - **Tests** for what it changes, next to the existing ones in `tests/Meerkat.Tests`. A test is named
   after what Meerkat does, such as `AMachine_IsAddedOnceItAnswered`, and must not need the network,
-  Docker, SSH or a window: the folders of the tests hold fakes for all of these.
+  Docker, SSH or a window: the folders of the tests hold fakes for all of these. What talks to
+  Windows itself is in `src/Meerkat.Platform.Windows` and is tested against the real system, in
+  `tests/Meerkat.Platform.Windows.Tests`.
 - **A build without warnings.** Warnings are errors here, and the code style of `.editorconfig` is
   checked by the build.
 - **An entry in [CHANGELOG.md](CHANGELOG.md)** under `Unreleased` when users will notice the change.

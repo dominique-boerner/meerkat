@@ -11,6 +11,8 @@ public static class WindowsPlatform
     public static IServiceCollection AddWindowsPlatform(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
+
+        services.AddSingleton<IAppPaths, WindowsAppPaths>(_ => new WindowsAppPaths());
         return services;
     }
 }
