@@ -41,7 +41,7 @@ try {
     foreach ($contract in 'Meerkat.Abstractions', 'Meerkat.Ssh') {
         $package = "DominiqueBoerner.$contract"
 
-        # Versions with a suffix are never published, so they are not what a plugin is built against.
+        # A version with a suffix is a preview: it promises nothing, so it is nothing to compare with.
         $published = @()
         try {
             $index = Invoke-RestMethod "https://api.nuget.org/v3-flatcontainer/$($package.ToLowerInvariant())/index.json"

@@ -4,12 +4,16 @@ name: Release
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+*']
-  # Publishes the contracts of a release that exists already on nuget.org, for when that step failed.
+  # By hand, one of two: publishes the contracts of a release that exists already on nuget.org, for
+  # when that step failed, or publishes the contracts as they are on the chosen branch as a preview.
   workflow_dispatch:
     inputs:
       tag:
         description: Tag of the release whose packages go to nuget.org, such as v1.2.0
-        required: true
+        required: false
+      preview:
+        description: Instead of a tag, a suffix such as preview.1. Publishes the contracts of this branch as their version with that suffix
+        required: false
 
 permissions:
   contents: write
@@ -127,7 +131,7 @@ jobs:
     name: Publish contracts to nuget.org
     needs: release
     # Also when the release was left out because this run was started by hand; never for a version with a suffix.
-    if: ${{ !cancelled() && (needs.release.result == 'success' || github.event_name == 'workflow_dispatch') && !contains(inputs.tag || github.ref_name, '-') }}
+    if: ${{ !cancelled() && (needs.release.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.tag != '')) && !contains(inputs.tag || github.ref_name, '-') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -159,3 +163,53 @@ jobs:
           for package in packages/*.nupkg; do
             dotnet nuget push "$package" --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY" --skip-duplicate
           done
+
+  # Lets plugin authors build against contracts that no released Meerkat brings yet, above all a new
+  # major version. Only the two packages a plugin references; no release, no tag, no template.
+  # A version on nuget.org cannot be taken back, only hidden.
+  preview:
+    name: Publish a preview of the contracts to nuget.org
+    if: github.event_name == 'workflow_dispatch' && inputs.preview != '' && inputs.tag == ''
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      SUFFIX: ${{ inputs.preview }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Test
+        run: dotnet test Meerkat.slnx --configuration Release
+
+      - name: Pack the contracts
+        shell: pwsh
+        run: ./build/Pack-ContractsPreview.ps1 -Suffix $env:SUFFIX
+
+      - name: Attest where the packages come from
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: artifacts/*.nupkg
+
+      - name: Log in to nuget.org
+        id: login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: DominiqueBoerner
+
+      - name: Push the packages
+        shell: pwsh
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          # The contracts first: Meerkat.Ssh asks for them in the same version.
+          foreach ($contract in 'Meerkat.Abstractions', 'Meerkat.Ssh') {
+            $package = Get-Item "artifacts/DominiqueBoerner.$contract.*.nupkg"
+            dotnet nuget push $package.FullName --source https://api.nuget.org/v3/index.json --api-key $env:NUGET_API_KEY
+            if ($LASTEXITCODE -ne 0) { throw "Pushing $($package.Name) failed." }
+          }
