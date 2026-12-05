@@ -9,15 +9,17 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-05
+
 ### Changed
 
 - **Breaking, for plugins:** the contracts are version 2.0.0 and build on Avalonia instead of WPF, so
   one plugin can run on Windows and on Linux. A widget hands out an `Avalonia.Controls.Control` as its
   view, its header and its settings page, and targets `net10.0`. A plugin built against 1.x is not
   loaded; the settings say that it has to be rebuilt.
-- `main` is not released while the user interface moves to Avalonia: every window is there and does
-  what it did, but installing a build of it, and updating to one from 1.19, is not tried yet. The last
-  released version is 1.19.0.
+- The user interface is built on Avalonia instead of WPF. Every window is there and does what it did
+  in 1.19. Meerkat also builds and runs on Linux from source; the downloads of a release are for
+  Windows.
 
 ### Added
 
