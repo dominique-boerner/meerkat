@@ -6,7 +6,6 @@ using CommunityToolkit.Mvvm.Input;
 using Meerkat.Abstractions;
 using Meerkat.App.Actions;
 using Meerkat.App.Diagnostics;
-using Meerkat.App.Hotkeys;
 using Meerkat.App.Plugins;
 using Meerkat.App.Settings;
 using Meerkat.App.SettingsUi;
@@ -27,7 +26,7 @@ public sealed class OverlayShell(
     WidgetReports widgetReports,
     MeerkatApps apps,
     IEnumerable<IOverlayWidget> widgets,
-    HotkeyService hotkeys,
+    IGlobalShortcuts shortcuts,
     TrayIconService tray,
     UpdateService updates,
     UpdateViewModel updateViewModel,
@@ -41,14 +40,12 @@ public sealed class OverlayShell(
     IAppPaths paths,
     ErrorLog errorLog)
 {
-    private const int TogglePanelHotkeyId = 1;
-    private const int ToggleVisibilityHotkeyId = 2;
-    private const int ActionSearchHotkeyId = 3;
+    // The shortcuts of the shell. Those of a widget are named by their key in the settings, which holds a slash.
+    private const string TogglePanelShortcut = "toggle-panel";
+    private const string ToggleVisibilityShortcut = "toggle-visibility";
+    private const string ActionSearchShortcut = "action-search";
     private const string ShellArea = "Meerkat";
     private const string ShellIcon = "\uE713";
-
-    // Ids of widget hotkeys start here, clear of the shell's own.
-    private const int FirstWidgetHotkeyId = 100;
     private const double MinimumOpacity = 0.2;
 
     private static readonly TimeSpan WidgetStopTimeout = TimeSpan.FromSeconds(3);
@@ -64,7 +61,8 @@ public sealed class OverlayShell(
     private DispatcherTimer? _ageTimer;
     private string? _hotkeyWarning;
     private bool _isExiting;
-    private int _nextHotkeyId = FirstWidgetHotkeyId;
+    private Dictionary<string, Action> _shortcutHandlers = [];
+    private int _shortcutsVersion;
 
     public async Task StartAsync()
     {
@@ -116,6 +114,7 @@ public sealed class OverlayShell(
 
         ApplyWidgetOrder(settings.Current.WidgetOrder);
         panel.OrderChanged += (_, _) => SaveWidgetOrder();
+        shortcuts.Activated += OnShortcutActivated;
 
         ApplySettings();
         _statusBarWindow.Show();
@@ -144,7 +143,7 @@ public sealed class OverlayShell(
             var hosted = new HostedWidget(
                 widget,
                 new WidgetEntryViewModel(widget.Id, widget.Title, widget.Icon),
-                [.. widget.Hotkeys.Select(hotkey => new HostedHotkey(_nextHotkeyId++, $"{widget.Id}/{hotkey.Id}", hotkey))]);
+                [.. widget.Hotkeys.Select(hotkey => new HostedHotkey($"{widget.Id}/{hotkey.Id}", hotkey))]);
 
             // Widgets may report from a background thread; everything the shell shows is updated on the UI thread.
             widget.StatusChanged += (_, _) => _statusBarWindow?.Dispatcher.BeginInvoke(RefreshStatus);
@@ -195,7 +194,7 @@ public sealed class OverlayShell(
         }
 
         // Only running widgets answer their hotkeys.
-        ApplyHotkeys();
+        ApplyShortcuts();
         RefreshStatus();
     }
 
@@ -379,7 +378,7 @@ public sealed class OverlayShell(
         {
             Id = "toggle-visibility",
             Title = state.IsVisible ? "Hide status display" : "Show status display",
-            Hint = HotkeyGesture.ToDisplayText(settings.Current.ToggleVisibilityHotkey),
+            Hint = ShortcutGesture.ToDisplayText(settings.Current.ToggleVisibilityHotkey),
             Run = (_, _) =>
             {
                 ToggleVisibility();
@@ -592,21 +591,20 @@ public sealed class OverlayShell(
                 hotkey.SettingsKey,
                 hotkey.Definition.Title,
                 hosted.Entry.Title,
-                HotkeyGesture.ToDisplayText(GetGestureText(hotkey)),
+                ShortcutGesture.ToDisplayText(GetGestureText(hotkey)),
                 hosted.Entry.Id)))],
             autostart,
             _hotkeyWarning,
             [.. plugins.Plugins.Select(plugin => new PluginViewModel(plugin, apps.Describe(plugin.Name)))],
             CaptureExclusion.IsSupported)
         {
-            SuspendHotkeys = hotkeys.Suspend,
+            SuspendHotkeys = shortcuts.Suspend,
             OpenSettingsFile = OpenSettingsFile,
             OpenPluginsFolder = OpenPluginsFolder,
         };
         viewModel.Applied += async (_, _) =>
         {
             ApplySettings();
-            viewModel.HotkeyWarning = _hotkeyWarning;
             await SyncWidgetsAsync();
         };
         viewModel.UpdateSettingsApplied += async (_, _) =>
@@ -723,47 +721,117 @@ public sealed class OverlayShell(
         _statusBarWindow.SetPosition(current.StatusBarX, current.StatusBarY);
         ApplyBounds();
 
-        ApplyHotkeys();
+        ApplyShortcuts();
         RefreshStatus();
     }
 
-    private void ApplyHotkeys()
+    // The system is handed all shortcuts at once and says what came of each, which may take a while
+    // where it asks the user first.
+    private async void ApplyShortcuts()
     {
         var current = settings.Current;
-        var failedHotkeys = new List<string>();
-        RegisterHotkey(TogglePanelHotkeyId, current.TogglePanelHotkey, TogglePanel, failedHotkeys);
-        RegisterHotkey(ToggleVisibilityHotkeyId, current.ToggleVisibilityHotkey, ToggleVisibility, failedHotkeys);
-        RegisterHotkey(ActionSearchHotkeyId, current.ActionSearchHotkey, OpenActionSearch, failedHotkeys);
-        foreach (var hosted in _hostedWidgets)
+        var version = ++_shortcutsVersion;
+        var wanted = new List<GlobalShortcut>();
+        var handlers = new Dictionary<string, Action>();
+        var failed = new List<string>();
+
+        void Add(string id, string description, string text, Action handler)
         {
-            foreach (var hotkey in hosted.Hotkeys)
+            if (ShortcutGesture.TryParse(text, out var gesture))
             {
-                if (hosted.IsActive)
-                {
-                    RegisterHotkey(hotkey.NativeId, GetGestureText(hotkey), () => InvokeWidgetHotkey(hosted, hotkey), failedHotkeys);
-                }
-                else
-                {
-                    hotkeys.Unregister(hotkey.NativeId);
-                }
+                wanted.Add(new GlobalShortcut(id, description, gesture));
+                handlers[id] = handler;
+            }
+            else
+            {
+                failed.Add(text);
             }
         }
 
-        state.SetHotkeyTexts(
-            HotkeyGesture.ToDisplayText(current.TogglePanelHotkey),
-            HotkeyGesture.ToDisplayText(current.ToggleVisibilityHotkey));
+        Add(TogglePanelShortcut, "Open or close the panel", current.TogglePanelHotkey, TogglePanel);
+        Add(ToggleVisibilityShortcut, "Show or hide Meerkat", current.ToggleVisibilityHotkey, ToggleVisibility);
+        Add(ActionSearchShortcut, "Search the actions", current.ActionSearchHotkey, OpenActionSearch);
 
-        var warning = failedHotkeys.Count > 0
-            ? $"{string.Join(" and ", failedHotkeys)} could not be registered; another application may already be using it."
+        // Only running widgets answer their hotkeys.
+        foreach (var hosted in _hostedWidgets.Where(hosted => hosted.IsActive))
+        {
+            foreach (var hotkey in hosted.Hotkeys)
+            {
+                Add(hotkey.SettingsKey, hotkey.Definition.Title, GetGestureText(hotkey), () => InvokeWidgetHotkey(hosted, hotkey));
+            }
+        }
+
+        _shortcutHandlers = handlers;
+        IReadOnlyList<ShortcutBinding> bindings;
+        try
+        {
+            bindings = await shortcuts.BindAsync(wanted, _lifetime.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception exception)
+        {
+            errorLog.Write("The shortcuts could not be set", exception);
+            bindings = [];
+        }
+
+        // Asked again in the meantime; the later answer is the one that counts.
+        if (version != _shortcutsVersion)
+        {
+            return;
+        }
+
+        var bound = bindings.ToDictionary(binding => binding.Id, binding => binding.Gesture);
+        failed.AddRange(wanted
+            .Where(shortcut => bound.GetValueOrDefault(shortcut.Id) is null)
+            .Select(shortcut => shortcut.PreferredGesture.ToString()));
+
+        // What the system bound is what the user has to press, even where it differs from what was asked for.
+        string TextOf(string id, string text) =>
+            bound.GetValueOrDefault(id)?.ToString() ?? ShortcutGesture.ToDisplayText(text);
+
+        state.SetHotkeyTexts(
+            TextOf(TogglePanelShortcut, current.TogglePanelHotkey),
+            TextOf(ToggleVisibilityShortcut, current.ToggleVisibilityHotkey));
+
+        var warning = failed.Count > 0
+            ? $"{string.Join(" and ", failed)} could not be registered; another application may already be using it."
             : null;
 
-        // Hotkeys are applied on several occasions; the same warning is announced only once.
+        // Shortcuts are applied on several occasions; the same warning is announced only once.
         if (warning is not null && warning != _hotkeyWarning)
         {
             tray.ShowWarning(warning);
         }
 
         _hotkeyWarning = warning;
+        if (_settingsWindow?.DataContext is SettingsViewModel openSettings)
+        {
+            openSettings.HotkeyWarning = warning;
+        }
+    }
+
+    private void OnShortcutActivated(object? sender, ShortcutActivatedEventArgs e)
+    {
+        void Run()
+        {
+            if (_shortcutHandlers.TryGetValue(e.Id, out var handler))
+            {
+                handler();
+            }
+        }
+
+        // The system may tell from a thread of its own; everything the shell does happens on the UI thread.
+        if (_statusBarWindow?.Dispatcher is not { } dispatcher || dispatcher.CheckAccess())
+        {
+            Run();
+        }
+        else
+        {
+            dispatcher.BeginInvoke(Run);
+        }
     }
 
     private string GetGestureText(HostedHotkey hotkey) =>
@@ -788,14 +856,6 @@ public sealed class OverlayShell(
         if (state.IsPanelOpen)
         {
             _panelWindow?.MoveToBounds(MonitorLocator.ResolvePanelBounds(monitor, settings.Current.EffectivePanelWidth));
-        }
-    }
-
-    private void RegisterHotkey(int id, string text, Action handler, List<string> failures)
-    {
-        if (!HotkeyGesture.TryParse(text, out var gesture) || !hotkeys.Register(id, gesture, handler))
-        {
-            failures.Add(HotkeyGesture.ToDisplayText(text));
         }
     }
 
@@ -835,9 +895,8 @@ public sealed class OverlayShell(
         Application.Current.Shutdown();
     }
 
-    /// <param name="NativeId">Id under which the hotkey is registered with Windows.</param>
     /// <param name="SettingsKey">Key of the user's combination in the settings.</param>
-    private sealed record HostedHotkey(int NativeId, string SettingsKey, WidgetHotkey Definition);
+    private sealed record HostedHotkey(string SettingsKey, WidgetHotkey Definition);
 
     private sealed class HostedWidget(IOverlayWidget widget, WidgetEntryViewModel entry, IReadOnlyList<HostedHotkey> hotkeys)
     {

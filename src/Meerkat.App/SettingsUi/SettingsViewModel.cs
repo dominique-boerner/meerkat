@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Meerkat.App.Hotkeys;
 using Meerkat.App.Plugins;
 using Meerkat.App.Settings;
 using Meerkat.Platform;
@@ -212,9 +211,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
 
         var current = settings.Current;
-        _togglePanelHotkey = HotkeyGesture.ToDisplayText(current.TogglePanelHotkey);
-        _toggleVisibilityHotkey = HotkeyGesture.ToDisplayText(current.ToggleVisibilityHotkey);
-        _actionSearchHotkey = HotkeyGesture.ToDisplayText(current.ActionSearchHotkey);
+        _togglePanelHotkey = ShortcutGesture.ToDisplayText(current.TogglePanelHotkey);
+        _toggleVisibilityHotkey = ShortcutGesture.ToDisplayText(current.ToggleVisibilityHotkey);
+        _actionSearchHotkey = ShortcutGesture.ToDisplayText(current.ActionSearchHotkey);
         _opacity = current.Opacity;
         _selectedMonitor = monitors.FirstOrDefault(option => option.DeviceName == current.Monitor) ?? monitors[0];
         _startWithWindows = autostart?.IsEnabled ?? false;
@@ -366,18 +365,18 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
 
         UpdateHotkeyAvailability();
-        if (!HotkeyGesture.TryParse(TogglePanelHotkey, out var togglePanel)
-            || !HotkeyGesture.TryParse(ToggleVisibilityHotkey, out var toggleVisibility)
-            || !HotkeyGesture.TryParse(ActionSearchHotkey, out var actionSearch))
+        if (!ShortcutGesture.TryParse(TogglePanelHotkey, out var togglePanel)
+            || !ShortcutGesture.TryParse(ToggleVisibilityHotkey, out var toggleVisibility)
+            || !ShortcutGesture.TryParse(ActionSearchHotkey, out var actionSearch))
         {
             ErrorMessage = "Not stored: hotkeys need at least one modifier and a key, e.g. Ctrl+Alt+O.";
             return;
         }
 
-        var gestures = new List<HotkeyGesture> { togglePanel, toggleVisibility, actionSearch };
+        var gestures = new List<ShortcutGesture> { togglePanel, toggleVisibility, actionSearch };
         foreach (var hotkey in _widgetHotkeys)
         {
-            if (!HotkeyGesture.TryParse(hotkey.Gesture, out var gesture))
+            if (!ShortcutGesture.TryParse(hotkey.Gesture, out var gesture))
             {
                 ErrorMessage = "Not stored: hotkeys need at least one modifier and a key, e.g. Ctrl+Alt+O.";
                 return;
@@ -400,7 +399,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             current.ActionSearchHotkey = actionSearch.ToString();
             foreach (var hotkey in _widgetHotkeys)
             {
-                current.WidgetHotkeys[hotkey.SettingsKey] = HotkeyGesture.ToDisplayText(hotkey.Gesture);
+                current.WidgetHotkeys[hotkey.SettingsKey] = ShortcutGesture.ToDisplayText(hotkey.Gesture);
             }
 
             current.Opacity = Opacity;

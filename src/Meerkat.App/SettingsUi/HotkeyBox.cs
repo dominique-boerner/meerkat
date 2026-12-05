@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using Meerkat.App.Hotkeys;
+using Meerkat.Platform;
 
 namespace Meerkat.App.SettingsUi;
 
@@ -99,7 +99,7 @@ public sealed class HotkeyBox : Control
         {
             StopRecording();
         }
-        else if (HotkeyGesture.TryCreate(key, modifiers, out var gesture))
+        else if (ShortcutGesture.TryCreate(key.ToString(), ToShortcutModifiers(modifiers), out var gesture))
         {
             Hotkey = gesture.ToString();
             StopRecording();
@@ -126,6 +126,9 @@ public sealed class HotkeyBox : Control
         base.OnLostKeyboardFocus(e);
         StopRecording();
     }
+
+    // WPF gives the four modifiers the same values as the platform does.
+    private static ShortcutModifiers ToShortcutModifiers(ModifierKeys modifiers) => (ShortcutModifiers)(int)modifiers;
 
     private void StartRecording()
     {
@@ -161,7 +164,7 @@ public sealed class HotkeyBox : Control
         else
         {
             // Echo the modifiers already held, so it is obvious that the field is listening.
-            var held = HotkeyGesture.FormatModifiers(Keyboard.Modifiers);
+            var held = ShortcutGesture.FormatModifiers(ToShortcutModifiers(Keyboard.Modifiers));
             text = held.Length > 0 ? $"{held}+…" : RecordingPrompt;
         }
 

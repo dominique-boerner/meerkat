@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Windows;
 using Meerkat.Abstractions;
 using Meerkat.App.Diagnostics;
-using Meerkat.App.Hotkeys;
 using Meerkat.App.Overlay;
 using Meerkat.App.Plugins;
 using Meerkat.App.Settings;
@@ -120,7 +119,6 @@ public partial class App : Application
         services.AddSingleton<WidgetReports>();
         services.AddSingleton<MeerkatApps>();
         services.AddSingleton(provider => provider.GetRequiredService<MeerkatApps>().For(MeerkatApps.BuiltIn));
-        services.AddSingleton<HotkeyService>();
         services.AddSingleton<ICaptureWindows, ProcessCaptureWindows>();
         services.AddSingleton<CaptureExclusion>();
         services.AddSingleton<TrayIconService>();

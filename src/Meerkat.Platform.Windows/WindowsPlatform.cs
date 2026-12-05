@@ -19,6 +19,7 @@ public static class WindowsPlatform
             Environment.ProcessPath ?? throw new InvalidOperationException("The path of the running program is unknown.")));
         services.AddSingleton<IUpdateInstaller>(_ => ExecutableSwapInstaller.ForCurrentProcess());
         services.AddSingleton<IInstallationRecord>(_ => new SetupRegistration(Environment.ProcessPath));
+        services.AddSingleton<IGlobalShortcuts>(_ => new WindowsGlobalShortcuts());
         return services;
     }
 
