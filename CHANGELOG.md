@@ -16,7 +16,7 @@ The section of a version becomes the text of its GitHub release and is what Meer
   view, its header and its settings page, and targets `net10.0`. A plugin built against 1.x is not
   loaded; the settings say that it has to be rebuilt.
 - `main` is not released while the user interface moves to Avalonia: every window is there and does
-  what it did, but how a release is built and installed is not checked against it yet. The last
+  what it did, but installing a build of it, and updating to one from 1.19, is not tried yet. The last
   released version is 1.19.0.
 
 ### Added

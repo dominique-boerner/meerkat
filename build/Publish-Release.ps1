@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     Produces two zip files plus a SHA-256 checksum file in the output directory:
-      - Meerkat-<version>-win-x64.zip                 requires the .NET Desktop Runtime
+      - Meerkat-<version>-win-x64.zip                 requires the .NET Runtime
       - Meerkat-<version>-win-x64-self-contained.zip  bundles the runtime
     the setup, which installs the self-contained build and is what winget downloads:
       - Meerkat-<version>-win-x64-setup.exe           needs Inno Setup 6.3 or later to be built
@@ -84,6 +84,10 @@ $archives = foreach ($variant in $variants) {
     if ($LASTEXITCODE -ne 0) {
         throw "dotnet publish failed for $name."
     }
+
+    # The libraries that draw come with the symbols of their native code, which are several times the
+    # size of Meerkat and of no use to who runs it. They are not in the setup either: it takes single files.
+    Get-ChildItem $publishDirectory -Filter '*.pdb' | Remove-Item -Force
 
     Copy-Item (Join-Path $repositoryRoot 'LICENSE') $publishDirectory
     Copy-Item (Join-Path $repositoryRoot 'README.md') $publishDirectory
