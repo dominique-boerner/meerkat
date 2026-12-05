@@ -37,6 +37,8 @@ internal sealed class PortalGlobalShortcuts : IGlobalShortcuts, IAsyncDisposable
         _portal.Activated += OnActivated;
     }
 
+    public ShortcutAssignment Assignment => ShortcutAssignment.BySystem;
+
     public event EventHandler<ShortcutActivatedEventArgs>? Activated;
 
     public async Task<IReadOnlyList<ShortcutBinding>> BindAsync(IReadOnlyList<GlobalShortcut> shortcuts, CancellationToken cancellationToken = default)

@@ -18,12 +18,34 @@ public sealed class ShortcutActivatedEventArgs(string id) : EventArgs
     public string Id { get; } = id;
 }
 
+/// <summary>Who decides which keys trigger a shortcut.</summary>
+public enum ShortcutAssignment
+{
+    /// <summary>
+    /// Meerkat: it takes the combination it asks for, unless another program holds it. The user changes
+    /// the keys in Meerkat.
+    /// </summary>
+    ByApplication,
+
+    /// <summary>
+    /// The system: Meerkat only wishes for a combination. The system may ask the user, may bind other keys
+    /// or none, and the user changes them in the settings of the system.
+    /// </summary>
+    BySystem,
+}
+
 /// <summary>
 /// Shortcuts that work in every program. Meerkat hands over all of them at once and is told what came
 /// of each: some systems let a program take a combination, others decide themselves and may ask the user.
 /// </summary>
 public interface IGlobalShortcuts
 {
+    /// <summary>
+    /// Who decides about the keys here, so that Meerkat can tell the user where to change them and what
+    /// it means when a shortcut has none.
+    /// </summary>
+    ShortcutAssignment Assignment { get; }
+
     /// <summary>May come from any thread.</summary>
     event EventHandler<ShortcutActivatedEventArgs>? Activated;
 

@@ -142,6 +142,14 @@ public sealed class GlobalShortcutsTests
     }
 
     [Fact]
+    public async Task ThroughThePortal_TheDesktopDecidesAboutTheKeys()
+    {
+        await using var shortcuts = new PortalGlobalShortcuts(_portal);
+
+        Assert.Equal(ShortcutAssignment.BySystem, shortcuts.Assignment);
+    }
+
+    [Fact]
     public async Task APress_ReachesMeerkat_UntilItIsDisposed()
     {
         var shortcuts = new PortalGlobalShortcuts(_portal);

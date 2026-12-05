@@ -19,6 +19,8 @@ public sealed class WindowsGlobalShortcuts : IGlobalShortcuts, IDisposable
     private MessageWindow? _window;
     private int _suspensions;
 
+    public ShortcutAssignment Assignment => ShortcutAssignment.ByApplication;
+
     public event EventHandler<ShortcutActivatedEventArgs>? Activated;
 
     /// <summary>The window Windows sends the presses to.</summary>

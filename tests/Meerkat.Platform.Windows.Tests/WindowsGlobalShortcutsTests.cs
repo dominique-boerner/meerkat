@@ -25,6 +25,10 @@ public sealed class WindowsGlobalShortcutsTests : IDisposable
     }
 
     [Fact]
+    public void OnWindows_MeerkatTakesTheKeysItself() =>
+        Assert.Equal(ShortcutAssignment.ByApplication, _shortcuts.Assignment);
+
+    [Fact]
     public async Task AShortcut_GetsTheCombinationThatWasAskedFor()
     {
         var bindings = await _shortcuts.BindAsync([new GlobalShortcut("one", "One", First), new GlobalShortcut("two", "Two", Second)]);
