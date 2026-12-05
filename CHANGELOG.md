@@ -9,6 +9,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-05
+
 ### Changed
 
 - A hotkey another program holds, or a plugin that does not work, is now told by a card below the
