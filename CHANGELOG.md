@@ -18,6 +18,10 @@ The section of a version becomes the text of its GitHub release and is what Meer
   settings. While nothing answers at its address it is shown grey as off instead of raising an error;
   the status bar still counts it among the watched machines that are not online, without changing its
   color. Refused sign-ins, changed host keys and problems of a running machine are reported as before.
+- Git widget: servers behind Cloudflare Access. Under *Behind Cloudflare Access* in the Git settings,
+  a connection can be given the client ID and client secret of a service token, which are then sent
+  along with every request to its server. The secret is kept where the access token is and belongs to
+  the host and port it was entered for. When Access turns a request away, the widget says so.
 
 ## [2.0.0] - 2026-12-05
 

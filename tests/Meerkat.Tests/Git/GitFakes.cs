@@ -151,9 +151,12 @@ internal sealed class FakeGitProviderFactory : IGitProviderFactory
 
     public List<string?> Tokens { get; } = [];
 
-    public IGitProvider? Create(GitWidgetSettings settings, string? token)
+    public List<CloudflareAccessCredentials?> CloudflareAccesses { get; } = [];
+
+    public IGitProvider? Create(GitWidgetSettings settings, string? token, CloudflareAccessCredentials? cloudflareAccess = null)
     {
         Tokens.Add(token);
+        CloudflareAccesses.Add(cloudflareAccess);
         return string.IsNullOrWhiteSpace(token) ? null : Providers[settings.Provider];
     }
 }
