@@ -17,6 +17,16 @@
                 <ModulePath>.*\\Meerkat(\.(Abstractions|Ssh|Widgets\.[A-Za-z]+))?\.dll$</ModulePath>
               </Include>
             </ModulePaths>
+            <!--
+              What Avalonia compiles from XAML. It is not written here, and it has names with characters
+              a report in XML cannot hold, so that the report was not written at all.
+            -->
+            <Functions>
+              <Exclude>
+                <Function>^CompiledAvaloniaXaml\..*</Function>
+                <Function>.*[\x00-\x1F].*</Function>
+              </Exclude>
+            </Functions>
             <Sources>
               <Exclude>
                 <Source>.*\\obj\\.*</Source>

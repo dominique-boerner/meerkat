@@ -25,16 +25,20 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      # The views are tested apart from the rest, so both count; each writes a report of its own.
       - name: Test with coverage
-        run: dotnet test tests/Meerkat.Tests --configuration Release --settings tests/coverage.runsettings --collect "Code Coverage" --results-directory coverage
+        shell: pwsh
+        run: |
+          foreach ($project in 'tests/Meerkat.Tests', 'tests/Meerkat.Views.Tests') {
+            dotnet test $project --configuration Release --settings tests/coverage.runsettings --collect "Code Coverage" --results-directory coverage
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
       # In the form shields.io reads a badge from: https://shields.io/badges/endpoint-badge
       - name: Write the figure for the badge
         shell: pwsh
         run: |
-          $report = Get-ChildItem coverage -Recurse -Filter *.cobertura.xml | Select-Object -First 1
-          [xml]$xml = Get-Content $report.FullName -Raw
-          $percent = [math]::Floor(100 * [double]::Parse($xml.coverage.'line-rate', [cultureinfo]::InvariantCulture))
+          $percent = ./build/Get-Coverage.ps1 -ReportDirectory coverage
           $color = if ($percent -ge 80) { 'brightgreen' } elseif ($percent -ge 60) { 'yellowgreen' } elseif ($percent -ge 40) { 'yellow' } else { 'red' }
           New-Item -ItemType Directory -Force badge | Out-Null
           @{ schemaVersion = 1; label = 'coverage'; message = "$percent%"; color = $color } | ConvertTo-Json -Compress | Out-File badge/coverage.json -Encoding utf8NoBOM
