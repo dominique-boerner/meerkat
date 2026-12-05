@@ -49,7 +49,7 @@
       <xs:element name="Author" type="Line60" />
       <!-- One or two sentences on what it is for. -->
       <xs:element name="Description" type="Line240" />
-      <!-- Where its source and its README are. Meerkat links there and fetches nothing from it. -->
+      <!-- Where its source and its README are. Meerkat links there. -->
       <xs:element name="Repository">
         <xs:simpleType>
           <xs:restriction base="xs:anyURI">
@@ -74,6 +74,39 @@
       </xs:element>
       <!-- The major version of the contracts it is built against. -->
       <xs:element name="Contracts" type="xs:positiveInteger" />
+      <!-- The version that is offered, as the assembly states it. A plugin that names one says when there is a newer. -->
+      <xs:element name="Version" minOccurs="0">
+        <xs:simpleType>
+          <xs:restriction base="xs:string">
+            <xs:pattern value="[0-9]+\.[0-9]+(\.[0-9]+){0,2}(-[0-9A-Za-z.\-]+)?" />
+            <xs:maxLength value="40" />
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:element>
+      <!--
+        What Meerkat fetches when the user asks it to install the plugin: a zip with the files of the
+        plugin at its top, and the SHA-256 of that zip. Left out, the plugin is listed and linked only.
+      -->
+      <xs:element name="Download" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="Url">
+              <xs:simpleType>
+                <xs:restriction base="xs:anyURI">
+                  <xs:pattern value="https://[^\s]+\.zip" />
+                </xs:restriction>
+              </xs:simpleType>
+            </xs:element>
+            <xs:element name="Sha256">
+              <xs:simpleType>
+                <xs:restriction base="xs:string">
+                  <xs:pattern value="[0-9a-f]{64}" />
+                </xs:restriction>
+              </xs:simpleType>
+            </xs:element>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
     </xs:sequence>
   </xs:complexType>
 

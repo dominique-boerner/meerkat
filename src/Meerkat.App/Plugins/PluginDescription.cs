@@ -13,6 +13,11 @@ namespace Meerkat.App.Plugins;
 /// <param name="Repository">Where its source is; null where the author named none, or anything but a website.</param>
 /// <param name="Platforms">Where its author ran it: "windows", "linux" or both; empty where that is not said.</param>
 /// <param name="Contracts">The major version of the contracts it is built against; null where that is not said.</param>
+/// <summary>What Meerkat fetches to install a plugin, and what it has to be.</summary>
+/// <param name="Url">A zip with the files of the plugin at its top.</param>
+/// <param name="Sha256">The SHA-256 of that zip, in lower case.</param>
+public sealed record PluginDownload(Uri Url, string Sha256);
+
 public sealed record PluginDescription(
     string Id,
     string Name,
@@ -22,6 +27,12 @@ public sealed record PluginDescription(
     IReadOnlyList<string> Platforms,
     int? Contracts)
 {
+    /// <summary>The version that is offered, as the assembly states it; null where that is not said.</summary>
+    public string? Version { get; init; }
+
+    /// <summary>What to fetch to install it; null for a plugin that is listed and linked only.</summary>
+    public PluginDownload? Download { get; init; }
+
     /// <summary>More than a description will ever hold, and little enough to read whatever lies there instead.</summary>
     public const int MaxCharacters = 100_000;
 
@@ -94,7 +105,24 @@ public sealed record PluginDescription(
             description,
             Uri.TryCreate(Text(plugin, "Repository"), UriKind.Absolute, out var repository) && repository.Scheme == Uri.UriSchemeHttps ? repository : null,
             platforms,
-            int.TryParse(Text(plugin, "Contracts"), NumberStyles.None, CultureInfo.InvariantCulture, out var contracts) ? contracts : null);
+            int.TryParse(Text(plugin, "Contracts"), NumberStyles.None, CultureInfo.InvariantCulture, out var contracts) ? contracts : null)
+        {
+            Version = Text(plugin, "Version"),
+            Download = ReadDownload(plugin.Element(Namespace + "Download")),
+        };
+    }
+
+    // Only what can be checked is of use: an address that is fetched over https, and the whole of a SHA-256.
+    private static PluginDownload? ReadDownload(XElement? download)
+    {
+        if (download is null
+            || !Uri.TryCreate(Text(download, "Url"), UriKind.Absolute, out var url) || url.Scheme != Uri.UriSchemeHttps
+            || Text(download, "Sha256") is not { Length: 64 } hash || !hash.All(Uri.IsHexDigit))
+        {
+            return null;
+        }
+
+        return new PluginDownload(url, hash.ToLowerInvariant());
     }
 
     // One line, whatever the file holds: a name is shown as a name.
