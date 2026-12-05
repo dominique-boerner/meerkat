@@ -6,6 +6,7 @@ using Meerkat.Abstractions;
 using Meerkat.App.Diagnostics;
 using Meerkat.App.Overlay;
 using Meerkat.App.Plugins;
+using Meerkat.App.Security;
 using Meerkat.App.Settings;
 using Meerkat.App.Startup;
 using Meerkat.App.Tray;
@@ -131,9 +132,8 @@ public sealed partial class App : Application
         services.AddSingleton<TrayIconService>();
         services.AddSingleton<OverlayShell>();
 
-        // Registered before the widgets, which otherwise bring a client of their own. Nobody is asked about
-        // a new host key yet: the dialog for it is not ported, so such a key is refused.
-        services.AddSingleton<ISshClient>(_ => new OpenSshClient());
+        // Registered before the widgets, which otherwise bring a client that has nobody to ask about new host keys.
+        services.AddSingleton<ISshClient>(_ => new OpenSshClient { ConfirmHostKey = HostKeyDialog.AskAsync });
 
         services.AddDockerWidget();
         services.AddGitWidget();

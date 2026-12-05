@@ -506,8 +506,8 @@ The pin button of the scratchpad shows its tasks below the status bar; a click o
 
 ## Building from source
 
-> **`main` is being moved from WPF to Avalonia**, so that Meerkat runs on Linux as well. `main` starts
-> again with every window on Avalonia, but is not released yet: an unknown SSH host key is refused
+> again with every window on Avalonia, but is not released yet: a few things around the windows are
+> still missing (see the changelog), and the release was not tried. To use Meerkat from source, build
 > instead of asked about, and the release was not tried. To use Meerkat from source, build
 > the tag `v1.19.0`, the last version on WPF.
 

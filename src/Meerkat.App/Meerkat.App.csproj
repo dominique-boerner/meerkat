@@ -16,7 +16,6 @@
       is ported; each file is the model for what takes its place.
     -->
     <Compile Remove="Interop/NativeMethods.cs" />
-    <Compile Remove="Security/HostKeyDialog.cs" />
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets\*.ico" />
