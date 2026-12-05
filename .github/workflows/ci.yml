@@ -93,4 +93,4 @@ jobs:
         run: dotnet build src/Meerkat.App/Meerkat.App.csproj --configuration Release
 
       - name: Check that Meerkat starts
-        run: dbus-run-session -- xvfb-run --auto-servernum pwsh ./build/Test-Start.ps1
+        run: dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24 -noreset" pwsh ./build/Test-Start.ps1

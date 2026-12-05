@@ -39,6 +39,8 @@ internal sealed class X11OverlayWindows : IOverlayWindows, IPointerPosition, IDi
     private readonly nint _root;
     private readonly bool _hasXFixes;
     private readonly bool _tellsThePointer;
+    private readonly Lock _gate = new();
+    private bool _isClosed;
 
     private X11OverlayWindows(nint display, bool hasXFixes, bool tellsThePointer)
     {
@@ -50,10 +52,55 @@ internal sealed class X11OverlayWindows : IOverlayWindows, IPointerPosition, IDi
 
     // Under Wayland the X server only knows the pointer while it is over one of its own windows, and
     // goes on telling the place it saw last. A place that may be old is worse than none.
-    public PixelPosition? Current =>
-        _tellsThePointer && XQueryPointer(_display, _root, out _, out _, out var x, out var y, out _, out _, out _) != 0
-            ? new PixelPosition(x, y)
-            : null;
+    public PixelPosition? Current
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return !_isClosed && _tellsThePointer
+                    && XQueryPointer(_display, _root, out _, out _, out var x, out var y, out _, out _, out _) != 0
+                        ? new PixelPosition(x, y)
+                        : null;
+            }
+        }
+    }
+
+    public void Configure(nint window, OverlayWindowKind kind)
+    {
+        lock (_gate)
+        {
+            if (!_isClosed)
+            {
+                ConfigureOpen(window, kind);
+            }
+        }
+    }
+
+    public void SetClickableArea(nint window, IReadOnlyList<PixelRectangle>? rectangles)
+    {
+        lock (_gate)
+        {
+            if (!_isClosed)
+            {
+                SetClickableAreaOpen(window, rectangles);
+            }
+        }
+    }
+
+    // Asked for twice where one object answers two interfaces, and a window may still ask afterwards:
+    // Xlib takes neither, it ends the process.
+    public void Dispose()
+    {
+        lock (_gate)
+        {
+            if (!_isClosed)
+            {
+                _isClosed = true;
+                XCloseDisplay(_display);
+            }
+        }
+    }
 
     /// <summary>Connects to the X server of this session.</summary>
     /// <param name="log">Told what is missing, and what Meerkat does without it.</param>
@@ -91,7 +138,7 @@ internal sealed class X11OverlayWindows : IOverlayWindows, IPointerPosition, IDi
         }
     }
 
-    public void Configure(nint window, OverlayWindowKind kind)
+    private void ConfigureOpen(nint window, OverlayWindowKind kind)
     {
         if (window == 0)
         {
@@ -125,7 +172,7 @@ internal sealed class X11OverlayWindows : IOverlayWindows, IPointerPosition, IDi
         XFlush(_display);
     }
 
-    public void SetClickableArea(nint window, IReadOnlyList<PixelRectangle>? rectangles)
+    private void SetClickableAreaOpen(nint window, IReadOnlyList<PixelRectangle>? rectangles)
     {
         if (!_hasXFixes || window == 0)
         {
@@ -156,8 +203,6 @@ internal sealed class X11OverlayWindows : IOverlayWindows, IPointerPosition, IDi
 
         XFlush(_display);
     }
-
-    public void Dispose() => XCloseDisplay(_display);
 
     private bool IsShown(nint window) =>
         XGetWindowAttributes(_display, window, out var attributes) != 0 && attributes.MapState != Unmapped;

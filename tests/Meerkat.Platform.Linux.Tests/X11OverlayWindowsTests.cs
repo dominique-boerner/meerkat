@@ -124,6 +124,25 @@ public sealed class X11OverlayWindowsTests : IDisposable
     }
 
     [Fact]
+    public void OnceClosed_ItIsClosedOnlyOnce_AndAnswersWithNothing()
+    {
+        if (_windows is null)
+        {
+            return;
+        }
+
+        // The container closes it once for every interface it answers.
+        _windows.Dispose();
+        _windows.Dispose();
+
+        _windows.Configure(_window, OverlayWindowKind.StatusBar);
+        _windows.SetClickableArea(_window, null);
+        Assert.Null(_windows.Current);
+        XSync(_display, 0);
+        Assert.Empty(Property("_NET_WM_STATE"));
+    }
+
+    [Fact]
     public void AWindowThatDoesNotExist_IsLeftAlone()
     {
         if (_windows is null)
