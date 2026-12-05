@@ -619,7 +619,9 @@ Request these through constructor injection.
 
 A widget that needs to reach other machines can reference the `Meerkat.Ssh` project and request
 `ISshClient`. It runs commands through the OpenSSH client of Windows, so the user's SSH configuration,
-agent and `known_hosts` apply, and it never accepts a host key on its own while polling.
+agent and `known_hosts` apply, and it never accepts a host key on its own. Poll with
+`HostKeyPolicy.Strict`; use `AcceptNew` only for something the user just asked for, as it asks them to
+confirm the fingerprint of a host that is not known yet.
 
 ## Behaving well
 

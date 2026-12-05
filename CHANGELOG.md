@@ -15,6 +15,35 @@ The section of a version becomes the text of its GitHub release and is what Meer
   with the status bar, the side panel, the action search, the settings and all five widgets. There is
   no download yet: build it with `linux/publish.sh` and install it with `linux/install.sh`. The README
   says what it needs and what differs.
+- Server: a machine can be marked as one that may be switched off (`MayBeOff`). While it does not
+  answer it is shown grey as off instead of raising an error; the status bar counts it among the watched
+  machines that are not online, without changing its color. Refused sign-ins, changed host keys and
+  problems of a running machine are reported as before. The checkbox is offered on Linux; on Windows
+  the field is set in the settings file.
+- Server: menu entries of your own per machine that start a program on this computer, set in the
+  settings file as `MenuEntries` with `Title`, `Program`, `Arguments` and `AskFirst`. They are
+  offered in the action search and, on Linux, in the context menu of the machine. The program is
+  started without a shell and goes on when Meerkat quits; if it fails, the last lines of its error
+  output are shown.
+- Server on Linux: a button "⋯" on every card that has menu entries; it opens the context menu of
+  the card.
+- Plugins: a widget can offer actions for a machine with `IOverlayWidget.GetMachineActions`. The Server
+  widget shows them in the context menu of the machine, on Linux also behind "⋯", and in the action
+  search; what an action is applied to is chosen and confirmed on the card of the machine, and how it
+  went is shown there. With `ShowOnOfflineCard` an action is also a button on the card of a machine
+  that is off or not reachable. With it the contracts for widgets are at version 1.6; a plugin that
+  offers such actions needs this version of Meerkat.
+- Server on Windows: right-clicking the card of a machine opens its menu, with your own menu
+  entries and what other widgets offer; questions and results are shown below the card.
+
+### Fixed
+
+- A tab whose title is too long for the rail of the panel wraps instead of being cut off.
+
+## [1.18.0] - 2026-12-04
+
+### Added
+
 - Notes widget: notes can be sorted into folders, and folders into folders. A folder is a subfolder of
   the folder with the notes, so other tools see the same order. Click a folder to show or hide what is
   in it; the buttons above the list add a note or a folder and close all folders at once. The menu of a folder, behind *⋯* or a right click, adds a note or a
@@ -52,30 +81,6 @@ The section of a version becomes the text of its GitHub release and is what Meer
   Meerkat, and a plugin built against an earlier version works as before.
 - Plugins: `IMeerkatApp.Notes.NoteMenu` takes entries for the menu of a note in the Notes widget as
   `Contribution<NoteContext>`, with the title, the folders and the file of the note.
-- Server: a machine can be marked as one that may be switched off (`MayBeOff`). While it does not
-  answer it is shown grey as off instead of raising an error; the status bar counts it among the watched
-  machines that are not online, without changing its color. Refused sign-ins, changed host keys and
-  problems of a running machine are reported as before. The checkbox is offered on Linux; on Windows
-  the field is set in the settings file.
-- Server: menu entries of your own per machine that start a program on this computer, set in the
-  settings file as `MenuEntries` with `Title`, `Program`, `Arguments` and `AskFirst`. They are
-  offered in the action search and, on Linux, in the context menu of the machine. The program is
-  started without a shell and goes on when Meerkat quits; if it fails, the last lines of its error
-  output are shown.
-- Server on Linux: a button "⋯" on every card that has menu entries; it opens the context menu of
-  the card.
-- Plugins: a widget can offer actions for a machine with `IOverlayWidget.GetMachineActions`. The Server
-  widget shows them in the context menu of the machine, on Linux also behind "⋯", and in the action
-  search; what an action is applied to is chosen and confirmed on the card of the machine, and how it
-  went is shown there. With `ShowOnOfflineCard` an action is also a button on the card of a machine
-  that is off or not reachable. With it the contracts for widgets are at version 1.6; a plugin that
-  offers such actions needs this version of Meerkat.
-- Server on Windows: right-clicking the card of a machine opens its menu, with your own menu
-  entries and what other widgets offer; questions and results are shown below the card.
-
-### Fixed
-
-- A tab whose title is too long for the rail of the panel wraps instead of being cut off.
 
 ### Changed
 
@@ -103,9 +108,6 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - Git widget: a failed scheduled run marks the *Schedules* tab, and the button of its card opens that
   tab. Schedules that are switched off no longer count in the status bar, raise no card and are not
   drawn as failed.
-
-### Fixed
-
 - Meerkat no longer forgets where the tab of a widget was, that the widget was switched off and what it
   may share while the widget is not there, such as that of a plugin that could not be loaded.
 
@@ -113,6 +115,12 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 - A stored SSH password is now kept only for the address, port and user it was entered for. After
   changing one of them, on the *Machines* page or in the settings file, enter the password again.
+- The SSH key of a machine that is not in `known_hosts` yet is no longer accepted unseen. Meerkat
+  shows its fingerprint and connects only after you confirmed it, also after *Trust new key*. Machines
+  that are already known are connected to as before.
+- The updater can require releases to be signed. A version that carries the public key of the
+  maintainer installs an update only if its checksums are signed with the matching private key. This
+  version carries that key: an update to a later version is installed only if it is signed.
 
 ## [1.17.0] - 2026-12-01
 
