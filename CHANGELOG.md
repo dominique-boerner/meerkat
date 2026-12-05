@@ -9,6 +9,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-12-04
+
 ### Added
 
 - Notes widget: notes can be sorted into folders, and folders into folders. A folder is a subfolder of
@@ -75,9 +77,6 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - Git widget: a failed scheduled run marks the *Schedules* tab, and the button of its card opens that
   tab. Schedules that are switched off no longer count in the status bar, raise no card and are not
   drawn as failed.
-
-### Fixed
-
 - Meerkat no longer forgets where the tab of a widget was, that the widget was switched off and what it
   may share while the widget is not there, such as that of a plugin that could not be loaded.
 
@@ -85,6 +84,12 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 - A stored SSH password is now kept only for the address, port and user it was entered for. After
   changing one of them, on the *Machines* page or in the settings file, enter the password again.
+- The SSH key of a machine that is not in `known_hosts` yet is no longer accepted unseen. Meerkat
+  shows its fingerprint and connects only after you confirmed it, also after *Trust new key*. Machines
+  that are already known are connected to as before.
+- The updater can require releases to be signed. A version that carries the public key of the
+  maintainer installs an update only if its checksums are signed with the matching private key. This
+  version carries that key: an update to a later version is installed only if it is signed.
 
 ## [1.17.0] - 2026-12-01
 
