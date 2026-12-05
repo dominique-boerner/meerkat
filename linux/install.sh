@@ -4,7 +4,8 @@
 #   install.sh [folder]       installs the build in the folder; without one, the build next to this script
 #   install.sh --uninstall    removes Meerkat again; settings and plugins stay
 #
-# Running it again replaces the installed build.
+# Running it again replaces the installed build. Plugins the build brings along in user-plugins/ (see
+# publish.sh) go into the plugins folder of the user, replacing those of the same name.
 set -eu
 
 id=io.github.dominique_boerner.meerkat
@@ -103,6 +104,22 @@ uninstall() {
     echo "Meerkat was removed. Settings stay in $config/Meerkat and plugins in $data/Meerkat."
 }
 
+# A folder per plugin, named like its assembly. One that is replaced is copied beside the plugins folder
+# first, where Meerkat does not look for plugins.
+install_plugins() {
+    for plugin in "$1"/user-plugins/*; do
+        name=$(basename -- "$plugin")
+        [ -f "$plugin/$name.dll" ] || continue
+        mkdir -p -- "$data/Meerkat/plugins"
+        rm -rf -- "$data/Meerkat/$name.new"
+        cp -R -- "$plugin" "$data/Meerkat/$name.new"
+        stop_meerkat
+        rm -rf -- "$data/Meerkat/plugins/$name"
+        mv -- "$data/Meerkat/$name.new" "$data/Meerkat/plugins/$name"
+        echo "Plugin $name is in $data/Meerkat/plugins/$name."
+    done
+}
+
 install_meerkat() {
     source_folder=$1
     [ -d "$source_folder" ] || fail "$source_folder is not a folder."
@@ -134,6 +151,9 @@ install_meerkat() {
     mkdir -p -- "$(dirname -- "$link")"
     ln -sfn -- "$target/Meerkat" "$link"
 
+    # Taken from the installed copy, which holds the same as the build.
+    install_plugins "$target"
+
     if [ ! -e "$entry" ] || is_ours "$entry"; then
         mkdir -p -- "$(dirname -- "$entry")"
         write_entry >"$entry"
@@ -158,7 +178,7 @@ was_running=no
 
 case ${1:-} in
     --uninstall) uninstall ;;
-    -h | --help) sed -n '2,7s/^# \{0,1\}//p' "$0" ;;
+    -h | --help) sed -n '2,8s/^# \{0,1\}//p' "$0" ;;
     -*) fail "Unknown option $1." ;;
     *)
         here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
