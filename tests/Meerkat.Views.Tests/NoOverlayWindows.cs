@@ -7,9 +7,10 @@ internal sealed class NoOverlayWindows : IOverlayWindows
 {
     public List<OverlayWindowKind> Configured { get; } = [];
 
+    /// <summary>The area that was asked for last; null before any was.</summary>
+    public IReadOnlyList<PixelRectangle>? Clickable { get; private set; }
+
     public void Configure(nint window, OverlayWindowKind kind) => Configured.Add(kind);
 
-    public void SetClickableArea(nint window, IReadOnlyList<PixelRectangle>? rectangles)
-    {
-    }
+    public void SetClickableArea(nint window, IReadOnlyList<PixelRectangle>? rectangles) => Clickable = rectangles;
 }

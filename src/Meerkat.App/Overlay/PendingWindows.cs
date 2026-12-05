@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Meerkat.App.Actions;
 
 namespace Meerkat.App.Overlay
 {
@@ -40,19 +39,6 @@ namespace Meerkat.App.SettingsUi
         public SettingsWindow()
             : base("The settings window")
         {
-        }
-    }
-}
-
-namespace Meerkat.App.Actions
-{
-    /// <summary>The search for what the widgets offer to do.</summary>
-    public sealed class ActionPaletteWindow : Overlay.PendingWindow
-    {
-        public ActionPaletteWindow(ActionPaletteViewModel viewModel)
-            : base("The action search")
-        {
-            DataContext = viewModel;
         }
     }
 }

@@ -334,9 +334,9 @@ public sealed class OverlayShell(
         var viewModel = new ActionPaletteViewModel(CollectActions(), [.. settings.Current.RecentActions]);
         viewModel.ActionUsed += (_, key) => RememberAction(key);
         viewModel.WidgetRequested += (_, widgetId) => ShowWidget(widgetId);
-        _paletteWindow = new ActionPaletteWindow(viewModel);
+        _paletteWindow = new ActionPaletteWindow(viewModel, overlayWindows);
         _paletteWindow.Closed += (_, _) => _paletteWindow = null;
-        _paletteWindow.Show();
+        _paletteWindow.Open(ResolveMonitor());
         return viewModel;
     }
 
