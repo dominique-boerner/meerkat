@@ -113,24 +113,39 @@ public sealed class SettingsWindowTests : IDisposable
     });
 
     [Fact]
-    public Task GeneralPage_ListsThePluginsOfTheRegistry_OnceItIsAskedFor() => Headless.Run(() =>
+    public Task PluginsPage_ListsWhatOthersBuilt_OnceItIsAskedFor() => Headless.Run(() =>
     {
         var source = new ListSource();
         var opened = new List<Uri>();
-        var (window, _) = Show(registry: new PluginRegistryViewModel(source, ["Acme.Deploys"], "windows", 2, opened.Add));
+        var (window, viewModel) = Show(registry: new PluginRegistryViewModel(source, ["Acme.Deploys"], "windows", 2, opened.Add));
 
-        // Nobody is asked for the list by opening the settings.
+        // The page of the shell says nothing about plugins any more: they have a page of their own.
+        Assert.DoesNotContain("INSTALLED", Texts(window));
+        Assert.DoesNotContain(window.Visible<Button>(), button => button.Content as string == "Open plugins folder");
+
+        viewModel.SelectPlugins();
+        Headless.Settle(window);
+
+        // Nobody is asked for the list by opening the page.
         Assert.Equal(0, source.Asked);
-        Assert.DoesNotContain("Deploys", Texts(window));
+        var texts = Texts(window);
+        Assert.Contains("INSTALLED", texts);
+        Assert.Contains("No plugin is installed.", texts);
+        Assert.Contains("AVAILABLE", texts);
+        Assert.DoesNotContain("Deploys", texts);
+        Assert.DoesNotContain("HOTKEYS", texts);
+        Assert.NotNull(window.ButtonWith("Open plugins folder"));
+        Assert.Empty(window.Visible<TextBox>());
 
-        window.Click(window.ButtonWith("Show plugins others built"));
+        window.Click(window.ButtonWith("Show what others built"));
         Headless.Settle(window);
 
         Assert.Equal(1, source.Asked);
-        var texts = Texts(window);
+        texts = Texts(window);
         Assert.Contains("Deploys", texts);
         Assert.Contains("by Acme", texts);
         Assert.Contains("Says which version runs where.", texts);
+        Assert.Contains("Windows · Linux", texts);
         Assert.Contains("Installed.", texts);
         Assert.Contains("Printer", texts);
         Assert.Contains("Runs on Linux only.", texts);
@@ -138,15 +153,34 @@ public sealed class SettingsWindowTests : IDisposable
 
         window.Click(window.Visible<Button>().First(button => button.Content as string == "Open repository"));
         Assert.Equal([new Uri("https://example.org/acme/deploys")], opened);
+
+        // The search leaves the cards that have what was typed.
+        var search = window.Visible<TextBox>().Single();
+        search.Focus();
+        Headless.Settle(window);
+        window.Type("printer");
+
+        texts = Texts(window);
+        Assert.Contains("Printer", texts);
+        Assert.DoesNotContain("Deploys", texts);
+        Assert.Single(window.Visible<Button>(), button => button.Content as string == "Open repository");
+
+        window.Type(" nowhere");
+        Assert.Contains("Nothing on the list matches.", Texts(window));
         window.Close();
     });
 
     [Fact]
-    public Task GeneralPage_HasNoRegistry_WhereNoneWasHandedOver() => Headless.Run(() =>
+    public Task PluginsPage_ShowsWhatIsInstalled_WhereNoRegistryWasHandedOver() => Headless.Run(() =>
     {
-        var (window, _) = Show();
+        var (window, viewModel) = Show();
 
-        Assert.DoesNotContain(window.Visible<Button>(), button => button.Content as string == "Show plugins others built");
+        viewModel.SelectPlugins();
+        Headless.Settle(window);
+
+        Assert.Contains("INSTALLED", Texts(window));
+        Assert.DoesNotContain("AVAILABLE", Texts(window));
+        Assert.DoesNotContain(window.Visible<Button>(), button => button.Content as string == "Show what others built");
         window.Close();
     });
 

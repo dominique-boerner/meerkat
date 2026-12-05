@@ -208,7 +208,7 @@ cd Acme.Certificates</code></pre>
       <ul>
         <li>in the <strong>status bar</strong>, as a chip that says “Certificates ok”</li>
         <li>in the <strong>panel</strong>, with a page that shows when it last looked</li>
-        <li>in the <strong>settings</strong>, where it can be switched off, and on the <em>General</em> page in the list of plugins</li>
+        <li>in the <strong>settings</strong>, where it can be switched off, and on the <em>Plugins</em> page in the list of plugins</li>
       </ul>
       <div class="note warn"><p><strong>Exit Meerkat before every install.</strong> A loaded plugin keeps its files open, so they cannot be replaced while Meerkat runs. The target says so when it fails for that reason.</p></div>
       <p>This is the loop for everything that follows: exit Meerkat, <code>dotnet build -t:InstallPlugin</code>, start Meerkat.</p>
@@ -780,7 +780,7 @@ secretStore.Delete("acme-certificates/token");</code></pre>
 
     <section id="debug">
       <h2><span class="n">13</span>When it does not work</h2>
-      <p>Look at the <em>General</em> page of the settings first. It lists every plugin that was found, with its version and its widgets, and says why one does not work:</p>
+      <p>Look at the <em>Plugins</em> page of the settings first. It lists every plugin that was found, with its version and its widgets, and says why one does not work:</p>
       <div class="tbl"><table>
         <tr><th>Meerkat says</th><th>What to do</th></tr>
         <tr><td>The folder holds no <em>Name</em>.dll. A plugin's assembly is named like its folder.</td><td>Name the folder like the assembly. <code>InstallPlugin</code> does.</td></tr>

@@ -113,6 +113,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 {
     private const string GeneralTitle = "General";
     private const string MachinesTitle = "Machines";
+    private const string PluginsTitle = "Plugins";
 
     private readonly SettingsService _settings;
     private readonly IAutostart? _autostart;
@@ -122,7 +123,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly bool _isLoading = true;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsGeneralSelected), nameof(IsMachinesSelected), nameof(SelectedWidget), nameof(PageTitle))]
+    [NotifyPropertyChangedFor(nameof(IsGeneralSelected), nameof(IsMachinesSelected), nameof(IsPluginsSelected), nameof(SelectedWidget), nameof(PageTitle))]
     private NavigationItem _selectedItem;
 
     [ObservableProperty]
@@ -189,13 +190,15 @@ public sealed partial class SettingsViewModel : ObservableObject
         Machines = machines;
         Update = update;
 
-        // Half as many entries as there are things to set: the shell has one page, and each widget has its own.
+        // The shell has its pages, and each widget has its own. What plugins are there and what others
+        // built is not a setting of one widget, so it has a page of the shell.
         NavigationItems.Add(new NavigationItem(GeneralTitle, badge: update));
         if (machines is not null)
         {
             NavigationItems.Add(new NavigationItem(MachinesTitle));
         }
 
+        NavigationItems.Add(new NavigationItem(PluginsTitle));
         foreach (var widget in widgets)
         {
             NavigationItems.Add(new NavigationItem(widget.Title, widget));
@@ -282,6 +285,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public bool IsMachinesSelected => SelectedItem.Title == MachinesTitle && SelectedItem.Widget is null;
 
+    public bool IsPluginsSelected => SelectedItem.Title == PluginsTitle && SelectedItem.Widget is null;
+
     /// <summary>The widget whose page is shown; null on the pages of the shell.</summary>
     public WidgetPageViewModel? SelectedWidget => SelectedItem.Widget;
 
@@ -317,6 +322,9 @@ public sealed partial class SettingsViewModel : ObservableObject
             SelectedItem = item;
         }
     }
+
+    /// <summary>Shows the page of the plugins.</summary>
+    public void SelectPlugins() => SelectedItem = NavigationItems.First(item => item.Title == PluginsTitle && item.Widget is null);
 
     [RelayCommand]
     private void OpenFile() => OpenSettingsFile?.Invoke();

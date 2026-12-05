@@ -186,7 +186,7 @@ public sealed class ShellSettingsTests : IDisposable
             [docker],
             _updates.ViewModel,
             new MachinesPageViewModel(registry, new FakeSshClient(), []));
-        Assert.Equal(["General", "Machines", "Docker"], viewModel.NavigationItems.Select(item => item.Title));
+        Assert.Equal(["General", "Machines", "Plugins", "Docker"], viewModel.NavigationItems.Select(item => item.Title));
         viewModel.SelectWidget("docker");
 
         // Where a widget sends the user to enter a machine first.
@@ -196,7 +196,7 @@ public sealed class ShellSettingsTests : IDisposable
         Assert.False(viewModel.IsGeneralSelected);
         Assert.Null(viewModel.SelectedWidget);
         Assert.Equal("Machines", viewModel.PageTitle);
-        Assert.Equal([false, true, false], viewModel.NavigationItems.Select(item => item.IsSelected));
+        Assert.Equal([false, true, false, false], viewModel.NavigationItems.Select(item => item.IsSelected));
 
         // An unknown widget changes nothing.
         viewModel.SelectWidget("gone");

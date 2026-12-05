@@ -2,7 +2,7 @@
 
 With the contracts 2.0 a widget hands out controls of [Avalonia](https://avaloniaui.net/) instead of
 WPF, so that one plugin runs wherever Meerkat does. A plugin built against 1.x is not loaded by a
-Meerkat that brings 2.0; the *General* page of the settings says that it has to be rebuilt. What a
+Meerkat that brings 2.0; the *Plugins* page of the settings says that it has to be rebuilt. What a
 widget reports, offers and stores did not change: only what it shows did.
 
 What to do, in this order:

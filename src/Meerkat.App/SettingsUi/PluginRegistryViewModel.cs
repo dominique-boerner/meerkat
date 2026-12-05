@@ -10,6 +10,11 @@ namespace Meerkat.App.SettingsUi;
 public sealed partial class ListedPluginViewModel : ObservableObject
 {
     private readonly Action<Uri> _open;
+    private readonly string _searched;
+
+    /// <summary>False while the search asks for something this plugin is not.</summary>
+    [ObservableProperty]
+    private bool _isShown = true;
 
     /// <param name="platform">The system Meerkat runs on, as the registry names it.</param>
     /// <param name="contracts">The major version of the contracts this Meerkat brings.</param>
@@ -20,6 +25,8 @@ public sealed partial class ListedPluginViewModel : ObservableObject
         Author = $"by {plugin.Author}";
         Description = plugin.Description;
         Repository = plugin.Repository;
+        Platforms = string.Join(" · ", plugin.Platforms.Select(Title));
+        _searched = string.Join('\n', plugin.Name, plugin.Author, plugin.Description, plugin.Id);
         if (!plugin.Platforms.Contains(platform, StringComparer.Ordinal))
         {
             Note = $"Runs on {string.Join(" and ", plugin.Platforms.Select(Title))} only.";
@@ -44,11 +51,18 @@ public sealed partial class ListedPluginViewModel : ObservableObject
 
     public Uri Repository { get; }
 
+    /// <summary>The systems the plugin runs on, as the card names them.</summary>
+    public string Platforms { get; }
+
     /// <summary>False if the plugin is not for this system or not for the contracts of this Meerkat.</summary>
     public bool Fits { get; }
 
     /// <summary>That it is installed, or why it does not fit; null if there is nothing to say.</summary>
     public string? Note { get; }
+
+    /// <summary>Whether every word of the search is found in the name, the author, the description or the Id.</summary>
+    public bool Matches(string query) =>
+        query.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(word => _searched.Contains(word, StringComparison.OrdinalIgnoreCase));
 
     [RelayCommand]
     private void Open() => _open(Repository);
@@ -84,6 +98,14 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
     [ObservableProperty]
     private bool _failed;
 
+    /// <summary>What the list is searched for; empty shows all of it.</summary>
+    [ObservableProperty]
+    private string _query = string.Empty;
+
+    /// <summary>True while the search leaves nothing of a list that has entries.</summary>
+    [ObservableProperty]
+    private bool _nothingFound;
+
     /// <param name="installed">The names of the plugins that are installed.</param>
     /// <param name="open">Opens the repository of a plugin in the browser.</param>
     public PluginRegistryViewModel(IPluginListSource source, IEnumerable<string> installed, string platform, int contracts, Action<Uri> open)
@@ -97,7 +119,19 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
 
     public ObservableCollection<ListedPluginViewModel> Listed { get; } = [];
 
-    public string ButtonText => IsLoaded ? "Read the list again" : "Show plugins others built";
+    public string ButtonText => IsLoaded ? "Read the list again" : "Show what others built";
+
+    partial void OnQueryChanged(string value) => Filter();
+
+    private void Filter()
+    {
+        foreach (var plugin in Listed)
+        {
+            plugin.IsShown = plugin.Matches(Query);
+        }
+
+        NothingFound = Listed.Count > 0 && !Listed.Any(plugin => plugin.IsShown);
+    }
 
     public string Info { get; } =
         $"Asks {new Uri(PluginList.Url).Host} for the list of plugins when you press this, and not before. " +
@@ -118,6 +152,7 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
                 Listed.Add(new ListedPluginViewModel(plugin, _installed.Contains(plugin.Id), _platform, _contracts, _open));
             }
 
+            Filter();
             IsLoaded = true;
             Message = plugins.Count == 0 ? "Nothing is listed yet." : null;
         }

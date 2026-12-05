@@ -113,6 +113,14 @@
             <Setter Property="Text" Value="&#xE7BA;" />
             <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
         </Style>
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceRaised}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="Margin" Value="0,8,0,0" />
+        </Style>
         <Style Selector="TextBlock.plugin.problem">
             <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
         </Style>
@@ -141,7 +149,7 @@
             </Border>
 
             <Grid Grid.Row="1" ColumnDefinitions="160,*">
-                <!-- One entry for the shell, one for the machines, one per widget. -->
+                <!-- One entry for the shell, one for the machines, one for the plugins, one per widget. -->
                 <Border Grid.Column="0" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,1,0">
                     <ListBox ItemsSource="{Binding NavigationItems}"
                              SelectedItem="{Binding SelectedItem}"
@@ -247,10 +255,25 @@
                                     <TextBlock Text="{Binding HotkeyWarning}" Foreground="{DynamicResource Overlay.Warning}" TextWrapping="Wrap" />
                                 </DockPanel>
 
-                                <StackPanel Orientation="Horizontal" Margin="0,20,0,6">
-                                    <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="PLUGINS" />
-                                    <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding PluginInfo}" />
-                                </StackPanel>
+                            </StackPanel>
+
+                            <Border IsVisible="{Binding IsMachinesSelected}">
+                                <local:MachinesView DataContext="{Binding Machines}" />
+                            </Border>
+
+                            <!-- What plugins are there, and what others built. -->
+                            <StackPanel IsVisible="{Binding IsPluginsSelected}">
+                                <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                                           Text="{Binding PluginInfo}"
+                                           TextWrapping="Wrap"
+                                           TextTrimming="None"
+                                           Margin="0,0,0,16" />
+
+                                <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="INSTALLED" HorizontalAlignment="Left" Margin="0,0,0,6" />
+                                <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                                           Text="No plugin is installed."
+                                           Margin="0,0,0,8"
+                                           IsVisible="{Binding !HasPlugins}" />
                                 <ItemsControl ItemsSource="{Binding Plugins}" Focusable="False">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate DataType="local:PluginViewModel">
@@ -286,11 +309,29 @@
 
                                 <!-- What others built. The list is only asked for when the button is pressed. -->
                                 <Panel IsVisible="{Binding Registry, Converter={x:Static ObjectConverters.IsNotNull}}">
-                                    <StackPanel Name="Registry" DataContext="{Binding Registry}" Margin="0,10,0,0">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Button Theme="{StaticResource LinkButton}" Content="{Binding ButtonText}" Command="{Binding LoadCommand}" />
-                                            <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding Info}" />
-                                        </StackPanel>
+                                    <StackPanel Name="Registry" DataContext="{Binding Registry}" Margin="0,24,0,0">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right"
+                                                    Theme="{StaticResource LinkButton}"
+                                                    Content="{Binding ButtonText}"
+                                                    VerticalAlignment="Center"
+                                                    Command="{Binding LoadCommand}" />
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="AVAILABLE" />
+                                                <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding Info}" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                                                   Margin="0,6,0,0"
+                                                   Text="Plugins their authors put on the list of Meerkat. Nobody reviewed them, and nothing is installed from here: a plugin is built from its repository."
+                                                   TextWrapping="Wrap"
+                                                   TextTrimming="None"
+                                                   IsVisible="{Binding !IsLoaded}" />
+                                        <TextBox Name="RegistrySearch"
+                                                 Margin="0,8,0,0"
+                                                 Watermark="Search the list"
+                                                 Text="{Binding Query}"
+                                                 IsVisible="{Binding IsLoaded}" />
                                         <TextBlock Theme="{DynamicResource Overlay.Hint}"
                                                    Classes="plugin"
                                                    Classes.problem="{Binding Failed}"
@@ -299,42 +340,50 @@
                                                    TextWrapping="Wrap"
                                                    TextTrimming="None"
                                                    IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                        <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                                                   Margin="0,8,0,0"
+                                                   Text="Nothing on the list matches."
+                                                   IsVisible="{Binding NothingFound}" />
                                         <ItemsControl ItemsSource="{Binding Listed}" Focusable="False">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate DataType="local:ListedPluginViewModel">
-                                                    <DockPanel Margin="0,10,0,0">
-                                                        <Button DockPanel.Dock="Right"
-                                                                Theme="{StaticResource LinkButton}"
-                                                                Content="Open repository"
-                                                                VerticalAlignment="Top"
-                                                                Margin="12,0,0,0"
-                                                                ToolTip.Tip="{Binding Repository}"
-                                                                Command="{Binding OpenCommand}" />
-                                                        <StackPanel>
-                                                            <StackPanel Orientation="Horizontal">
-                                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                                                                <TextBlock Text="{Binding Author}" Margin="8,0,0,0" Foreground="{DynamicResource Overlay.TextMuted}" />
+                                                    <Border Classes="card" IsVisible="{Binding IsShown}">
+                                                        <DockPanel>
+                                                            <Button DockPanel.Dock="Right"
+                                                                    Theme="{DynamicResource Overlay.Button}"
+                                                                    Content="Open repository"
+                                                                    VerticalAlignment="Top"
+                                                                    Margin="12,0,0,0"
+                                                                    ToolTip.Tip="{Binding Repository}"
+                                                                    Command="{Binding OpenCommand}" />
+                                                            <StackPanel>
+                                                                <StackPanel Orientation="Horizontal">
+                                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                                                    <TextBlock Text="{Binding Author}" Margin="8,0,0,0" Foreground="{DynamicResource Overlay.TextMuted}" />
+                                                                </StackPanel>
+                                                                <TextBlock Theme="{DynamicResource Overlay.Hint}" Margin="0,2,0,0" Text="{Binding Description}" TextWrapping="Wrap" TextTrimming="None" />
+                                                                <TextBlock Margin="0,6,0,0"
+                                                                           FontSize="11"
+                                                                           FontFamily="{DynamicResource Overlay.MonoFont}"
+                                                                           Foreground="{DynamicResource Overlay.TextMuted}"
+                                                                           Text="{Binding Platforms}" />
+                                                                <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                                                                           Classes="plugin"
+                                                                           Classes.problem="{Binding !Fits}"
+                                                                           Margin="0,2,0,0"
+                                                                           Text="{Binding Note}"
+                                                                           TextWrapping="Wrap"
+                                                                           TextTrimming="None"
+                                                                           IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
                                                             </StackPanel>
-                                                            <TextBlock Theme="{DynamicResource Overlay.Hint}" Text="{Binding Description}" TextWrapping="Wrap" TextTrimming="None" />
-                                                            <TextBlock Theme="{DynamicResource Overlay.Hint}"
-                                                                       Classes="plugin"
-                                                                       Classes.problem="{Binding !Fits}"
-                                                                       Text="{Binding Note}"
-                                                                       TextWrapping="Wrap"
-                                                                       TextTrimming="None"
-                                                                       IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                                                        </StackPanel>
-                                                    </DockPanel>
+                                                        </DockPanel>
+                                                    </Border>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                     </StackPanel>
                                 </Panel>
                             </StackPanel>
-
-                            <Border IsVisible="{Binding IsMachinesSelected}">
-                                <local:MachinesView DataContext="{Binding Machines}" />
-                            </Border>
 
                             <!-- The pages of the widgets; only the one that is selected shows. -->
                             <ItemsControl ItemsSource="{Binding NavigationItems}" Focusable="False">

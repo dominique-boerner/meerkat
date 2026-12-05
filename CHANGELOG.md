@@ -33,6 +33,10 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - The page *General* of the settings shows the plugins others built, from the registry: who wrote
   each, what it does, whether it fits this system and this Meerkat, and a button that opens its
   repository. The list is read from the website of Meerkat when you ask for it, and not before.
+- The settings have a page *Plugins*: the plugins that are installed, which stood under *General*, and
+  below them what others built, from the registry. A card for each says who wrote it, what it does,
+  where it runs and whether it fits this Meerkat, and opens its repository; the list can be searched.
+  It is read from the website of Meerkat when you ask for it, and not before.
 - A registry of plugins in the repository of Meerkat: one file for each plugin its author wants listed,
   with where it runs and the contracts it is built against, and one list of them all on the website.
   It names plugins and links to them; nothing is installed from it. *Getting listed* in
@@ -72,7 +76,7 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - Notes widget: the list of the notes can be made wider or narrower by dragging the line between it
   and the note. The width is remembered; a double click on the line puts it back.
 
-- Plugins can extend Meerkat without adding a widget. Under *General*, the settings say for every
+- Plugins can extend Meerkat without adding a widget. Under *Plugins*, the settings say for every
   plugin what it added.
 - A widget can let plugins read what it reports and shows the actions they offer on it. Nothing is
   shared until you allow it: a widget that has something to share shows *Share with other widgets*

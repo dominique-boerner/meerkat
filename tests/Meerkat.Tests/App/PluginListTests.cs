@@ -117,7 +117,7 @@ public sealed class PluginListTests
 
         Assert.Equal(0, source.Asked);
         Assert.Empty(registry.Listed);
-        Assert.Equal("Show plugins others built", registry.ButtonText);
+        Assert.Equal("Show what others built", registry.ButtonText);
         Assert.Contains("dominique-boerner.github.io", registry.Info, StringComparison.Ordinal);
 
         await registry.LoadCommand.ExecuteAsync(null);
@@ -202,6 +202,39 @@ public sealed class PluginListTests
     }
 
     internal static string List(params string[] entries) => $"<Plugins xmlns=\"{Namespace}\">{string.Concat(entries)}</Plugins>";
+
+    [Fact]
+    public async Task TheSearch_LeavesWhatHasEveryWordOfIt()
+    {
+        var source = new FakeSource { Text = List(
+            Entry("Acme.Deploys"),
+            "<Plugin><Id>Home.Printer</Id><Name>Printer</Name><Author>Somebody</Author><Description>Watches a printer.</Description>" +
+            "<Repository>https://example.org/home/printer</Repository><Platforms><Platform>linux</Platform></Platforms><Contracts>2</Contracts></Plugin>") };
+        var registry = Create(source);
+        await registry.LoadCommand.ExecuteAsync(null);
+        Assert.All(registry.Listed, plugin => Assert.True(plugin.IsShown));
+        Assert.Equal(["Windows · Linux", "Linux"], registry.Listed.Select(plugin => plugin.Platforms));
+
+        // Name, author, description and Id are searched, whatever the case.
+        registry.Query = "WATCHES somebody";
+        Assert.Equal([false, true], registry.Listed.Select(plugin => plugin.IsShown));
+        Assert.False(registry.NothingFound);
+
+        registry.Query = "acme.deploys";
+        Assert.Equal([true, false], registry.Listed.Select(plugin => plugin.IsShown));
+
+        registry.Query = "printer deploys";
+        Assert.True(registry.NothingFound);
+
+        // What is searched for stays when the list is read again.
+        registry.Query = "printer";
+        await registry.LoadCommand.ExecuteAsync(null);
+        Assert.Equal([false, true], registry.Listed.Select(plugin => plugin.IsShown));
+
+        registry.Query = string.Empty;
+        Assert.All(registry.Listed, plugin => Assert.True(plugin.IsShown));
+        Assert.False(registry.NothingFound);
+    }
 
     internal static string Entry(string id, string platforms = "<Platform>windows</Platform><Platform>linux</Platform>") =>
         $"<Plugin><Id>{id}</Id><Name>Deploys</Name><Author>Acme</Author><Description>Says which version runs where.</Description>" +
