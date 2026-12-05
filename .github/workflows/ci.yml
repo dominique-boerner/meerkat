@@ -86,9 +86,9 @@ jobs:
       - name: Test the theme
         run: dotnet test tests/Meerkat.Views.Tests/Meerkat.Views.Tests.csproj --configuration Release
 
-      # What the notes do where the file system tells letter case apart and the desktop has a trash.
-      - name: Test the notes
-        run: dotnet test tests/Meerkat.Tests/Meerkat.Tests.csproj --configuration Release --filter "FullyQualifiedName~Meerkat.Tests.Notes"
+      # What Meerkat and its widgets do below their views, where no Windows is.
+      - name: Test Meerkat
+        run: dotnet test tests/Meerkat.Tests/Meerkat.Tests.csproj --configuration Release
 
       # The same check as on Windows: what was built is started and told to open its panel, to search
       # and to quit. The runner has no screen, so it gets one that only exists in memory, and a session
