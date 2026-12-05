@@ -1,5 +1,5 @@
-using System.Windows;
-using System.Windows.Threading;
+using Avalonia.Controls;
+using Avalonia.Threading;
 using Meerkat.Abstractions;
 
 namespace Acme.Plugin;
@@ -10,7 +10,7 @@ namespace Acme.Plugin;
 /// </summary>
 public sealed class StarterWidget(IOverlayState overlayState) : IOverlayWidget
 {
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(30) };
+    private DispatcherTimer? _timer;
     private StarterView? _view;
     private DateTimeOffset _checkedAt;
 
@@ -25,7 +25,7 @@ public sealed class StarterWidget(IOverlayState overlayState) : IOverlayWidget
     public string Icon => "";
 
     // Asked for on the UI thread when the page is first shown; always the same instance.
-    public FrameworkElement View
+    public Control View
     {
         get
         {
@@ -47,7 +47,8 @@ public sealed class StarterWidget(IOverlayState overlayState) : IOverlayWidget
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        _timer.Tick += OnTick;
+        // Made here and not with the widget: the timer belongs to the UI thread, which starts the widget.
+        _timer ??= new DispatcherTimer(TimeSpan.FromSeconds(30), DispatcherPriority.Background, OnTick);
         _timer.Start();
         Refresh();
         return Task.CompletedTask;
@@ -55,8 +56,7 @@ public sealed class StarterWidget(IOverlayState overlayState) : IOverlayWidget
 
     public Task StopAsync(CancellationToken cancellationToken)
     {
-        _timer.Stop();
-        _timer.Tick -= OnTick;
+        _timer?.Stop();
         return Task.CompletedTask;
     }
 

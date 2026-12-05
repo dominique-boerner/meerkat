@@ -42,7 +42,7 @@ try {
 
     # The names of the project decide what the widget and its id are called.
     $widget = Join-Path $plugin 'DeploysWidget.cs'
-    foreach ($file in "$name.csproj", 'DeploysWidget.cs', 'DeploysView.xaml', 'DeploysView.xaml.cs') {
+    foreach ($file in "$name.csproj", 'DeploysWidget.cs', 'DeploysView.axaml', 'DeploysView.axaml.cs') {
         if (-not (Test-Path (Join-Path $plugin $file))) {
             throw "The template did not create $file."
         }
@@ -74,10 +74,12 @@ try {
 
     # Packages are kept in a folder of this run: a version packed here must not stay in the cache of
     # the user, where it would later be taken for the one that was published under the same number.
-    Invoke-Dotnet build $plugin --configuration Release --nologo -warnaserror `
+    # Without build servers: one that stays behind holds the build tasks of Avalonia in the folder of
+    # this run, which then cannot be removed.
+    Invoke-Dotnet build $plugin --configuration Release --nologo -warnaserror --disable-build-servers `
         "-p:RestorePackagesPath=$(Join-Path $work 'packages')"
 
-    $output = Join-Path $plugin 'bin\Release\net10.0-windows'
+    $output = Join-Path $plugin 'bin\Release\net10.0'
     if (-not (Test-Path (Join-Path $output "$name.dll"))) {
         throw "The build did not write $name.dll."
     }

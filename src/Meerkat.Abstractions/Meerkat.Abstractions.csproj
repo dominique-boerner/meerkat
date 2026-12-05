@@ -1,6 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <UseWPF>true</UseWPF>
     <!-- Published as a package, so that a plugin can be built without the source of Meerkat. -->
     <IsPackable>true</IsPackable>
     <!-- Named after the publisher, as the winget package is; the assembly keeps its name, so plugins built before still load. -->
@@ -12,5 +11,9 @@
   </PropertyGroup>
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- A widget hands its views to the shell as controls of Avalonia. -->
+    <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
   </ItemGroup>
 </Project>

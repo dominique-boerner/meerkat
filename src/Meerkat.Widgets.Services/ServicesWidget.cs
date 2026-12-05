@@ -1,4 +1,4 @@
-using System.Windows;
+using Avalonia.Controls;
 using Meerkat.Abstractions;
 using Meerkat.Widgets.Services.Checks;
 using Meerkat.Widgets.Services.Settings;
@@ -31,9 +31,9 @@ public sealed class ServicesWidget(ServicesWidgetViewModel viewModel, ServicesSe
 
     public string Icon => "";
 
-    public FrameworkElement View => _view ??= new ServicesWidgetView { DataContext = viewModel };
+    public Control View => _view ??= new ServicesWidgetView { DataContext = viewModel };
 
-    public FrameworkElement HeaderView => _headerView ??= new ServicesHeaderView { DataContext = viewModel };
+    public Control HeaderView => _headerView ??= new ServicesHeaderView { DataContext = viewModel };
 
     public IWidgetSettingsPage SettingsPage => settingsPage;
 

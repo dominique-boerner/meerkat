@@ -208,7 +208,7 @@ public sealed class PluginCatalogTests : IDisposable
     public void Contract_HasAVersionOfItsOwn()
     {
         // The version of the application changes with every release; that of the contract must not follow it.
-        Assert.All(PluginContract.Offered.Values, version => Assert.Equal(1, version.Major));
+        Assert.All(PluginContract.Offered.Values, version => Assert.Equal(2, version.Major));
         Assert.NotEqual(typeof(PluginCatalog).Assembly.GetName().Version, PluginContract.Offered[PluginContract.WidgetAssemblyName]);
     }
 

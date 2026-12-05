@@ -1,4 +1,4 @@
-using System.Windows;
+using Avalonia.Controls;
 using Meerkat.Abstractions;
 using Meerkat.Widgets.Server.Monitoring;
 using Meerkat.Widgets.Server.Settings;
@@ -30,9 +30,9 @@ public sealed class ServerWidget(ServerWidgetViewModel viewModel, ServerSettings
 
     public string Icon => "";
 
-    public FrameworkElement View => _view ??= new ServerWidgetView { DataContext = viewModel };
+    public Control View => _view ??= new ServerWidgetView { DataContext = viewModel };
 
-    public FrameworkElement HeaderView => _headerView ??= new ServerHeaderView { DataContext = viewModel };
+    public Control HeaderView => _headerView ??= new ServerHeaderView { DataContext = viewModel };
 
     public IWidgetSettingsPage SettingsPage => settingsPage;
 

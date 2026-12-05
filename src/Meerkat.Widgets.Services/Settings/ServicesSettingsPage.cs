@@ -1,5 +1,5 @@
 using System.Collections.ObjectModel;
-using System.Windows;
+using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Meerkat.Abstractions;
@@ -10,7 +10,7 @@ namespace Meerkat.Widgets.Services.Settings;
 
 public sealed class ServicesSettingsPage(ServicesSettingsSource settingsSource, IServiceChecker checker) : IWidgetSettingsPage
 {
-    public FrameworkElement CreateView()
+    public Control CreateView()
     {
         // A service is stored the moment it is added, changed or removed; the form in between is only a draft.
         var viewModel = new ServicesSettingsPageViewModel(settingsSource.Current, checker);

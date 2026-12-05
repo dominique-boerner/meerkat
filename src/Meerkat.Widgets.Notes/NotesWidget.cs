@@ -1,4 +1,4 @@
-using System.Windows;
+using Avalonia.Controls;
 using Meerkat.Abstractions;
 using Meerkat.Widgets.Notes.Scratchpad;
 using Meerkat.Widgets.Notes.Settings;
@@ -33,9 +33,9 @@ public sealed class NotesWidget(NotesWidgetViewModel viewModel, NotesSettingsPag
 
     public string Icon => "";
 
-    public FrameworkElement View => _view ??= new NotesWidgetView { DataContext = viewModel };
+    public Control View => _view ??= new NotesWidgetView { DataContext = viewModel };
 
-    public FrameworkElement HeaderView => _headerView ??= new NotesHeaderView { DataContext = viewModel };
+    public Control HeaderView => _headerView ??= new NotesHeaderView { DataContext = viewModel };
 
     public IWidgetSettingsPage SettingsPage => settingsPage;
 

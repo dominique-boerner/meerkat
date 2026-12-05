@@ -52,7 +52,7 @@ public static class DockerWidgetServiceCollectionExtensions
                     options,
                     overlayState,
                     TimeProvider.System,
-                    () => System.Windows.SystemParameters.PowerLineStatus == System.Windows.PowerLineStatus.Offline)
+                    () => provider.GetService<IPowerStatus>()?.IsOnBattery == true)
                 {
                     IsScanned = isScanned,
                 };

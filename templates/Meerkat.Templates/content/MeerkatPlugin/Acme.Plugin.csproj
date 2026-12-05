@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
-    <UseWPF>true</UseWPF>
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Version>1.0.0</Version>
@@ -13,7 +12,7 @@
       Meerkat brings the contracts itself, so they are built against but not copied. The version is
       that of the contract, not of Meerkat: a Meerkat that brings an older one refuses the plugin.
     -->
-    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="1.5.0" ExcludeAssets="runtime" />
+    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="2.0.0" ExcludeAssets="runtime" />
   </ItemGroup>
 
   <!--

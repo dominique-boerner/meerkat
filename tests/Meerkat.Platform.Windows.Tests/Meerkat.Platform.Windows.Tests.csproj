@@ -1,11 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Tests of what talks to Windows. They run against the real system, so only on Windows. -->
   <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="KeysOfWpf.tsv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />

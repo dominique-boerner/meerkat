@@ -20,7 +20,7 @@ one does not work.
 ## Where to go on
 
 - `StarterWidget.cs` is the widget: what it reports to the status bar, and when.
-- `StarterView.xaml` is its page in the panel.
+- `StarterView.axaml` is its page in the panel.
 - [Building widgets](https://github.com/dominique-boerner/meerkat/blob/main/docs/building-widgets.md)
   describes everything a widget can do: alerts, actions for the action search, settings, hotkeys,
   secrets, and reaching other machines over SSH.

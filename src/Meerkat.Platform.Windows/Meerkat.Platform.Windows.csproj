@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- How Windows does what Meerkat.Platform asks for. Nothing but the start of the program refers to it. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+  </PropertyGroup>
   <ItemGroup>
     <!-- Some of what a widget may ask for, such as keeping a secret, is answered by the operating system. -->
     <ProjectReference Include="..\Meerkat.Abstractions\Meerkat.Abstractions.csproj" />

@@ -1,4 +1,4 @@
-using System.Windows;
+using Avalonia.Controls;
 using Meerkat.Abstractions;
 using Meerkat.Widgets.Docker.Settings;
 using Meerkat.Widgets.Docker.ViewModels;
@@ -25,9 +25,9 @@ public sealed class DockerWidget(DockerWidgetViewModel viewModel, DockerSettings
 
     public string Icon => "";
 
-    public FrameworkElement View => _view ??= new DockerWidgetView { DataContext = viewModel };
+    public Control View => _view ??= new DockerWidgetView { DataContext = viewModel };
 
-    public FrameworkElement HeaderView => _headerView ??= new DockerHeaderView { DataContext = viewModel };
+    public Control HeaderView => _headerView ??= new DockerHeaderView { DataContext = viewModel };
 
     public IWidgetSettingsPage SettingsPage => settingsPage;
 

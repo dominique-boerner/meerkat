@@ -1,18 +1,25 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <OutputType>WinExe</OutputType>
-    <UseWPF>true</UseWPF>
-    <!-- Windows Forms is only used for the tray icon and monitor enumeration. -->
-    <UseWindowsForms>true</UseWindowsForms>
-    <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>Assets\meerkat-app.ico</ApplicationIcon>
-    <StartupObject>Meerkat.App.Program</StartupObject>
+    <!--
+      A library for now: the windows of the shell are still those of WPF and are not built, so there
+      is nothing to start. It becomes the program again with the first window that is ported.
+    -->
     <AssemblyName>Meerkat</AssemblyName>
-    <!-- WFO0003 assumes a Windows Forms app; WPF needs the manifest for per-monitor DPI awareness. -->
-    <NoWarn>$(NoWarn);WFO0003</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Resource Include="Assets\*.ico" />
+    <!--
+      What shows the windows of WPF or asks Windows about them. Left out of the build until the shell
+      is ported; each file is the model for what takes its place.
+    -->
+    <Compile Remove="Program.cs" />
+    <Compile Remove="Interop/NativeMethods.cs" />
+    <Compile Remove="Overlay/MonitorLocator.cs" />
+    <Compile Remove="Overlay/OverlayShell.cs" />
+    <Compile Remove="Security/HostKeyDialog.cs" />
+    <Compile Remove="SettingsUi/HotkeyBox.cs" />
+    <Compile Remove="Tray/TrayIconService.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <EmbeddedResource Include="Updates\update-signing-keys.pem" LogicalName="update-signing-keys.pem" />
   </ItemGroup>
   <ItemGroup>
@@ -20,13 +27,8 @@
     <AssemblyMetadata Include="SelfContained" Value="$(SelfContained)" />
   </ItemGroup>
   <ItemGroup>
-    <Using Remove="System.Windows.Forms" />
-    <Using Remove="System.Drawing" />
-  </ItemGroup>
-  <ItemGroup>
     <ProjectReference Include="..\Meerkat.Abstractions\Meerkat.Abstractions.csproj" />
     <ProjectReference Include="..\Meerkat.Platform\Meerkat.Platform.csproj" />
-    <ProjectReference Include="..\Meerkat.Platform.Windows\Meerkat.Platform.Windows.csproj" />
     <ProjectReference Include="..\Meerkat.Ssh\Meerkat.Ssh.csproj" />
     <ProjectReference Include="..\Meerkat.Widgets.Docker\Meerkat.Widgets.Docker.csproj" />
     <ProjectReference Include="..\Meerkat.Widgets.Git\Meerkat.Widgets.Git.csproj" />

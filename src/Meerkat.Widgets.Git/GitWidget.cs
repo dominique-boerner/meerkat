@@ -1,4 +1,4 @@
-using System.Windows;
+using Avalonia.Controls;
 using Meerkat.Abstractions;
 using Meerkat.Widgets.Git.Providers;
 using Meerkat.Widgets.Git.Settings;
@@ -28,9 +28,9 @@ public sealed class GitWidget(GitWidgetViewModel viewModel, GitSettingsPage sett
 
     public string Icon => "";
 
-    public FrameworkElement View => _view ??= new GitWidgetView { DataContext = viewModel };
+    public Control View => _view ??= new GitWidgetView { DataContext = viewModel };
 
-    public FrameworkElement HeaderView => _headerView ??= new GitHeaderView { DataContext = viewModel };
+    public Control HeaderView => _headerView ??= new GitHeaderView { DataContext = viewModel };
 
     public IWidgetSettingsPage SettingsPage => settingsPage;
 

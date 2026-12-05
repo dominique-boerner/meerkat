@@ -9,7 +9,7 @@ namespace Meerkat.App.Overlay;
 public static class ShellAlerts
 {
     // The sign of the settings: that is where both are put right.
-    private const string Icon = "";
+    private const string Icon = "\uE713";
 
     /// <summary>Null when every shortcut got its combination.</summary>
     /// <param name="failed">The combinations no shortcut got, as the user reads them.</param>

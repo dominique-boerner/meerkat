@@ -1,7 +1,7 @@
 {
   "$schema": "http://json.schemastore.org/template",
   "author": "Dominique Börner",
-  "classifications": ["Meerkat", "Plugin", "WPF"],
+  "classifications": ["Meerkat", "Plugin", "Avalonia"],
   "identity": "DominiqueBoerner.Meerkat.Plugin",
   "name": "Meerkat plugin",
   "description": "A widget for Meerkat that is loaded from the plugins folder.",

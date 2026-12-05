@@ -1,4 +1,4 @@
-using System.Windows;
+using Avalonia;
 using Meerkat.App.Overlay;
 
 namespace Meerkat.Tests.App;

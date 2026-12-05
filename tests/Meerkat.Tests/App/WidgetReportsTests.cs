@@ -1,5 +1,5 @@
 using System.IO;
-using System.Windows;
+using Avalonia.Controls;
 using Meerkat.Abstractions;
 using Meerkat.App.Diagnostics;
 using Meerkat.App.Overlay;
@@ -136,7 +136,7 @@ public sealed class WidgetReportsTests : IDisposable
 
         public string Title => title;
 
-        public FrameworkElement View => throw new NotSupportedException();
+        public Control View => throw new NotSupportedException();
 
         public string? Description { get; init; }
 

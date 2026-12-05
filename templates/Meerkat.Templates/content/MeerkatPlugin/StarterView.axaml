@@ -1,18 +1,18 @@
 <UserControl x:Class="Acme.Plugin.StarterView"
-             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!--
         The theme of the shell is reached with DynamicResource, so the page looks like the built-in
         ones. The panel provides the background; the page is about 560 pixels wide.
     -->
     <StackPanel Margin="16">
-        <TextBlock Text="LAST CHECKED" Style="{DynamicResource Overlay.ColumnHeader}" />
+        <TextBlock Text="LAST CHECKED" Theme="{DynamicResource Overlay.ColumnHeader}" />
         <TextBlock x:Name="CheckedAt"
                    Margin="0,6,0,8"
                    FontSize="20"
                    FontFamily="{DynamicResource Overlay.MonoFont}"
                    Foreground="{DynamicResource Overlay.Text}" />
-        <TextBlock Style="{DynamicResource Overlay.Hint}"
+        <TextBlock Theme="{DynamicResource Overlay.Hint}"
                    TextWrapping="Wrap"
                    Text="This is the page of the widget. Show here what the user looks at, and offer what they do about it." />
     </StackPanel>

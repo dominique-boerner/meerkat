@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Windows;
+using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Meerkat.Abstractions;
@@ -29,7 +29,7 @@ public sealed class ServerSettingsPage : IWidgetSettingsPage
         machines.Changed += (_, _) => _viewModel?.SetMachines(machines.Machines);
     }
 
-    public FrameworkElement CreateView()
+    public Control CreateView()
     {
         var viewModel = new ServerSettingsPageViewModel(_settingsSource.Current, _machines.Machines, _probe, _commands is null ? null : _commands.OpenMachines);
         viewModel.Changed += (_, _) => _settingsSource.Update(viewModel.ToSettings());

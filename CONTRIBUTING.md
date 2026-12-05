@@ -21,7 +21,9 @@ Something that touches security does not belong into a public issue. See [SECURI
 
 ## Getting started
 
-Meerkat is a WPF application, so it is built and run on Windows, with the .NET 10 SDK:
+Meerkat is being moved from WPF to Avalonia. It is built and tested on Windows, with the .NET 10 SDK;
+until the windows of the shell are ported there is no program to start, so the last line does not
+work on `main` at the moment:
 
 ```powershell
 git clone https://github.com/dominique-boerner/meerkat.git

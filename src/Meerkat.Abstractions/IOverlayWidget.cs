@@ -1,4 +1,4 @@
-using System.Windows;
+using Avalonia.Controls;
 
 namespace Meerkat.Abstractions;
 
@@ -12,10 +12,10 @@ public interface IOverlayWidget
     string Icon => "";
 
     /// <summary>The widget's page in the panel. Created lazily on the UI thread; return the same instance on every call.</summary>
-    FrameworkElement View { get; }
+    Control View { get; }
 
     /// <summary>Optional content shown above the view, for example a summary and buttons.</summary>
-    FrameworkElement? HeaderView => null;
+    Control? HeaderView => null;
 
     IWidgetSettingsPage? SettingsPage => null;
 

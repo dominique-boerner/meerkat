@@ -1,7 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
-using System.Windows;
+using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Meerkat.Abstractions;
@@ -41,7 +41,7 @@ public sealed class DockerSettingsPage : IWidgetSettingsPage
         machines.Changed += (_, _) => _viewModel?.SetMachines(machines.Machines);
     }
 
-    public FrameworkElement CreateView()
+    public Control CreateView()
     {
         var viewModel = new DockerSettingsPageViewModel(
             _settingsSource.Current,

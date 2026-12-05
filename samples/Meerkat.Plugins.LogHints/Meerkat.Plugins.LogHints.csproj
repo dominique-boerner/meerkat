@@ -5,7 +5,6 @@
       dotnet build samples/Meerkat.Plugins.LogHints -t:InstallPlugin
   -->
   <PropertyGroup>
-    <UseWPF>true</UseWPF>
     <Version>0.1.0</Version>
   </PropertyGroup>
   <ItemGroup>

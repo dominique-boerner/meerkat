@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
-using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Meerkat.Ssh;
@@ -89,8 +88,27 @@ public sealed partial class MachinesPageViewModel : ObservableObject
         _selectedConfigHost = manual;
 
         // The list also changes without this page: widgets hand over machines they used to keep for themselves.
-        WeakEventManager<MachineRegistry, EventArgs>.AddHandler(registry, nameof(MachineRegistry.Changed), (_, _) => Reload());
+        ReloadWhenChanged(registry, new WeakReference<MachinesPageViewModel>(this));
         Reload();
+    }
+
+    // The machines live as long as Meerkat, this page only as long as the settings window. The registry
+    // must not keep the page alive, so it is handed something that lets go of it.
+    private static void ReloadWhenChanged(MachineRegistry registry, WeakReference<MachinesPageViewModel> page)
+    {
+        registry.Changed += OnChanged;
+
+        void OnChanged(object? sender, EventArgs e)
+        {
+            if (page.TryGetTarget(out var alive))
+            {
+                alive.Reload();
+            }
+            else
+            {
+                registry.Changed -= OnChanged;
+            }
+        }
     }
 
     public ObservableCollection<SshMachine> Machines { get; } = [];

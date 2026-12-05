@@ -1,4 +1,4 @@
-using System.Windows;
+using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Meerkat.Abstractions;
 using Meerkat.Widgets.Notes.Views;
@@ -7,7 +7,7 @@ namespace Meerkat.Widgets.Notes.Settings;
 
 public sealed class NotesSettingsPage(NotesSettingsSource settingsSource) : IWidgetSettingsPage
 {
-    public FrameworkElement CreateView()
+    public Control CreateView()
     {
         var viewModel = new NotesSettingsPageViewModel(settingsSource.Current);
         viewModel.PropertyChanged += (_, _) => settingsSource.Update(viewModel.ToSettings(settingsSource.Current));

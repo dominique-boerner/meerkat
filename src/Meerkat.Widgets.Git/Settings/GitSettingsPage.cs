@@ -1,5 +1,5 @@
 using System.Collections.ObjectModel;
-using System.Windows;
+using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Meerkat.Abstractions;
@@ -11,7 +11,7 @@ namespace Meerkat.Widgets.Git.Settings;
 
 public sealed class GitSettingsPage(GitSettingsSource settingsSource, IGitProviderFactory providerFactory) : IWidgetSettingsPage
 {
-    public FrameworkElement CreateView()
+    public Control CreateView()
     {
         // The token is not among what is stored here: it is stored once a connection proved it works.
         var viewModel = new GitSettingsPageViewModel(settingsSource, providerFactory);

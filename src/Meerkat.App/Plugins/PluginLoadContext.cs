@@ -22,7 +22,7 @@ internal sealed class PluginLoadContext(string directory) : AssemblyLoadContext(
     {
         try
         {
-            // Meerkat first: a copy of the contracts or of WPF in the plugin's folder would be a different type.
+            // Meerkat first: a copy of the contracts or of Avalonia in the plugin's folder would be a different type.
             t_isAskingHost = true;
             return Default.LoadFromAssemblyName(assemblyName);
         }

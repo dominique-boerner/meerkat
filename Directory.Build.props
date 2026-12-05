@@ -1,11 +1,18 @@
 <Project>
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <AnalysisLevel>latest</AnalysisLevel>
+    <!-- One version of Avalonia for the contracts, the shell and every widget. -->
+    <AvaloniaVersion>12.2.1</AvaloniaVersion>
+    <!--
+      The views of WPF stay in the repository as the model for their port to Avalonia, one by one.
+      Until a view is ported, its code is left out of the build.
+    -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);**/*.xaml.cs</DefaultItemExcludes>
   </PropertyGroup>
   <PropertyGroup>
     <!-- Local builds use this version; the release pipeline overrides it with the Git tag. -->
@@ -27,6 +34,6 @@
       Raise the minor number when something is added, and the major number when something a plugin
       may use is removed or changed; Meerkat then refuses plugins built against the old major version.
     -->
-    <ContractVersion>1.5.0</ContractVersion>
+    <ContractVersion>2.0.0</ContractVersion>
   </PropertyGroup>
 </Project>

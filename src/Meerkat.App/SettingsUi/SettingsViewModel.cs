@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
-using System.Windows;
+using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Meerkat.App.Plugins;
@@ -21,7 +21,7 @@ public sealed record ChannelOption(UpdateChannel Channel, string DisplayName);
 /// <param name="view">The settings page of the widget; null for a widget that has nothing to configure.</param>
 /// <param name="isShared">Whether other widgets may read what this one reports.</param>
 /// <param name="sharedText">What the widget shares when it may; null for a widget that shares nothing.</param>
-public sealed partial class WidgetPageViewModel(string id, string title, bool isEnabled, FrameworkElement? view = null, bool isShared = false, string? sharedText = null) : ObservableObject
+public sealed partial class WidgetPageViewModel(string id, string title, bool isEnabled, Control? view = null, bool isShared = false, string? sharedText = null) : ObservableObject
 {
     [ObservableProperty]
     private bool _isEnabled = isEnabled;
@@ -33,7 +33,7 @@ public sealed partial class WidgetPageViewModel(string id, string title, bool is
 
     public string Title { get; } = title;
 
-    public FrameworkElement? View { get; } = view;
+    public Control? View { get; } = view;
 
     public bool HasView => View is not null;
 
