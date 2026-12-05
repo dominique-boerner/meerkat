@@ -22,6 +22,7 @@ public static class WindowsPlatform
         services.AddSingleton<IGlobalShortcuts>(_ => new WindowsGlobalShortcuts());
         services.AddSingleton<IScreenCaptureExclusion>(_ => new CaptureExclusion(new ProcessCaptureWindows()));
         services.AddSingleton<IPowerStatus>(_ => new WindowsPowerStatus());
+        services.AddSingleton<IOverlayWindows>(_ => new WindowsOverlayWindows());
         return services;
     }
 
