@@ -15,10 +15,23 @@ public static class DockerWidgetServiceCollectionExtensions
     public static IServiceCollection AddDockerWidget(this IServiceCollection services)
     {
         services.AddSingleton<IProcessRunner, SystemProcessRunner>();
-        services.AddSingleton<IWslDistributionCatalog, WslDistributionCatalog>();
+        if (LocalDocker.UsesWsl)
+        {
+            services.AddSingleton<IWslDistributionCatalog, WslDistributionCatalog>();
+        }
+        else
+        {
+            services.AddSingleton<IWslDistributionCatalog, NoWslDistributionCatalog>();
+        }
+
         services.AddSingleton<DockerSettingsSource>();
         services.AddSingleton<IContainerProvider>(provider =>
         {
+            if (!LocalDocker.UsesWsl)
+            {
+                return new NativeCliContainerProvider(provider.GetRequiredService<IProcessRunner>());
+            }
+
             var settings = provider.GetRequiredService<DockerSettingsSource>();
             return new WslCliContainerProvider(
                 provider.GetRequiredService<IProcessRunner>(),

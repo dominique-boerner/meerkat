@@ -40,7 +40,10 @@ public sealed class FileScanStore(string filePath) : IScanStore
     private Dictionary<string, StoredScans>? _sources;
 
     public static string DefaultPath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        // On Linux a folder that does not exist yet would otherwise come back as an empty text.
+        Environment.GetFolderPath(
+            Environment.SpecialFolder.LocalApplicationData,
+            OperatingSystem.IsWindows() ? Environment.SpecialFolderOption.None : Environment.SpecialFolderOption.DoNotVerify),
         "Meerkat",
         "docker-image-scans.json");
 

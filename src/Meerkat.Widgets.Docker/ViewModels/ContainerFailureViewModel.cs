@@ -13,7 +13,7 @@ public sealed record ContainerFailureViewModel(
     private const string ChooseDistribution = "Choose distribution";
     private const string OpenSettings = "Open settings";
 
-    /// <param name="sourceLabel">The WSL distribution or the host the containers were asked from.</param>
+    /// <param name="sourceLabel">The WSL distribution, the local computer or the host the containers were asked from.</param>
     public static ContainerFailureViewModel From(Exception exception, string sourceLabel)
     {
         if (exception is not ContainerProviderException failure)
@@ -46,7 +46,27 @@ public sealed record ContainerFailureViewModel(
                 $"\"{sourceLabel}\" has no Docker CLI installed.",
                 failure.Command + exitCode,
                 IsWarning: true,
-                ChooseDistribution),
+
+                // Without WSL there is nothing to choose.
+                LocalDocker.UsesWsl ? ChooseDistribution : null),
+            ContainerFailureKind.LocalDaemonUnavailable => new ContainerFailureViewModel(
+                "Docker daemon is not running",
+                "The Docker daemon of this computer does not answer. Start it, for example with \"sudo systemctl start docker\".",
+                failure.Message,
+                IsWarning: false,
+                SettingsAction: null),
+            ContainerFailureKind.LocalDockerNotInstalled => new ContainerFailureViewModel(
+                "Docker not found",
+                "The docker command was not found on this computer. Install Docker Engine to see its containers here.",
+                failure.Command + exitCode,
+                IsWarning: true,
+                SettingsAction: null),
+            ContainerFailureKind.LocalPermissionDenied => new ContainerFailureViewModel(
+                "Not allowed to use Docker",
+                "Your user may not talk to the Docker daemon. Add it to the docker group and sign in again.",
+                failure.Message,
+                IsWarning: true,
+                SettingsAction: null),
             ContainerFailureKind.PermissionDenied => new ContainerFailureViewModel(
                 "Not allowed to use Docker",
                 $"The user Meerkat signs in with on \"{sourceLabel}\" may not talk to the Docker daemon. Add it to the docker group on the host.",

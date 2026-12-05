@@ -76,7 +76,8 @@
                        Grid.Row="0"
                        Grid.Column="0"
                        Theme="{DynamicResource Overlay.FormLabel}"
-                       Text="WSL distribution" />
+                       Text="WSL distribution"
+                       IsVisible="{Binding OffersDistributionChoice}" />
             <ComboBox x:Name="Distribution"
                       Grid.Row="0"
                       Grid.Column="1"
@@ -84,7 +85,8 @@
                       Width="190"
                       HorizontalAlignment="Left"
                       ItemsSource="{Binding Distributions}"
-                      SelectedItem="{Binding SelectedDistribution}">
+                      SelectedItem="{Binding SelectedDistribution}"
+                      IsVisible="{Binding OffersDistributionChoice}">
                 <ComboBox.ItemTemplate>
                     <DataTemplate>
                         <TextBlock Text="{Binding DisplayName}" />
