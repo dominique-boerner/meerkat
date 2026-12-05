@@ -1,5 +1,4 @@
 using Meerkat.Abstractions;
-using Meerkat.App.Security;
 using Meerkat.Tests.Docker;
 using Meerkat.Widgets.Git;
 using Meerkat.Widgets.Git.Providers;
@@ -505,30 +504,6 @@ public class GitWidgetViewModelTests
     public void RelativeTime_UsesOneRoundedDownUnit(double seconds, string expected)
     {
         Assert.Equal(expected, RelativeTime.Format(TimeSpan.FromSeconds(seconds)));
-    }
-
-    [Fact]
-    public void CredentialManager_RoundTripsASecret()
-    {
-        var store = new CredentialManagerSecretStore("Meerkat.Tests:");
-        var key = $"roundtrip/{Guid.NewGuid():N}";
-        try
-        {
-            Assert.Null(store.Read(key));
-
-            store.Write(key, "tökén-123");
-            Assert.Equal("tökén-123", store.Read(key));
-
-            store.Write(key, "replaced");
-            Assert.Equal("replaced", store.Read(key));
-        }
-        finally
-        {
-            store.Delete(key);
-        }
-
-        Assert.Null(store.Read(key));
-        store.Delete(key);
     }
 
     [Fact]

@@ -2,7 +2,7 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Meerkat.Abstractions;
 
-namespace Meerkat.App.Security;
+namespace Meerkat.Platform.Windows;
 
 /// <summary>Keeps secrets as generic credentials in the Windows Credential Manager of the current user.</summary>
 public sealed class CredentialManagerSecretStore(string targetPrefix = "Meerkat:") : IWidgetSecretStore

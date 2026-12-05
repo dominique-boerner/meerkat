@@ -1,3 +1,4 @@
+using Meerkat.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Meerkat.Platform.Windows;
@@ -13,6 +14,7 @@ public static class WindowsPlatform
         ArgumentNullException.ThrowIfNull(services);
 
         services.AddSingleton<IAppPaths, WindowsAppPaths>(_ => new WindowsAppPaths());
+        services.AddSingleton<IWidgetSecretStore>(_ => new CredentialManagerSecretStore());
         return services;
     }
 }
