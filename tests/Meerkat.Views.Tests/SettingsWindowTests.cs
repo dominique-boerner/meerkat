@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -121,7 +122,8 @@ public sealed class SettingsWindowTests : IDisposable
 
         // The page of the shell says nothing about plugins any more: they have a page of their own.
         Assert.DoesNotContain("INSTALLED", Texts(window));
-        Assert.DoesNotContain(window.Visible<Button>(), button => button.Content as string == "Open plugins folder");
+        Assert.Contains("Changes are applied immediately", Texts(window));
+        Assert.False(window.FindControl<Button>("OpenPluginsFolder")!.IsEffectivelyVisible);
 
         viewModel.SelectPlugins();
         Headless.Settle(window);
@@ -129,29 +131,41 @@ public sealed class SettingsWindowTests : IDisposable
         // Nobody is asked for the list by opening the page.
         Assert.Equal(0, source.Asked);
         var texts = Texts(window);
+        Assert.Contains("Add new widgets or extend the built-in ones.", texts);
         Assert.Contains("INSTALLED", texts);
         Assert.Contains("No plugin is installed.", texts);
         Assert.Contains("AVAILABLE", texts);
+        Assert.Contains("from the Meerkat plugin list · not read yet", texts);
+        Assert.Contains("Plugins run with your permissions. Only install plugins you trust.", texts);
+        Assert.DoesNotContain("Changes are applied immediately", texts);
         Assert.DoesNotContain("Deploys", texts);
         Assert.DoesNotContain("HOTKEYS", texts);
-        Assert.NotNull(window.ButtonWith("Open plugins folder"));
+        Assert.True(window.FindControl<Button>("OpenPluginsFolder")!.IsEffectivelyVisible);
         Assert.Empty(window.Visible<TextBox>());
 
-        window.Click(window.ButtonWith("Show what others built"));
+        window.Click(window.FindControl<Button>("LoadPluginList")!);
         Headless.Settle(window);
 
         Assert.Equal(1, source.Asked);
         texts = Texts(window);
+        Picture(window, "available");
+        Assert.Contains("from the Meerkat plugin list · updated just now", texts);
+        Assert.Contains("Reload", texts);
         Assert.Contains("Deploys", texts);
         Assert.Contains("by Acme", texts);
         Assert.Contains("Says which version runs where.", texts);
         Assert.Contains("Windows · Linux", texts);
-        Assert.Contains("Installed.", texts);
+        Assert.Contains("Installed", texts);
         Assert.Contains("Printer", texts);
         Assert.Contains("Runs on Linux only.", texts);
-        Assert.NotNull(window.ButtonWith("Read the list again"));
 
-        window.Click(window.Visible<Button>().First(button => button.Content as string == "Open repository"));
+        // Two to a row.
+        var repositories = window.Visible<Button>().Where(button => button.Content as string == "Repository").ToList();
+        Assert.Equal(2, repositories.Count);
+        Assert.Equal(Top(repositories[0], window), Top(repositories[1], window), 1.0);
+        Assert.True(Left(repositories[0], window) < Left(repositories[1], window));
+
+        window.Click(repositories[0]);
         Assert.Equal([new Uri("https://example.org/acme/deploys")], opened);
 
         // The search leaves the cards that have what was typed.
@@ -163,7 +177,7 @@ public sealed class SettingsWindowTests : IDisposable
         texts = Texts(window);
         Assert.Contains("Printer", texts);
         Assert.DoesNotContain("Deploys", texts);
-        Assert.Single(window.Visible<Button>(), button => button.Content as string == "Open repository");
+        Assert.Single(window.Visible<Button>(), button => button.Content as string == "Repository");
 
         window.Type(" nowhere");
         Assert.Contains("Nothing on the list matches.", Texts(window));
@@ -173,29 +187,93 @@ public sealed class SettingsWindowTests : IDisposable
     [Fact]
     public Task PluginsPage_ShowsWhatIsInstalled_WhereNoRegistryWasHandedOver() => Headless.Run(() =>
     {
-        var (window, viewModel) = Show();
+        var root = Directory.CreateTempSubdirectory("meerkat-settings-").FullName;
+        var folder = Directory.CreateDirectory(Path.Combine(root, "Acme.Deploys")).FullName;
+        File.WriteAllText(
+            Path.Combine(folder, "Acme.Deploys.xml"),
+            "<Plugin xmlns=\"https://dominique-boerner.github.io/meerkat/registry/1\"><Id>Acme.Deploys</Id><Name>Deploys</Name><Author>Acme</Author>" +
+            "<Description>Says which version runs where.</Description><Repository>https://example.org/acme/deploys</Repository></Plugin>");
+        Directory.CreateDirectory(Path.Combine(root, "Zeta.Silent"));
+        var actions = new List<object>();
+        var plugins = new Meerkat.App.Plugins.PluginCatalog([root]).Plugins
+            .Select(plugin => new PluginViewModel(plugin)
+            {
+                ShowSettings = plugin.Name == "Acme.Deploys" ? () => actions.Add("settings") : null,
+                OpenFolder = actions.Add,
+                OpenUrl = actions.Add,
+                ShowLog = () => actions.Add("log"),
+            })
+            .ToList();
+        var (window, viewModel) = Show(plugins: plugins);
 
         viewModel.SelectPlugins();
         Headless.Settle(window);
 
-        Assert.Contains("INSTALLED", Texts(window));
-        Assert.DoesNotContain("AVAILABLE", Texts(window));
-        Assert.DoesNotContain(window.Visible<Button>(), button => button.Content as string == "Show what others built");
+        var texts = Texts(window);
+        Assert.Contains("INSTALLED", texts);
+        Assert.Contains("2", texts);
+        Assert.DoesNotContain("No plugin is installed.", texts);
+        Assert.DoesNotContain("AVAILABLE", texts);
+        Assert.False(window.FindControl<Button>("LoadPluginList")!.IsEffectivelyVisible);
+
+        // The one that says what it is, and the one that is only a folder.
+        Assert.Contains("Deploys", texts);
+        Picture(window, "installed");
+        Assert.Contains("Acme.Deploys · by Acme", texts);
+        Assert.Contains("Says which version runs where.", texts);
+        Assert.Contains("Zeta.Silent", texts);
+        Assert.Equal(2, texts.Count(text => text == "Not loaded"));
+
+        window.Click(window.ButtonWith("Settings"));
+        window.Click(window.Visible<Button>().First(button => button.Content as string == "Open folder"));
+        window.Click(window.ButtonWith("Repository"));
+        window.Click(window.Visible<Button>().First(button => button.Content as string == "Show log"));
+
+        Assert.Equal(["settings", folder, new Uri("https://example.org/acme/deploys"), "log"], actions);
         window.Close();
     });
 
-    private (SettingsWindow Window, SettingsViewModel ViewModel) Show(Func<IDisposable>? suspendHotkeys = null, PluginRegistryViewModel? registry = null)
+    [Fact]
+    public Task Navigation_SetsTheWidgetsApart_AndSaysWhichIsFromAPlugin() => Headless.Run(() =>
+    {
+        var (window, viewModel) = Show(fromPlugin: true);
+
+        Assert.Equal(["General", "Machines", "Plugins", "Notes"], viewModel.NavigationItems.Select(item => item.Title));
+        Assert.Equal([false, false, false, true], viewModel.NavigationItems.Select(item => item.StartsGroup));
+        Assert.Contains("plugin", Texts(window));
+        window.Close();
+    });
+
+    [Fact]
+    public Task Navigation_HasNoMark_ForAWidgetOfMeerkat() => Headless.Run(() =>
+    {
+        var (window, _) = Show();
+
+        Assert.DoesNotContain("plugin", Texts(window));
+        window.Close();
+    });
+
+    private static double Top(Control control, Window window) => control.TranslatePoint(default, window)!.Value.Y;
+
+    private static double Left(Control control, Window window) => control.TranslatePoint(default, window)!.Value.X;
+
+    private (SettingsWindow Window, SettingsViewModel ViewModel) Show(
+        Func<IDisposable>? suspendHotkeys = null,
+        PluginRegistryViewModel? registry = null,
+        IReadOnlyList<PluginViewModel>? plugins = null,
+        bool fromPlugin = false)
     {
         var store = new FakeStore();
         var machines = new MachinesPageViewModel(new MachineRegistry(store, store), new FakeSshClient(), ["build"]);
-        var notes = new WidgetPageViewModel("notes", "Notes", isEnabled: true, new TextBlock { Text = "page of the notes" });
+        var notes = new WidgetPageViewModel("notes", "Notes", isEnabled: true, new TextBlock { Text = "page of the notes" }) { IsFromPlugin = fromPlugin };
         var viewModel = new SettingsViewModel(
             _updates.Settings,
             [new MonitorOption(null, "Primary monitor")],
             [notes],
             _updates.ViewModel,
             machines,
-            [new WidgetHotkeyViewModel("notes/quick-note", "Quick note", "Notes", "Ctrl+Alt+N", "notes")])
+            [new WidgetHotkeyViewModel("notes/quick-note", "Quick note", "Notes", "Ctrl+Alt+N", "notes")],
+            plugins: plugins)
         {
             SuspendHotkeys = suspendHotkeys,
             Registry = registry,
@@ -203,7 +281,19 @@ public sealed class SettingsWindowTests : IDisposable
         var window = new SettingsWindow { DataContext = viewModel };
         window.Show();
         Headless.Settle(window);
+        Picture(window, "general");
         return (window, viewModel);
+    }
+
+    // Set MEERKAT_PICTURES to a folder to see what the tests see.
+    private static void Picture(Window window, string name)
+    {
+        if (Environment.GetEnvironmentVariable("MEERKAT_PICTURES") is { Length: > 0 } folder)
+        {
+            Headless.Settle(window);
+            using var file = File.Create(Path.Combine(folder, $"settings-{name}-{Guid.NewGuid().ToString("N")[..6]}.png"));
+            window.CaptureRenderedFrame()?.Save(file, new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        }
     }
 
     private static List<string?> Texts(Window window) => [.. window.Visible<TextBlock>().Select(text => text.Text)];

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -6,12 +5,6 @@ using System.Xml;
 using System.Xml.Linq;
 
 namespace Meerkat.App.Plugins;
-
-/// <summary>A plugin as the registry lists it: what its author says about it, and where its source is.</summary>
-/// <param name="Id">The name of its assembly, and so of the folder it is installed into.</param>
-/// <param name="Platforms">Where its author ran it: "windows", "linux" or both.</param>
-/// <param name="Contracts">The major version of the contracts it is built against.</param>
-public sealed record ListedPlugin(string Id, string Name, string Author, string Description, Uri Repository, IReadOnlyList<string> Platforms, int Contracts);
 
 /// <summary>
 /// The list of plugins the website of Meerkat publishes, built from the registry in its repository.
@@ -24,15 +17,14 @@ public static class PluginList
     /// <summary>More than the list will hold for a long time, and little enough to read whatever answers instead.</summary>
     public const int MaxCharacters = 2_000_000;
 
-    private static readonly XNamespace Namespace = "https://dominique-boerner.github.io/meerkat/registry/1";
-
     /// <summary>
     /// Reads the list. An entry that lacks something or links to anything but a website is left out
     /// rather than shown half: the list comes from the network, so nothing in it is taken on trust.
     /// Elements this version does not know are ignored, so the list may gain some.
     /// </summary>
+    /// <returns>The entries, each with a repository, at least one platform and the version of the contracts.</returns>
     /// <exception cref="FormatException">What was read is not a list of plugins.</exception>
-    public static IReadOnlyList<ListedPlugin> Parse(string xml)
+    public static IReadOnlyList<PluginDescription> Parse(string xml)
     {
         XDocument document;
         try
@@ -51,42 +43,23 @@ public static class PluginList
             throw new FormatException("What was read is not a list of plugins.", exception);
         }
 
-        if (document.Root?.Name != Namespace + "Plugins")
+        if (document.Root?.Name != PluginDescription.Namespace + "Plugins")
         {
             throw new FormatException("What was read is not a list of plugins.");
         }
 
-        var plugins = new List<ListedPlugin>();
-        foreach (var element in document.Root.Elements(Namespace + "Plugin"))
+        var plugins = new List<PluginDescription>();
+        foreach (var element in document.Root.Elements(PluginDescription.Namespace + "Plugin"))
         {
-            var id = Text(element, "Id");
-            var name = Text(element, "Name");
-            var author = Text(element, "Author");
-            var description = Text(element, "Description");
-            var platforms = element.Element(Namespace + "Platforms")?.Elements(Namespace + "Platform")
-                .Select(platform => platform.Value.Trim())
-                .Where(platform => platform.Length > 0)
-                .Distinct(StringComparer.Ordinal)
-                .ToList() ?? [];
-            if (id is null || name is null || author is null || description is null || platforms.Count == 0
-                || !Uri.TryCreate(Text(element, "Repository"), UriKind.Absolute, out var repository) || repository.Scheme != Uri.UriSchemeHttps
-                || !int.TryParse(Text(element, "Contracts"), NumberStyles.None, CultureInfo.InvariantCulture, out var contracts)
-                || plugins.Any(known => string.Equals(known.Id, id, StringComparison.OrdinalIgnoreCase)))
+            if (PluginDescription.Read(element) is { Repository: not null, Platforms.Count: > 0, Contracts: not null } plugin
+                && !plugins.Any(known => string.Equals(known.Id, plugin.Id, StringComparison.OrdinalIgnoreCase)))
             {
-                continue;
+                plugins.Add(plugin);
             }
-
-            plugins.Add(new ListedPlugin(id, name, author, description, repository, platforms, contracts));
         }
 
         return plugins;
     }
-
-    // One line, whatever the list holds: a name is shown as a name.
-    private static string? Text(XElement plugin, string name) =>
-        plugin.Element(Namespace + name)?.Value is { } value && string.Join(' ', value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) is { Length: > 0 } line
-            ? line
-            : null;
 }
 
 /// <summary>Where the list of plugins comes from.</summary>
@@ -95,6 +68,53 @@ public interface IPluginListSource
     /// <summary>The list as it is published right now, as text.</summary>
     /// <exception cref="HttpRequestException">The website could not be reached or did not answer with the list.</exception>
     Task<string> ReadAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Keeps the list as it was read last, so that it is there again without asking the website anew.
+/// </summary>
+public interface IPluginListStore
+{
+    /// <summary>The list as it was kept and when it was read; null if none was kept or it cannot be read.</summary>
+    (string Text, DateTimeOffset ReadAt)? Load();
+
+    /// <summary>Keeps the list. That it could not be kept is nothing the user has to hear about.</summary>
+    void Save(string text);
+}
+
+/// <param name="filePath">The file the list is kept in.</param>
+public sealed class FilePluginListStore(string filePath) : IPluginListStore
+{
+    public (string Text, DateTimeOffset ReadAt)? Load()
+    {
+        try
+        {
+            var file = new FileInfo(filePath);
+            if (!file.Exists || file.Length > PluginList.MaxCharacters * 4L)
+            {
+                return null;
+            }
+
+            return (File.ReadAllText(filePath), new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    public void Save(string text)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+            File.WriteAllText(filePath, text);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The list is read again the next time it is asked for.
+        }
+    }
 }
 
 /// <param name="handler">Answers the requests in place of the network; left out everywhere but in tests.</param>

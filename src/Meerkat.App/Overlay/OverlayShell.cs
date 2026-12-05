@@ -39,6 +39,7 @@ public sealed class OverlayShell(
     ISshClient ssh,
     PluginCatalog plugins,
     IPluginListSource pluginList,
+    IPluginListStore pluginListStore,
     IServiceProvider services,
     IScreenCaptureExclusion captureExclusion,
     IOverlayWindows overlayWindows,
@@ -638,7 +639,33 @@ public sealed class OverlayShell(
 
     private SettingsViewModel CreateSettingsViewModel()
     {
-        var viewModel = new SettingsViewModel(
+        // A widget belongs to the plugin whose assembly holds it.
+        var pluginNames = new HashSet<string>(plugins.Plugins.Select(plugin => plugin.Name), StringComparer.OrdinalIgnoreCase);
+        string? PluginOf(HostedWidget hosted) =>
+            hosted.Widget.GetType().Assembly.GetName().Name is { } assembly && pluginNames.Contains(assembly) ? assembly : null;
+
+        var registry = new PluginRegistryViewModel(
+            pluginList,
+            pluginNames,
+            OperatingSystem.IsWindows() ? "windows" : "linux",
+            PluginContract.Offered[PluginContract.WidgetAssemblyName].Major,
+            commands.OpenUrl,
+            pluginListStore);
+        SettingsViewModel? viewModel = null;
+        PluginViewModel Describe(PluginInfo plugin)
+        {
+            var widget = _hostedWidgets.FirstOrDefault(hosted => string.Equals(PluginOf(hosted), plugin.Name, StringComparison.OrdinalIgnoreCase));
+            return new PluginViewModel(plugin, apps.Describe(plugin.Name), registry.Find(plugin.Name))
+            {
+                Icon = widget is { Widget.Icon.Length: > 0 } ? widget.Widget.Icon : PluginViewModel.DefaultIcon,
+                ShowSettings = widget is null ? null : () => viewModel?.SelectWidget(widget.Entry.Id),
+                OpenFolder = OpenFolder,
+                OpenUrl = commands.OpenUrl,
+                ShowLog = OpenErrorLog,
+            };
+        }
+
+        viewModel = new SettingsViewModel(
             settings,
             MonitorLocator.GetOptions(GetScreens()),
             [.. _hostedWidgets.Select(hosted => new WidgetPageViewModel(
@@ -647,7 +674,10 @@ public sealed class OverlayShell(
                 !settings.Current.DisabledWidgets.Contains(hosted.Entry.Id),
                 CreateSettingsView(hosted),
                 settings.Current.SharingWidgets.Contains(hosted.Entry.Id),
-                DescribeReports(hosted)))],
+                DescribeReports(hosted))
+            {
+                IsFromPlugin = PluginOf(hosted) is not null,
+            })],
             updateViewModel,
             new MachinesPageViewModel(machines, ssh, SshConfigFile.ReadHostAliases(SshConfigFile.DefaultPath)),
             [.. _hostedWidgets.SelectMany(hosted => hosted.Hotkeys.Select(hotkey => new WidgetHotkeyViewModel(
@@ -658,19 +688,14 @@ public sealed class OverlayShell(
                 hosted.Entry.Id)))],
             autostart,
             _hotkeyWarning,
-            [.. plugins.Plugins.Select(plugin => new PluginViewModel(plugin, apps.Describe(plugin.Name)))],
+            [.. plugins.Plugins.Select(Describe)],
             captureExclusion.IsSupported,
             shortcuts.Assignment)
         {
             SuspendHotkeys = shortcuts.Suspend,
             OpenSettingsFile = OpenSettingsFile,
             OpenPluginsFolder = OpenPluginsFolder,
-            Registry = new PluginRegistryViewModel(
-                pluginList,
-                plugins.Plugins.Select(plugin => plugin.Name),
-                OperatingSystem.IsWindows() ? "windows" : "linux",
-                PluginContract.Offered[PluginContract.WidgetAssemblyName].Major,
-                commands.OpenUrl),
+            Registry = registry,
         };
         viewModel.Applied += async (_, _) =>
         {
@@ -725,6 +750,18 @@ public sealed class OverlayShell(
         catch (Exception exception)
         {
             errorLog.Write("Opening the settings file failed", exception);
+        }
+    }
+
+    private void OpenFolder(string directory)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(directory) { UseShellExecute = true });
+        }
+        catch (Exception exception)
+        {
+            errorLog.Write("Opening the folder of a plugin failed", exception);
         }
     }
 

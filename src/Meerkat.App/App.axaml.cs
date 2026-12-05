@@ -150,6 +150,9 @@ public sealed partial class App : Application
         services.AddSingleton<ApplicationRestart>();
         services.AddSingleton<IReleaseFeed, GitHubReleaseFeed>();
         services.AddSingleton<IPluginListSource, WebPluginListSource>();
+        // Next to the folder of the plugins, with the rest of what Meerkat keeps for the user.
+        services.AddSingleton<IPluginListStore>(provider => new FilePluginListStore(
+            Path.Combine(Path.GetDirectoryName(provider.GetRequiredService<IAppPaths>().UserPluginDirectory)!, "plugin-list.xml")));
         services.AddSingleton(provider => UpdateEnvironment.ForCurrentProcess(provider.GetRequiredService<IAppPaths>().UpdateStagingDirectory));
         services.AddSingleton<UpdateService>();
         services.AddSingleton<UpdateViewModel>();

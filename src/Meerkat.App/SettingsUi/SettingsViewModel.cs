@@ -40,6 +40,9 @@ public sealed partial class WidgetPageViewModel(string id, string title, bool is
 
     public string? SharedText { get; } = sharedText;
 
+    /// <summary>True for a widget a plugin added; the navigation says so.</summary>
+    public bool IsFromPlugin { get; init; }
+
     /// <summary>False for a widget that shares nothing; the page offers no switch for it then.</summary>
     public bool CanShare => SharedText is not null;
 
@@ -61,6 +64,12 @@ public sealed partial class NavigationItem(string title, WidgetPageViewModel? wi
 
     /// <summary>Marks the entry while an update is pending.</summary>
     public UpdateViewModel? Badge { get; } = badge;
+
+    /// <summary>True for the first widget: a line sets the widgets apart from the pages of the shell.</summary>
+    public bool StartsGroup { get; init; }
+
+    /// <summary>True for the page of a widget a plugin added.</summary>
+    public bool IsFromPlugin => Widget?.IsFromPlugin == true;
 }
 
 /// <summary>A hotkey offered by a widget, as edited in the settings.</summary>
@@ -83,26 +92,113 @@ public sealed partial class WidgetHotkeyViewModel(string settingsKey, string tit
     public string WidgetTitle { get; } = widgetTitle;
 }
 
-/// <summary>A plugin as the settings list it: what it added, or why it does not work.</summary>
-/// <param name="extensions">What the plugin added to Meerkat besides widgets, a line each.</param>
-public sealed class PluginViewModel(PluginInfo plugin, IReadOnlyList<string>? extensions = null)
+/// <summary>A plugin as the settings show it: what it is, what it added, or why it does not work.</summary>
+public sealed partial class PluginViewModel
 {
-    public string Name { get; } = plugin.Name;
+    // What stands where a plugin without a widget has no icon of its own: a package.
+    public const string DefaultIcon = "";
 
-    public string? Version { get; } = plugin.Version;
+    private readonly Uri? _repository;
 
-    public bool HasProblem { get; } = plugin.Problems.Count > 0;
-
-    /// <summary>The widgets the plugin added and what else it extends, and below them whatever went wrong.</summary>
-    public string Detail { get; } = string.Join(
-        Environment.NewLine,
-        new[]
+    /// <param name="extensions">What the plugin added to Meerkat besides widgets, a line each.</param>
+    /// <param name="listed">What the list of plugins says about it, for a plugin that says nothing about itself.</param>
+    public PluginViewModel(PluginInfo plugin, IReadOnlyList<string>? extensions = null, PluginDescription? listed = null)
+    {
+        var description = plugin.Description ?? listed;
+        var adds = new[]
         {
             plugin.Widgets.Count > 0 ? $"Adds {string.Join(", ", plugin.Widgets)}" : null,
             extensions is { Count: > 0 } ? $"Extends Meerkat with {string.Join(", ", extensions)}" : null,
-        }.Concat(plugin.Problems).Where(line => line is not null));
+        }.OfType<string>().ToList();
+        Name = plugin.Name;
+        Title = description?.Name ?? plugin.Name;
+        Byline = description is null ? null : $"{plugin.Name} · by {description.Author}";
+        Version = plugin.Version;
+        Summary = description?.Description;
+        Adds = adds.Count > 0 ? string.Join(Environment.NewLine, adds) : null;
+        Problems = plugin.Problems.Count > 0 ? string.Join(Environment.NewLine, plugin.Problems) : null;
+        Detail = string.Join(Environment.NewLine, adds.Concat(plugin.Problems));
+        IsLoaded = adds.Count > 0;
+        Directory = plugin.Directory;
+        _repository = description?.Repository;
+    }
 
-    public string Directory { get; } = plugin.Directory;
+    /// <summary>The name of the folder of the plugin, and of its assembly.</summary>
+    public string Name { get; }
+
+    /// <summary>What the plugin calls itself; the name of its folder where it says nothing.</summary>
+    public string Title { get; }
+
+    /// <summary>The name of its folder and who wrote it; null where the title already is that name.</summary>
+    public string? Byline { get; }
+
+    public string? Version { get; }
+
+    /// <summary>What the plugin does, in the words of its author; null where it says nothing.</summary>
+    public string? Summary { get; }
+
+    /// <summary>The widgets the plugin added and what else it extends; null if it added nothing.</summary>
+    public string? Adds { get; }
+
+    /// <summary>What went wrong, a line each; null when all of it works.</summary>
+    public string? Problems { get; }
+
+    public bool HasProblem => Problems is not null;
+
+    /// <summary>False if nothing of the plugin is in use.</summary>
+    public bool IsLoaded { get; }
+
+    /// <summary>In a word, how the plugin does.</summary>
+    public string State => !IsLoaded ? "Not loaded" : HasProblem ? "Has problems" : "Active";
+
+    /// <summary>The widgets the plugin added and what else it extends, and below them whatever went wrong.</summary>
+    public string Detail { get; }
+
+    public string Directory { get; }
+
+    /// <summary>The icon of its first widget, as a glyph of the icon font.</summary>
+    public string Icon { get; init; } = DefaultIcon;
+
+    /// <summary>Shows the settings of the widget the plugin added; null for a plugin without one.</summary>
+    public Action? ShowSettings { get; init; }
+
+    /// <summary>Opens a folder in the file manager.</summary>
+    public Action<string>? OpenFolder { get; init; }
+
+    /// <summary>Opens a website in the browser.</summary>
+    public Action<Uri>? OpenUrl { get; init; }
+
+    /// <summary>Opens the file Meerkat writes what went wrong into.</summary>
+    public Action? ShowLog { get; init; }
+
+    public bool CanShowSettings => ShowSettings is not null;
+
+    public bool CanOpenFolder => OpenFolder is not null;
+
+    public bool CanOpenRepository => _repository is not null && OpenUrl is not null;
+
+    /// <summary>The log is where the reasons are, so it is only offered for a plugin that has a problem.</summary>
+    public bool CanShowLog => HasProblem && ShowLog is not null;
+
+    public string? RepositoryTip => _repository?.ToString();
+
+    [RelayCommand]
+    private void Settings() => ShowSettings?.Invoke();
+
+    [RelayCommand]
+    private void Folder() => OpenFolder?.Invoke(Directory);
+
+    [RelayCommand]
+    private void Repository()
+    {
+        if (_repository is not null)
+        {
+            OpenUrl?.Invoke(_repository);
+        }
+    }
+
+    [RelayCommand]
+    private void Log() => ShowLog?.Invoke();
 }
 
 /// <summary>
@@ -123,7 +219,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly bool _isLoading = true;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsGeneralSelected), nameof(IsMachinesSelected), nameof(IsPluginsSelected), nameof(SelectedWidget), nameof(PageTitle))]
+    [NotifyPropertyChangedFor(nameof(IsGeneralSelected), nameof(IsMachinesSelected), nameof(IsPluginsSelected), nameof(FooterText), nameof(SelectedWidget), nameof(PageTitle))]
     private NavigationItem _selectedItem;
 
     [ObservableProperty]
@@ -201,7 +297,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         NavigationItems.Add(new NavigationItem(PluginsTitle));
         foreach (var widget in widgets)
         {
-            NavigationItems.Add(new NavigationItem(widget.Title, widget));
+            NavigationItems.Add(new NavigationItem(widget.Title, widget) { StartsGroup = ReferenceEquals(widget, widgets[0]) });
             widget.PropertyChanged += (_, _) => Apply();
         }
 
@@ -257,6 +353,15 @@ public sealed partial class SettingsViewModel : ObservableObject
     public PluginRegistryViewModel? Registry { get; init; }
 
     public bool HasPlugins => Plugins.Count > 0;
+
+    public string PluginCount => Plugins.Count.ToString(CultureInfo.CurrentCulture);
+
+    public string PluginSubtitle => "Add new widgets or extend the built-in ones.";
+
+    public string PluginTrust => "Plugins run with your permissions. Only install plugins you trust.";
+
+    /// <summary>What the foot of the window says while nothing stands in the way of storing.</summary>
+    public string FooterText => IsPluginsSelected ? PluginTrust : "Changes are applied immediately";
 
     public string PluginInfo => "Plugins add widgets that are not part of Meerkat, or extend those that are. A plugin is a folder that is copied into the plugins folder; Meerkat finds it at its next start. Plugins can do whatever you can do on this computer, so only install those you trust.";
 

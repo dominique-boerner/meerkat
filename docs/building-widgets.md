@@ -292,7 +292,8 @@ The `Id` is the name of the assembly and of the folder; a file that names anothe
 `Repository`, `Platforms` and `Contracts` may be added, as [below](#getting-listed): the file is
 the entry of the registry, so a plugin that gets listed hands in the file it already has. Meerkat
 reads it from the folder and asks nobody, so it serves a plugin that is never listed just as
-well. A plugin without the file works as before.
+well. The page *Plugins* of the settings shows a plugin by what the file says; one without the
+file is shown by the name of its folder and works as before.
 
 The template brings the file and copies it next to the assembly:
 
@@ -348,7 +349,8 @@ dotnet run --project tools/Registry -- check registry
 
 Once the pull request is merged, the entry is part of
 `https://dominique-boerner.github.io/meerkat/registry/PluginList.xml`, which is built from all of
-them. The page *Plugins* of the settings shows that list once the user asks for it, with what fits
+them. The page *Plugins* of the settings shows that list once the user asks for it, and keeps what
+it read for the next time, with what fits
 the system and the contracts of the Meerkat that runs, and opens the repository of a plugin in the
 browser. The registry lists and links. Meerkat installs nothing from it, and being listed does not say
 that a plugin was reviewed: what [Trust](#trust) says holds for every plugin on the list. An entry

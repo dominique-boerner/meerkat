@@ -18,7 +18,7 @@ public sealed class PluginListTests
         var plugin = Assert.Single(PluginList.Parse(List(Entry("Acme.Deploys"))));
 
         Assert.Equal(
-            new ListedPlugin("Acme.Deploys", "Deploys", "Acme", "Says which version runs where.", new Uri("https://example.org/acme/deploys"), ["windows", "linux"], 2) with { Platforms = plugin.Platforms },
+            new PluginDescription("Acme.Deploys", "Deploys", "Acme", "Says which version runs where.", new Uri("https://example.org/acme/deploys"), ["windows", "linux"], 2) with { Platforms = plugin.Platforms },
             plugin);
         Assert.Equal(["windows", "linux"], plugin.Platforms);
     }
@@ -117,7 +117,8 @@ public sealed class PluginListTests
 
         Assert.Equal(0, source.Asked);
         Assert.Empty(registry.Listed);
-        Assert.Equal("Show what others built", registry.ButtonText);
+        Assert.Equal("Load the list", registry.ButtonText);
+        Assert.Equal("from the Meerkat plugin list · not read yet", registry.Origin);
         Assert.Contains("dominique-boerner.github.io", registry.Info, StringComparison.Ordinal);
 
         await registry.LoadCommand.ExecuteAsync(null);
@@ -127,7 +128,8 @@ public sealed class PluginListTests
         Assert.Equal("by Acme", registry.Listed[0].Author);
         Assert.Null(registry.Message);
         Assert.False(registry.Failed);
-        Assert.Equal("Read the list again", registry.ButtonText);
+        Assert.Equal("Reload", registry.ButtonText);
+        Assert.Equal("from the Meerkat plugin list · updated just now", registry.Origin);
     }
 
     [Fact]
@@ -147,9 +149,10 @@ public sealed class PluginListTests
         await registry.LoadCommand.ExecuteAsync(null);
 
         Assert.Equal(
-            [null, "Installed.", "Runs on Linux only.", "Built for the contracts in version 1, this Meerkat brings 2.", "Installed. Runs on Linux only."],
+            [null, null, "Runs on Linux only.", "Built for the contracts in version 1, this Meerkat brings 2.", "Runs on Linux only."],
             registry.Listed.Select(plugin => plugin.Note));
         Assert.Equal([true, true, false, false, false], registry.Listed.Select(plugin => plugin.Fits));
+        Assert.Equal([false, true, false, false, true], registry.Listed.Select(plugin => plugin.IsInstalled));
     }
 
     [Fact]
@@ -206,34 +209,126 @@ public sealed class PluginListTests
     [Fact]
     public async Task TheSearch_LeavesWhatHasEveryWordOfIt()
     {
-        var source = new FakeSource { Text = List(
-            Entry("Acme.Deploys"),
-            "<Plugin><Id>Home.Printer</Id><Name>Printer</Name><Author>Somebody</Author><Description>Watches a printer.</Description>" +
-            "<Repository>https://example.org/home/printer</Repository><Platforms><Platform>linux</Platform></Platforms><Contracts>2</Contracts></Plugin>") };
+        var source = new FakeSource { Text = List(Entry("Acme.Deploys"), Printer) };
         var registry = Create(source);
         await registry.LoadCommand.ExecuteAsync(null);
-        Assert.All(registry.Listed, plugin => Assert.True(plugin.IsShown));
+        Assert.Equal(["Deploys", "Printer"], registry.Listed.Select(plugin => plugin.Name));
         Assert.Equal(["Windows · Linux", "Linux"], registry.Listed.Select(plugin => plugin.Platforms));
+        Assert.Equal(["D", "P"], registry.Listed.Select(plugin => plugin.Initial));
 
         // Name, author, description and Id are searched, whatever the case.
         registry.Query = "WATCHES somebody";
-        Assert.Equal([false, true], registry.Listed.Select(plugin => plugin.IsShown));
+        Assert.Equal(["Printer"], registry.Listed.Select(plugin => plugin.Name));
         Assert.False(registry.NothingFound);
 
         registry.Query = "acme.deploys";
-        Assert.Equal([true, false], registry.Listed.Select(plugin => plugin.IsShown));
+        Assert.Equal(["Deploys"], registry.Listed.Select(plugin => plugin.Name));
 
         registry.Query = "printer deploys";
+        Assert.Empty(registry.Listed);
         Assert.True(registry.NothingFound);
 
         // What is searched for stays when the list is read again.
         registry.Query = "printer";
         await registry.LoadCommand.ExecuteAsync(null);
-        Assert.Equal([false, true], registry.Listed.Select(plugin => plugin.IsShown));
+        Assert.Equal(["Printer"], registry.Listed.Select(plugin => plugin.Name));
 
         registry.Query = string.Empty;
-        Assert.All(registry.Listed, plugin => Assert.True(plugin.IsShown));
+        Assert.Equal(2, registry.Listed.Count);
         Assert.False(registry.NothingFound);
+    }
+
+    [Fact]
+    public async Task TheList_IsKept_AndThereAgainWithoutAsking()
+    {
+        var store = new FakeStore();
+        var now = new DateTimeOffset(2026, 12, 5, 12, 0, 0, TimeSpan.Zero);
+        var source = new FakeSource { Text = List(Entry("Acme.Deploys")) };
+        var first = new PluginRegistryViewModel(source, [], "windows", 2, _ => { }, store, () => now);
+        Assert.False(first.IsLoaded);
+        Assert.Null(first.Find("Acme.Deploys"));
+
+        await first.LoadCommand.ExecuteAsync(null);
+        Assert.Equal(source.Text, store.Text);
+        store.ReadAt = now;
+
+        // The next time the settings are opened, two hours later.
+        var asked = source.Asked;
+        var second = new PluginRegistryViewModel(source, [], "windows", 2, _ => { }, store, () => now.AddHours(2).AddMinutes(20));
+
+        Assert.Equal(asked, source.Asked);
+        Assert.True(second.IsLoaded);
+        Assert.Equal("Deploys", Assert.Single(second.Listed).Name);
+        Assert.Equal("from the Meerkat plugin list · updated 2 h ago", second.Origin);
+        Assert.Equal("Reload", second.ButtonText);
+        Assert.Equal("Acme", second.Find("acme.deploys")?.Author);
+        Assert.Null(second.Find("Acme.Other"));
+    }
+
+    [Theory]
+    [InlineData(30, "just now")]
+    [InlineData(5 * 60, "5 min ago")]
+    [InlineData(26 * 60 * 60, "1 d ago")]
+    public void TheAgeOfTheList_IsSaidInWhatFits(int seconds, string expected)
+    {
+        var now = new DateTimeOffset(2026, 12, 5, 12, 0, 0, TimeSpan.Zero);
+        var store = new FakeStore { Text = List(Entry("Acme.Deploys")), ReadAt = now.AddSeconds(-seconds) };
+
+        var registry = new PluginRegistryViewModel(new FakeSource(), [], "windows", 2, _ => { }, store, () => now);
+
+        Assert.EndsWith($"updated {expected}", registry.Origin, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WhatWasKeptButIsNoList_IsAsIfNothingWasKept_AndAFailureKeepsNothing()
+    {
+        var store = new FakeStore { Text = "<html />", ReadAt = DateTimeOffset.UtcNow };
+        var source = new FakeSource { Text = "<html />" };
+        var registry = new PluginRegistryViewModel(source, [], "windows", 2, _ => { }, store);
+        Assert.False(registry.IsLoaded);
+        Assert.Equal("Load the list", registry.ButtonText);
+
+        await registry.LoadCommand.ExecuteAsync(null);
+
+        Assert.True(registry.Failed);
+        Assert.Equal(0, store.Saved);
+    }
+
+    [Fact]
+    public void TheFile_KeepsTheList_AndSaysWhenItWasRead()
+    {
+        using var folder = new TemporaryDirectory();
+        var store = new FilePluginListStore(Path.Combine(folder.Path, "kept", "plugin-list.xml"));
+        Assert.Null(store.Load());
+
+        var before = DateTimeOffset.UtcNow.AddSeconds(-5);
+        store.Save("<Plugins />");
+
+        var kept = store.Load();
+        Assert.Equal("<Plugins />", kept?.Text);
+        Assert.InRange(kept!.Value.ReadAt, before, DateTimeOffset.UtcNow.AddSeconds(5));
+    }
+
+    private const string Printer =
+        "<Plugin><Id>Home.Printer</Id><Name>Printer</Name><Author>Somebody</Author><Description>Watches a printer.</Description>" +
+        "<Repository>https://example.org/home/printer</Repository><Platforms><Platform>linux</Platform></Platforms><Contracts>2</Contracts></Plugin>";
+
+    internal sealed class FakeStore : IPluginListStore
+    {
+        public string? Text { get; set; }
+
+        public DateTimeOffset ReadAt { get; set; }
+
+        public int Saved { get; private set; }
+
+        public (string Text, DateTimeOffset ReadAt)? Load() => Text is null ? null : (Text, ReadAt);
+
+        public void Save(string text)
+        {
+            Saved++;
+            Text = text;
+            ReadAt = DateTimeOffset.UtcNow;
+        }
     }
 
     internal static string Entry(string id, string platforms = "<Platform>windows</Platform><Platform>linux</Platform>") =>
