@@ -170,6 +170,9 @@ where an administrator can install plugins for everybody who uses the computer. 
 leave both alone. *Open plugins folder* on the *Plugins* page of the settings leads there; the page
 also lists the plugins that were found, and says why if one does not work.
 
+The parts below describe one thing each. [From the template to the list](#from-the-template-to-the-list)
+is the way through all of them, from an empty folder to a plugin Meerkat installs from its settings.
+
 ### Starting from the template
 
 A template for `dotnet new` creates the project with a first widget and its page:
@@ -388,6 +391,56 @@ checked against `Sha256`, and unpacked into the plugins folder when Meerkat star
 Being listed does not say
 that a plugin was reviewed: what [Trust](#trust) says holds for every plugin on the list. An entry
 is removed when its repository is gone, or when the plugin does harm.
+
+### From the template to the list
+
+The whole way in one place, with what the sample plugin of this repository has at each step. The
+sample went it as any plugin does, so each of its files can be read as an example.
+
+1. **Create the project.** `dotnet new meerkat-plugin -n Acme.Deploys` writes the project, a widget,
+   the file the plugin says about itself and a workflow that publishes it, as
+   [above](#starting-from-the-template). The sample is `samples/Meerkat.Plugins.Sample`.
+2. **Say what it is.** Put the name, the author and a description into `Acme.Deploys.xml`, and add
+   `Repository` once there is one. The file of the sample
+   is `registry/plugins/Meerkat.Plugins.Sample.xml`; its project copies it next to the assembly.
+3. **Try it.** `dotnet build -t:InstallPlugin` copies the plugin into the plugins folder; start
+   Meerkat and see it on the page *Plugins* of the settings.
+4. **Publish a version.** Push the project to GitHub, then a tag that names its version:
+
+   ```
+   git tag v1.0.0
+   git push origin v1.0.0
+   ```
+
+   `.github/workflows/release.yml` builds the plugin, packs `Acme.Deploys.zip` and publishes a
+   release with it. It refuses a tag that names another version than the project. Started by hand
+   from the *Actions* page, it builds and packs and publishes nothing, which is a way to try it
+   first. For the sample this is `.github/workflows/sample-plugin.yml` and the tag `sample-v1.0.0`,
+   as the tags that begin with `v` are the versions of Meerkat here.
+5. **Take what the release says.** Its notes hold the lines for the registry:
+
+   ```xml
+   <Version>1.0.0</Version>
+   <Download>
+     <Url>https://github.com/acme/meerkat-deploys/releases/download/v1.0.0/Acme.Deploys.zip</Url>
+     <Sha256>…</Sha256>
+   </Download>
+   ```
+
+   The
+   [release of the sample](https://github.com/dominique-boerner/meerkat/releases/tag/sample-v1.0.0)
+   shows what that looks like.
+6. **Get listed.** Open a pull request to the repository of Meerkat that adds
+   `registry/plugins/Acme.Deploys.xml`: the file of step 2 with those lines after `Contracts`, as
+   [Getting listed](#getting-listed) describes. Once it is merged, the page *Plugins* offers the
+   plugin with *Install*.
+7. **Publish the next version.** Raise `Version` in the project, and in the file if it names one,
+   push the tag, and open a pull request that changes `Version`, `Url` and `Sha256` of the entry.
+   Whoever has the plugin installed is offered *Update*.
+
+Two things differ for the sample, both because it lives in the repository of Meerkat: it references
+the contracts as a project instead of the package `DominiqueBoerner.Meerkat.Abstractions`, and its
+file lies in `registry/plugins` from the start instead of next to its project.
 
 ## Status and alerts
 
