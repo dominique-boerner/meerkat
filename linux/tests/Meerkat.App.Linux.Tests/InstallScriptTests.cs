@@ -105,6 +105,36 @@ public sealed class InstallScriptTests : IDisposable
     }
 
     [Fact]
+    public void ThePluginsOfTheBuild_GoIntoThePluginsFolderOfTheUser()
+    {
+        var built = Path.Combine(Build, "user-plugins", "Acme.Plugin");
+        Directory.CreateDirectory(built);
+        File.WriteAllText(Path.Combine(built, "Acme.Plugin.dll"), "first");
+        File.WriteAllText(Path.Combine(built, "Library.dll"), "needed by it");
+        Directory.CreateDirectory(Path.Combine(Build, "user-plugins", "not a plugin"));
+        var plugins = Path.Combine(Home, ".local", "share", "Meerkat", "plugins");
+        var installed = Path.Combine(plugins, "Acme.Plugin");
+        Directory.CreateDirectory(Path.Combine(plugins, "Somebody.Else"));
+        Assert.Equal(0, Run(Build));
+        Assert.Equal("first", File.ReadAllText(Path.Combine(installed, "Acme.Plugin.dll")));
+
+        // The next build of the plugin replaces the folder: a file it no longer brings does not linger.
+        File.WriteAllText(Path.Combine(built, "Acme.Plugin.dll"), "second");
+        File.Delete(Path.Combine(built, "Library.dll"));
+        Assert.Equal(0, Run(Build));
+
+        Assert.Equal(["Acme.Plugin.dll"], Directory.GetFiles(installed).Select(Path.GetFileName));
+        Assert.Equal("second", File.ReadAllText(Path.Combine(installed, "Acme.Plugin.dll")));
+        Assert.Equal(
+            ["Acme.Plugin", "Somebody.Else"],
+            Directory.GetDirectories(plugins).Select(Path.GetFileName).Order());
+        Assert.Equal(["plugins"], Directory.GetDirectories(Path.GetDirectoryName(plugins)!).Select(Path.GetFileName));
+
+        Assert.Equal(0, Run("--uninstall"));
+        Assert.True(File.Exists(Path.Combine(installed, "Acme.Plugin.dll")));
+    }
+
+    [Fact]
     public void AFolderWithoutABuild_IsRefused() => Assert.NotEqual(0, Run(Home));
 
     private int Run(string argument)

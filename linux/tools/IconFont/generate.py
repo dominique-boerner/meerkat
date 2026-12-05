@@ -51,6 +51,7 @@ ICONS = {
     0xE738: ("Remove", "subtract_16_regular"),
     0xE73A: ("CheckboxComposite", "checkbox_checked_16_regular"),
     0xE73E: ("CheckMark", "checkmark_16_regular"),
+    0xE749: ("Print", "print_16_regular"),
     0xE74D: ("Delete", "delete_16_regular"),
     0xE765: ("KeyboardClassic", "keyboard_16_regular"),
     0xE768: ("Play", "play_16_regular"),
