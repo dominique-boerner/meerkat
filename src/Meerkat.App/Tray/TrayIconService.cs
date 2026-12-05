@@ -1,25 +1,40 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Meerkat.App.Overlay;
+using Meerkat.App.Updates;
 
 namespace Meerkat.App.Tray;
 
 /// <summary>The icon in the tray of the desktop with its menu.</summary>
 public sealed class TrayIconService : IDisposable
 {
+    // How much of the width of the icon the dot of a waiting update takes.
+    private const double BadgeSizeRatio = 0.42;
+
+    private static readonly Color Accent = Color.FromRgb(0x5B, 0xB6, 0xFF);
+
     private readonly OverlayState _state;
+    private readonly UpdateViewModel _update;
     private readonly TrayIcon _trayIcon;
     private readonly NativeMenuItem _visibilityItem;
     private readonly NativeMenuItem _panelItem;
+    private readonly NativeMenuItem _updateItem;
+    private readonly NativeMenuItemSeparator _updateSeparator = new();
 
     // Named after the icon's own color: the light icon is for a dark panel and vice versa.
     private readonly WindowIcon _lightIcon = LoadIcon("meerkat-tray-light.ico");
     private readonly WindowIcon _darkIcon = LoadIcon("meerkat-tray-dark.ico");
+    private readonly WindowIcon _lightBadgedIcon = LoadIcon("meerkat-tray-light.ico", badged: true);
+    private readonly WindowIcon _darkBadgedIcon = LoadIcon("meerkat-tray-dark.ico", badged: true);
 
-    public TrayIconService(OverlayState state)
+    public TrayIconService(OverlayState state, UpdateViewModel update)
     {
         _state = state;
+        _update = update;
+        _updateItem = CreateItem(string.Empty, _update.RunTrayAction);
         _panelItem = CreateItem(string.Empty, () => TogglePanelRequested?.Invoke(this, EventArgs.Empty));
         _visibilityItem = CreateItem(string.Empty, () => ToggleVisibilityRequested?.Invoke(this, EventArgs.Empty));
 
@@ -28,6 +43,8 @@ public sealed class TrayIconService : IDisposable
             Items =
             {
                 new NativeMenuItem("MEERKAT") { IsEnabled = false },
+                _updateItem,
+                _updateSeparator,
                 _panelItem,
                 _visibilityItem,
                 new NativeMenuItemSeparator(),
@@ -54,6 +71,8 @@ public sealed class TrayIconService : IDisposable
         }
 
         _state.Changed += OnStateChanged;
+        _update.PropertyChanged += OnUpdateChanged;
+        OnUpdateChanged(this, EventArgs.Empty);
         OnStateChanged(this, EventArgs.Empty);
     }
 
@@ -68,6 +87,9 @@ public sealed class TrayIconService : IDisposable
     /// <summary>The menu of the icon, for tests.</summary>
     internal NativeMenu Menu => _trayIcon.Menu!;
 
+    /// <summary>Whether the icon carries the dot of a waiting update, for tests.</summary>
+    internal bool ShowsBadge => _trayIcon.Icon == _lightBadgedIcon || _trayIcon.Icon == _darkBadgedIcon;
+
     public void Dispose()
     {
         if (Application.Current is { } application)
@@ -78,6 +100,7 @@ public sealed class TrayIconService : IDisposable
             }
 
             _state.Changed -= OnStateChanged;
+            _update.PropertyChanged -= OnUpdateChanged;
 
             // Hiding first removes the icon immediately instead of leaving a ghost behind.
             _trayIcon.IsVisible = false;
@@ -94,18 +117,52 @@ public sealed class TrayIconService : IDisposable
         return item;
     }
 
-    private static WindowIcon LoadIcon(string fileName)
+    private static WindowIcon LoadIcon(string fileName, bool badged = false)
     {
         using var stream = AssetLoader.Open(new Uri($"avares://Meerkat/Assets/{fileName}"));
-        return new WindowIcon(stream);
+        return badged ? new WindowIcon(AddBadge(stream)) : new WindowIcon(stream);
+    }
+
+    /// <summary>Draws the dot that marks a waiting update into the top right corner of a copy of the icon.</summary>
+    internal static RenderTargetBitmap AddBadge(Stream iconFile)
+    {
+        using var icon = new Bitmap(iconFile);
+        var size = icon.PixelSize;
+        var withBadge = new RenderTargetBitmap(size);
+        using var context = withBadge.CreateDrawingContext();
+        context.DrawImage(icon, new Rect(0, 0, size.Width, size.Height));
+        var radius = size.Width * BadgeSizeRatio / 2;
+        context.DrawEllipse(new SolidColorBrush(Accent), null, new Point(size.Width - radius, radius), radius, radius);
+        return withBadge;
     }
 
     private static string WithHotkey(string text, string hotkey) => hotkey.Length > 0 ? $"{text} ({hotkey})" : text;
 
-    private WindowIcon SelectIcon() =>
-        Application.Current?.PlatformSettings?.GetColorValues().ThemeVariant == PlatformThemeVariant.Light ? _darkIcon : _lightIcon;
+    private WindowIcon SelectIcon()
+    {
+        var light = Application.Current?.PlatformSettings?.GetColorValues().ThemeVariant == PlatformThemeVariant.Light;
+        return (light, _update.HasUpdate) switch
+        {
+            (true, true) => _darkBadgedIcon,
+            (true, false) => _darkIcon,
+            (false, true) => _lightBadgedIcon,
+            (false, false) => _lightIcon,
+        };
+    }
 
     private void OnColorValuesChanged(object? sender, PlatformColorValues e) => _trayIcon.Icon = SelectIcon();
+
+    // The entry offers what is next for an update: to download it, or to install it. While it downloads
+    // the entry only tells so.
+    private void OnUpdateChanged(object? sender, EventArgs e)
+    {
+        var action = _update.TrayActionText;
+        _updateItem.Header = action ?? string.Empty;
+        _updateItem.IsVisible = action is not null;
+        _updateItem.IsEnabled = _update.IsReady || _update.IsAvailable;
+        _updateSeparator.IsVisible = action is not null;
+        _trayIcon.Icon = SelectIcon();
+    }
 
     private void OnStateChanged(object? sender, EventArgs e)
     {
