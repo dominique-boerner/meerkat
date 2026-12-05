@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Meerkat – a quiet status bar for your dev environment</title>
-<meta name="description" content="Meerkat is a small, quiet status bar for Windows. Docker in WSL, pipelines, servers and services at a glance, and one hotkey to act on them.">
+<title>Meerkat – a quiet status bar for the machines you run yourself</title>
+<meta name="description" content="Meerkat is a small, quiet status bar for developers who run their own machines. Containers, servers, services and pipelines at a glance on Windows, and one hotkey to act on them.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<meta property="og:title" content="Meerkat – a quiet status bar for your dev environment">
-<meta property="og:description" content="Docker in WSL without Docker Desktop, pipelines, servers and services at a glance, and one hotkey to act on them.">
+<meta property="og:title" content="Meerkat – a quiet status bar for the machines you run yourself">
+<meta property="og:description" content="Containers in WSL and on your servers, the servers themselves, services and pipelines at a glance, and one hotkey to act on them.">
 <meta property="og:type" content="website">
 <style>
 /* The fonts are served from here, so that opening the page contacts no other server. */
@@ -234,9 +234,9 @@ footer a{color:var(--muted);text-decoration:none}footer a:hover{color:var(--text
 <header class="hero" id="top">
   <div class="wrap">
     <div>
-      <div class="eyebrow">for Windows developers · open source</div>
-      <h1>Your dev environment, kept an eye on. <span class="quiet">Quietly.</span></h1>
-      <p class="lead">Meerkat is a small status bar in the corner of your screen. It watches your Docker containers in WSL, your pipelines, servers and services, and says nothing until something breaks. No more switching between terminal, browser and SSH just to ask “is it still running?”</p>
+      <div class="eyebrow">for developers who run their own machines · Windows · open source</div>
+      <h1>Everything you run, kept an eye on. <span class="quiet">Quietly.</span></h1>
+      <p class="lead">Meerkat is a small status bar in the corner of your screen. It watches the containers, servers and services you look after, on this computer and on the machines you reach over SSH, and your pipelines next to them. It says nothing until something breaks. No more switching between terminal, browser and SSH just to ask “is it still running?”</p>
       <div class="cta">
         <a class="btn btn-pri" href="https://github.com/dominique-boerner/meerkat/releases/latest" data-link="download">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
@@ -307,7 +307,7 @@ footer a{color:var(--muted);text-decoration:none}footer a:hover{color:var(--text
     <div class="rv">
       <div class="eyebrow">why it exists</div>
       <h2 style="margin:12px 0 16px">Four tools for one question.</h2>
-      <p class="lead">Is my project still running? Answering that used to mean leaving the editor, every single time.</p>
+      <p class="lead">Is everything of mine still running? Answering that used to mean leaving the editor, every single time.</p>
     </div>
     <div class="ba">
       <div class="col rv">
@@ -342,21 +342,21 @@ footer a{color:var(--muted);text-decoration:none}footer a:hover{color:var(--text
     <div class="rv">
       <div class="eyebrow">widgets</div>
       <h2 style="margin:12px 0 16px">Watches what you’d otherwise check by hand.</h2>
-      <p class="lead">Meerkat is a small shell that hosts widgets. These come built in, more can be added as <a href="#extend">plugins</a>.</p>
+      <p class="lead">Meerkat is a small shell that hosts widgets. These come built in. What only your setup has, you add as a <a href="#extend">plugin</a>.</p>
     </div>
     <div class="grid">
       <div class="w rv"><span class="tag">WSL</span><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="10" width="4" height="4"/><rect x="8" y="10" width="4" height="4"/><rect x="13" y="10" width="4" height="4"/><rect x="8" y="5" width="4" height="4"/><path d="M2 15c1 4 5 5 9 5 6 0 10-3 11-8" stroke-linecap="round"/></svg></div><h3>Docker</h3><p>Containers in WSL with CPU, RAM and live logs, plus containers on other machines over SSH. No Docker Desktop needed.</p></div>
-      <div class="w rv"><span class="tag">GitHub · GitLab</span><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="9" r="2.5"/><path d="M6 8.5v7M18 11.5c0 4-6 3-11 5"/></svg></div><h3>Pipelines</h3><p>Failed runs on your branches and reviews waiting for you. Self-managed GitLab and GitHub Enterprise work too.</p></div>
       <div class="w rv"><span class="tag">SSH</span><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01" stroke-linecap="round"/></svg></div><h3>Servers</h3><p>Reachable or not, load, memory and disk, and the systemd services you care about. Uses your own ssh config.</p></div>
       <div class="w rv"><span class="tag">REST</span><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg></div><h3>Services</h3><p>Status pages and your own health endpoints. Tells you whether it’s you or them.</p></div>
       <div class="w rv"><span class="tag">Trivy</span><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/></svg></div><h3>Image scanning</h3><p>Part of the Docker widget: critical vulnerabilities in the images you actually run, only the ones with a fix available.</p></div>
+      <div class="w rv"><span class="tag">GitHub · GitLab</span><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="9" r="2.5"/><path d="M6 8.5v7M18 11.5c0 4-6 3-11 5"/></svg></div><h3>Pipelines</h3><p>Failed runs on your branches and reviews waiting for you. Self-managed GitLab and GitHub Enterprise work too.</p></div>
       <div class="w rv"><span class="tag">Markdown</span><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h4" stroke-linecap="round"/></svg></div><h3>Notes</h3><p>A scratchpad with tasks and quick notes from anywhere. Plain .md files you can open in your editor.</p></div>
     </div>
     <div class="ext rv" id="extend">
       <div>
         <div class="eyebrow">extend</div>
-        <h3>Missing something? Build it.</h3>
-        <p>A widget is one class behind a small interface. Build it in a repository of your own against a NuGet package, drop the result into the plugins folder, and Meerkat loads it at its next start. No fork needed.</p>
+        <h3>Your setup has something nobody else has. Plug it in.</h3>
+        <p>The backup that runs at night, the machine that has to be woken, the deployment script of your own: each can be a widget. It is one class behind a small interface. Build it in a repository of your own against a NuGet package, drop the result into the plugins folder, and Meerkat loads it at its next start. No fork needed.</p>
         <a class="btn btn-sec" href="plugins/">Read the guide</a>
       </div>
       <div class="term">
@@ -395,7 +395,7 @@ footer a{color:var(--muted);text-decoration:none}footer a:hover{color:var(--text
     <div class="princ">
       <div class="rv"><h3>Quiet by default</h3><p>When everything works, it’s one line. Cards only appear when something needs you.</p></div>
       <div class="rv"><h3>Never steals focus</h3><p>Clicking the bar doesn’t pull you out of your editor. Neither do updates.</p></div>
-      <div class="rv"><h3>Read-only unless you say so</h3><p>Remote machines are only watched. Changing anything there is opt-in and asks first.</p></div>
+      <div class="rv"><h3>Read-only unless you say so</h3><p>Your other machines are only watched. Changing anything there is opt-in, per machine, and asks first.</p></div>
       <div class="rv"><h3>Stays on your machine</h3><p>No account, no telemetry. Tokens live in the Windows Credential Manager.</p></div>
     </div>
   </div>

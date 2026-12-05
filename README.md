@@ -5,9 +5,9 @@
 <h1 align="center">Meerkat</h1>
 
 <p align="center">
-  <strong>A quiet status bar for your development environment on Windows.</strong><br>
-  Docker in WSL without Docker Desktop, pipelines, servers and services at a glance,<br>
-  and one hotkey to act on them.
+  <strong>A quiet status bar for developers who run their own machines, on Windows.</strong><br>
+  Your containers, servers and services, on this computer and on the machines you reach over SSH,<br>
+  your pipelines next to them, and one hotkey to act on all of it.
 </p>
 
 <p align="center">
@@ -48,17 +48,24 @@ one without `-self-contained` needs the
 
 ## What it does
 
-Meerkat keeps an eye on your development environment so you do not have to. As long as everything
-works it is one quiet line in the corner of the screen, and it never takes the keyboard focus from
-your editor.
+Meerkat is for developers who look after more than their code: containers on this computer, a
+server or a few of them, services other things depend on. It keeps an eye on all of that so you do
+not have to. As long as everything works it is one quiet line in the corner of the screen, and it
+never takes the keyboard focus from your editor.
 
-- **Says what broke, and since when.** A card below the bar names the failed pipeline, the
-  unreachable server or the vulnerable image. A click opens a side panel with the details.
+- **Says what broke, and since when.** A card below the bar names the crashed container, the
+  unreachable server, the failed pipeline or the vulnerable image. A click opens a side panel with
+  the details.
 - **Lets you act from where you are.** A hotkey opens a search for actions above any window, so
-  restarting a container takes a few keystrokes and no window.
-- **Comes with widgets** for Docker in WSL and on other machines, GitLab and GitHub, servers over
-  SSH, the status of external services, and notes.
-- **Takes more as [plugins](#writing-widgets)**, built without the source of Meerkat.
+  restarting a container on another machine takes a few keystrokes and no terminal.
+- **Knows your machines.** A server is entered once, with the access your own SSH configuration
+  already has, and every widget can use it: for its containers, its load and disks, its systemd
+  services.
+- **Comes with widgets** for Docker in WSL and on other machines, servers over SSH, the status of
+  services, GitLab and GitHub, and notes.
+- **Takes what only you have as a [plugin](#writing-widgets).** Whatever else you would otherwise
+  check by hand, such as a backup, a printer or a deployment of your own, becomes a widget in a
+  repository of yours, built without the source of Meerkat.
 
 **What it does with your access.** Meerkat has no telemetry and no account. It contacts GitHub to
 look for its own updates, and otherwise only the servers and services you entered; the image scan
@@ -569,6 +576,10 @@ made-up pipelines and reviews. No account and no network access are needed, whic
 on the layout or taking screenshots.
 
 ## Writing widgets
+
+Every setup has something nobody else has: a backup that runs at night, a machine that has to be
+woken, a deployment script of your own. Meerkat is built so that such a thing gets its place next
+to the widgets it comes with.
 
 Widgets implement a small interface. A widget of your own does not have to become part of Meerkat:
 build it as a plugin against the package
