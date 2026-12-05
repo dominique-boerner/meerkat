@@ -11,7 +11,6 @@ namespace Meerkat.App.Tray;
 
 public sealed class TrayIconService : IDisposable
 {
-    private const int BalloonTimeoutMilliseconds = 5000;
     private const string PersonalizeKey = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
     private const string SystemUsesLightThemeValue = "SystemUsesLightTheme";
 
@@ -94,9 +93,6 @@ public sealed class TrayIconService : IDisposable
     public event EventHandler? SettingsRequested;
 
     public event EventHandler? ExitRequested;
-
-    public void ShowWarning(string message) =>
-        _notifyIcon.ShowBalloonTip(BalloonTimeoutMilliseconds, "Meerkat", message, WinForms.ToolTipIcon.Warning);
 
     public void Dispose()
     {

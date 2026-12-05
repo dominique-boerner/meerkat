@@ -48,6 +48,9 @@ public sealed partial class StatusBarViewModel : ObservableObject
 {
     public const int MaxAlertCards = 3;
 
+    /// <summary>Stands in the place of the id of a widget for what the shell itself reports.</summary>
+    public const string ShellId = "meerkat:shell";
+
     // What a card shows when neither its alert nor its widget says what it is about.
     private const string FallbackIcon = "";
 
@@ -258,7 +261,10 @@ public sealed partial class StatusBarViewModel : ObservableObject
     /// </summary>
     private void ForgetWhatIsOver(IReadOnlyList<WidgetSnapshot> reports, DateTimeOffset now)
     {
-        var reporting = reports.Where(report => report.Status is not null || report.Alerts.Count > 0).ToList();
+        // The shell always knows what it has to tell, also when that is nothing.
+        var reporting = reports
+            .Where(report => report.Status is not null || report.Alerts.Count > 0 || report.WidgetId == ShellId)
+            .ToList();
         var current = reporting.SelectMany(report => report.Alerts.Select(alert => GetAlertKey(report.WidgetId, alert))).ToHashSet();
         var prefixes = reporting.Select(report => $"{report.WidgetId}|").ToList();
         var over = _hidden

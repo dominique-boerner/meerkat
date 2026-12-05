@@ -9,6 +9,12 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Changed
+
+- A hotkey another program holds, or a plugin that does not work, is now told by a card below the
+  status bar instead of a balloon at the tray icon. The card stays until the reason is gone, can be put
+  away like those of the widgets, and opens the settings when clicked.
+
 ## [1.18.0] - 2026-12-04
 
 ### Added

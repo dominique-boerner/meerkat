@@ -60,6 +60,8 @@ public sealed class OverlayShell(
     private ActionPaletteWindow? _paletteWindow;
     private DispatcherTimer? _ageTimer;
     private string? _hotkeyWarning;
+    private WidgetAlert? _shortcutAlert;
+    private WidgetAlert? _pluginAlert;
     private bool _isExiting;
     private Dictionary<string, Action> _shortcutHandlers = [];
     private int _shortcutsVersion;
@@ -75,7 +77,18 @@ public sealed class OverlayShell(
 
         panel.CloseRequested += (_, _) => SetPanelOpen(false);
         statusBar.PanelToggleRequested += (_, _) => TogglePanel();
-        statusBar.WidgetRequested += (_, widgetId) => ShowWidget(widgetId);
+        statusBar.WidgetRequested += (_, widgetId) =>
+        {
+            // What the shell itself reports is put right in the settings.
+            if (widgetId == StatusBarViewModel.ShellId)
+            {
+                OpenSettings();
+            }
+            else
+            {
+                ShowWidget(widgetId);
+            }
+        };
         statusBar.ActionRequested += (_, card) => RunAlertAction(card);
         statusBar.SetHiddenAlerts(settings.Current.HiddenAlerts);
         statusBar.HiddenAlertsChanged += (_, _) => SaveHiddenAlerts();
@@ -156,15 +169,10 @@ public sealed class OverlayShell(
         }
     }
 
-    /// <summary>Says once, at the start, that a plugin does not work; the settings tell which one and why.</summary>
-    private void ReportPluginProblems()
-    {
-        var failed = plugins.Plugins.Where(plugin => plugin.Problems.Count > 0).Select(plugin => plugin.Name).ToList();
-        if (failed.Count > 0)
-        {
-            tray.ShowWarning($"{string.Join(", ", failed)}: {(failed.Count == 1 ? "this plugin does" : "these plugins do")} not work. The settings tell why.");
-        }
-    }
+    /// <summary>Says that a plugin does not work, for as long as the user wants to see it; the settings tell which one and why.</summary>
+    private void ReportPluginProblems() => _pluginAlert = ShellAlerts.ForPlugins(
+        [.. plugins.Plugins.Where(plugin => plugin.Problems.Count > 0).Select(plugin => plugin.Name)],
+        DateTimeOffset.Now);
 
     /// <summary>Starts widgets that are enabled and stops those that were disabled in the settings.</summary>
     private async Task SyncWidgetsAsync()
@@ -251,8 +259,12 @@ public sealed class OverlayShell(
             reports.Add(report);
         }
 
+        // What the panel counts are the widgets that need attention; the shell has no page there.
+        var widgetAlerts = reports.Sum(report => report.Alerts.Count);
+        reports.Add(new WidgetSnapshot(null, [.. new[] { _shortcutAlert, _pluginAlert }.OfType<WidgetAlert>()], WidgetId: StatusBarViewModel.ShellId));
+
         statusBar.Update(reports, DateTimeOffset.Now, state.PanelHotkeyText, updateViewModel.Notice);
-        panel.SetAttentionCount(reports.Sum(report => report.Alerts.Count));
+        panel.SetAttentionCount(widgetAlerts);
 
         // What a widget lets others read follows its state, and so does who may read it.
         widgetReports.Refresh();
@@ -800,10 +812,11 @@ public sealed class OverlayShell(
             ? $"{string.Join(" and ", failed)} could not be registered; another application may already be using it."
             : null;
 
-        // Shortcuts are applied on several occasions; the same warning is announced only once.
-        if (warning is not null && warning != _hotkeyWarning)
+        // Shortcuts are applied on several occasions; the card keeps its age for as long as it says the same.
+        if (warning != _hotkeyWarning)
         {
-            tray.ShowWarning(warning);
+            _shortcutAlert = ShellAlerts.ForShortcuts(failed, DateTimeOffset.Now);
+            RefreshStatus();
         }
 
         _hotkeyWarning = warning;
