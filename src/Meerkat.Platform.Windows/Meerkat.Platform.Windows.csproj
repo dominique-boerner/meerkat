@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- How Windows does what Meerkat.Platform asks for. Nothing but the start of the program refers to it. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Meerkat.Platform\Meerkat.Platform.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
+  </ItemGroup>
+</Project>

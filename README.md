@@ -532,6 +532,8 @@ figure for `main`; the workflow *Pages* measures it with every change there.
 |---|---|
 | `src/Meerkat.App` | The shell: status bar, panel, hotkeys, tray icon, settings, updates, widget hosting |
 | `src/Meerkat.Abstractions` | Contracts and shared visual theme for widgets |
+| `src/Meerkat.Platform` | What the shell needs from the operating system, as interfaces |
+| `src/Meerkat.Platform.Windows` | How Windows does what `Meerkat.Platform` asks for |
 | `src/Meerkat.Ssh` | SSH access through the OpenSSH client of Windows, shared by the Docker and Server widgets |
 | `src/Meerkat.Widgets.Docker` | The Docker widget |
 | `src/Meerkat.Widgets.Git` | The Git widget for GitLab and GitHub |

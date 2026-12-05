@@ -25,6 +25,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Meerkat.Abstractions\Meerkat.Abstractions.csproj" />
+    <ProjectReference Include="..\Meerkat.Platform\Meerkat.Platform.csproj" />
+    <ProjectReference Include="..\Meerkat.Platform.Windows\Meerkat.Platform.Windows.csproj" />
     <ProjectReference Include="..\Meerkat.Ssh\Meerkat.Ssh.csproj" />
     <ProjectReference Include="..\Meerkat.Widgets.Docker\Meerkat.Widgets.Docker.csproj" />
     <ProjectReference Include="..\Meerkat.Widgets.Git\Meerkat.Widgets.Git.csproj" />

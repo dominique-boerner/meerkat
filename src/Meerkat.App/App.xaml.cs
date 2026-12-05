@@ -10,6 +10,7 @@ using Meerkat.App.Startup;
 using Meerkat.App.Tray;
 using Meerkat.App.Updates;
 using Meerkat.App.Security;
+using Meerkat.Platform.Windows;
 using Meerkat.Ssh;
 using Meerkat.Widgets.Docker;
 using Meerkat.Widgets.Git;
@@ -97,6 +98,9 @@ public partial class App : Application
     private static ServiceProvider ConfigureServices(ErrorLog errorLog)
     {
         var services = new ServiceCollection();
+
+        // The one place that knows the operating system; everything else asks Meerkat.Platform.
+        services.AddWindowsPlatform();
 
         services.AddSingleton(errorLog);
         services.AddSingleton(_ => new SettingsService(AppPaths.SettingsFile));

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    What the shell needs from the operating system, as interfaces and the types they share. The
+    shell knows only this project; Meerkat.Platform.Windows holds what Windows does for each of them.
+  -->
+  <PropertyGroup>
+    <!-- Not tied to Windows, unlike the rest: an interface here must fit other systems as well. -->
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+</Project>
