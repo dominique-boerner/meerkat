@@ -78,7 +78,9 @@ jobs:
         env:
           # Makes the tests of X11 fail where they find no X server, instead of saying nothing.
           MEERKAT_NEEDS_X11: 1
-        run: xvfb-run --auto-servernum dotnet test tests/Meerkat.Platform.Linux.Tests/Meerkat.Platform.Linux.Tests.csproj --configuration Release
+        # Xvfb starts over when its last client leaves, and turns away who connects just then: the tests
+        # come and go one after the other, so it is told not to.
+        run: xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24 -noreset" dotnet test tests/Meerkat.Platform.Linux.Tests/Meerkat.Platform.Linux.Tests.csproj --configuration Release
 
       # The theme in a window without a display, with the fonts of Linux.
       - name: Test the theme
