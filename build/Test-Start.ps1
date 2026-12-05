@@ -97,7 +97,10 @@ if (Get-Status) {
     throw 'A Meerkat is running. This check would send its commands to it and end it; close it first.'
 }
 
-$meerkat = Start-Process $Executable -PassThru
+# What Meerkat writes is kept, and shown if the check fails: it is often the only word on why.
+$output = Join-Path ([System.IO.Path]::GetTempPath()) "meerkat-start-$PID.out"
+$errors = Join-Path ([System.IO.Path]::GetTempPath()) "meerkat-start-$PID.err"
+$meerkat = Start-Process $Executable -PassThru -RedirectStandardOutput $output -RedirectStandardError $errors
 try {
     # A command that arrives while Meerkat starts waits for it, but not forever; so it is asked again.
     $deadline = [datetime]::UtcNow.AddSeconds($StartTimeout)
@@ -152,6 +155,13 @@ catch {
     if (Test-Path $log) {
         Write-Host "--- $log"
         Get-Content $log -Tail 40 | Out-Host
+    }
+
+    foreach ($file in $output, $errors) {
+        if ((Test-Path $file) -and (Get-Item $file).Length -gt 0) {
+            Write-Host "--- what Meerkat wrote ($([System.IO.Path]::GetExtension($file).TrimStart('.'))) ---"
+            Get-Content $file -Tail 60 | Out-Host
+        }
     }
 
     throw
