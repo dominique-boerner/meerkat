@@ -30,40 +30,6 @@ namespace Meerkat.App.Overlay
             this[!BackgroundProperty] = this.GetResourceObservable("Overlay.SurfaceSolid").ToBinding();
         }
     }
-
-    /// <summary>The panel with the pages of the widgets.</summary>
-    public sealed class PanelWindow : PendingWindow
-    {
-        public PanelWindow()
-            : base("The panel")
-        {
-            Topmost = true;
-            ShowInTaskbar = false;
-            KeyDown += (_, e) =>
-            {
-                if (e.Key == Key.Escape)
-                {
-                    e.Handled = true;
-                    Dismissed?.Invoke(this, EventArgs.Empty);
-                }
-            };
-        }
-
-        /// <summary>Raised when the user asked to close the panel.</summary>
-        public event EventHandler? Dismissed;
-
-#pragma warning disable CS0067 // Raised by the real panel, which can be resized.
-        public event EventHandler<double?>? WidthRequested;
-
-        public event EventHandler? WidthCommitted;
-#pragma warning restore CS0067
-
-        public void MoveToBounds(PixelRect bounds) => Position = bounds.Position;
-
-        public void Open() => Show();
-
-        public void Dismiss(bool animated) => Hide();
-    }
 }
 
 namespace Meerkat.App.SettingsUi

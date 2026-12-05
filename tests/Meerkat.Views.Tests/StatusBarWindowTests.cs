@@ -92,15 +92,4 @@ public class StatusBarWindowTests
 
     private static WidgetSnapshot Report(string label, string summary, WidgetSeverity severity, params WidgetAlert[] alerts) =>
         new(new WidgetStatus(label, summary, severity), alerts, WidgetId: label.ToLowerInvariant(), Icon: "\uE7BA");
-
-    private sealed class NoOverlayWindows : IOverlayWindows
-    {
-        public void Configure(nint window, OverlayWindowKind kind)
-        {
-        }
-
-        public void SetClickableArea(nint window, IReadOnlyList<PixelRectangle>? rectangles)
-        {
-        }
-    }
 }

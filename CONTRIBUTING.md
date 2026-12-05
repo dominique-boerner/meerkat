@@ -22,7 +22,7 @@ Something that touches security does not belong into a public issue. See [SECURI
 ## Getting started
 
 Meerkat is being moved from WPF to Avalonia. It is built and tested on Windows, with the .NET 10 SDK.
-The program starts with the status bar and the tray icon; the other windows are placeholders until
+The program starts with the status bar, the panel and the tray icon; the other windows are placeholders until
 they are ported:
 
 ```powershell
