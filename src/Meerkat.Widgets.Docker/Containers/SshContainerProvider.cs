@@ -62,7 +62,7 @@ public sealed partial class SshContainerProvider(ISshClient ssh, Func<SshTarget>
 
     /// <summary>
     /// Connects once and returns the version of the Docker daemon. Used when a host is added: that is the
-    /// moment the user confirms the host, so its key may be stored then, and only then.
+    /// moment the user is asked to confirm the key of a host seen for the first time, and only then.
     /// </summary>
     public async Task<string> CheckAsync(CancellationToken cancellationToken) =>
         (await RunAsync("docker version --format '{{.Server.Version}}'", "docker version", HostKeyPolicy.AcceptNew, cancellationToken).ConfigureAwait(false)).Trim();
