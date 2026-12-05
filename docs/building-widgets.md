@@ -332,10 +332,30 @@ each. To have a plugin of yours on it, open a pull request that adds one file, t
 | `Repository` | Where its source and its README are, as an `https` address. |
 | `Platforms` | Where you ran it and it works: `windows`, `linux` or both. |
 | `Contracts` | The major version of the contracts it is built against. |
+| `Version` | Optional: the version that is offered, as the assembly states it, such as `1.4.0`. |
+| `Download` | Optional: what to fetch to install the plugin, see below. |
 
 A plugin is expected to run on Windows and on Linux, as Meerkat does. Name one of them only if the
 plugin is about something the other does not have, and say so in its README; do not name one you
 did not try it on.
+
+An entry may also name what is fetched to install the plugin. Both come after `Contracts`, in
+this order:
+
+```xml
+  <Version>1.4.0</Version>
+  <Download>
+    <Url>https://github.com/acme/meerkat-deploys/releases/download/v1.4.0/Acme.Deploys.zip</Url>
+    <Sha256>9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08</Sha256>
+  </Download>
+```
+
+`Url` is an `https` address of a zip that holds the files of the plugin at its top, as they lie in
+its folder: `Acme.Deploys.dll`, `Acme.Deploys.xml` and the libraries it brings. `Sha256` is the
+SHA-256 of that zip in lower case, from `sha256sum Acme.Deploys.zip` or
+`(Get-FileHash Acme.Deploys.zip).Hash.ToLower()`. A zip that is not what the entry names is not
+installed, so a new version of the plugin needs a pull request that changes `Version`, `Url` and
+`Sha256`. Link to the file of one release, not to an address that changes what it serves.
 
 The README of the plugin should say what a reader has to know before installing it: what it can
 change and on which machines, what it sends where, and how it is built and installed.

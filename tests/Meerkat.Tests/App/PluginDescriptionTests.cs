@@ -129,6 +129,37 @@ public sealed class PluginDescriptionTests : IDisposable
         Assert.Equal("Acme.Deploys.xml", PluginDescription.FileName("Acme.Deploys"));
     }
 
+    [Fact]
+    public void AnEntry_MayNameItsVersion_AndWhatToFetch()
+    {
+        const string hash = "9F86D081884C7D659A2FEAA0C55AD015A3BF4F1B2B0B822CD15D6C15B0F00A08";
+        var element = XElement.Parse(
+            Open + "<Id>Acme.Deploys</Id><Name>Deploys</Name><Author>Acme</Author><Description>Says it.</Description><Version>1.4.0</Version>" +
+            $"<Download><Url>https://example.org/Acme.Deploys.zip</Url><Sha256>{hash}</Sha256></Download></Plugin>");
+
+        var description = PluginDescription.Read(element);
+
+        Assert.Equal("1.4.0", description?.Version);
+        Assert.Equal(new PluginDownload(new Uri("https://example.org/Acme.Deploys.zip"), hash.ToLowerInvariant()), description?.Download);
+    }
+
+    [Theory]
+    [InlineData("<Download><Url>http://example.org/Acme.Deploys.zip</Url><Sha256>9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08</Sha256></Download>")]
+    [InlineData("<Download><Url>https://example.org/Acme.Deploys.zip</Url><Sha256>9f86d081</Sha256></Download>")]
+    [InlineData("<Download><Url>https://example.org/Acme.Deploys.zip</Url><Sha256>zf86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08</Sha256></Download>")]
+    [InlineData("<Download><Url>https://example.org/Acme.Deploys.zip</Url></Download>")]
+    [InlineData("")]
+    public void WhatCannotBeChecked_IsNotFetched(string download)
+    {
+        var element = XElement.Parse(Open + "<Id>Acme.Deploys</Id><Name>Deploys</Name><Author>Acme</Author><Description>Says it.</Description>" + download + "</Plugin>");
+
+        var description = PluginDescription.Read(element);
+
+        Assert.NotNull(description);
+        Assert.Null(description.Download);
+        Assert.Null(description.Version);
+    }
+
     private string Install(string id, string? description)
     {
         var folder = Directory.CreateDirectory(Path.Combine(_root, id)).FullName;
