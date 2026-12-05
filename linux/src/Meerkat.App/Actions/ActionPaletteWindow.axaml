@@ -1,0 +1,275 @@
+<Window x:Class="Meerkat.App.Actions.ActionPaletteWindow"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Meerkat.App.Actions"
+        xmlns:abstractions="using:Meerkat.Abstractions"
+        Title="Meerkat"
+        Width="720"
+        SizeToContent="Height"
+        WindowDecorations="None"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        CanResize="False"
+        WindowStartupLocation="Manual"
+        FontSize="13">
+    <Window.Resources>
+        <ControlTheme x:Key="Key" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="6,1" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </ControlTheme>
+    </Window.Resources>
+
+    <Window.Styles>
+        <Style Selector="TextBlock.key">
+            <Setter Property="FontFamily" Value="{DynamicResource Overlay.MonoFont}" />
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <Style Selector="TextBlock.state">
+            <Setter Property="FontFamily" Value="{DynamicResource Overlay.IconFont}" />
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Margin" Value="0,1,12,0" />
+        </Style>
+        <Style Selector="TextBlock.enter">
+            <Setter Property="FontFamily" Value="{DynamicResource Overlay.MonoFont}" />
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="Opacity" Value="0.7" />
+            <Setter Property="Margin" Value="8,1,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <Style Selector="Border.row">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Border.row:pointerover">
+            <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceRaised}" />
+        </Style>
+        <Style Selector="Border.row.selected">
+            <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
+        </Style>
+        <Style Selector="Border.row Border.enterkey">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Border.row.selected Border.enterkey">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <!-- What cannot be chosen is listed all the same, so that nobody looks for it in vain. -->
+        <Style Selector="Border.row.unavailable">
+            <Setter Property="Cursor" Value="Arrow" />
+        </Style>
+        <Style Selector="Border.row.unavailable DockPanel.content">
+            <Setter Property="Opacity" Value="0.45" />
+        </Style>
+
+        <Style Selector="Ellipse.dot">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+        <Style Selector="Ellipse.dot.warning">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="Ellipse.dot.error">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+    </Window.Styles>
+
+    <!-- The margin leaves room for the shadow, which a borderless window would otherwise clip. -->
+    <Border Name="Card"
+            Margin="24"
+            Background="{DynamicResource Overlay.SurfaceSolid}"
+            BorderBrush="{DynamicResource Overlay.Border}"
+            BorderThickness="1"
+            CornerRadius="10"
+            BoxShadow="0 6 28 0 #80000000">
+        <StackPanel>
+            <!-- The field, with what was chosen so far in front of it. -->
+            <DockPanel Margin="16,12">
+                <Image DockPanel.Dock="Left"
+                       Source="/Assets/meerkat-app.ico"
+                       Width="20"
+                       Height="20"
+                       RenderOptions.BitmapInterpolationMode="HighQuality"
+                       VerticalAlignment="Center"
+                       Margin="0,0,12,0" />
+                <Border DockPanel.Dock="Right" Theme="{StaticResource Key}">
+                    <TextBlock Classes="key" Text="Esc" />
+                </Border>
+                <Border DockPanel.Dock="Left"
+                        Background="{DynamicResource Overlay.Hover}"
+                        CornerRadius="4"
+                        Padding="8,3"
+                        Margin="0,0,10,0"
+                        VerticalAlignment="Center"
+                        IsVisible="{Binding HasChip}">
+                    <TextBlock Text="{Binding Chip}" FontWeight="SemiBold" Foreground="{DynamicResource Overlay.Accent}" FontSize="12" />
+                </Border>
+                <Panel VerticalAlignment="Center">
+                    <TextBlock Name="PlaceholderBlock"
+                               Text="{Binding Placeholder}"
+                               FontSize="16"
+                               Foreground="{DynamicResource Overlay.TextMuted}"
+                               IsHitTestVisible="False"
+                               VerticalAlignment="Center"
+                               Margin="2,0,0,0" />
+                    <TextBox Name="Input"
+                             Text="{Binding Query}"
+                             FontSize="16"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             Padding="0"
+                             MinHeight="24"
+                             VerticalContentAlignment="Center"
+                             Foreground="{DynamicResource Overlay.Text}"
+                             CaretBrush="{DynamicResource Overlay.Text}"
+                             IsReadOnly="{Binding !IsChoosing}" />
+                </Panel>
+            </DockPanel>
+
+            <!-- First and second step: the actions, then what to apply the chosen one to. -->
+            <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0" IsVisible="{Binding IsChoosing}">
+                <StackPanel>
+                    <ScrollViewer Name="RowsScroll" MaxHeight="440" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                        <ItemsControl Name="RowsList" ItemsSource="{Binding Rows}" Focusable="False" Margin="6,2,6,8">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="local:PaletteRowViewModel">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Group}"
+                                                   Theme="{DynamicResource Overlay.ColumnHeader}"
+                                                   FontSize="10.5"
+                                                   Margin="10,10,0,4"
+                                                   IsVisible="{Binding Group, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                        <Border Classes="row"
+                                                Classes.selected="{Binding IsSelected}"
+                                                Classes.unavailable="{Binding !IsAvailable}"
+                                                CornerRadius="6"
+                                                Padding="10,7"
+                                                PointerReleased="OnRowReleased">
+                                            <DockPanel Classes="content">
+                                                <Border Classes="enterkey" DockPanel.Dock="Right" Theme="{StaticResource Key}">
+                                                    <TextBlock Classes="key" Text="Enter" />
+                                                </Border>
+                                                <Panel DockPanel.Dock="Left" Width="20" Margin="0,0,10,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Icon}"
+                                                               FontFamily="{DynamicResource Overlay.IconFont}"
+                                                               FontSize="14"
+                                                               HorizontalAlignment="Center"
+                                                               Foreground="{DynamicResource Overlay.TextMuted}"
+                                                               IsVisible="{Binding !HasDot}" />
+                                                    <Ellipse Classes="dot"
+                                                             Classes.warning="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static local:ActionPaletteWindow.WarningSeverity}}"
+                                                             Classes.error="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static local:ActionPaletteWindow.ErrorSeverity}}"
+                                                             Width="8"
+                                                             Height="8"
+                                                             HorizontalAlignment="Center"
+                                                             IsVisible="{Binding HasDot}" />
+                                                </Panel>
+                                                <TextBlock DockPanel.Dock="Left" local:HighlightedText.Segments="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding Hint}"
+                                                           Margin="10,1,0,0"
+                                                           FontSize="12"
+                                                           Foreground="{DynamicResource Overlay.TextMuted}"
+                                                           VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <DockPanel Margin="16,14,16,16" IsVisible="{Binding HasEmptyText}">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsVisible="{Binding HasTextOffer}">
+                            <TextBlock Text="{Binding TextOffer}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <Border Theme="{StaticResource Key}">
+                                <TextBlock Classes="key" Text="Enter" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="{Binding EmptyText}" Foreground="{DynamicResource Overlay.TextMuted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- A question before something that cannot be undone, or that others would notice. -->
+            <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0" Padding="16,16,16,18" IsVisible="{Binding IsConfirmation}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Left" Classes="state" Text="&#xE7BA;" Foreground="{DynamicResource Overlay.Warning}" />
+                    <StackPanel>
+                        <TextBlock Text="{Binding Message}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource Overlay.TextMuted}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                            <Button Theme="{DynamicResource Overlay.PrimaryButton}" Click="OnAcceptClick" Margin="0,0,8,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding PrimaryText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <TextBlock Classes="enter" Text="Enter" />
+                                </StackPanel>
+                            </Button>
+                            <Button Click="OnBackClick">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="Cancel" VerticalAlignment="Center" />
+                                    <TextBlock Classes="enter" Text="Esc" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0" Padding="16,16,16,18" IsVisible="{Binding IsRunning}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Left" Classes="state" Text="&#xE916;" Foreground="{DynamicResource Overlay.TextMuted}" />
+                    <TextBlock Text="{Binding Message}" FontSize="14" Foreground="{DynamicResource Overlay.TextMuted}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                </DockPanel>
+            </Border>
+
+            <!-- A success is only said; the palette closes on its own. -->
+            <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0" Padding="16,16,16,18" IsVisible="{Binding IsSucceeded}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Left" Classes="state" Text="&#xE930;" Foreground="{DynamicResource Overlay.Success}" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Message}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Detail}"
+                                   Foreground="{DynamicResource Overlay.TextMuted}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,3,0,0"
+                                   IsVisible="{Binding HasDetail}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- A failure stays until it was read, and leads to the page where it can be looked into. -->
+            <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0" Padding="16,16,16,18" IsVisible="{Binding IsFailed}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Left" Classes="state" Text="&#xEA39;" Foreground="{DynamicResource Overlay.Danger}" />
+                    <StackPanel>
+                        <TextBlock Text="{Binding Message}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Detail}"
+                                   Foreground="{DynamicResource Overlay.Danger}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,3,0,0"
+                                   IsVisible="{Binding HasDetail}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                            <Button Click="OnAcceptClick" Margin="0,0,8,0" IsVisible="{Binding HasPrimaryAction}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding PrimaryText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <TextBlock Classes="enter" Text="Enter" />
+                                </StackPanel>
+                            </Button>
+                            <Button Click="OnBackClick">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="Close" VerticalAlignment="Center" />
+                                    <TextBlock Classes="enter" Text="Esc" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </StackPanel>
+    </Border>
+</Window>

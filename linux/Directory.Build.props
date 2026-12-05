@@ -1,0 +1,10 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <PropertyGroup>
+    <!-- The Linux build shares the sources of src/ and replaces everything that is bound to Windows. -->
+    <TargetFramework>net10.0</TargetFramework>
+    <AvaloniaVersion>12.2.1</AvaloniaVersion>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <SharedSources>$(MSBuildThisFileDirectory)../src/</SharedSources>
+  </PropertyGroup>
+</Project>

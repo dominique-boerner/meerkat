@@ -320,6 +320,12 @@ public sealed partial class DockerSettingsPageViewModel : ObservableObject
     /// <summary>Raised when something that is stored was changed and is valid.</summary>
     public event EventHandler? Changed;
 
+    /// <summary>
+    /// False where the Docker of this computer is used without WSL: the view then offers no distribution to
+    /// choose. What the settings hold stays as it is.
+    /// </summary>
+    public bool OffersDistributionChoice => LocalDocker.UsesWsl;
+
     public ObservableCollection<DistributionOption> Distributions { get; } = [];
 
     /// <summary>The machines the widget shows.</summary>

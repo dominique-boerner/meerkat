@@ -1,0 +1,53 @@
+<Window x:Class="Meerkat.App.Edge.EdgeButtonWindow"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Meerkat"
+        WindowDecorations="None"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        CanResize="False"
+        Focusable="False"
+        MinWidth="0"
+        MinHeight="0"
+        WindowStartupLocation="Manual">
+    <!-- The styles belong to the content, which the screenshot tool shows on its own. -->
+    <Panel Name="Root" Background="Transparent" Cursor="Hand">
+        <Panel.Styles>
+            <Style Selector="Ellipse#Dot">
+                <Setter Property="IsVisible" Value="False" />
+            </Style>
+            <Style Selector="Ellipse#Dot.warning">
+                <Setter Property="IsVisible" Value="True" />
+                <Setter Property="Fill" Value="{DynamicResource Overlay.Warning}" />
+                <Setter Property="Stroke" Value="{DynamicResource Overlay.Warning}" />
+            </Style>
+            <Style Selector="Ellipse#Dot.error">
+                <Setter Property="IsVisible" Value="True" />
+                <Setter Property="Fill" Value="{DynamicResource Overlay.Danger}" />
+                <Setter Property="Stroke" Value="{DynamicResource Overlay.Danger}" />
+            </Style>
+            <!-- As in the status bar: filled means news, outlined means known. -->
+            <Style Selector="Ellipse#Dot.known">
+                <Setter Property="Fill" Value="{DynamicResource Overlay.SurfaceSolid}" />
+            </Style>
+            <Style Selector="Panel#Root:pointerover Border#Face">
+                <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceRaised}" />
+            </Style>
+        </Panel.Styles>
+        <Border Name="Face"
+                CornerRadius="20,8,8,20"
+                Background="{DynamicResource Overlay.SurfaceSolid}"
+                BorderBrush="{DynamicResource Overlay.Border}"
+                BorderThickness="1">
+            <Image Source="/Assets/meerkat-app.ico"
+                   Width="22"
+                   Height="22"
+                   RenderOptions.BitmapInterpolationMode="HighQuality" />
+        </Border>
+        <Ellipse Name="Dot" Width="11" Height="11" StrokeThickness="2" Margin="3,3,0,0"
+                 HorizontalAlignment="Left" VerticalAlignment="Top" />
+    </Panel>
+</Window>

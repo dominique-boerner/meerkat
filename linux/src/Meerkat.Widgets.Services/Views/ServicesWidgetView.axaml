@@ -1,0 +1,167 @@
+<UserControl x:Class="Meerkat.Widgets.Services.Views.ServicesWidgetView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:abstractions="using:Meerkat.Abstractions"
+             x:Name="Root"
+             Foreground="{DynamicResource Overlay.Text}"
+             FontSize="12">
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="WarningSurface" Color="#1AF2B84B" />
+        <SolidColorBrush x:Key="DangerSurface" Color="#1FFF6B6B" />
+        <SolidColorBrush x:Key="UnknownDot" Color="#FF5A6170" />
+
+        <!-- Small dot in the color of a severity; expects a WidgetSeverity as data context. -->
+        <DataTemplate x:Key="SeverityDot">
+            <Ellipse Classes="severity"
+                     Classes.warning="{Binding ., Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Warning}}"
+                     Classes.error="{Binding ., Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Error}}"
+                     Width="8"
+                     Height="8" />
+        </DataTemplate>
+
+        <DataTemplate x:Key="Component">
+            <Border Background="{DynamicResource Overlay.SurfaceRaised}" CornerRadius="10" Padding="9,3" Margin="0,0,6,6">
+                <StackPanel Orientation="Horizontal">
+                    <ContentControl Content="{Binding Severity}" ContentTemplate="{StaticResource SeverityDot}" VerticalAlignment="Center" Margin="0,1,7,0" Focusable="False" />
+                    <TextBlock Text="{Binding Name}" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate x:Key="Service">
+            <Grid>
+                <!-- A service that is fine, or whose state is not known yet, takes one quiet line. -->
+                <Border Classes="row" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1" Padding="8,10" IsVisible="{Binding !IsProblem}">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="86" />
+                            </Grid.ColumnDefinitions>
+                            <Ellipse Classes="rowDot" Classes.known="{Binding IsKnown}" Classes.problem="{Binding IsProblem}" Width="8" Height="8" Margin="0,1,12,0" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Classes="rowStatus" Classes.known="{Binding IsKnown}" Classes.problem="{Binding IsProblem}" Grid.Column="2" Text="{Binding StatusText}" Margin="12,0" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="3" Text="{Binding CheckedText}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Overlay.TextMuted}" />
+                        </Grid>
+                        <TextBlock Classes="rowError"
+                                   Text="{Binding CheckError, StringFormat='Could not be checked: {0}'}"
+                                   Margin="20,4,0,0"
+                                   FontSize="11"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource Overlay.Warning}"
+                                   IsVisible="{Binding CheckError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- A service in trouble shows everything it reports about it. -->
+                <Border Classes="card"
+                        Classes.error="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Error}}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="12,10,12,8"
+                        Margin="0,0,0,8"
+                        IsVisible="{Binding IsProblem}">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding SinceText}" VerticalAlignment="Center" Foreground="{DynamicResource Overlay.TextMuted}" />
+                            <ContentControl Content="{Binding Severity}" ContentTemplate="{StaticResource SeverityDot}" VerticalAlignment="Center" Margin="0,1,12,0" Focusable="False" />
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" />
+                            <TextBlock Classes="cardStatus"
+                                       Classes.error="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Error}}"
+                                       Text="{Binding StatusText}" Margin="12,0,12,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                        <TextBlock Classes="incident" Text="{Binding Incident}" Margin="0,6,0,0" TextWrapping="Wrap"
+                                   IsVisible="{Binding Incident, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <TextBlock Classes="update" Text="{Binding LatestUpdateText}" Margin="0,6,0,0" TextWrapping="Wrap" MaxHeight="68" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Overlay.TextMuted}"
+                                   IsVisible="{Binding LatestUpdateText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <ItemsControl ItemsSource="{Binding Components}" ItemTemplate="{StaticResource Component}" Margin="0,10,0,0" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <TextBlock Classes="cardError"
+                                   Text="{Binding CheckError, StringFormat='The last check failed: {0}'}"
+                                   Margin="0,4,0,6"
+                                   FontSize="11"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource Overlay.TextMuted}"
+                                   IsVisible="{Binding CheckError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <!-- The hint takes what the buttons leave and is cut with an ellipsis where a wide font needs more. -->
+                        <DockPanel Margin="0,4,0,0">
+                            <Button DockPanel.Dock="Left" Content="Open status page" Margin="0,0,8,0"
+                                    Command="{Binding #Root.DataContext.OpenPageCommand}" CommandParameter="{Binding}" />
+                            <Button DockPanel.Dock="Left" Classes="mute" Classes.muted="{Binding IsMuted}"
+                                    Command="{Binding #Root.DataContext.ToggleMuteCommand}" CommandParameter="{Binding}" />
+                            <TextBlock Classes="mutedHint" Text="Muted – not shown in the status bar" Margin="12,0,0,0" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource Overlay.TextMuted}" TextTrimming="CharacterEllipsis" IsVisible="{Binding IsMuted}" />
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <Style Selector="Ellipse.severity">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+        <Style Selector="Ellipse.severity.warning">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="Ellipse.severity.error">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+
+        <Style Selector="Ellipse.rowDot">
+            <Setter Property="Fill" Value="{StaticResource UnknownDot}" />
+        </Style>
+        <Style Selector="Ellipse.rowDot.known:not(.problem)">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+        <Style Selector="TextBlock.rowStatus">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <Style Selector="TextBlock.rowStatus.known:not(.problem)">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{StaticResource WarningSurface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="Border.card.error">
+            <Setter Property="Background" Value="{StaticResource DangerSurface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <Style Selector="TextBlock.cardStatus">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="TextBlock.cardStatus.error">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+
+        <Style Selector="Button.mute">
+            <Setter Property="Content" Value="Mute until resolved" />
+        </Style>
+        <Style Selector="Button.mute.muted">
+            <Setter Property="Content" Value="Unmute" />
+        </Style>
+    </UserControl.Styles>
+
+    <!-- The heading with its buttons is the widget's header view, which the panel shows above this page. -->
+    <DockPanel>
+        <StackPanel Classes="empty" DockPanel.Dock="Top" Margin="0,24,0,0" HorizontalAlignment="Center" IsVisible="{Binding IsEmpty}">
+            <TextBlock Text="No services yet" FontWeight="SemiBold" FontSize="14" HorizontalAlignment="Center" />
+            <TextBlock Text="Add the status pages of the services your work depends on, such as your package registry or code hosting. Meerkat tells you when one of them reports trouble."
+                       Margin="0,6,0,14" MaxWidth="380" TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource Overlay.TextMuted}" />
+            <Button Theme="{DynamicResource Overlay.PrimaryButton}" Content="Add services" HorizontalAlignment="Center" Command="{Binding OpenSettingsCommand}" />
+        </StackPanel>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <ItemsControl ItemsSource="{Binding Services}" ItemTemplate="{StaticResource Service}" Focusable="False" />
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

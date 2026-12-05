@@ -135,6 +135,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     private string _actionSearchHotkey;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UsesStatusBar), nameof(UsesEdgeButton))]
+    private StatusDisplayMode _statusDisplay;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(OpacityText))]
     private double _opacity;
 
@@ -215,6 +219,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _togglePanelHotkey = HotkeyGesture.ToDisplayText(current.TogglePanelHotkey);
         _toggleVisibilityHotkey = HotkeyGesture.ToDisplayText(current.ToggleVisibilityHotkey);
         _actionSearchHotkey = HotkeyGesture.ToDisplayText(current.ActionSearchHotkey);
+        _statusDisplay = current.StatusDisplay;
         _opacity = current.Opacity;
         _selectedMonitor = monitors.FirstOrDefault(option => option.DeviceName == current.Monitor) ?? monitors[0];
         _startWithWindows = autostart?.IsEnabled ?? false;
@@ -282,13 +287,32 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public string PageTitle => SelectedItem.Title;
 
+    // One property per radio button. Each only reacts to being selected; deselecting follows from the other.
+    public bool UsesStatusBar
+    {
+        get => !UsesEdgeButton;
+        set => Select(value, StatusDisplayMode.StatusBar);
+    }
+
+    public bool UsesEdgeButton
+    {
+        get => StatusDisplay == StatusDisplayMode.EdgeButton;
+        set => Select(value, StatusDisplayMode.EdgeButton);
+    }
+
+    public string StatusDisplayInfo => "The status bar stays in view. With the edge button nothing is in view until you move the pointer to the right edge of the desktop: a button appears there, with a dot when something needs attention, and pointing at it or clicking it opens the panel. New alerts then come as notifications of the desktop.";
+
     public string OpacityText => $"{Math.Round(Opacity * 100).ToString(CultureInfo.CurrentCulture)} %";
 
-    public string HotkeyInfo => "Click a field and press the new key combination. Esc keeps the current one. While Meerkat is hidden with its hotkey, nothing is polled.";
+    public string HotkeyInfo => OperatingSystem.IsWindows()
+        ? "Click a field and press the new key combination. Esc keeps the current one. While Meerkat is hidden with its hotkey, nothing is polled."
+        : "The desktop hands out global hotkeys: it asks you when Meerkat first wants one, and you change the keys in the system settings. A field holds the keys Meerkat asks for; beside it stands what the desktop assigned. While Meerkat is hidden with its hotkey, nothing is polled.";
 
     public string MonitorInfo => "Status bar and panel appear on this monitor. To move the status bar, drag it by the handle at its end; its place is remembered relative to the screen, so it fits every monitor.";
 
-    public string AutostartInfo => "Adds Meerkat to your startup apps. If you move Meerkat.exe afterwards, switch this off and on again.";
+    public string AutostartInfo => OperatingSystem.IsWindows()
+        ? "Adds Meerkat to your startup apps. If you move Meerkat.exe afterwards, switch this off and on again."
+        : "Starts Meerkat with your desktop. If you move the program afterwards, switch this off and on again.";
 
     public string ScreenCaptureInfo => "Others do not see Meerkat when you share your screen or record it: not the status bar, the panel or any other of its windows. You go on seeing all of it. Your own screenshots leave Meerkat out as well while this is on.";
 
@@ -334,6 +358,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     partial void OnActionSearchHotkeyChanged(string value) => Apply();
 
+    partial void OnStatusDisplayChanged(StatusDisplayMode value) => Apply();
+
     partial void OnOpacityChanged(double value) => Apply();
 
     partial void OnSelectedMonitorChanged(MonitorOption value) => Apply();
@@ -349,6 +375,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnSelectedChannelChanged(ChannelOption value) => Apply(updates: true);
 
     /// <summary>A widget that is switched off answers no hotkeys, so there is none to set for it.</summary>
+    private void Select(bool isSelected, StatusDisplayMode mode)
+    {
+        if (isSelected)
+        {
+            StatusDisplay = mode;
+        }
+    }
+
     private void UpdateHotkeyAvailability()
     {
         foreach (var hotkey in _widgetHotkeys)
@@ -403,6 +437,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                 current.WidgetHotkeys[hotkey.SettingsKey] = HotkeyGesture.ToDisplayText(hotkey.Gesture);
             }
 
+            current.StatusDisplay = StatusDisplay;
             current.Opacity = Opacity;
             current.HideFromScreenCapture = HideFromScreenCapture;
             current.Monitor = SelectedMonitor.DeviceName;

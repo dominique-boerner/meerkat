@@ -34,7 +34,7 @@ public sealed class FileNoteStoreTests : IDisposable
         Assert.Equal("# Ideas\n\nGrüße – ß\n", _store.Read("Ideas"));
         Assert.Equal(["Ideas"], _store.List().Select(note => note.Name));
         Assert.True(File.Exists(Path.Combine(_folder, "Ideas.md")));
-        Assert.Equal(@"Notes\Ideas.md", _store.GetDisplayPath("Ideas"));
+        Assert.Equal(Path.Combine("Notes", "Ideas.md"), _store.GetDisplayPath("Ideas"));
     }
 
     [Fact]
@@ -45,11 +45,13 @@ public sealed class FileNoteStoreTests : IDisposable
         File.WriteAllText(unixFile, "a\nb\n");
 
         _store.Write("unix", "a\nb\nc\n");
-        _store.Write("windows", "a\nb\n");
+        _store.Write("new", "a\nb\n");
 
         Assert.Equal("a\nb\nc\n", File.ReadAllText(unixFile));
-        Assert.Equal("a\r\nb\r\n", File.ReadAllText(Path.Combine(_folder, "windows.md")));
-        Assert.Equal("a\nb\n", _store.Read("windows"));
+
+        // A new file gets the line breaks of the system it is written on.
+        Assert.Equal($"a{Environment.NewLine}b{Environment.NewLine}", File.ReadAllText(Path.Combine(_folder, "new.md")));
+        Assert.Equal("a\nb\n", _store.Read("new"));
     }
 
     [Fact]
@@ -77,13 +79,18 @@ public sealed class FileNoteStoreTests : IDisposable
         // What other tools keep next to the notes is none of the widget's business.
         Directory.CreateDirectory(Path.Combine(_folder, ".obsidian"));
         File.WriteAllText(Path.Combine(_folder, ".obsidian", "workspace.md"), "not a note");
-        File.SetAttributes(Directory.CreateDirectory(Path.Combine(_folder, "Hidden")).FullName, FileAttributes.Directory | FileAttributes.Hidden);
+
+        // Elsewhere a folder is hidden by the dot in front of its name only.
+        if (OperatingSystem.IsWindows())
+        {
+            File.SetAttributes(Directory.CreateDirectory(Path.Combine(_folder, "Hidden")).FullName, FileAttributes.Directory | FileAttributes.Hidden);
+        }
 
         Assert.Equal(["Ideas", "Work/Clients/Acme"], _store.List().Select(note => note.Name).Order());
         Assert.Equal(["Private", "Work", "Work/Clients"], _store.ListFolders().Order());
         Assert.Equal("notes", _store.Read("Work/Clients/Acme"));
         Assert.True(File.Exists(Path.Combine(_folder, "Work", "Clients", "Acme.md")));
-        Assert.Equal(@"Notes\Work\Clients\Acme.md", _store.GetDisplayPath("Work/Clients/Acme"));
+        Assert.Equal(Path.Combine("Notes", "Work", "Clients", "Acme.md"), _store.GetDisplayPath("Work/Clients/Acme"));
 
         Assert.False(_store.CreateFolder("Private"));
         Assert.False(_store.CreateFolder("../Outside"));

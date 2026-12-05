@@ -97,7 +97,8 @@ public sealed partial class ServerProbe(ISshClient sshClient, MachineRegistry ma
         }
         catch (Win32Exception)
         {
-            throw new ProbeException(ProbeFailureKind.Unreachable, "The OpenSSH client (ssh.exe) was not found on this computer.");
+            var client = OperatingSystem.IsWindows() ? "ssh.exe" : "ssh";
+            throw new ProbeException(ProbeFailureKind.Unreachable, $"The OpenSSH client ({client}) was not found on this computer.");
         }
         catch (ArgumentException exception)
         {

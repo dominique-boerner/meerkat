@@ -8,8 +8,8 @@ namespace Meerkat.Widgets.Docker.Security;
 public sealed record ShellResult(int ExitCode, string Output, string Error);
 
 /// <summary>
-/// Runs shell scripts on the machine a Docker instance lives on, be it the WSL distribution of this
-/// computer or another machine. Whatever is built on it works the same for both.
+/// Runs shell scripts on the machine a Docker instance lives on, be it this computer (on Windows its WSL
+/// distribution) or another machine. Whatever is built on it works the same for all of them.
 /// </summary>
 public interface IDockerShell
 {
@@ -51,6 +51,26 @@ public sealed class WslDockerShell(IProcessRunner processRunner, Func<string?> d
         catch (Win32Exception exception)
         {
             throw new DockerShellException($"WSL could not be started: {exception.Message}");
+        }
+    }
+}
+
+/// <summary>This computer itself, where it has a POSIX shell of its own.</summary>
+public sealed class NativeDockerShell(IProcessRunner processRunner) : IDockerShell
+{
+    public async Task<ShellResult> RunAsync(string script, CancellationToken cancellationToken)
+    {
+        // The script is one argument of the shell, so nothing on the way could change it and it needs no encoding.
+        // A source file checked out with the line breaks of Windows must not hand those to the shell.
+        var normalized = script.Replace("\r\n", "\n", StringComparison.Ordinal);
+        try
+        {
+            var result = await processRunner.RunAsync("sh", ["-c", normalized], cancellationToken).ConfigureAwait(false);
+            return new ShellResult(result.ExitCode, result.StandardOutput, result.StandardError);
+        }
+        catch (Win32Exception exception)
+        {
+            throw new DockerShellException($"The shell could not be started: {exception.Message}");
         }
     }
 }

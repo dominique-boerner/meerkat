@@ -1,0 +1,23 @@
+<UserControl x:Class="Meerkat.Widgets.Docker.Views.DockerHeaderView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontSize="11">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <Button Theme="{DynamicResource Overlay.IconButton}"
+                    Content="&#xE72C;"
+                    ToolTip.Tip="Refresh now"
+                    Command="{Binding RefreshCommand}" />
+            <Button Theme="{DynamicResource Overlay.IconButton}"
+                    Content="&#xE713;"
+                    ToolTip.Tip="Docker settings"
+                    Command="{Binding OpenSettingsCommand}" />
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" FontSize="10.5" VerticalAlignment="Center" Text="CONTAINERS" />
+            <TextBlock Theme="{DynamicResource Overlay.Hint}" Text="{Binding SourceLabel, StringFormat=' · {0}'}" />
+            <TextBlock Theme="{DynamicResource Overlay.Hint}" Text="{Binding Summary, StringFormat=' · {0}'}" />
+        </StackPanel>
+    </DockPanel>
+</UserControl>

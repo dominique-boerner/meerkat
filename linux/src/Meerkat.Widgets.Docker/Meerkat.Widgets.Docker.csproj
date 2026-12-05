@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../Linux.Views.props" />
+  <ItemGroup>
+    <!-- Everything of the Windows project that is not a view. -->
+    <Compile Include="$(SharedSources)Meerkat.Widgets.Docker/**/*.cs" Exclude="$(SharedSources)Meerkat.Widgets.Docker/bin/**;$(SharedSources)Meerkat.Widgets.Docker/obj/**;$(SharedSources)Meerkat.Widgets.Docker/**/*.xaml.cs;$(SharedSources)Meerkat.Widgets.Docker/Views/**" LinkBase="Shared" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Meerkat.Abstractions/Meerkat.Abstractions.csproj" />
+    <ProjectReference Include="../Meerkat.Ssh/Meerkat.Ssh.csproj" />
+  </ItemGroup>
+</Project>

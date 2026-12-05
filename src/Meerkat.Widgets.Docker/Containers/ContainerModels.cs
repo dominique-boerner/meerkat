@@ -44,7 +44,7 @@ public enum ContainerFailureKind
     /// <summary>The user Meerkat signs in with may not talk to the Docker daemon of the host.</summary>
     PermissionDenied,
 
-    /// <summary>ssh.exe could not be started.</summary>
+    /// <summary>The ssh client could not be started.</summary>
     SshUnavailable,
 
     /// <summary>The host did not answer.</summary>
@@ -56,6 +56,17 @@ public enum ContainerFailureKind
 
     /// <summary>The host presents a different key than the one in known_hosts.</summary>
     HostKeyChanged,
+
+    // The three below describe the Docker of this computer where it is used directly, without WSL.
+
+    /// <summary>The docker CLI is there, but the Docker daemon does not answer.</summary>
+    LocalDaemonUnavailable,
+
+    /// <summary>There is no docker CLI.</summary>
+    LocalDockerNotInstalled,
+
+    /// <summary>The user may not talk to the Docker daemon.</summary>
+    LocalPermissionDenied,
 }
 
 public sealed class ContainerProviderException(ContainerFailureKind kind, string command, int? exitCode, string details)

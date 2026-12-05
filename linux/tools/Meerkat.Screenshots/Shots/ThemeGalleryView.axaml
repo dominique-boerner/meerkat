@@ -1,0 +1,119 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:demo="using:Meerkat.Screenshots.Shots"
+             x:Class="Meerkat.Screenshots.Shots.ThemeGalleryView"
+             Foreground="{DynamicResource Overlay.Text}"
+             FontSize="12">
+    <!-- Shows everything of the theme, and the ways linux/THEME.md describes to write what WPF does with triggers. -->
+    <UserControl.Styles>
+        <!-- The defaults live in styles: a value set on the element itself could not be overridden by a class. -->
+        <Style Selector="Ellipse.status">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <Style Selector="Ellipse.status.running">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+        <Style Selector="Ellipse.status.warning">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="Ellipse.status.error">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <Style Selector="TextBlock.chevron">
+            <Setter Property="Text" Value="&#xE76C;" />
+        </Style>
+        <Style Selector="TextBlock.chevron.open">
+            <Setter Property="Text" Value="&#xE70D;" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Spacing="12">
+        <StackPanel>
+            <TextBlock Theme="{DynamicResource Overlay.SectionTitle}" Text="Overlay.SectionTitle" />
+            <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Text="OVERLAY.COLUMNHEADER" />
+            <TextBlock Theme="{DynamicResource Overlay.Hint}" Text="Overlay.Hint · Äpfel, Öl, über – 0123456789" />
+            <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="Overlay.FormLabel" />
+            <TextBlock Text="Plain text, 12 units, in Overlay.UiFont" />
+            <TextBlock Text="Mono: if (x != 0) { return 1l; }" FontFamily="{DynamicResource Overlay.MonoFont}" />
+        </StackPanel>
+
+        <WrapPanel x:Name="Brushes" />
+
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="Button" />
+            <Button x:Name="Hovered" Content="Hovered" />
+            <Button Content="Disabled" IsEnabled="False" />
+            <Button Theme="{DynamicResource Overlay.PrimaryButton}" Content="Primary" />
+            <Button Theme="{DynamicResource Overlay.IconButton}" Content="&#xE72C;" ToolTip.Tip="Refresh" />
+            <Button Theme="{DynamicResource Overlay.IconButton}" Content="&#xE713;" />
+            <ToggleButton Theme="{DynamicResource Overlay.Chip}" Content="Chip on" IsChecked="True" />
+            <ToggleButton Theme="{DynamicResource Overlay.Chip}" Content="Chip off" />
+        </StackPanel>
+
+        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+            <TextBox Text="Text box" />
+            <TextBox Grid.Column="1" x:Name="Focused" Text="Focused, selected" />
+            <TextBox Grid.Column="2" PlaceholderText="Placeholder" />
+        </Grid>
+        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+            <TextBox Text="secret" PasswordChar="●" />
+            <ComboBox Grid.Column="1" x:Name="Combo" HorizontalAlignment="Stretch" SelectedIndex="1">
+                <ComboBoxItem Content="Top left" />
+                <ComboBoxItem Content="Top right" />
+                <ComboBoxItem Content="Bottom right" />
+            </ComboBox>
+            <ComboBox Grid.Column="2" HorizontalAlignment="Stretch" PlaceholderText="Nothing chosen" />
+        </Grid>
+
+        <StackPanel Orientation="Horizontal" Spacing="16">
+            <CheckBox Content="Unchecked" />
+            <CheckBox Content="Checked" IsChecked="True" />
+            <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1" CornerRadius="4">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton Theme="{DynamicResource Overlay.Segment}" Content="Left" IsChecked="True" />
+                    <RadioButton Theme="{DynamicResource Overlay.Segment}" Content="Right" />
+                </StackPanel>
+            </Border>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="Info" />
+                <ContentControl x:Name="Info" Theme="{DynamicResource Overlay.Info}"
+                                ToolTip.Tip="Explanations live in tooltips, so a tooltip has to hold a few sentences. This one wraps at 360 units." />
+            </StackPanel>
+        </StackPanel>
+
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+            <Slider Maximum="100" Value="35" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                <ProgressBar Theme="{DynamicResource Overlay.Meter}" Maximum="100" Value="64" />
+                <ProgressBar Theme="{DynamicResource Overlay.Meter}" Maximum="100" Value="12" />
+            </StackPanel>
+        </Grid>
+
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+            <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1" Height="92">
+                <ScrollViewer Padding="8,4">
+                    <TextBlock Text="A scroll viewer&#10;with more lines&#10;than fit into it,&#10;so that the bar&#10;shows up&#10;at its side.&#10;Seven.&#10;Eight." />
+                </ScrollViewer>
+            </Border>
+
+            <!-- DataTrigger on an enum or a flag: a class that a binding switches on. -->
+            <ItemsControl Grid.Column="1" x:Name="Rows">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="demo:DemoRow">
+                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,1">
+                            <TextBlock Classes="chevron" Classes.open="{Binding IsExpanded}" FontSize="9"
+                                       FontFamily="{DynamicResource Overlay.IconFont}" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Classes="status"
+                                     Classes.running="{Binding State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static demo:DemoState.Running}}"
+                                     Classes.warning="{Binding State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static demo:DemoState.Restarting}}"
+                                     Classes.error="{Binding State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static demo:DemoState.Crashed}}" />
+                            <TextBlock Text="{Binding Name}" />
+                            <TextBlock Theme="{DynamicResource Overlay.Hint}" Text="{Binding Note, StringFormat='· {0}'}"
+                                       IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Grid>
+    </StackPanel>
+</UserControl>

@@ -260,6 +260,8 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.Equal(1, opened);
     }
 
+    // Needs the registry of Windows.
+#if WINDOWS
     [Fact]
     public void RegistryAutostart_AddsAndRemovesTheQuotedProgramPath()
     {
@@ -285,6 +287,7 @@ public sealed class SettingsServiceTests : IDisposable
             Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(@"Software\Meerkat.Tests", throwOnMissingSubKey: false);
         }
     }
+#endif
 
     [Fact]
     public void SettingsViewModel_SharesNothingUntilTheUserAllowsItForAWidget()

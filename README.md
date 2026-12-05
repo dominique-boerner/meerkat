@@ -94,6 +94,7 @@ The pictures show sample data.
 - [Installation](#installation)
 - [Usage](#usage): [action search](#action-search), [configuration](#configuration), [other machines](#other-machines), [updates](#updates)
 - The widgets: [Docker](#docker-widget), [Git](#git-widget), [Server](#server-widget), [Services](#services-widget), [Notes](#notes-widget)
+- [Linux](#linux)
 - [Building from source](#building-from-source)
 - [Writing widgets](#writing-widgets)
 - [Releases](#releases)
@@ -503,6 +504,45 @@ entry. Tasks you completed stay visible for the rest of the day and move to `arc
 one, or are deleted if you prefer that.
 
 The pin button of the scratchpad shows its tasks below the status bar; a click on them opens the scratchpad.
+
+## Linux
+
+Meerkat also runs on Linux (x64), as an app of its own under [`linux/`](linux) that shares the view
+models and the logic with the one for Windows. The widgets and what they show are the same; the
+rest of this README describes Meerkat on Windows. There is no download for Linux yet and no updater.
+
+**Build and install.** With the .NET 10 SDK:
+
+```sh
+linux/publish.sh                                      # a self-contained build in linux/artifacts/publish/linux-x64
+linux/artifacts/publish/linux-x64/install.sh          # installs it for you alone, without root
+```
+
+It goes to `~/.local/opt/meerkat`, with the command `~/.local/bin/meerkat` and an entry in the
+application menu. `install.sh --uninstall` removes it again; settings and plugins stay.
+
+**What it needs.**
+
+| | |
+|---|---|
+| Display | X11, or Wayland with XWayland; the libraries `libX11` and `libXfixes` |
+| Global hotkeys | A desktop with the portal `org.freedesktop.portal.GlobalShortcuts` |
+| Tokens and passwords | `secret-tool` (on Ubuntu the package `libsecret-tools`) with a keyring such as GNOME Keyring or KWallet |
+| Docker widget | The `docker` command of the computer, which your user may run |
+| Server widget and other machines | The OpenSSH client (`ssh`) |
+| A terminal on a machine | Konsole, `x-terminal-emulator`, GNOME Terminal or xterm |
+
+**What differs from Windows.**
+
+- The desktop hands out global hotkeys: it asks when Meerkat first wants one, and the keys are
+  changed in the system settings. Without the portal, bind a key of your desktop to one of the
+  commands `meerkat toggle`, `search`, `visibility`, `capture-note`, `capture-task` or `quit`.
+- Docker is used directly, so there is no WSL distribution to choose.
+- Deleted notes go to the trash of the desktop.
+- Meerkat cannot be hidden from screen sharing.
+- Settings and the error log are in `~/.config/Meerkat`. Plugins go to
+  `~/.local/share/Meerkat/plugins` or into the folder `plugins` next to the program, and have to be
+  built for Linux; see [`linux/samples`](linux/samples).
 
 ## Building from source
 

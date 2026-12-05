@@ -103,7 +103,10 @@ public class ContainerSourceViewModelTests
 
         Assert.NotNull(viewModel.Failure);
         Assert.Equal("WSL not reachable", viewModel.Failure.Title);
-        Assert.Contains("\"Ubuntu-24.04\"", viewModel.Failure.Message);
+
+        // Only Windows names the local Docker after its distribution.
+        var local = OperatingSystem.IsWindows() ? "Ubuntu-24.04" : "This computer";
+        Assert.Contains($"\"{local}\"", viewModel.Failure.Message);
         Assert.Equal("wsl -d Ubuntu-24.04 docker ps -a\n→ exit code -1", viewModel.Failure.Detail);
         Assert.Equal("Choose distribution", viewModel.Failure.SettingsAction);
         Assert.Null(viewModel.ErrorMessage);
@@ -113,7 +116,7 @@ public class ContainerSourceViewModelTests
         var alert = Assert.Single(viewModel.Alerts);
         Assert.Equal(WidgetSeverity.Error, alert.Severity);
         Assert.Equal("WSL not reachable", alert.Title);
-        Assert.EndsWith("· Ubuntu-24.04", alert.Detail);
+        Assert.EndsWith($"· {local}", alert.Detail);
 
         _provider.ListFailure = null;
         await viewModel.RefreshCommand.ExecuteAsync(null);
@@ -150,7 +153,8 @@ public class ContainerSourceViewModelTests
         Assert.False(first.IsLogTarget);
         Assert.True(second.IsLogTarget);
         Assert.Equal("db", viewModel.LogPanel?.ContainerName);
-        Assert.Equal("wsl docker logs -f --tail 200 db", viewModel.LogPanel?.CommandText);
+        var command = OperatingSystem.IsWindows() ? "wsl docker logs -f --tail 200 db" : "docker logs -f --tail 200 db";
+        Assert.Equal(command, viewModel.LogPanel?.CommandText);
 
         viewModel.LogPanel?.CloseCommand.Execute(null);
 

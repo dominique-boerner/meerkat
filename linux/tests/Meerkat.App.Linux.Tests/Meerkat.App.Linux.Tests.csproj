@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The shell of Linux: the shared tests of the App that apply to it, and tests of what is its own. -->
+  <Import Project="../../Linux.Views.props" />
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <SharedTests>$(MSBuildThisFileDirectory)../../../tests/Meerkat.Tests/</SharedTests>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <!-- As in the application: the shared sources are written with these three types of WPF. -->
+    <Using Include="Avalonia.Point" Alias="Point" />
+    <Using Include="Avalonia.Size" Alias="Size" />
+    <Using Include="Avalonia.Thickness" Alias="Thickness" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <!--
+      Left out: what tests the updater, which Linux does not have, and what needs Windows (capture exclusion,
+      registry, Credential Manager). The tests of the hotkey gestures run in Meerkat.Linux.Tests.
+    -->
+    <Compile Include="$(SharedTests)App/ActionPaletteTests.cs;$(SharedTests)App/MeerkatAppsTests.cs;$(SharedTests)App/WidgetReportsTests.cs;$(SharedTests)App/PluginCatalogTests.cs;$(SharedTests)App/SettingsServiceTests.cs;$(SharedTests)App/ShellSettingsTests.cs;$(SharedTests)App/ShellViewModelTests.cs;$(SharedTests)App/SharedMachinesTests.cs;$(SharedTests)App/StatusBarDismissTests.cs;$(SharedTests)App/StatusBarPlacementTests.cs;$(SharedTests)App/WidgetRegistrationTests.cs" LinkBase="Shared/App" />
+    <Compile Include="$(SharedTests)Docker/Fakes.cs;$(SharedTests)Git/GitFakes.cs;$(SharedTests)Server/ServerFakes.cs" LinkBase="Shared/Fakes" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../../install.sh" Link="install.sh" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/*/*.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Built with the tests but not referenced: it is loaded the way Meerkat loads a plugin, from a folder. -->
+    <ProjectReference Include="../../samples/Meerkat.Plugins.Sample/Meerkat.Plugins.Sample.csproj" ReferenceOutputAssembly="false" OutputItemType="SamplePlugin" />
+    <ProjectReference Include="../../samples/Meerkat.Plugins.LogHints/Meerkat.Plugins.LogHints.csproj" ReferenceOutputAssembly="false" OutputItemType="SampleExtension" />
+  </ItemGroup>
+  <Target Name="InstallSamplePlugin" AfterTargets="ResolveProjectReferences" BeforeTargets="AssignTargetPaths">
+    <ItemGroup>
+      <None Include="@(SamplePlugin)" Link="plugins/%(Filename)/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+      <!-- In a folder of its own, so that the tests of the one do not find the other. -->
+      <None Include="@(SampleExtension)" Link="extensions/%(Filename)/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>

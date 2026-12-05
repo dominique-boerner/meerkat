@@ -1,0 +1,70 @@
+<UserControl x:Class="Meerkat.Widgets.Docker.Views.LogPanelHeaderView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontSize="11">
+    <UserControl.Styles>
+        <Style Selector="Ellipse.live">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <Style Selector="Ellipse.live.on">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+        <Style Selector="TextBlock.live">
+            <Setter Property="Text" Value="Ended" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <Style Selector="TextBlock.live.on">
+            <Setter Property="Text" Value="Live" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+        <Style Selector="Button.pause">
+            <Setter Property="Content" Value="Pause" />
+        </Style>
+        <Style Selector="Button.pause.paused">
+            <Setter Property="Content" Value="Resume" />
+        </Style>
+    </UserControl.Styles>
+
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <ToggleButton Theme="{DynamicResource Overlay.Chip}" Content="stdout" IsChecked="{Binding ShowStdout}" Margin="0,0,4,0" />
+            <ToggleButton Theme="{DynamicResource Overlay.Chip}" Content="stderr" IsChecked="{Binding ShowStderr}" Margin="0,0,8,0" />
+            <Button x:Name="Pause"
+                    Classes="pause"
+                    Classes.paused="{Binding IsPaused}"
+                    Command="{Binding TogglePauseCommand}"
+                    Padding="8,3"
+                    FontSize="11"
+                    Focusable="False" />
+            <Button Theme="{DynamicResource Overlay.IconButton}"
+                    Content="&#xE74D;"
+                    ToolTip.Tip="Clear"
+                    Margin="6,0,0,0"
+                    Command="{Binding ClearCommand}" />
+            <Button Theme="{DynamicResource Overlay.IconButton}"
+                    Content="&#xE8BB;"
+                    ToolTip.Tip="Close logs"
+                    Command="{Binding CloseCommand}" />
+        </StackPanel>
+
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+            <Ellipse Classes="live" Classes.on="{Binding IsLive}" Width="6" Height="6" Margin="0,1,6,0" VerticalAlignment="Center" />
+            <TextBlock Classes="live" Classes.on="{Binding IsLive}" FontWeight="SemiBold" />
+        </StackPanel>
+
+        <!-- 170 wide as on Windows, but it gives way when the line is short: the fonts of Linux are wider.
+             The empty control asks for that width, whatever is typed into the box. -->
+        <Panel x:Name="FilterArea" HorizontalAlignment="Right" MaxWidth="170" Margin="8,0,8,0" ClipToBounds="True">
+            <Control Width="170" />
+            <TextBox x:Name="Filter" Text="{Binding FilterText}" PlaceholderText="Filter …" Padding="22,3,6,3" />
+            <TextBlock Text="&#xE721;"
+                       FontFamily="{DynamicResource Overlay.IconFont}"
+                       FontSize="10"
+                       Foreground="{DynamicResource Overlay.TextMuted}"
+                       Margin="8,0,0,0"
+                       VerticalAlignment="Center"
+                       HorizontalAlignment="Left"
+                       IsHitTestVisible="False" />
+        </Panel>
+    </DockPanel>
+</UserControl>
