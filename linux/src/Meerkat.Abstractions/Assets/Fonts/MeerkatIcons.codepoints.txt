@@ -13,6 +13,7 @@ E72E	Lock	lock_closed_16_regular
 E738	Remove	subtract_16_regular
 E73A	CheckboxComposite	checkbox_checked_16_regular
 E73E	CheckMark	checkmark_16_regular
+E749	Print	print_16_regular
 E74D	Delete	delete_16_regular
 E765	KeyboardClassic	keyboard_16_regular
 E768	Play	play_16_regular
