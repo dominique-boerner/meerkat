@@ -127,6 +127,14 @@ internal static class Headless
 
     public static object? Focused(this Window window) => window.FocusManager?.GetFocusedElement();
 
+    public static void ClickAt(this Window window, Point point)
+    {
+        window.MouseMove(point, RawInputModifiers.None);
+        window.MouseDown(point, MouseButton.Left, RawInputModifiers.None);
+        window.MouseUp(point, MouseButton.Left, RawInputModifiers.None);
+        Settle();
+    }
+
     /// <summary>Lets bindings and layout catch up; scrolling to the end takes more than one pass.</summary>
     public static void Settle(Window window)
     {
@@ -137,7 +145,7 @@ internal static class Headless
         }
     }
 
-    public static Point Middle(Window window, Control control) =>
+    public static Point Middle(this Window window, Control control) =>
         control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)
         ?? throw new InvalidOperationException("The control is not in the window.");
 

@@ -1,9 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <!-- A control of WPF, left out of the build until the view that uses it is ported. -->
-    <Compile Remove="Views/Sparkline.cs" />
-  </ItemGroup>
-  <ItemGroup>
     <ProjectReference Include="..\Meerkat.Abstractions\Meerkat.Abstractions.csproj" />
     <ProjectReference Include="..\Meerkat.Ssh\Meerkat.Ssh.csproj" />
   </ItemGroup>

@@ -1,64 +1,59 @@
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
 
 namespace Meerkat.Widgets.Server.Views;
 
 /// <summary>Draws a series of values between 0 and <see cref="Maximum"/> as a line, oldest on the left.</summary>
-public sealed class Sparkline : FrameworkElement
+public sealed class Sparkline : Control
 {
-    public static readonly DependencyProperty ValuesProperty = DependencyProperty.Register(
-        nameof(Values),
-        typeof(IReadOnlyList<double>),
-        typeof(Sparkline),
-        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly StyledProperty<IReadOnlyList<double>?> ValuesProperty =
+        AvaloniaProperty.Register<Sparkline, IReadOnlyList<double>?>(nameof(Values));
 
-    public static readonly DependencyProperty StrokeProperty = DependencyProperty.Register(
-        nameof(Stroke),
-        typeof(Brush),
-        typeof(Sparkline),
-        new FrameworkPropertyMetadata(Brushes.Gray, FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly StyledProperty<IBrush> StrokeProperty =
+        AvaloniaProperty.Register<Sparkline, IBrush>(nameof(Stroke), Brushes.Gray);
 
-    public static readonly DependencyProperty MaximumProperty = DependencyProperty.Register(
-        nameof(Maximum),
-        typeof(double),
-        typeof(Sparkline),
-        new FrameworkPropertyMetadata(100d, FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly StyledProperty<double> MaximumProperty =
+        AvaloniaProperty.Register<Sparkline, double>(nameof(Maximum), 100d);
 
     private const double StrokeThickness = 1.5;
 
+    static Sparkline() => AffectsRender<Sparkline>(ValuesProperty, StrokeProperty, MaximumProperty);
+
     public IReadOnlyList<double>? Values
     {
-        get => (IReadOnlyList<double>?)GetValue(ValuesProperty);
+        get => GetValue(ValuesProperty);
         set => SetValue(ValuesProperty, value);
     }
 
-    public Brush Stroke
+    public IBrush Stroke
     {
-        get => (Brush)GetValue(StrokeProperty);
+        get => GetValue(StrokeProperty);
         set => SetValue(StrokeProperty, value);
     }
 
     public double Maximum
     {
-        get => (double)GetValue(MaximumProperty);
+        get => GetValue(MaximumProperty);
         set => SetValue(MaximumProperty, value);
     }
 
-    protected override void OnRender(DrawingContext drawingContext)
+    public override void Render(DrawingContext context)
     {
-        base.OnRender(drawingContext);
+        base.Render(context);
 
         var values = Values;
-        if (values is null || values.Count < 2 || ActualWidth <= 0 || ActualHeight <= 0 || Maximum <= 0)
+        var size = Bounds.Size;
+        if (values is null || values.Count < 2 || size.Width <= 0 || size.Height <= 0 || Maximum <= 0)
         {
             return;
         }
 
         // Inset by the line width so peaks at 0 and at the maximum are not clipped.
-        var height = ActualHeight - StrokeThickness;
-        var step = ActualWidth / (values.Count - 1);
+        var height = size.Height - StrokeThickness;
+        var step = size.Width / (values.Count - 1);
         var geometry = new StreamGeometry();
-        using (var context = geometry.Open())
+        using (var figure = geometry.Open())
         {
             for (var index = 0; index < values.Count; index++)
             {
@@ -67,16 +62,17 @@ public sealed class Sparkline : FrameworkElement
                     (StrokeThickness / 2) + (height * (1 - Math.Clamp(values[index] / Maximum, 0, 1))));
                 if (index == 0)
                 {
-                    context.BeginFigure(point, isFilled: false, isClosed: false);
+                    figure.BeginFigure(point, isFilled: false);
                 }
                 else
                 {
-                    context.LineTo(point, isStroked: true, isSmoothJoin: true);
+                    figure.LineTo(point);
                 }
             }
+
+            figure.EndFigure(isClosed: false);
         }
 
-        geometry.Freeze();
-        drawingContext.DrawGeometry(null, new Pen(Stroke, StrokeThickness) { LineJoin = PenLineJoin.Round }, geometry);
+        context.DrawGeometry(null, new Pen(Stroke, StrokeThickness, lineJoin: PenLineJoin.Round), geometry);
     }
 }
