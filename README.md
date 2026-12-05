@@ -543,6 +543,9 @@ application menu. `install.sh --uninstall` removes it again; settings and plugin
 - Settings and the error log are in `~/.config/Meerkat`. Plugins go to
   `~/.local/share/Meerkat/plugins` or into the folder `plugins` next to the program, and have to be
   built for Linux; see [`linux/samples`](linux/samples).
+- Plugins can be installed along with a build: `linux/publish.sh <folder> <plugin.csproj> ...` builds them
+  into the folder, and `install.sh` puts them into the plugins folder. Such a project needs a target
+  `InstallPlugin` that honours `PluginsDirectory`, as those in [`linux/samples`](linux/samples) do.
 
 ## Building from source
 
