@@ -24,6 +24,7 @@ public static class WindowsPlatform
         services.AddSingleton<IPowerStatus>(_ => new WindowsPowerStatus());
         services.AddSingleton<IOverlayWindows>(_ => new WindowsOverlayWindows());
         services.AddSingleton<IMonitorNames>(_ => new WindowsMonitorNames());
+        services.AddSingleton<IPointerPosition>(_ => new WindowsPointerPosition());
         return services;
     }
 
