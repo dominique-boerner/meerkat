@@ -80,3 +80,12 @@ jobs:
       # The theme in a window without a display, with the fonts of Linux.
       - name: Test the theme
         run: dotnet test tests/Meerkat.Views.Tests/Meerkat.Views.Tests.csproj --configuration Release
+
+      # The same check as on Windows: what was built is started and told to open its panel, to search
+      # and to quit. The runner has no screen, so it gets one that only exists in memory, and a session
+      # bus, which a desktop has and the tray asks for.
+      - name: Build Meerkat
+        run: dotnet build src/Meerkat.App/Meerkat.App.csproj --configuration Release
+
+      - name: Check that Meerkat starts
+        run: dbus-run-session -- xvfb-run --auto-servernum pwsh ./build/Test-Start.ps1

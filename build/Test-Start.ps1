@@ -3,7 +3,7 @@
     Checks that the built Meerkat starts, shows its windows and does what it is told.
 
 .DESCRIPTION
-    Starts Meerkat.exe as a user does, with the real windows, tray and shortcuts of the system, and
+    Starts the program as a user does, with the real windows, tray and shortcuts of the system, and
     drives it with the commands a second start hands to the first: "status" until Meerkat is up,
     "toggle" for the panel, "search" for the action search, and "quit". After each it asks for the
     status and compares.
@@ -30,7 +30,9 @@ $ErrorActionPreference = 'Stop'
 
 $repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if (-not $Executable) {
-    $Executable = Join-Path $repositoryRoot 'src\Meerkat.App\bin\Release\net10.0\Meerkat.exe'
+    # The program has the ending of Windows only there.
+    $name = if ($env:OS -eq 'Windows_NT') { 'Meerkat.exe' } else { 'Meerkat' }
+    $Executable = Join-Path $repositoryRoot "src/Meerkat.App/bin/Release/net10.0/$name"
 }
 $Executable = (Resolve-Path $Executable).Path
 
@@ -146,7 +148,7 @@ try {
 }
 catch {
     # What Meerkat wrote down itself says more than that it did not answer.
-    $log = Join-Path $env:APPDATA 'Meerkat\error.log'
+    $log = Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'Meerkat/error.log'
     if (Test-Path $log) {
         Write-Host "--- $log"
         Get-Content $log -Tail 40 | Out-Host

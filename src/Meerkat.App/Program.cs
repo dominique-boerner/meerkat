@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.Versioning;
 using Avalonia;
 using Avalonia.Controls;
+using Meerkat.Platform.Linux;
 using Meerkat.Platform.Remote;
 using Meerkat.Platform.Windows;
 using Meerkat.Ssh;
@@ -36,9 +37,14 @@ public static class Program
             addPlatform = AddWindows;
             controlSocket = new WindowsAppPaths().ControlSocket;
         }
+        else if (OperatingSystem.IsLinux())
+        {
+            addPlatform = AddLinux;
+            controlSocket = new LinuxAppPaths().ControlSocket;
+        }
         else
         {
-            Console.Error.WriteLine("Meerkat does not run on this system yet.");
+            Console.Error.WriteLine("Meerkat does not run on this system.");
             return 1;
         }
 
@@ -77,12 +83,21 @@ public static class Program
         return exitCode;
     }
 
-    private static int Run(Func<App> create, string[] args) =>
-        AppBuilder.Configure(create)
-            .UsePlatformDetect()
-            .LogToTrace()
-            .StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
+    private static int Run(Func<App> create, string[] args)
+    {
+        var builder = AppBuilder.Configure(create).UsePlatformDetect().LogToTrace();
+        if (OperatingSystem.IsLinux())
+        {
+            // On X11 the class of the windows names the desktop entry, so the desktop knows whose they are.
+            builder = builder.With(new X11PlatformOptions { WmClass = LinuxApplication.Id });
+        }
+
+        return builder.StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
+    }
 
     [SupportedOSPlatform("windows")]
     private static void AddWindows(IServiceCollection services) => services.AddWindowsPlatform();
+
+    [SupportedOSPlatform("linux")]
+    private static void AddLinux(IServiceCollection services) => services.AddLinuxPlatform();
 }
