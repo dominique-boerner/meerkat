@@ -348,7 +348,9 @@ dotnet run --project tools/Registry -- check registry
 
 Once the pull request is merged, the entry is part of
 `https://dominique-boerner.github.io/meerkat/registry/PluginList.xml`, which is built from all of
-them. The registry lists and links. Meerkat installs nothing from it, and being listed does not say
+them. The page *General* of the settings shows that list once the user asks for it, with what fits
+the system and the contracts of the Meerkat that runs, and opens the repository of a plugin in the
+browser. The registry lists and links. Meerkat installs nothing from it, and being listed does not say
 that a plugin was reviewed: what [Trust](#trust) says holds for every plugin on the list. An entry
 is removed when its repository is gone, or when the plugin does harm.
 

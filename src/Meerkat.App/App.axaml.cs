@@ -149,6 +149,7 @@ public sealed partial class App : Application
         services.AddSingleton<IOverlayState>(provider => provider.GetRequiredService<OverlayState>());
         services.AddSingleton<ApplicationRestart>();
         services.AddSingleton<IReleaseFeed, GitHubReleaseFeed>();
+        services.AddSingleton<IPluginListSource, WebPluginListSource>();
         services.AddSingleton(provider => UpdateEnvironment.ForCurrentProcess(provider.GetRequiredService<IAppPaths>().UpdateStagingDirectory));
         services.AddSingleton<UpdateService>();
         services.AddSingleton<UpdateViewModel>();

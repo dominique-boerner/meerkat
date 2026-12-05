@@ -38,6 +38,7 @@ public sealed class OverlayShell(
     MachineRegistry machines,
     ISshClient ssh,
     PluginCatalog plugins,
+    IPluginListSource pluginList,
     IServiceProvider services,
     IScreenCaptureExclusion captureExclusion,
     IOverlayWindows overlayWindows,
@@ -664,6 +665,12 @@ public sealed class OverlayShell(
             SuspendHotkeys = shortcuts.Suspend,
             OpenSettingsFile = OpenSettingsFile,
             OpenPluginsFolder = OpenPluginsFolder,
+            Registry = new PluginRegistryViewModel(
+                pluginList,
+                plugins.Plugins.Select(plugin => plugin.Name),
+                OperatingSystem.IsWindows() ? "windows" : "linux",
+                PluginContract.Offered[PluginContract.WidgetAssemblyName].Major,
+                commands.OpenUrl),
         };
         viewModel.Applied += async (_, _) =>
         {

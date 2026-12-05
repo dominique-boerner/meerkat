@@ -112,7 +112,45 @@ public sealed class SettingsWindowTests : IDisposable
         window.Close();
     });
 
-    private (SettingsWindow Window, SettingsViewModel ViewModel) Show(Func<IDisposable>? suspendHotkeys = null)
+    [Fact]
+    public Task GeneralPage_ListsThePluginsOfTheRegistry_OnceItIsAskedFor() => Headless.Run(() =>
+    {
+        var source = new ListSource();
+        var opened = new List<Uri>();
+        var (window, _) = Show(registry: new PluginRegistryViewModel(source, ["Acme.Deploys"], "windows", 2, opened.Add));
+
+        // Nobody is asked for the list by opening the settings.
+        Assert.Equal(0, source.Asked);
+        Assert.DoesNotContain("Deploys", Texts(window));
+
+        window.Click(window.ButtonWith("Show plugins others built"));
+        Headless.Settle(window);
+
+        Assert.Equal(1, source.Asked);
+        var texts = Texts(window);
+        Assert.Contains("Deploys", texts);
+        Assert.Contains("by Acme", texts);
+        Assert.Contains("Says which version runs where.", texts);
+        Assert.Contains("Installed.", texts);
+        Assert.Contains("Printer", texts);
+        Assert.Contains("Runs on Linux only.", texts);
+        Assert.NotNull(window.ButtonWith("Read the list again"));
+
+        window.Click(window.Visible<Button>().First(button => button.Content as string == "Open repository"));
+        Assert.Equal([new Uri("https://example.org/acme/deploys")], opened);
+        window.Close();
+    });
+
+    [Fact]
+    public Task GeneralPage_HasNoRegistry_WhereNoneWasHandedOver() => Headless.Run(() =>
+    {
+        var (window, _) = Show();
+
+        Assert.DoesNotContain(window.Visible<Button>(), button => button.Content as string == "Show plugins others built");
+        window.Close();
+    });
+
+    private (SettingsWindow Window, SettingsViewModel ViewModel) Show(Func<IDisposable>? suspendHotkeys = null, PluginRegistryViewModel? registry = null)
     {
         var store = new FakeStore();
         var machines = new MachinesPageViewModel(new MachineRegistry(store, store), new FakeSshClient(), ["build"]);
@@ -126,6 +164,7 @@ public sealed class SettingsWindowTests : IDisposable
             [new WidgetHotkeyViewModel("notes/quick-note", "Quick note", "Notes", "Ctrl+Alt+N", "notes")])
         {
             SuspendHotkeys = suspendHotkeys,
+            Registry = registry,
         };
         var window = new SettingsWindow { DataContext = viewModel };
         window.Show();
@@ -138,5 +177,22 @@ public sealed class SettingsWindowTests : IDisposable
     private sealed class Resume(Action resume) : IDisposable
     {
         public void Dispose() => resume();
+    }
+
+    private sealed class ListSource : Meerkat.App.Plugins.IPluginListSource
+    {
+        public int Asked { get; private set; }
+
+        public Task<string> ReadAsync(CancellationToken cancellationToken)
+        {
+            Asked++;
+            return Task.FromResult(
+                "<Plugins xmlns=\"https://dominique-boerner.github.io/meerkat/registry/1\">" +
+                "<Plugin><Id>Acme.Deploys</Id><Name>Deploys</Name><Author>Acme</Author><Description>Says which version runs where.</Description>" +
+                "<Repository>https://example.org/acme/deploys</Repository><Platforms><Platform>windows</Platform><Platform>linux</Platform></Platforms><Contracts>2</Contracts></Plugin>" +
+                "<Plugin><Id>Home.Printer</Id><Name>Printer</Name><Author>Somebody</Author><Description>Watches a printer.</Description>" +
+                "<Repository>https://example.org/home/printer</Repository><Platforms><Platform>linux</Platform></Platforms><Contracts>2</Contracts></Plugin>" +
+                "</Plugins>");
+        }
     }
 }

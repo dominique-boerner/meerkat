@@ -250,6 +250,9 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public IReadOnlyList<PluginViewModel> Plugins { get; }
 
+    /// <summary>The plugins others built, from the registry; null leaves them out.</summary>
+    public PluginRegistryViewModel? Registry { get; init; }
+
     public bool HasPlugins => Plugins.Count > 0;
 
     public string PluginInfo => "Plugins add widgets that are not part of Meerkat, or extend those that are. A plugin is a folder that is copied into the plugins folder; Meerkat finds it at its next start. Plugins can do whatever you can do on this computer, so only install those you trust.";

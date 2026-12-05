@@ -30,6 +30,9 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - A plugin can say what it is: a file `<Id>.xml` next to its assembly, in the form of an entry of the
   registry, gives it a name, an author and a description. Meerkat reads it from the folder of the
   plugin and asks nobody. The template for plugins and the sample bring one.
+- The page *General* of the settings shows the plugins others built, from the registry: who wrote
+  each, what it does, whether it fits this system and this Meerkat, and a button that opens its
+  repository. The list is read from the website of Meerkat when you ask for it, and not before.
 - A registry of plugins in the repository of Meerkat: one file for each plugin its author wants listed,
   with where it runs and the contracts it is built against, and one list of them all on the website.
   It names plugins and links to them; nothing is installed from it. *Getting listed* in
