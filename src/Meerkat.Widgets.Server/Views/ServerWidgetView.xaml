@@ -49,8 +49,171 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
+        <!-- The context menu of a machine, in the colors of the panel. -->
+        <Style x:Key="MenuEntry" TargetType="MenuItem">
+            <Setter Property="Header" Value="{Binding Title}" />
+            <Setter Property="Command" Value="{Binding Command}" />
+            <Setter Property="IsEnabled" Value="{Binding IsEnabled}" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="MenuItem">
+                        <Border x:Name="Chrome" Background="Transparent" CornerRadius="4" Padding="10,5">
+                            <ContentPresenter ContentSource="Header" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Overlay.Hover}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <ControlTemplate x:Key="MenuChrome" TargetType="ContextMenu">
+            <Border Background="{DynamicResource Overlay.SurfaceRaised}"
+                    BorderBrush="{DynamicResource Overlay.Border}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="4"
+                    MinWidth="160">
+                <ItemsPresenter />
+            </Border>
+        </ControlTemplate>
+
+        <!-- How something started for the machine is going: below its card. -->
+        <DataTemplate x:Key="Notice">
+            <Border x:Name="Chrome" CornerRadius="6" Padding="12,4,6,4" Margin="0,4,0,0" Background="{DynamicResource Overlay.SurfaceRaised}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right"
+                            Style="{DynamicResource Overlay.IconButton}"
+                            Content="&#xE711;"
+                            FontSize="9"
+                            VerticalAlignment="Top"
+                            Margin="8,0,0,0"
+                            ToolTip="Dismiss"
+                            Visibility="{Binding CanDismiss, Converter={StaticResource BoolToVisibility}}"
+                            Command="{Binding DataContext.DismissNoticeCommand, ElementName=Root}"
+                            CommandParameter="{Binding}" />
+                    <StackPanel VerticalAlignment="Center" Margin="0,3">
+                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Details}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,4,0,0"
+                                   FontFamily="{DynamicResource Overlay.MonoFont}"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource Overlay.TextMuted}"
+                                   Visibility="{Binding HasDetails, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsFailure}" Value="True">
+                    <Setter TargetName="Chrome" Property="Background" Value="{StaticResource DangerSurface}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- An action of another widget for a machine that does not answer, on its card. -->
+        <DataTemplate x:Key="OfflineAction">
+            <Button Content="{Binding Title}" Command="{Binding Command}" Margin="10,0,0,0" />
+        </DataTemplate>
+
+        <!-- Something an action of another widget can be applied to. -->
+        <DataTemplate x:Key="MachineChoice">
+            <DockPanel Margin="0,6,0,0">
+                <Button DockPanel.Dock="Right"
+                        Content="{Binding ChooseText}"
+                        VerticalAlignment="Center"
+                        Margin="10,0,0,0"
+                        Command="{Binding DataContext.ChooseMachineChoiceCommand, ElementName=Root}"
+                        CommandParameter="{Binding}" />
+                <TextBlock x:Name="Hint"
+                           DockPanel.Dock="Left"
+                           Text="{Binding Hint}"
+                           Margin="0,0,10,0"
+                           VerticalAlignment="Center"
+                           FontFamily="{DynamicResource Overlay.MonoFont}"
+                           FontSize="11"
+                           Foreground="{DynamicResource Overlay.TextMuted}" />
+                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            </DockPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Hint}" Value="{x:Null}">
+                    <Setter TargetName="Hint" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- An action of another widget: what it is applied to is chosen and asked about below the card. -->
+        <DataTemplate x:Key="Prompt">
+            <Border Background="{DynamicResource Overlay.SurfaceRaised}"
+                    BorderBrush="{DynamicResource Overlay.Accent}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="12,8"
+                    Margin="0,4,0,0">
+                <StackPanel>
+                    <StackPanel x:Name="Choosing">
+                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                        <TextBlock x:Name="Details"
+                                   Text="{Binding Details}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,4,0,0"
+                                   FontFamily="{DynamicResource Overlay.MonoFont}"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource Overlay.TextMuted}" />
+                        <ItemsControl ItemsSource="{Binding Choices}" ItemTemplate="{StaticResource MachineChoice}" Focusable="False" />
+                    </StackPanel>
+                    <StackPanel x:Name="Asking" Visibility="Collapsed">
+                        <TextBlock Text="{Binding Question}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding QuestionDetail}"
+                                   TextWrapping="Wrap"
+                                   FontSize="11"
+                                   Margin="0,4,0,0"
+                                   Foreground="{DynamicResource Overlay.TextMuted}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button x:Name="ConfirmPrompt"
+                                Style="{DynamicResource Overlay.PrimaryButton}"
+                                Content="{Binding ConfirmText}"
+                                Margin="0,0,8,0"
+                                Visibility="Collapsed"
+                                Command="{Binding DataContext.ConfirmMachineActionCommand, ElementName=Root}"
+                                CommandParameter="{Binding Host}" />
+                        <Button Content="Cancel"
+                                Command="{Binding DataContext.CloseMachineActionCommand, ElementName=Root}"
+                                CommandParameter="{Binding Host}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Details}" Value="{x:Null}">
+                    <Setter TargetName="Details" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsAsking}" Value="True">
+                    <Setter TargetName="Choosing" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="Asking" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="ConfirmPrompt" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
         <DataTemplate x:Key="HostTemplate">
-            <StackPanel Margin="0,0,0,10">
+            <!-- The whole card of a machine, gaps included, takes the right click. -->
+            <StackPanel Margin="0,0,0,10" Background="Transparent" ContextMenuOpening="OnMenuOpening">
+                <StackPanel.ContextMenu>
+                    <ContextMenu ItemsSource="{Binding Menu}"
+                                 ItemContainerStyle="{StaticResource MenuEntry}"
+                                 Template="{StaticResource MenuChrome}"
+                                 FontSize="12" />
+                </StackPanel.ContextMenu>
 
                 <!-- Not reachable or sign-in refused -->
                 <Border Background="{StaticResource DangerSurface}"
@@ -60,6 +223,18 @@
                         Padding="12,9"
                         Visibility="{Binding IsConnectionFailure, Converter={StaticResource BoolToVisibility}}">
                     <DockPanel>
+                        <ItemsControl DockPanel.Dock="Right"
+                                      ItemsSource="{Binding OfflineActions}"
+                                      ItemTemplate="{StaticResource OfflineAction}"
+                                      VerticalAlignment="Center"
+                                      Focusable="False"
+                                      Visibility="{Binding ShowsOfflineActions, Converter={StaticResource BoolToVisibility}}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
                         <Button DockPanel.Dock="Right"
                                 Content="Check again"
                                 VerticalAlignment="Center"
@@ -132,13 +307,25 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Not checked yet, or paused -->
+                <!-- Not checked yet, paused, or off -->
                 <Border BorderBrush="{DynamicResource Overlay.Border}"
                         BorderThickness="1"
                         CornerRadius="6"
                         Padding="12,9"
                         Visibility="{Binding IsIdle, Converter={StaticResource BoolToVisibility}}">
                     <DockPanel>
+                        <ItemsControl DockPanel.Dock="Right"
+                                      ItemsSource="{Binding OfflineActions}"
+                                      ItemTemplate="{StaticResource OfflineAction}"
+                                      VerticalAlignment="Center"
+                                      Focusable="False"
+                                      Visibility="{Binding ShowsOfflineActions, Converter={StaticResource BoolToVisibility}}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
                         <Button DockPanel.Dock="Right"
                                 Content="Resume"
                                 Command="{Binding DataContext.ResumeHostCommand, ElementName=Root}"
@@ -146,7 +333,17 @@
                                 Visibility="{Binding IsPaused, Converter={StaticResource BoolToVisibility}}" />
                         <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="0,0,10,0" Fill="{DynamicResource Overlay.TextMuted}" />
                         <TextBlock VerticalAlignment="Center">
-                            <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" />
+                            <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold">
+                                <Run.Style>
+                                    <Style TargetType="Run">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsOff}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Run.Style>
+                            </Run>
                             <Run>
                                 <Run.Style>
                                     <Style TargetType="Run">
@@ -156,6 +353,9 @@
                                             <DataTrigger Binding="{Binding IsPaused}" Value="True">
                                                 <Setter Property="Text" Value="· paused" />
                                                 <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsOff}" Value="True">
+                                                <Setter Property="Text" Value="{Binding OffText, Mode=OneWay}" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -317,6 +517,49 @@
                         </StackPanel>
                     </StackPanel>
                 </Border>
+
+                <!-- A menu entry that asks before it runs -->
+                <Border Background="{DynamicResource Overlay.SurfaceRaised}"
+                        BorderBrush="{DynamicResource Overlay.Accent}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="12,8"
+                        Margin="0,4,0,0"
+                        Visibility="{Binding IsAsking, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Question}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding QuestionDetail}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,4,0,0"
+                                   FontFamily="{DynamicResource Overlay.MonoFont}"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource Overlay.TextMuted}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Style="{DynamicResource Overlay.PrimaryButton}"
+                                    Content="Run"
+                                    Command="{Binding DataContext.ConfirmEntryCommand, ElementName=Root}"
+                                    CommandParameter="{Binding}" />
+                            <Button Content="Cancel"
+                                    Margin="8,0,0,0"
+                                    Command="{Binding DataContext.CancelEntryCommand, ElementName=Root}"
+                                    CommandParameter="{Binding}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <ContentControl Content="{Binding Prompt}" ContentTemplate="{StaticResource Prompt}" Focusable="False">
+                    <ContentControl.Style>
+                        <Style TargetType="ContentControl">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Prompt}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ContentControl.Style>
+                </ContentControl>
+
+                <ItemsControl ItemsSource="{Binding Notices}" ItemTemplate="{StaticResource Notice}" Focusable="False" />
             </StackPanel>
         </DataTemplate>
     </UserControl.Resources>

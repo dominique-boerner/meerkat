@@ -1,0 +1,27 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Meerkat.Abstractions/Meerkat.Abstractions.csproj" />
+    <Project Path="src/Meerkat.App/Meerkat.App.csproj" />
+    <Project Path="src/Meerkat.Platform/Meerkat.Platform.csproj" />
+    <Project Path="src/Meerkat.Ssh/Meerkat.Ssh.csproj" />
+    <Project Path="src/Meerkat.Widgets.Docker/Meerkat.Widgets.Docker.csproj" />
+    <Project Path="src/Meerkat.Widgets.Git/Meerkat.Widgets.Git.csproj" />
+    <Project Path="src/Meerkat.Widgets.Notes/Meerkat.Widgets.Notes.csproj" />
+    <Project Path="src/Meerkat.Widgets.Server/Meerkat.Widgets.Server.csproj" />
+    <Project Path="src/Meerkat.Widgets.Services/Meerkat.Widgets.Services.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/Meerkat.Plugins.LogHints/Meerkat.Plugins.LogHints.csproj" />
+    <Project Path="samples/Meerkat.Plugins.Sample/Meerkat.Plugins.Sample.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Meerkat.App.Linux.Tests/Meerkat.App.Linux.Tests.csproj" />
+    <Project Path="tests/Meerkat.Linux.Tests/Meerkat.Linux.Tests.csproj" />
+    <Project Path="tests/Meerkat.Linux.Views.Docker.Tests/Meerkat.Linux.Views.Docker.Tests.csproj" />
+    <Project Path="tests/Meerkat.Linux.Views.GitNotes.Tests/Meerkat.Linux.Views.GitNotes.Tests.csproj" />
+    <Project Path="tests/Meerkat.Linux.Views.ServerServices.Tests/Meerkat.Linux.Views.ServerServices.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Meerkat.Screenshots/Meerkat.Screenshots.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,9 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Meerkat.Screenshots.ScreenshotApp"
+             RequestedThemeVariant="Dark">
+    <!-- The app needs exactly these two things as well. -->
+    <Application.Styles>
+        <StyleInclude Source="avares://Meerkat.Abstractions/Themes/OverlayTheme.axaml" />
+    </Application.Styles>
+</Application>

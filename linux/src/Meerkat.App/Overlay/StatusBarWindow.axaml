@@ -1,0 +1,342 @@
+<Window x:Class="Meerkat.App.Overlay.StatusBarWindow"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:abstractions="using:Meerkat.Abstractions"
+        Title="Meerkat"
+        WindowDecorations="None"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        CanResize="False"
+        Focusable="False"
+        SizeToContent="WidthAndHeight"
+        WindowStartupLocation="Manual">
+    <Window.Resources>
+        <SolidColorBrush x:Key="DangerSurface" Color="#33FF6B6B" />
+        <SolidColorBrush x:Key="WarningSurface" Color="#2EF2B84B" />
+
+        <!-- A clickable area that keeps the look of its content and only lightens slightly under the pointer. -->
+        <ControlTheme x:Key="CardButton" TargetType="Button">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Margin" Value="0,6,0,0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="Button">
+                    <Panel Background="Transparent">
+                        <ContentPresenter Name="PART_ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalContentAlignment="Stretch" />
+                        <Border Name="Highlight" Background="#12FFFFFF" CornerRadius="{TemplateBinding CornerRadius}" IsHitTestVisible="False" IsVisible="False" />
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#Highlight">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+            <Style Selector="^:pressed /template/ Border#Highlight">
+                <Setter Property="Background" Value="#20FFFFFF" />
+            </Style>
+        </ControlTheme>
+
+        <ControlTheme x:Key="BarButton" TargetType="Button" BasedOn="{StaticResource CardButton}">
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Margin" Value="0" />
+        </ControlTheme>
+
+        <!-- An entry of the menu a right click on a card opens. -->
+        <ControlTheme x:Key="MenuEntry" TargetType="Button">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="Button">
+                    <Border Name="Chrome" Background="{TemplateBinding Background}" CornerRadius="4" Padding="10,6">
+                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#Chrome">
+                <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
+            </Style>
+        </ControlTheme>
+
+        <DataTemplate x:Key="Chip">
+            <Border Classes="chip"
+                    Classes.warning="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Warning}}"
+                    Classes.error="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Error}}"
+                    Classes.ack="{Binding IsAcknowledged}"
+                    CornerRadius="10" Padding="7,1" Margin="2,0" BorderThickness="1">
+                <StackPanel Orientation="Horizontal">
+                    <Ellipse Classes="dot" Width="6" Height="6" Margin="0,1,6,0" StrokeThickness="1.5" />
+                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" Foreground="{DynamicResource Overlay.Text}" />
+                    <TextBlock Text="{Binding Summary}"
+                               Margin="6,0,0,0"
+                               FontFamily="{DynamicResource Overlay.MonoFont}"
+                               FontSize="11"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource Overlay.TextMuted}" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <!--
+            A card can be put away in two ways: with the cross that takes the place of its age under the
+            pointer, and through the menu of a right click, which offers more.
+        -->
+        <DataTemplate x:Key="AlertCard">
+            <Grid Classes="card hit" Margin="0,6,0,0" Background="Transparent" PointerReleased="OnCardPointerReleased">
+                <Button Theme="{StaticResource CardButton}" Margin="0"
+                        Command="{Binding $parent[Window].DataContext.OpenWidgetCommand}"
+                        CommandParameter="{Binding WidgetId}">
+                    <Border Background="{DynamicResource Overlay.Surface}" CornerRadius="8" Padding="12,8">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <!-- The symbol says what the card is about, its colour how grave it is. -->
+                            <Grid Grid.Column="0" Width="20" Height="20" Margin="0,0,12,0" VerticalAlignment="Center">
+                                <Ellipse Classes="badge"
+                                         Classes.warning="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Warning}}" />
+                                <TextBlock Text="{Binding Icon}"
+                                           FontFamily="{DynamicResource Overlay.IconFont}"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource Overlay.SurfaceSolid}"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center" />
+                            </Grid>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource Overlay.Text}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource Overlay.Text}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <TextBlock Classes="age"
+                                       Grid.Column="2"
+                                       Text="{Binding AgeText}"
+                                       FontSize="10.5"
+                                       MinWidth="24"
+                                       TextAlignment="Right"
+                                       Margin="12,1,0,0"
+                                       VerticalAlignment="Top"
+                                       Foreground="{DynamicResource Overlay.TextMuted}" />
+                        </Grid>
+                    </Border>
+                </Button>
+                <!-- What the card offers to do about its alert; like the button that puts it away, it shows with the pointer. -->
+                <Button Classes="act"
+                        Classes.has="{Binding HasAction}"
+                        Theme="{DynamicResource Overlay.Button}"
+                        Content="{Binding Action?.Label}"
+                        Focusable="False"
+                        FontSize="11"
+                        Height="22"
+                        Padding="9,0"
+                        Margin="0,0,38,0"
+                        Background="{DynamicResource Overlay.SurfaceRaised}"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        Command="{Binding $parent[Window].DataContext.RunAlertActionCommand}"
+                        CommandParameter="{Binding}" />
+                <!-- Lies on top of the card instead of inside it, so that clicking it does not open the widget as well. -->
+                <Button Classes="dismiss"
+                        Theme="{DynamicResource Overlay.IconButton}"
+                        Content="&#xE711;"
+                        Focusable="False"
+                        FontSize="9"
+                        Width="22"
+                        Height="22"
+                        Padding="0"
+                        Margin="0,0,10,0"
+                        Background="{DynamicResource Overlay.SurfaceRaised}"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        Click="OnDismissClick" />
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="StatusCard">
+            <Button Classes="hit" Theme="{StaticResource CardButton}"
+                    Command="{Binding $parent[Window].DataContext.OpenWidgetCommand}"
+                    CommandParameter="{Binding WidgetId}">
+                <Border Background="{DynamicResource Overlay.Surface}" CornerRadius="8" Padding="12,8">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Card.Title}" FontSize="10.5" Foreground="{DynamicResource Overlay.TextMuted}" Margin="0,0,0,2" />
+                        <ItemsControl ItemsSource="{Binding Card.Lines}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Classes="line" Classes.done="{Binding IsDone}" Text="{Binding Text}" TextTrimming="CharacterEllipsis" Margin="0,1" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Button>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Window.Styles>
+        <Style Selector="Border.chip">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Border.chip Ellipse.dot">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+        <Style Selector="Border.chip.warning">
+            <Setter Property="Background" Value="{DynamicResource WarningSurface}" />
+        </Style>
+        <Style Selector="Border.chip.warning Ellipse.dot">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="Border.chip.error">
+            <Setter Property="Background" Value="{DynamicResource DangerSurface}" />
+        </Style>
+        <Style Selector="Border.chip.error Ellipse.dot">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <!-- Filled means news, outlined means known: the problem is still there, but its card was put away. -->
+        <Style Selector="Border.chip.warning.ack">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="Border.chip.warning.ack Ellipse.dot">
+            <Setter Property="Fill" Value="Transparent" />
+            <Setter Property="Stroke" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="Border.chip.error.ack">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <Style Selector="Border.chip.error.ack Ellipse.dot">
+            <Setter Property="Fill" Value="Transparent" />
+            <Setter Property="Stroke" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+
+        <Style Selector="Ellipse.badge">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <Style Selector="Ellipse.badge.warning">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+
+        <Style Selector="Grid.card Button.act, Grid.card Button.dismiss">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Grid.card:pointerover Button.dismiss, Grid.card:pointerover Button.act.has">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="Grid.card:pointerover TextBlock.age">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+
+        <Style Selector="TextBlock.line">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+        </Style>
+        <Style Selector="TextBlock.line.done">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+            <Setter Property="TextDecorations" Value="Strikethrough" />
+        </Style>
+
+        <Style Selector="Path.grip">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.TextMuted}" />
+            <Setter Property="Opacity" Value="0.7" />
+        </Style>
+        <Style Selector="Border#Grip:pointerover Path.grip">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Text}" />
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+    </Window.Styles>
+
+    <Panel>
+        <!--
+            The window is only as large as this group. The code-behind places it at the screen edges nearest to
+            the position the user chose; the bar comes first so that the cards can be docked below or above it.
+        -->
+        <DockPanel Name="Group" LastChildFill="False" HorizontalAlignment="Left" VerticalAlignment="Top">
+            <Button Name="Bar" Classes="hit" DockPanel.Dock="Top" Theme="{StaticResource BarButton}"
+                    HorizontalAlignment="Right"
+                    Command="{Binding TogglePanelCommand}">
+                <Border CornerRadius="14" Padding="10,5,4,5" Background="{DynamicResource Overlay.Surface}">
+                    <StackPanel Orientation="Horizontal">
+                        <!-- The hotkey is there for those who look for it, without taking space from everyone else. -->
+                        <Image Source="/Assets/meerkat-app.ico"
+                               Width="16"
+                               Height="16"
+                               Margin="0,0,6,0"
+                               ToolTip.Tip="{Binding DetailsToolTip}"
+                               ToolTip.ShowDelay="300"
+                               RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        <ItemsControl ItemsSource="{Binding Chips}" ItemTemplate="{StaticResource Chip}" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+
+                        <!-- The handle for moving the bar; everywhere else a press is a click that opens the panel. -->
+                        <Border Name="Grip"
+                                Background="Transparent"
+                                Padding="5,2,5,2"
+                                Margin="2,0,0,0"
+                                Cursor="SizeAll"
+                                ToolTip.Tip="Drag to move the status bar"
+                                ToolTip.ShowDelay="300">
+                            <!-- Two columns of three dots, the usual sign for something that can be dragged. -->
+                            <Path Classes="grip" VerticalAlignment="Center" Width="7" Height="12">
+                                <Path.Data>
+                                    <GeometryGroup>
+                                        <EllipseGeometry Center="1.25,1.25" RadiusX="1.25" RadiusY="1.25" />
+                                        <EllipseGeometry Center="5.75,1.25" RadiusX="1.25" RadiusY="1.25" />
+                                        <EllipseGeometry Center="1.25,6" RadiusX="1.25" RadiusY="1.25" />
+                                        <EllipseGeometry Center="5.75,6" RadiusX="1.25" RadiusY="1.25" />
+                                        <EllipseGeometry Center="1.25,10.75" RadiusX="1.25" RadiusY="1.25" />
+                                        <EllipseGeometry Center="5.75,10.75" RadiusX="1.25" RadiusY="1.25" />
+                                    </GeometryGroup>
+                                </Path.Data>
+                            </Path>
+                        </Border>
+                    </StackPanel>
+                </Border>
+            </Button>
+
+            <!-- The width is set by the code-behind: that of a card, or of the bar where the bar is wider. -->
+            <StackPanel Name="CardsPanel" DockPanel.Dock="Top" Width="390" IsVisible="False">
+                <ItemsControl ItemsSource="{Binding Alerts}" ItemTemplate="{StaticResource AlertCard}" Focusable="False" />
+
+                <Button Name="MoreButton" Classes="hit" Theme="{StaticResource CardButton}"
+                        Command="{Binding OpenWidgetCommand}"
+                        IsVisible="{Binding MoreHintsCount, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+                    <Border Background="{DynamicResource Overlay.Surface}" CornerRadius="8" Padding="12,7">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding MoreHintsCount}"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource Overlay.Warning}"
+                                       MinWidth="30" />
+                            <TextBlock Text="{Binding MoreHintsText}" Foreground="{DynamicResource Overlay.Text}" />
+                        </StackPanel>
+                    </Border>
+                </Button>
+
+                <ItemsControl ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource StatusCard}" Focusable="False" />
+            </StackPanel>
+        </DockPanel>
+
+        <!-- The menu of a right click on a card. Opened and closed by the code-behind, see there for why. -->
+        <Popup Name="CardMenu" Placement="Pointer" IsLightDismissEnabled="False">
+            <Border Name="CardMenuContent" Background="{DynamicResource Overlay.SurfaceRaised}" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1"
+                    CornerRadius="8" Padding="4" MinWidth="230"
+                    TextElement.FontFamily="{DynamicResource Overlay.UiFont}" TextElement.FontSize="12">
+                <StackPanel>
+                    <Button Theme="{StaticResource MenuEntry}" Content="Dismiss until something changes" Tag="Dismiss" Click="OnCardMenuClick" />
+                    <Button Theme="{StaticResource MenuEntry}" Content="Mute for 1 hour" Tag="Hour" Click="OnCardMenuClick" />
+                    <Button Theme="{StaticResource MenuEntry}" Content="Mute until tomorrow" Tag="Tomorrow" Click="OnCardMenuClick" />
+                    <Border Height="1" Margin="6,4" Background="{DynamicResource Overlay.Border}" />
+                    <Button Theme="{StaticResource MenuEntry}" Content="Open in the panel" Tag="Open" Click="OnCardMenuClick" />
+                </StackPanel>
+            </Border>
+        </Popup>
+    </Panel>
+</Window>

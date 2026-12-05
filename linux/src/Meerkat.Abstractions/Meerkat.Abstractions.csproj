@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../Linux.Views.props" />
+  <PropertyGroup>
+    <!-- Plugins are checked against the version of their contract, which is not the version of the application. -->
+    <AssemblyVersion>$(ContractVersion).0</AssemblyVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- How other programs are found and files are opened is shared with these, not with plugins. -->
+    <InternalsVisibleTo Include="Meerkat.Ssh" />
+    <InternalsVisibleTo Include="Meerkat.Widgets.Docker" />
+    <InternalsVisibleTo Include="Meerkat.Widgets.Notes" />
+    <InternalsVisibleTo Include="Meerkat.Linux.Tests" />
+    <InternalsVisibleTo Include="Meerkat" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Everything of the Windows project that is not a view. -->
+    <Compile Include="$(SharedSources)Meerkat.Abstractions/**/*.cs" Exclude="$(SharedSources)Meerkat.Abstractions/bin/**;$(SharedSources)Meerkat.Abstractions/obj/**;$(SharedSources)Meerkat.Abstractions/**/*.xaml.cs;$(SharedSources)Meerkat.Abstractions/Views/**" LinkBase="Shared" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The theme every view is written against, and the icon font it names; see linux/THEME.md. -->
+    <PackageReference Include="Avalonia.Themes.Simple" Version="$(AvaloniaVersion)" />
+    <AvaloniaResource Include="Assets/**/*" />
+  </ItemGroup>
+
+</Project>

@@ -159,7 +159,7 @@ public class ServerProbeTests
 
         Assert.Equal(ProbeFailureKind.AuthenticationFailed, denied.Kind);
         Assert.Equal(ProbeFailureKind.Unreachable, noClient.Kind);
-        Assert.Contains("ssh.exe", noClient.Message);
+        Assert.Contains(OperatingSystem.IsWindows() ? "(ssh.exe)" : "(ssh)", noClient.Message);
     }
 
     [Fact]

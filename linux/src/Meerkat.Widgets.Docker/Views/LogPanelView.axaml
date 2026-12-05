@@ -1,0 +1,102 @@
+<UserControl x:Class="Meerkat.Widgets.Docker.Views.LogPanelView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="{DynamicResource Overlay.Text}">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.following">
+            <Setter Property="Text" Value="Following" />
+        </Style>
+        <Style Selector="TextBlock.following.detached">
+            <Setter Property="Text" Value="Not following – scroll to the end" />
+        </Style>
+        <!-- Paused comes last: it says more than whether the end is in view. -->
+        <Style Selector="TextBlock.following.paused">
+            <Setter Property="Text" Value="Paused" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+
+        <!-- Every line is one row of the same height. The list estimates its length from the rows it has
+             built, and a length that changes while the user scrolls would count as new lines. -->
+        <Style Selector="Grid.line > TextBlock">
+            <Setter Property="LineHeight" Value="13" />
+            <Setter Property="Height" Value="13" />
+            <Setter Property="MaxLines" Value="1" />
+        </Style>
+        <Style Selector="Grid.line > TextBlock.quiet">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <Style Selector="Border.line">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Border.line.error">
+            <Setter Property="Background" Value="{DynamicResource Overlay.WarningSurface}" />
+        </Style>
+        <Style Selector="Border.line.error > Grid > TextBlock.stream">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="Border.line.error > Grid > TextBlock.text">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+    </UserControl.Styles>
+
+    <DockPanel>
+        <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*,Auto" Margin="0,6,0,0">
+            <TextBlock Grid.Column="0" Theme="{DynamicResource Overlay.Hint}" FontSize="10" Text="{Binding LineCountText}" />
+            <TextBlock Grid.Column="1"
+                       Theme="{DynamicResource Overlay.Hint}"
+                       FontSize="10"
+                       FontFamily="{DynamicResource Overlay.MonoFont}"
+                       Margin="12,0"
+                       Text="{Binding CommandText}"
+                       ToolTip.Tip="{Binding CommandText}" />
+            <TextBlock x:Name="Following"
+                       Grid.Column="2"
+                       Theme="{DynamicResource Overlay.Hint}"
+                       FontSize="10"
+                       Classes="following"
+                       Classes.detached="{Binding !IsFollowing}"
+                       Classes.paused="{Binding IsPaused}" />
+        </Grid>
+
+        <ListBox x:Name="LogList"
+                 ItemsSource="{Binding Lines}"
+                 Background="Transparent"
+                 BorderThickness="0"
+                 Padding="0"
+                 Foreground="{DynamicResource Overlay.Text}"
+                 FontFamily="{DynamicResource Overlay.MonoFont}"
+                 FontSize="11"
+                 Focusable="False"
+                 AutoScrollToSelectedItem="False"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemContainerTheme>
+                <ControlTheme TargetType="ListBoxItem">
+                    <Setter Property="Focusable" Value="False" />
+                    <Setter Property="Template">
+                        <ControlTemplate TargetType="ListBoxItem">
+                            <ContentPresenter Name="PART_ContentPresenter"
+                                              Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}" />
+                        </ControlTemplate>
+                    </Setter>
+                </ControlTheme>
+            </ListBox.ItemContainerTheme>
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <Border Classes="line" Classes.error="{Binding IsError}" Padding="4,1">
+                        <Grid Classes="line" ColumnDefinitions="Auto,Auto,*">
+                            <TextBlock Grid.Column="0" Classes="quiet" Text="{Binding TimeText}" />
+                            <TextBlock Grid.Column="1" Classes="quiet stream" Text="{Binding StreamLabel}" Margin="10,0" />
+                            <TextBlock Grid.Column="2" Classes="text" Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </DockPanel>
+</UserControl>

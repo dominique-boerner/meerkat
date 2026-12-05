@@ -1,0 +1,6 @@
+<Project>
+  <ItemGroup>
+    <Using Include="Avalonia.Controls.Control" Alias="FrameworkElement" />
+    <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The sample plugin of samples/, for Linux: a widget that is not part of Meerkat but loaded from the plugins
+    folder. Copy the built assembly into a folder of its name below ~/.local/share/Meerkat/plugins.
+  -->
+  <Import Project="../../Linux.Views.props" />
+  <PropertyGroup>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Meerkat brings the contracts itself; a copy in the plugin's folder would only be ignored. -->
+    <ProjectReference Include="../../src/Meerkat.Abstractions/Meerkat.Abstractions.csproj" Private="false" />
+  </ItemGroup>
+</Project>

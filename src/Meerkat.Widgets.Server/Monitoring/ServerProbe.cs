@@ -64,6 +64,12 @@ public sealed class ProbeException(ProbeFailureKind kind, string message, string
 
     /// <summary>For a changed host key: the fingerprint of the key the host presents now.</summary>
     public string? Fingerprint { get; } = fingerprint;
+
+    /// <summary>
+    /// Nothing answered at the address, as with a machine that is switched off. False where the machine
+    /// answered in some way, and where the problem lies with this computer.
+    /// </summary>
+    public bool IsNoAnswer { get; init; }
 }
 
 public interface IServerProbe
@@ -97,7 +103,8 @@ public sealed partial class ServerProbe(ISshClient sshClient, MachineRegistry ma
         }
         catch (Win32Exception)
         {
-            throw new ProbeException(ProbeFailureKind.Unreachable, "The OpenSSH client (ssh.exe) was not found on this computer.");
+            var client = OperatingSystem.IsWindows() ? "ssh.exe" : "ssh";
+            throw new ProbeException(ProbeFailureKind.Unreachable, $"The OpenSSH client ({client}) was not found on this computer.");
         }
         catch (ArgumentException exception)
         {
@@ -203,8 +210,12 @@ public sealed partial class ServerProbe(ISshClient sshClient, MachineRegistry ma
             SshFailureKind.AuthenticationFailed => ProbeFailureKind.AuthenticationFailed,
             _ => ProbeFailureKind.Unreachable,
         };
-        return new ProbeException(kind, failure.Message, failure.Fingerprint);
+        return new ProbeException(kind, failure.Message, failure.Fingerprint)
+        {
+            IsNoAnswer = kind == ProbeFailureKind.Unreachable && NoAnswerError().IsMatch(error),
+        };
     }
+
     private static Dictionary<string, List<string>> ReadSections(string output)
     {
         var sections = new Dictionary<string, List<string>>();
@@ -233,4 +244,7 @@ public sealed partial class ServerProbe(ISshClient sshClient, MachineRegistry ma
     [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9@._:\-]*$")]
     private static partial Regex ServiceName();
 
+    // What ssh says when no connection comes about, including one that breaks off while a machine starts or stops.
+    [GeneratedRegex("timed out|No route to host|Connection refused|Could not resolve hostname|Network is unreachable|Host is down|Connection reset|Connection closed by", RegexOptions.IgnoreCase)]
+    private static partial Regex NoAnswerError();
 }

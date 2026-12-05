@@ -13,11 +13,15 @@ public sealed class ContainerSourceOptions
     public const string LocalId = "local";
 
     private const string DefaultDistributionLabel = "Default distribution";
+    private const string ThisComputerLabel = "This computer";
 
     /// <summary>Identifies the source in the settings, where the user's choices about it are kept.</summary>
     public required string Id { get; init; }
 
-    /// <summary>The WSL distribution or the host; read anew for every poll, because settings may change.</summary>
+    /// <summary>
+    /// The WSL distribution, "This computer" where Docker runs without WSL, or the host; read anew for every
+    /// poll, because settings may change.
+    /// </summary>
     public required Func<string> Label { get; init; }
 
     public required Func<TimeSpan> ListInterval { get; init; }
@@ -37,12 +41,20 @@ public sealed class ContainerSourceOptions
     public static ContainerSourceOptions ForLocal(DockerSettingsSource settings) => new()
     {
         Id = LocalId,
-        Label = () => string.IsNullOrWhiteSpace(settings.Current.Distribution) ? DefaultDistributionLabel : settings.Current.Distribution,
+        // A distribution in settings brought over from Windows means nothing without WSL.
+        Label = () => !LocalDocker.UsesWsl ? ThisComputerLabel
+            : string.IsNullOrWhiteSpace(settings.Current.Distribution) ? DefaultDistributionLabel
+            : settings.Current.Distribution,
         ListInterval = () => settings.Current.ListInterval,
         StatsInterval = () => settings.Current.StatsInterval,
         MaxLogLines = () => settings.Current.EffectiveMaxLogLines,
         DescribeLogCommand = container =>
         {
+            if (!LocalDocker.UsesWsl)
+            {
+                return $"docker logs -f --tail {WslCliContainerProvider.LogTailLines} {container}";
+            }
+
             var distribution = string.IsNullOrWhiteSpace(settings.Current.Distribution) ? string.Empty : $" -d {settings.Current.Distribution}";
             return $"wsl{distribution} docker logs -f --tail {WslCliContainerProvider.LogTailLines} {container}";
         },
@@ -70,7 +82,7 @@ public enum ContainerOperation
     Restart,
 }
 
-/// <summary>The containers of one Docker instance: the local one in WSL, or one on another machine.</summary>
+/// <summary>The containers of one Docker instance: the local one, or one on another machine.</summary>
 public sealed partial class ContainerSourceViewModel(
     IContainerProvider provider,
     IOverlayState overlayState,

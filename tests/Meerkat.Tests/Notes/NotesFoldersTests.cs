@@ -10,6 +10,9 @@ public class NotesFoldersTests
 {
     private const string Scratchpad = NotesWidgetViewModel.ScratchpadName;
 
+    // The question names where deleted things go, which differs from system to system.
+    private static readonly string Bin = OperatingSystem.IsWindows() ? "the Windows recycle bin" : "the trash";
+
     private readonly InMemoryNoteStore _store = new();
     private readonly InMemoryWidgetSettingsStore _settingsStore = new();
     private readonly ManualTimeProvider _time = new(new DateTime(2026, 11, 27, 15, 42, 0));
@@ -289,7 +292,7 @@ public class NotesFoldersTests
         viewModel.RequestDeleteFolder("Work");
 
         Assert.True(viewModel.HasPendingDeletion);
-        Assert.Equal(new FolderDeletion("Work", "Work", "1 subfolder and 2 notes go to the Windows recycle bin."), viewModel.PendingDeletion);
+        Assert.Equal(new FolderDeletion("Work", "Work", $"1 subfolder and 2 notes go to {Bin}."), viewModel.PendingDeletion);
         Assert.NotNull(_store.Read("Work/Sprint review"));
 
         viewModel.CancelDeletionCommand.Execute(null);
@@ -297,7 +300,7 @@ public class NotesFoldersTests
         Assert.NotNull(_store.Read("Work/Sprint review"));
 
         viewModel.RequestDeleteFolder("Private");
-        Assert.Equal("1 note goes to the Windows recycle bin.", viewModel.PendingDeletion?.Text);
+        Assert.Equal($"1 note goes to {Bin}.", viewModel.PendingDeletion?.Text);
         viewModel.ConfirmDeletionCommand.Execute(null);
         Assert.False(viewModel.HasPendingDeletion);
         Assert.Null(_store.Read("Private/Diary"));
@@ -317,7 +320,7 @@ public class NotesFoldersTests
         Assert.True(viewModel.Open("Work"));
 
         viewModel.RequestDeleteFolder("Work");
-        Assert.Equal("1 note goes to the Windows recycle bin.", viewModel.PendingDeletion?.Text);
+        Assert.Equal($"1 note goes to {Bin}.", viewModel.PendingDeletion?.Text);
         viewModel.ConfirmDeletionCommand.Execute(null);
 
         Assert.Equal("a note at the top level", _store.Read("Work"));
@@ -447,13 +450,16 @@ public class NotesFoldersTests
     public void NotePath_TellsWhatIsWithinAFolderAndWhatCanBeAName()
     {
         Assert.True(NotePath.IsWithin("Work/Ideas", "Work"));
-        Assert.True(NotePath.IsWithin("work", "Work"));
+        Assert.Equal(OperatingSystem.IsWindows(), NotePath.IsWithin("work", "Work"));
         Assert.True(NotePath.IsWithin("Ideas", NotePath.Root));
         Assert.False(NotePath.IsWithin("Workshop/Ideas", "Work"));
         Assert.Equal("Job/Clients/Acme", NotePath.Rebase("Work/Clients/Acme", "Work", "Job"));
 
         Assert.True(NotePath.IsValid("Work/Sprint review"));
-        Assert.All(["", "Work/", "/Work", "Work//Ideas", "../Ideas", "Work/.git", "Work/Ideas.", " Work", "a:b", @"a\b"], path => Assert.False(NotePath.IsValid(path), path));
+        Assert.All(["", "Work/", "/Work", "Work//Ideas", "../Ideas", "Work/.git", "Work/Ideas.", " Work"], path => Assert.False(NotePath.IsValid(path), path));
+
+        // What another system could not hold is a name all the same where such a file can exist.
+        Assert.All(["a:b", @"a\b"], path => Assert.Equal(!OperatingSystem.IsWindows(), NotePath.IsValid(path)));
     }
 
     private static void Toggle(NotesWidgetViewModel viewModel, string folder) =>

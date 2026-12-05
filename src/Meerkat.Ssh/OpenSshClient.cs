@@ -4,12 +4,13 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading.Channels;
+using Meerkat.Abstractions;
 
 namespace Meerkat.Ssh;
 
 /// <summary>
-/// Uses the OpenSSH client that ships with Windows. That way the user's ~/.ssh/config, the SSH agent and
-/// known_hosts apply exactly as they do in a terminal, and host key checking is done by OpenSSH itself.
+/// Uses the OpenSSH client of the system, on Windows the one that ships with it. That way the user's ~/.ssh/config,
+/// the SSH agent and known_hosts apply exactly as they do in a terminal, and host key checking is done by OpenSSH itself.
 /// </summary>
 /// <param name="passwordHelperPath">
 /// Program that ssh starts to ask for a password; it must call <see cref="TryAnswerPasswordPrompt"/> first thing.
@@ -20,12 +21,12 @@ public sealed class OpenSshClient(string? passwordHelperPath = null) : ISshClien
     /// <summary>Carries the password from this process to the helper that ssh starts.</summary>
     public const string PasswordEnvironmentVariable = "MEERKAT_SSH_PASSWORD";
 
-    private const string SshExecutable = "ssh.exe";
-    private const string KeygenExecutable = "ssh-keygen.exe";
-    private const string TerminalExecutable = "wt.exe";
     private const int DefaultPort = 22;
     private const int ConnectTimeoutSeconds = 8;
     private const int StreamBufferedLines = 1000;
+
+    private static readonly string SshExecutable = OperatingSystem.IsWindows() ? "ssh.exe" : "ssh";
+    private static readonly string KeygenExecutable = OperatingSystem.IsWindows() ? "ssh-keygen.exe" : "ssh-keygen";
 
     // Upper bound for a whole call, in case the connection stalls after it was established.
     private static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(30);
@@ -313,14 +314,52 @@ public sealed class OpenSshClient(string? passwordHelperPath = null) : ISshClien
     {
         // An interactive session asks for the password itself, so none is handed over.
         var sshArguments = BuildArguments(target, HostKeyPolicy.Strict, command: null);
-        try
-        {
-            Start(TerminalExecutable, [SshExecutable, .. sshArguments], new Dictionary<string, string>(), createWindow: true);
-        }
-        catch (Win32Exception)
+        OpenFirst(
+            TerminalCommands(sshArguments, OperatingSystem.IsWindows()),
+            (fileName, arguments) => Start(fileName, arguments, new Dictionary<string, string>(), createWindow: true));
+    }
+
+    /// <summary>The programs that can show an interactive session, the preferred one first.</summary>
+    internal static IReadOnlyList<(string FileName, IReadOnlyList<string> Arguments)> TerminalCommands(
+        IReadOnlyList<string> sshArguments,
+        bool isWindows)
+    {
+        if (isWindows)
         {
             // Windows Terminal is not installed everywhere; a plain console window does the job too.
-            Start(SshExecutable, sshArguments, new Dictionary<string, string>(), createWindow: true);
+            return [("wt.exe", [SshExecutable, .. sshArguments]), (SshExecutable, sshArguments)];
+        }
+
+        // Terminals of Linux close with their program, which would take the reason of a failed connection with
+        // them. The shell waits after a failure, as Windows Terminal does. ssh and its arguments are handed to it
+        // as separate parameters, so the shell never reads them as part of its script.
+        const string KeepOpenAfterFailure = "\"$@\" || { printf '\\nPress Enter to close. '; read -r _; }";
+        string[] session = ["sh", "-c", KeepOpenAfterFailure, "sh", SshExecutable, .. sshArguments];
+        return
+        [
+            ("konsole", ["-e", .. session]),
+            ("x-terminal-emulator", ["-e", .. session]),
+            ("gnome-terminal", ["--", .. session]),
+            ("xterm", ["-e", .. session]),
+        ];
+    }
+
+    /// <summary>Starts the first of the commands whose program is there.</summary>
+    internal static void OpenFirst(
+        IReadOnlyList<(string FileName, IReadOnlyList<string> Arguments)> commands,
+        Action<string, IReadOnlyList<string>> start)
+    {
+        for (var index = 0; index < commands.Count; index++)
+        {
+            try
+            {
+                start(commands[index].FileName, commands[index].Arguments);
+                return;
+            }
+            catch (Win32Exception) when (index < commands.Count - 1)
+            {
+                // Not installed; the next one may be.
+            }
         }
     }
 
@@ -366,7 +405,7 @@ public sealed class OpenSshClient(string? passwordHelperPath = null) : ISshClien
         IReadOnlyDictionary<string, string> environment,
         bool createWindow)
     {
-        var startInfo = new ProcessStartInfo(fileName)
+        var startInfo = new ProcessStartInfo(ProgramPath.Resolve(fileName))
         {
             UseShellExecute = false,
             CreateNoWindow = !createWindow,

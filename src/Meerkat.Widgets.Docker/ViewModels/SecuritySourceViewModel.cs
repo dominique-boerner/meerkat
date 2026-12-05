@@ -24,7 +24,7 @@ public enum ScannerState
 }
 
 /// <param name="Id">The same id the containers of the system are kept under, <see cref="ContainerSourceOptions.LocalId"/> for this computer.</param>
-/// <param name="Label">The WSL distribution or the host; read anew when shown, because settings may change.</param>
+/// <param name="Label">The name of the system as <see cref="ContainerSourceOptions.Label"/> has it; read anew when shown, because settings may change.</param>
 public sealed record SecuritySourceOptions(string Id, Func<string> Label, bool IsRemote);
 
 /// <summary>The images of one Docker system and what the scanner found in them.</summary>

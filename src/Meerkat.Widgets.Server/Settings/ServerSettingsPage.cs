@@ -58,6 +58,9 @@ public sealed partial class ServerMachineOptionViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(Summary))]
     private bool _isPaused;
 
+    [ObservableProperty]
+    private bool _mayBeOff;
+
     /// <summary>True while the details of the machine are shown for editing.</summary>
     [ObservableProperty]
     private bool _isOpen;
@@ -82,6 +85,7 @@ public sealed partial class ServerMachineOptionViewModel : ObservableObject
         _diskWarningPercent = use.DiskWarningPercent;
         _diskErrorPercent = use.DiskErrorPercent;
         _isPaused = use.IsPaused;
+        _mayBeOff = use.MayBeOff;
     }
 
     public SshMachine Machine { get; }
@@ -109,7 +113,11 @@ public sealed partial class ServerMachineOptionViewModel : ObservableObject
         DiskWarningPercent = DiskWarningPercent,
         DiskErrorPercent = DiskErrorPercent,
         IsPaused = IsPaused,
+        MayBeOff = MayBeOff,
+        MenuEntries = _use.MenuEntries,
     };
+
+    private static string? Optional(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)
     {
@@ -354,7 +362,7 @@ public sealed partial class ServerSettingsPageViewModel : ObservableObject
         // Entries that are no good yet are not stored; what was stored last stays until they are.
         if (e.PropertyName is nameof(ServerMachineOptionViewModel.ServicesText)
                 or nameof(ServerMachineOptionViewModel.DiskWarningPercent) or nameof(ServerMachineOptionViewModel.DiskErrorPercent)
-                or nameof(ServerMachineOptionViewModel.IsPaused)
+                or nameof(ServerMachineOptionViewModel.IsPaused) or nameof(ServerMachineOptionViewModel.MayBeOff)
             && Machines.All(option => option.IsValid))
         {
             RaiseChanged();
