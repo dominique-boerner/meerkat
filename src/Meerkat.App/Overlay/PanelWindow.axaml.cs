@@ -21,6 +21,7 @@ public partial class PanelWindow : Window
     private static readonly TimeSpan CloseDuration = TimeSpan.FromMilliseconds(170);
 
     private readonly IOverlayWindows _overlayWindows;
+    private readonly ISystemAnimations _animations;
     private readonly TranslateTransform _slide = new();
     private readonly Tween _tween = new();
 
@@ -34,9 +35,10 @@ public partial class PanelWindow : Window
     private WidgetEntryViewModel? _dragCandidate;
     private Point _dragStart;
 
-    public PanelWindow(IOverlayWindows overlayWindows)
+    public PanelWindow(IOverlayWindows overlayWindows, ISystemAnimations animations)
     {
         _overlayWindows = overlayWindows;
+        _animations = animations;
         InitializeComponent();
         PanelRoot.RenderTransform = _slide;
 
@@ -260,7 +262,8 @@ public partial class PanelWindow : Window
         var startOffset = _slide.X;
         var startOpacity = PanelRoot.Opacity;
         _tween.Start(
-            duration,
+            // Without a duration the panel is where it belongs at once: for whoever turned animations off.
+            _animations.AreEnabled ? duration : TimeSpan.Zero,
             progress =>
             {
                 var eased = easeOut ? 1 - Math.Pow(1 - progress, 3) : Math.Pow(progress, 3);

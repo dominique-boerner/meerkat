@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.Input;
 using Meerkat.Abstractions;
 using Meerkat.App.Overlay;
@@ -129,6 +130,36 @@ public class PanelWindowTests
         window.Close();
     });
 
+    [Fact]
+    public Task Panel_IsThereAtOnce_AndGoneAtOnce_WhenAnimationsAreTurnedOff() => Headless.Run(() =>
+    {
+        var animations = new FakeSystemAnimations();
+        var viewModel = new PanelViewModel();
+        viewModel.AddWidget(Entry("Notes", "page of the notes"));
+        var window = new PanelWindow(new NoOverlayWindows(), animations) { DataContext = viewModel };
+        var root = window.FindControl<Control>("PanelRoot")!;
+        var slide = (TranslateTransform)root.RenderTransform!;
+        window.MoveToBounds(Bounds);
+
+        // With animations it starts out of sight and arrives over time.
+        window.Open();
+        Assert.Equal(0, root.Opacity);
+        Assert.NotEqual(0, slide.X);
+        window.Dismiss(animated: true);
+        Assert.True(window.IsVisible);
+        window.Dismiss(animated: false);
+
+        // The setting is asked each time, so it takes effect without a restart.
+        animations.AreEnabled = false;
+        window.Open();
+        Assert.Equal(1, root.Opacity);
+        Assert.Equal(0, slide.X);
+
+        window.Dismiss(animated: true);
+        Assert.False(window.IsVisible);
+        window.Close();
+    });
+
     private static (PanelWindow Window, PanelViewModel ViewModel, NoOverlayWindows System) Open(params WidgetEntryViewModel[] entries)
     {
         var viewModel = new PanelViewModel();
@@ -138,7 +169,7 @@ public class PanelWindowTests
         }
 
         var system = new NoOverlayWindows();
-        var window = new PanelWindow(system) { DataContext = viewModel };
+        var window = new PanelWindow(system, new FakeSystemAnimations()) { DataContext = viewModel };
         window.MoveToBounds(Bounds);
         window.Open();
         Headless.Settle();

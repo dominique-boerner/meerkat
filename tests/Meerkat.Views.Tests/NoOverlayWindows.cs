@@ -14,3 +14,9 @@ internal sealed class NoOverlayWindows : IOverlayWindows
 
     public void SetClickableArea(nint window, IReadOnlyList<PixelRectangle>? rectangles) => Clickable = rectangles;
 }
+
+/// <summary>Stands in for the setting of the system that turns animations off.</summary>
+internal sealed class FakeSystemAnimations : ISystemAnimations
+{
+    public bool AreEnabled { get; set; } = true;
+}

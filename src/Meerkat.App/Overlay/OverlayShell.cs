@@ -42,6 +42,7 @@ public sealed class OverlayShell(
     IOverlayWindows overlayWindows,
     IMonitorNames monitorNames,
     IPointerPosition pointer,
+    ISystemAnimations animations,
     IAppPaths paths,
     ErrorLog errorLog)
 {
@@ -76,7 +77,7 @@ public sealed class OverlayShell(
         _statusBarWindow = new StatusBarWindow(overlayWindows) { DataContext = statusBar };
         _statusBarWindow.BarMoved += (_, position) => SaveStatusBarPosition(position.X, position.Y);
         _statusBarWindow.Closing += (_, e) => KeepOpen(e, () => { });
-        _panelWindow = new PanelWindow(overlayWindows) { DataContext = panel };
+        _panelWindow = new PanelWindow(overlayWindows, animations) { DataContext = panel };
         _panelWindow.Dismissed += (_, _) => SetPanelOpen(false);
         _panelWindow.Closing += (_, e) => KeepOpen(e, () => SetPanelOpen(false));
         _panelWindow.WidthRequested += (_, width) => ResizePanel(width);
