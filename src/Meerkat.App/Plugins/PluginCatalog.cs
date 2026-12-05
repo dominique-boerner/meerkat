@@ -21,6 +21,9 @@ public sealed class PluginInfo(string name, string directory)
     /// <summary>The version the plugin states about itself; null when it could not be read.</summary>
     public string? Version { get; internal set; }
 
+    /// <summary>What the plugin says about itself in the file it brought along; null if it brought none.</summary>
+    public PluginDescription? Description { get; internal set; }
+
     /// <summary>The titles of the widgets the plugin added.</summary>
     public IReadOnlyList<string> Widgets { get; internal set; } = [];
 
@@ -54,7 +57,7 @@ public sealed class PluginCatalog
         var plugins = new List<PluginInfo>();
         foreach (var directory in roots.Where(System.IO.Directory.Exists).SelectMany(root => System.IO.Directory.EnumerateDirectories(root).Order(StringComparer.OrdinalIgnoreCase)))
         {
-            var plugin = new PluginInfo(Path.GetFileName(directory), directory);
+            var plugin = new PluginInfo(Path.GetFileName(directory), directory) { Description = PluginDescription.ReadFrom(directory) };
             if (plugins.Any(known => string.Equals(known.Name, plugin.Name, StringComparison.OrdinalIgnoreCase)))
             {
                 plugin.Report("Another plugin of the same name was found first; this one is not used.");

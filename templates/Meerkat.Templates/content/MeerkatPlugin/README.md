@@ -24,6 +24,8 @@ one does not work.
 - [Building widgets](https://github.com/dominique-boerner/meerkat/blob/main/docs/building-widgets.md)
   describes everything a widget can do: alerts, actions for the action search, settings, hotkeys,
   secrets, and reaching other machines over SSH.
+- `Acme.Plugin.xml` is what the plugin says about itself: its name, its author and what it does.
+  Meerkat shows it in its settings. Put your name into it.
 
 ## Giving it to others
 

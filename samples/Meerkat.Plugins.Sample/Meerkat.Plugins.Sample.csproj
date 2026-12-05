@@ -10,5 +10,7 @@
   <ItemGroup>
     <!-- Meerkat brings the contracts itself; a copy in the plugin's folder would only be ignored. -->
     <ProjectReference Include="..\..\src\Meerkat.Abstractions\Meerkat.Abstractions.csproj" Private="false" />
+    <!-- What the plugin says about itself, next to its assembly. It is its entry in the registry. -->
+    <None Include="../../registry/plugins/Meerkat.Plugins.Sample.xml" Link="Meerkat.Plugins.Sample.xml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

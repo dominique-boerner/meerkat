@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  What this plugin says about itself. Meerkat reads the file from the folder of the plugin and shows
+  it in its settings. The file is named like the assembly, and the Id is that name.
+
+  It is also the entry for the registry of Meerkat, should the plugin be listed there one day. The
+  registry asks for one more line, which is left out as long as there is no repository:
+    <Repository>https://github.com/you/your-plugin</Repository>
+-->
+<Plugin xmlns="https://dominique-boerner.github.io/meerkat/registry/1">
+  <Id>Acme.Plugin</Id>
+  <Name>Starter</Name>
+  <Author>Your name</Author>
+  <Description>Says in a sentence or two what the plugin does.</Description>
+  <Platforms>
+    <Platform>windows</Platform>
+    <Platform>linux</Platform>
+  </Platforms>
+  <Contracts>2</Contracts>
+</Plugin>

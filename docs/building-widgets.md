@@ -273,10 +273,38 @@ that plays by the rules gets: what a widget shares through [reports](#reports) a
 A plugin without a widget has no switch of its own. The settings list under *General* what every
 plugin added, and removing its folder is how it is switched off.
 
+### What a plugin says about itself
+
+Meerkat knows a plugin by the name of its folder. A plugin that brings a file `<Id>.xml` next to
+its assembly is also known by a name, its author and what it does:
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<Plugin xmlns="https://dominique-boerner.github.io/meerkat/registry/1">
+  <Id>Acme.Deploys</Id>
+  <Name>Deploys</Name>
+  <Author>Acme</Author>
+  <Description>Says which version runs on which of your servers, and since when.</Description>
+</Plugin>
+```
+
+The `Id` is the name of the assembly and of the folder; a file that names another is not used.
+`Repository`, `Platforms` and `Contracts` may be added, as [below](#getting-listed): the file is
+the entry of the registry, so a plugin that gets listed hands in the file it already has. Meerkat
+reads it from the folder and asks nobody, so it serves a plugin that is never listed just as
+well. A plugin without the file works as before.
+
+The template brings the file and copies it next to the assembly:
+
+```xml
+<None Update="Acme.Deploys.xml" CopyToOutputDirectory="PreserveNewest" />
+```
+
 ### Getting listed
 
 The repository of Meerkat keeps a registry of plugins: a list of what others built, with a link to
-each. To have a plugin of yours on it, open a pull request that adds one file,
+each. To have a plugin of yours on it, open a pull request that adds one file, the one the plugin
+[says about itself](#what-a-plugin-says-about-itself) with three more lines,
 `registry/plugins/<Id>.xml`:
 
 ```xml

@@ -13,6 +13,9 @@
       that of the contract, not of Meerkat: a Meerkat that brings an older one refuses the plugin.
     -->
     <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="2.0.0" ExcludeAssets="runtime" />
+
+    <!-- What the plugin says about itself. Meerkat reads it from the folder of the plugin. -->
+    <None Update="Acme.Plugin.xml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!--

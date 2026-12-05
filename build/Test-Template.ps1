@@ -42,7 +42,7 @@ try {
 
     # The names of the project decide what the widget and its id are called.
     $widget = Join-Path $plugin 'DeploysWidget.cs'
-    foreach ($file in "$name.csproj", 'DeploysWidget.cs', 'DeploysView.axaml', 'DeploysView.axaml.cs') {
+    foreach ($file in "$name.csproj", "$name.xml", 'DeploysWidget.cs', 'DeploysView.axaml', 'DeploysView.axaml.cs') {
         if (-not (Test-Path (Join-Path $plugin $file))) {
             throw "The template did not create $file."
         }

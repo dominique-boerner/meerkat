@@ -31,6 +31,7 @@
   <Target Name="InstallSamplePlugin" AfterTargets="ResolveProjectReferences" BeforeTargets="AssignTargetPaths">
     <ItemGroup>
       <None Include="@(SamplePlugin)" Link="plugins\%(Filename)\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+      <None Include="../../registry/plugins/Meerkat.Plugins.Sample.xml" Link="plugins/Meerkat.Plugins.Sample/Meerkat.Plugins.Sample.xml" CopyToOutputDirectory="PreserveNewest" />
       <!-- In a folder of its own, so that the tests of the one do not find the other. -->
       <None Include="@(SampleExtension)" Link="extensions\%(Filename)\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
