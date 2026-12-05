@@ -31,6 +31,21 @@ public sealed class WindowsAppPathsTests
     }
 
     [Fact]
+    public void TheSocketForCommands_IsInTheLocalProfile()
+    {
+        Assert.Equal(@"C:\Users\ada\AppData\Local\Meerkat\meerkat.sock", _paths.ControlSocket);
+    }
+
+    // The longest name Windows allows a user is twenty characters.
+    [Fact]
+    public void TheSocketForCommands_HasAPathAsShortAsASocketNeeds()
+    {
+        var paths = new WindowsAppPaths(@"C:\Users\abcdefghijklmnopqrst\AppData\Roaming", @"C:\Users\abcdefghijklmnopqrst\AppData\Local", @"C:\Program Files\Meerkat");
+
+        Assert.InRange(paths.ControlSocket.Length, 1, 100);
+    }
+
+    [Fact]
     public void WithoutFolders_ThoseOfTheCurrentUserAreUsed()
     {
         var paths = new WindowsAppPaths();

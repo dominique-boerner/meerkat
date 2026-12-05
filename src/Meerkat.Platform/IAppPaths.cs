@@ -18,4 +18,11 @@ public interface IAppPaths
 
     /// <summary>Where a downloaded version waits until it is installed.</summary>
     string UpdateStagingDirectory { get; }
+
+    /// <summary>
+    /// The socket a running Meerkat takes commands over, see <see cref="Remote.SingleInstance"/>. It
+    /// belongs to one user on one computer, and its path has to be short: a system takes about a hundred
+    /// characters for the path of a socket.
+    /// </summary>
+    string ControlSocket { get; }
 }

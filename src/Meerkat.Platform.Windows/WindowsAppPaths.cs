@@ -32,4 +32,7 @@ public sealed class WindowsAppPaths(string roamingProfile, string localProfile, 
     ];
 
     public string UpdateStagingDirectory { get; } = Path.Combine(localProfile, FolderName, "updates");
+
+    // In the local profile: a socket is of this computer, and must not follow the user to another.
+    public string ControlSocket { get; } = Path.Combine(localProfile, FolderName, "meerkat.sock");
 }
