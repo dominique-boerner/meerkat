@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.Versioning;
 using Avalonia;
 using Avalonia.Controls;
+using Meerkat.Platform.Remote;
 using Meerkat.Platform.Windows;
 using Meerkat.Ssh;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,8 +11,6 @@ namespace Meerkat.App;
 
 public static class Program
 {
-    private const string SingleInstanceMutexName = "Meerkat.SingleInstance";
-
     [STAThread]
     public static int Main(string[] args)
     {
@@ -24,6 +23,7 @@ public static class Program
 
         // The one place that knows the operating system: it chooses what answers the interfaces of Meerkat.Platform.
         Action<IServiceCollection> addPlatform;
+        string controlSocket;
         if (OperatingSystem.IsWindows())
         {
             // Where the program folder belongs to administrators, an update starts this executable once more with
@@ -34,6 +34,7 @@ public static class Program
             }
 
             addPlatform = AddWindows;
+            controlSocket = new WindowsAppPaths().ControlSocket;
         }
         else
         {
@@ -41,24 +42,33 @@ public static class Program
             return 1;
         }
 
+        // One Meerkat runs for a user. A second start hands its command to the first, and ends.
+        LaunchDecision launch;
+        try
+        {
+            launch = AppLaunch.Start(args, controlSocket, Console.Out);
+        }
+        catch (IOException exception)
+        {
+            // Without its place Meerkat could run twice, so it does not run; but it says why.
+            return Run(() => new App(exception.Message), args);
+        }
+
+        if (launch.Instance is null)
+        {
+            return launch.ExitCode;
+        }
+
         int exitCode;
         bool restart;
-        using (new Mutex(initiallyOwned: true, SingleInstanceMutexName, out var isFirstInstance))
+        using (launch.Instance)
         {
-            if (!isFirstInstance)
-            {
-                return 0;
-            }
-
             App? app = null;
-            exitCode = AppBuilder.Configure(() => app = new App(addPlatform))
-                .UsePlatformDetect()
-                .LogToTrace()
-                .StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
+            exitCode = Run(() => app = new App(addPlatform, launch.Instance, launch.Command), args);
             restart = app?.RestartRequested == true;
         }
 
-        // Only after the lock is gone can the next instance start without mistaking itself for a duplicate.
+        // Only after the place is free can the next instance start without mistaking itself for a duplicate.
         if (restart && Environment.ProcessPath is { } executable)
         {
             Process.Start(new ProcessStartInfo(executable) { UseShellExecute = false });
@@ -66,6 +76,12 @@ public static class Program
 
         return exitCode;
     }
+
+    private static int Run(Func<App> create, string[] args) =>
+        AppBuilder.Configure(create)
+            .UsePlatformDetect()
+            .LogToTrace()
+            .StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
 
     [SupportedOSPlatform("windows")]
     private static void AddWindows(IServiceCollection services) => services.AddWindowsPlatform();

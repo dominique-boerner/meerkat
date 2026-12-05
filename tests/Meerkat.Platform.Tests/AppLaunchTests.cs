@@ -1,0 +1,79 @@
+using System.Threading.Channels;
+using Meerkat.Platform.Remote;
+
+namespace Meerkat.Platform.Tests;
+
+public sealed class AppLaunchTests : IDisposable
+{
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+
+    private readonly string _directory = Path.Combine(Path.GetTempPath(), "mk-" + Guid.NewGuid().ToString("N")[..8]);
+    private readonly Channel<RemoteCommand> _received = Channel.CreateUnbounded<RemoteCommand>();
+    private readonly StringWriter _output = new();
+
+    private string Socket => Path.Combine(_directory, "meerkat.sock");
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_directory))
+        {
+            Directory.Delete(_directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task AStart_RunsOrPassesItsCommandOn()
+    {
+        var first = AppLaunch.Start(["toggle"], Socket, _output);
+        using var instance = first.Instance;
+        Assert.NotNull(instance);
+        Assert.Equal(RemoteCommand.TogglePanel, first.Command);
+        instance.Listen(command =>
+        {
+            _received.Writer.TryWrite(command);
+            return Task.FromResult<string?>(null);
+        });
+
+        var second = await Task.Run(() => AppLaunch.Start(["search"], Socket, _output));
+        var third = AppLaunch.Start([], Socket, _output);
+
+        Assert.Equal((null, 0), (second.Instance, second.ExitCode));
+        Assert.Equal((null, 0), (third.Instance, third.ExitCode));
+        Assert.Equal(RemoteCommand.Search, await _received.Reader.ReadAsync().AsTask().WaitAsync(Patience));
+        Assert.Empty(_output.ToString());
+    }
+
+    [Fact]
+    public async Task TheAnswerOfTheRunningMeerkat_IsPrinted()
+    {
+        using var instance = AppLaunch.Start([], Socket, _output).Instance!;
+        instance.Listen(_ => Task.FromResult<string?>("panel: closed\n"));
+
+        var asked = await Task.Run(() => AppLaunch.Start(["status"], Socket, _output));
+
+        Assert.Equal((null, 0), (asked.Instance, asked.ExitCode));
+        Assert.Equal("panel: closed\n", _output.ToString());
+    }
+
+    [Fact]
+    public void AStart_ThatOnlyAsksSomethingDoesNotRun()
+    {
+        Assert.Equal((null, 0), Decision("quit"));
+        Assert.Equal((null, 1), Decision("status"));
+        Assert.Equal((null, 0), Decision("--help"));
+        Assert.Equal((null, 2), Decision("togle"));
+        Assert.Contains("Meerkat is not running.", _output.ToString());
+        Assert.Contains("Unknown command 'togle'.", _output.ToString());
+        Assert.Contains("Usage: meerkat [command]", _output.ToString());
+
+        // None of them kept the place.
+        using var instance = SingleInstance.TryAcquire(Socket);
+        Assert.NotNull(instance);
+    }
+
+    private (SingleInstance? Instance, int ExitCode) Decision(string argument)
+    {
+        var decision = AppLaunch.Start([argument], Socket, _output);
+        return (decision.Instance, decision.ExitCode);
+    }
+}

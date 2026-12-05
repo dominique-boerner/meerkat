@@ -21,6 +21,10 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ### Added
 
+- A running Meerkat can be told what to do by starting it again with a command: `Meerkat.exe toggle`
+  opens or closes the panel, `search` opens the action search, `quit` ends Meerkat, and `status` tells
+  what Meerkat shows. That is for scripts and for desktops without global shortcuts; the answer of
+  `status` is only seen where the output is redirected.
 - Contracts: `IPowerStatus` tells a widget whether the computer runs on battery.
 - `docs/moving-plugins-to-2.md` says what a plugin built against 1.x has to change.
 - Contracts: the theme of the shell for Avalonia, with the keys it had before. What was a named style

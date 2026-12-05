@@ -12,6 +12,7 @@ using Meerkat.App.Startup;
 using Meerkat.App.Tray;
 using Meerkat.App.Updates;
 using Meerkat.Platform;
+using Meerkat.Platform.Remote;
 using Meerkat.Ssh;
 using Meerkat.Widgets.Docker;
 using Meerkat.Widgets.Git;
@@ -25,6 +26,9 @@ namespace Meerkat.App;
 public sealed partial class App : Application
 {
     private readonly Action<IServiceCollection>? _addPlatform;
+    private readonly SingleInstance? _instance;
+    private readonly RemoteCommand? _firstCommand;
+    private readonly string? _startupError;
     private ServiceProvider? _services;
 
     // For what loads the application without starting Meerkat, such as a designer.
@@ -33,7 +37,17 @@ public sealed partial class App : Application
     }
 
     /// <param name="addPlatform">Registers what the operating system does for the interfaces of Meerkat.Platform.</param>
-    public App(Action<IServiceCollection> addPlatform) => _addPlatform = addPlatform;
+    /// <param name="instance">The place of the one running Meerkat, over which it takes commands; whoever starts the application keeps it.</param>
+    /// <param name="firstCommand">What the start of Meerkat asked for, to be done once it is up.</param>
+    public App(Action<IServiceCollection> addPlatform, SingleInstance? instance = null, RemoteCommand? firstCommand = null)
+    {
+        _addPlatform = addPlatform;
+        _instance = instance;
+        _firstCommand = firstCommand;
+    }
+
+    /// <summary>For a start that cannot go on: the application only says why, and ends.</summary>
+    public App(string startupError) => _startupError = startupError;
 
     /// <summary>Whether Meerkat is to be started once more after it has ended, as after an update.</summary>
     public bool RestartRequested { get; private set; }
@@ -43,6 +57,14 @@ public sealed partial class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         base.OnFrameworkInitializationCompleted();
+        if (_startupError is not null && ApplicationLifetime is IClassicDesktopStyleApplicationLifetime failed)
+        {
+            var window = new StartupErrorWindow(_startupError);
+            window.Closed += (_, _) => failed.Shutdown(1);
+            window.Show();
+            return;
+        }
+
         if (_addPlatform is not null && ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.Exit += (_, _) => DisposeServices();
@@ -72,7 +94,17 @@ public sealed partial class App : Application
             };
 
             RefreshInstallationRecord(_services, log);
-            await _services.GetRequiredService<OverlayShell>().StartAsync();
+            var shell = _services.GetRequiredService<OverlayShell>();
+            await shell.StartAsync();
+
+            // Commands arrive on a thread of the pool; the shell is of the UI thread.
+            _instance?.Listen(
+                command => Dispatcher.UIThread.InvokeAsync(() => shell.Run(command)).GetTask(),
+                exception => log.Write("A command of a second start failed", exception));
+            if (_firstCommand is { } command)
+            {
+                shell.Run(command);
+            }
         }
         catch (Exception exception)
         {

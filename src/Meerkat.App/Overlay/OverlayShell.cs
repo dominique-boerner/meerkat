@@ -14,6 +14,7 @@ using Meerkat.App.SettingsUi;
 using Meerkat.App.Tray;
 using Meerkat.App.Updates;
 using Meerkat.Platform;
+using Meerkat.Platform.Remote;
 using Meerkat.Ssh;
 
 namespace Meerkat.App.Overlay;
@@ -315,6 +316,40 @@ public sealed class OverlayShell(
         catch (Exception exception)
         {
             errorLog.Write("Opening the error log failed", exception);
+        }
+    }
+
+    /// <summary>
+    /// Does what a second start of Meerkat asked for. To be called on the UI thread, once the shell has started.
+    /// </summary>
+    /// <returns>The answer for whoever asked; null for a command that only does something.</returns>
+    public string? Run(RemoteCommand command)
+    {
+        switch (command)
+        {
+            case RemoteCommand.TogglePanel:
+                TogglePanel();
+                return null;
+            case RemoteCommand.Search:
+                OpenActionSearch();
+                return null;
+            case RemoteCommand.Quit:
+                // Not awaited: whoever asked hears back before Meerkat is gone.
+                Dispatcher.UIThread.Post(() => _ = ExitAsync(restart: false));
+                return null;
+            case RemoteCommand.Status:
+                PixelRect? bar = _statusBarWindow is { } window
+                    ? new PixelRect(window.Position, PixelSize.FromSize(window.ClientSize, window.RenderScaling))
+                    : null;
+                return ShellStatus.Describe(
+                    state.IsVisible,
+                    state.IsPanelOpen,
+                    _paletteWindow is not null,
+                    _settingsWindow is not null,
+                    bar,
+                    _hostedWidgets.Count(hosted => hosted.IsActive));
+            default:
+                return null;
         }
     }
 
