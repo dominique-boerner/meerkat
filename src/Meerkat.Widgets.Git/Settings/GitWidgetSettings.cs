@@ -23,6 +23,12 @@ public sealed class GitWidgetSettings
 
     public double IntervalSeconds { get; set; } = 60;
 
+    /// <summary>
+    /// Client id of the service token for a server behind Cloudflare Access; empty without one. The client
+    /// secret belongs to it and is kept in the secret store only.
+    /// </summary>
+    public string CloudflareAccessClientId { get; set; } = string.Empty;
+
     // Frequent polling quickly exhausts the request quota of the hosting service.
     [JsonIgnore]
     public TimeSpan Interval =>
@@ -32,6 +38,21 @@ public sealed class GitWidgetSettings
     [JsonIgnore]
     public string SecretKey =>
         $"git/{Provider}/{(Uri.TryCreate(ServerUrl, UriKind.Absolute, out var url) ? url.Host : ServerUrl)}".ToLowerInvariant();
+
+    /// <summary>
+    /// Host and port of an https server URL, which a Cloudflare Access client secret is bound to; null for
+    /// any other address, to which none is ever sent.
+    /// </summary>
+    [JsonIgnore]
+    public string? CloudflareAccessServer =>
+        Uri.TryCreate(ServerUrl, UriKind.Absolute, out var url) && url.Scheme == Uri.UriSchemeHttps
+            ? $"{url.Host}:{url.Port}".ToLowerInvariant()
+            : null;
+
+    /// <summary>Part of the key is the server, so a changed server URL finds no secret to send there.</summary>
+    [JsonIgnore]
+    public string? CloudflareAccessSecretKey =>
+        CloudflareAccessServer is { } server ? $"git/cloudflare-access/{server}" : null;
 }
 
 public sealed class GitSettingsSource
@@ -59,14 +80,44 @@ public sealed class GitSettingsSource
 
     public string? ReadToken(GitWidgetSettings settings) => _secrets.Read(settings.SecretKey);
 
-    public void RemoveToken(GitWidgetSettings settings) => _secrets.Delete(settings.SecretKey);
+    /// <summary>Removes the connection's secrets: the token and, if there is one, that of Cloudflare Access.</summary>
+    public void RemoveToken(GitWidgetSettings settings)
+    {
+        _secrets.Delete(settings.SecretKey);
+        RemoveCloudflareSecret(settings);
+    }
+
+    public string? ReadCloudflareSecret(GitWidgetSettings settings) =>
+        settings.CloudflareAccessSecretKey is { } key ? _secrets.Read(key) : null;
+
+    public void RemoveCloudflareSecret(GitWidgetSettings settings)
+    {
+        if (settings.CloudflareAccessSecretKey is { } key)
+        {
+            _secrets.Delete(key);
+        }
+    }
+
+    /// <summary>Null unless there is a client id and a secret that was stored for this very server.</summary>
+    public CloudflareAccessCredentials? ReadCloudflareAccess(GitWidgetSettings settings) =>
+        !string.IsNullOrWhiteSpace(settings.CloudflareAccessClientId)
+        && ReadCloudflareSecret(settings) is { } secret
+        && !string.IsNullOrWhiteSpace(secret)
+            ? new CloudflareAccessCredentials(settings.CloudflareAccessClientId, secret)
+            : null;
 
     /// <param name="newToken">Replaces the stored token; null or empty keeps it.</param>
-    public void Update(GitWidgetSettings settings, string? newToken)
+    /// <param name="newCloudflareSecret">Likewise for the client secret of Cloudflare Access.</param>
+    public void Update(GitWidgetSettings settings, string? newToken, string? newCloudflareSecret = null)
     {
         if (!string.IsNullOrWhiteSpace(newToken))
         {
             _secrets.Write(settings.SecretKey, newToken.Trim());
+        }
+
+        if (!string.IsNullOrWhiteSpace(newCloudflareSecret) && settings.CloudflareAccessSecretKey is { } key)
+        {
+            _secrets.Write(key, newCloudflareSecret.Trim());
         }
 
         _current = settings;
