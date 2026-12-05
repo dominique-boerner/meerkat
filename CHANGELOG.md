@@ -42,7 +42,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
   the installation can be taken back.
 - Plugins: the template brings a workflow for GitHub that publishes the plugin as a release when a
   tag such as `v1.0.0` is pushed: the zip Meerkat installs, and what an entry of the registry has to
-  name for it. The sample plugin of this repository is published the same way.
+  name for it. The sample plugin of this repository is published the same way, and the list offers
+  it to be installed.
 - A plugin can be switched off and removed on the page *Plugins*. Meerkat does not load a plugin that
   is switched off, and deletes the folder of one that was removed, when it starts the next time; the
   page offers to restart. Only plugins in the folder of the user can be removed.
