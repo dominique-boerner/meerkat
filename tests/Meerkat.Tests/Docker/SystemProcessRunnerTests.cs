@@ -5,8 +5,8 @@ using Meerkat.Widgets.Docker.Processes;
 namespace Meerkat.Tests.Docker;
 
 /// <summary>
-/// How Meerkat runs the programs it asks Docker through. Tried with the command interpreter of Windows,
-/// which is there on every computer the tests run on.
+/// How Meerkat runs the programs it asks Docker through. Tried with the command interpreter of the system,
+/// "cmd.exe" or "sh", which is there on every computer the tests run on.
 /// </summary>
 public sealed class SystemProcessRunnerTests
 {
@@ -15,7 +15,9 @@ public sealed class SystemProcessRunnerTests
     [Fact]
     public async Task AProgram_IsRunToItsEndAndItsOutputKeptApart()
     {
-        var result = await _runner.RunAsync("cmd.exe", ["/c", "echo out& echo err 1>&2& exit /b 3"], CancellationToken.None);
+        var (shell, arguments) = Shell("echo out& echo err 1>&2& exit /b 3", "echo out; echo err >&2; exit 3");
+
+        var result = await _runner.RunAsync(shell, arguments, CancellationToken.None);
 
         // The exit code decides whether Docker answered; what it wrote where tells why not.
         Assert.Equal(3, result.ExitCode);
@@ -27,7 +29,9 @@ public sealed class SystemProcessRunnerTests
     public async Task Wsl_IsToldToAnswerInUtf8()
     {
         // wsl.exe prints its own messages as UTF-16 unless told otherwise, which would garble every error text.
-        var result = await _runner.RunAsync("cmd.exe", ["/c", "echo %WSL_UTF8%"], CancellationToken.None);
+        var (shell, arguments) = Shell("echo %WSL_UTF8%", "echo $WSL_UTF8");
+
+        var result = await _runner.RunAsync(shell, arguments, CancellationToken.None);
 
         Assert.Equal("1", result.StandardOutput.Trim());
     }
@@ -35,7 +39,9 @@ public sealed class SystemProcessRunnerTests
     [Fact]
     public async Task AnArgumentWithSpaces_ArrivesAsOne()
     {
-        var result = await _runner.RunAsync("cmd.exe", ["/c", "echo", "two words"], CancellationToken.None);
+        var result = OperatingSystem.IsWindows()
+            ? await _runner.RunAsync("cmd.exe", ["/c", "echo", "two words"], CancellationToken.None)
+            : await _runner.RunAsync("printf", ["%s", "two words"], CancellationToken.None);
 
         Assert.Contains("two words", result.StandardOutput);
     }
@@ -54,8 +60,9 @@ public sealed class SystemProcessRunnerTests
         using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
         var stopwatch = Stopwatch.StartNew();
 
+        var (shell, arguments) = Shell("ping -n 60 127.0.0.1 >nul", "sleep 60");
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => _runner.RunAsync("cmd.exe", ["/c", "ping -n 60 127.0.0.1 >nul"], cancellation.Token));
+            () => _runner.RunAsync(shell, arguments, cancellation.Token));
 
         // Not left running for a minute behind the back of a widget that was stopped.
         Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(20), $"took {stopwatch.Elapsed}");
@@ -66,7 +73,8 @@ public sealed class SystemProcessRunnerTests
     {
         var lines = new List<ProcessOutputLine>();
 
-        await foreach (var line in _runner.StreamAsync("cmd.exe", ["/c", "echo one& echo two& echo failed 1>&2"], CancellationToken.None))
+        var (shell, arguments) = Shell("echo one& echo two& echo failed 1>&2", "echo one; echo two; echo failed >&2");
+        await foreach (var line in _runner.StreamAsync(shell, arguments, CancellationToken.None))
         {
             lines.Add(line);
         }
@@ -86,7 +94,8 @@ public sealed class SystemProcessRunnerTests
         // The way logs are followed: until the user closes them.
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
         {
-            await foreach (var line in _runner.StreamAsync("cmd.exe", ["/c", "ping -n 60 127.0.0.1"], cancellation.Token))
+            var (shell, arguments) = Shell("ping -n 60 127.0.0.1", "echo one; echo two; sleep 60");
+            await foreach (var line in _runner.StreamAsync(shell, arguments, cancellation.Token))
             {
                 if (++received == 2)
                 {
@@ -98,4 +107,8 @@ public sealed class SystemProcessRunnerTests
         Assert.True(received >= 2);
         Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(20), $"took {stopwatch.Elapsed}");
     }
+
+    /// <summary>The same thing said to the command interpreter of Windows and to a POSIX shell.</summary>
+    private static (string FileName, string[] Arguments) Shell(string windows, string posix) =>
+        OperatingSystem.IsWindows() ? ("cmd.exe", ["/c", windows]) : ("sh", ["-c", posix]);
 }
