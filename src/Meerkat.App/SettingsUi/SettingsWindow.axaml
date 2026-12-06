@@ -314,6 +314,12 @@
                                     <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding AutostartInfo}" />
                                 </StackPanel>
 
+                                <!-- Only where the system can leave a window out of what is captured. -->
+                                <StackPanel Orientation="Horizontal" IsVisible="{Binding CanHideFromScreenCapture}" Margin="0,0,0,16">
+                                    <CheckBox IsChecked="{Binding HideFromScreenCapture}" Content="Hide Meerkat from screen sharing and recordings" />
+                                    <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding ScreenCaptureInfo}" />
+                                </StackPanel>
+
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                                     <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="STATUS BAR" />
                                     <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding MonitorInfo}" />

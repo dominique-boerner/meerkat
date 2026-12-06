@@ -38,6 +38,28 @@ public sealed class SettingsWindowTests : IDisposable
     });
 
     [Fact]
+    public Task GeneralPage_OffersToHideMeerkatFromScreenCapture_WhereThatCanBeDone() => Headless.Run(() =>
+    {
+        const string label = "Hide Meerkat from screen sharing and recordings";
+        var (window, viewModel) = Show();
+        var applied = 0;
+        viewModel.Applied += (_, _) => applied++;
+        var box = window.Visible<CheckBox>().Single(box => box.Content as string == label);
+        Assert.False(box.IsChecked);
+
+        window.Click(box);
+
+        Assert.True(_updates.Settings.Current.HideFromScreenCapture);
+        Assert.Equal(1, applied);
+        window.Close();
+
+        // A system that cannot leave a window out of what is captured is not offered the choice.
+        (window, _) = Show(canHideFromScreenCapture: false);
+        Assert.DoesNotContain(window.Visible<CheckBox>(), box => box.Content as string == label);
+        window.Close();
+    });
+
+    [Fact]
     public Task MachinesPage_IsShownWhenItIsChosen() => Headless.Run(() =>
     {
         var (window, viewModel) = Show();
@@ -534,7 +556,8 @@ public sealed class SettingsWindowTests : IDisposable
         bool fromPlugin = false,
         Action? restart = null,
         UpdateTestContext? updates = null,
-        Action<Uri>? openUrl = null)
+        Action<Uri>? openUrl = null,
+        bool canHideFromScreenCapture = true)
     {
         updates ??= _updates;
         var store = new FakeStore();
@@ -547,7 +570,8 @@ public sealed class SettingsWindowTests : IDisposable
             updates.ViewModel,
             machines,
             [new WidgetHotkeyViewModel("notes/quick-note", "Quick note", "Notes", "Ctrl+Alt+N", "notes")],
-            plugins: plugins)
+            plugins: plugins,
+            canHideFromScreenCapture: canHideFromScreenCapture)
         {
             SuspendHotkeys = suspendHotkeys,
             Registry = registry,

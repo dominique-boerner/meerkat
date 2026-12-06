@@ -32,6 +32,9 @@ The section of a version becomes the text of its GitHub release and is what Meer
   Meerkat looks for updates by itself, downloads them in the background and takes pre-releases.
   2.0.0 had lost them with the move to Avalonia; the settings themselves were kept. The dot for a
   pending update is on the entry of that page.
+- Settings: *Hide Meerkat from screen sharing and recordings* is back on the page *General*. 2.0.0
+  had lost the tick with the move to Avalonia; a choice made before was kept and went on applying,
+  but could only be changed in `settings.json`.
 
 ## [2.0.0] - 2026-12-05
 
