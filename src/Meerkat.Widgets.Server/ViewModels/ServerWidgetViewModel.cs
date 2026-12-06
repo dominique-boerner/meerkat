@@ -13,8 +13,15 @@ public sealed partial class ServerWidgetViewModel(
     ServerSettingsSource settingsSource,
     IOverlayState overlayState,
     IOverlayCommands overlayCommands,
-    TimeProvider timeProvider) : ObservableObject
+    TimeProvider timeProvider,
+    MachineRegistry? machines = null,
+    IMeerkatMachines? machineActions = null) : ObservableObject
 {
+    public const string RecheckMenuId = "check";
+    public const string TerminalMenuId = "terminal";
+    public const string EditMenuId = "edit";
+    public const string RemoveMenuId = "remove";
+
     public const string TerminalActionId = "open-terminal";
     public const string CheckActionId = "check-servers";
 
@@ -55,6 +62,11 @@ public sealed partial class ServerWidgetViewModel(
 
         _cancellation = new CancellationTokenSource();
         settingsSource.Changed += OnSettingsChanged;
+        if (machineActions is not null)
+        {
+            machineActions.Changed += OnMachineActionsChanged;
+        }
+
         LoadHosts();
         _clockLoop = RunClockLoopAsync(_cancellation.Token);
     }
@@ -67,6 +79,11 @@ public sealed partial class ServerWidgetViewModel(
         }
 
         settingsSource.Changed -= OnSettingsChanged;
+        if (machineActions is not null)
+        {
+            machineActions.Changed -= OnMachineActionsChanged;
+        }
+
         await _cancellation.CancelAsync();
         await StopHostLoopsAsync();
         await _clockLoop;
@@ -159,7 +176,172 @@ public sealed partial class ServerWidgetViewModel(
                     : $"{(on == 1 ? "1 server is fine" : $"{on} servers are fine")}, {off} off");
             },
         },
+        .. MachineSearchActions(),
     ];
+
+    /// <summary>
+    /// The menu of a machine: what Meerkat offers for it, then one group for each plugin that added
+    /// something, and last what takes the machine away.
+    /// </summary>
+    public IReadOnlyList<MachineMenuGroup> MenuFor(HostViewModel host)
+    {
+        var own = new List<MachineMenuItem>();
+        if (!host.IsPaused)
+        {
+            own.Add(new MachineMenuItem(new WidgetMachineAction
+            {
+                Id = RecheckMenuId,
+                Title = "Check now",
+                RunningText = _ => "Checking …",
+                Run = async (_, _) =>
+                {
+                    await RecheckAsync(host);
+                    return WidgetActionResult.Done;
+                },
+            }));
+        }
+
+        own.Add(new MachineMenuItem(new WidgetMachineAction
+        {
+            Id = TerminalMenuId,
+            Title = "Open terminal",
+            Run = (_, _) =>
+            {
+                try
+                {
+                    probe.OpenTerminal(host.Host);
+                    return Task.FromResult(WidgetActionResult.Done);
+                }
+                catch (Exception exception)
+                {
+                    return Task.FromResult(WidgetActionResult.Failure("The terminal could not be opened", exception.Message));
+                }
+            },
+        }));
+        own.Add(new MachineMenuItem(new WidgetMachineAction
+        {
+            Id = EditMenuId,
+            Title = "Edit machine …",
+            Run = (_, _) =>
+            {
+                overlayCommands.OpenMachines();
+                return Task.FromResult(WidgetActionResult.Done);
+            },
+        }));
+
+        var groups = new List<MachineMenuGroup> { new(null, own, HasLine: false) };
+        groups.AddRange(OffersFor(host)
+            .GroupBy(offer => offer.WidgetId)
+            .Select(group => new MachineMenuGroup(
+                group.Key,
+                // What a machine that does not answer needs comes first while it does not.
+                [.. group.OrderByDescending(offer => offer.Action.ShowOnOfflineCard && !host.IsOnline).Select(offer => new MachineMenuItem(offer.Action))])));
+
+        if (machines is not null)
+        {
+            groups.Add(new MachineMenuGroup(null,
+            [
+                new MachineMenuItem(
+                    new WidgetMachineAction
+                    {
+                        Id = RemoveMenuId,
+                        Title = "Remove machine …",
+                        Confirm = _ => new WidgetActionConfirmation(
+                            $"Remove {host.Name}?",
+                            "It is taken from the machines of Meerkat, so every widget that uses it loses it, Docker as well as this one. A password stored for it is deleted.",
+                            "Remove"),
+                        Run = (_, _) =>
+                        {
+                            machines.Remove(host.Host.Id);
+                            return Task.FromResult(WidgetActionResult.Done);
+                        },
+                    },
+                    isDanger: true),
+            ]));
+        }
+
+        return groups;
+    }
+
+    [RelayCommand]
+    private void OpenMenu(HostViewModel host) => host.Menu.Open(MenuFor(host));
+
+    private IReadOnlyList<WidgetMachineActionOffer> OffersFor(HostViewModel host) =>
+        machineActions?.ActionsFor(new WidgetMachine(host.Host.Id, host.Name, host.IsOnline)) ?? [];
+
+    /// <summary>What plugins offer for machines and want found in the action search, with the machines it applies to.</summary>
+    private IEnumerable<WidgetAction> MachineSearchActions()
+    {
+        if (machineActions is null)
+        {
+            return [];
+        }
+
+        return Hosts
+            .SelectMany(host => OffersFor(host).Where(offer => offer.Action.SearchTitle is not null).Select(offer => (Host: host, Offer: offer)))
+            .GroupBy(found => (found.Offer.WidgetId, found.Offer.Action.Id))
+            .Select(group => new WidgetAction
+            {
+                Id = $"machine:{group.Key.WidgetId}:{group.Key.Id}",
+                Title = group.First().Offer.Action.SearchTitle!,
+                TargetPrompt = "Choose a server …",
+                Targets = () =>
+                [
+                    new WidgetActionTargetGroup("Servers",
+                    [
+                        .. group.Select(found => new WidgetActionTarget(
+                            found.Host.Host.Id,
+                            found.Host.Name,
+                            found.Host.Address,
+                            found.Host.IsOnline ? WidgetSeverity.Ok : found.Host.IsIdle ? null : WidgetSeverity.Error)),
+                    ]),
+                ],
+                Run = (target, _) => RunFromSearchAsync(group.Key.WidgetId, group.Key.Id, target),
+            });
+    }
+
+    private async Task<WidgetActionResult> RunFromSearchAsync(string widgetId, string actionId, WidgetActionTarget? target)
+    {
+        if (Hosts.FirstOrDefault(host => host.Host.Id == target?.Id) is not { } host)
+        {
+            return WidgetActionResult.Failure($"{target?.Title ?? "The server"} is no longer watched");
+        }
+
+        // Asked again: what was offered when the search opened may have gone since.
+        if (OffersFor(host).FirstOrDefault(offer => offer.WidgetId == widgetId && offer.Action.Id == actionId) is not { } offer)
+        {
+            return WidgetActionResult.Failure($"That is no longer offered for {host.Name}");
+        }
+
+        if (offer.Action.Chooser is null && offer.Action.Confirm is null)
+        {
+            return await offer.Action.Run(null, CancellationToken.None);
+        }
+
+        // What is asked or chosen is asked on the card of the machine, as it is from its menu.
+        overlayCommands.ShowWidget(ServerWidget.WidgetId);
+        _ = host.Menu.StartCommand.ExecuteAsync(new MachineMenuItem(offer.Action));
+        return WidgetActionResult.Done;
+    }
+
+    private void OnMachineActionsChanged(object? sender, EventArgs e) => UpdateOfflineActions();
+
+    /// <summary>The card of a machine that does not answer shows what may bring it back, such as waking it.</summary>
+    private void UpdateOfflineActions()
+    {
+        foreach (var host in Hosts)
+        {
+            IReadOnlyList<MachineMenuItem> actions = host.IsOff || host.State == HostState.Unreachable
+                ? [.. OffersFor(host).Where(offer => offer.Action.ShowOnOfflineCard).Select(offer => new MachineMenuItem(offer.Action))]
+                : [];
+
+            // Asked often and seldom different: the buttons are only replaced when they are others.
+            if (!actions.Select(action => action.Title).SequenceEqual(host.OfflineActions.Select(action => action.Title)))
+            {
+                host.OfflineActions = actions;
+            }
+        }
+    }
 
     [RelayCommand]
     private async Task RecheckAsync(HostViewModel host)
@@ -250,7 +432,9 @@ public sealed partial class ServerWidgetViewModel(
         Hosts.Clear();
         foreach (var host in hosts)
         {
-            Hosts.Add(new HostViewModel(host));
+            var added = new HostViewModel(host, timeProvider);
+            added.Menu.Stopped = _cancellation?.Token ?? CancellationToken.None;
+            Hosts.Add(added);
         }
 
         IsEmpty = Hosts.Count == 0;
@@ -384,6 +568,7 @@ public sealed partial class ServerWidgetViewModel(
             }
         }
 
+        UpdateOfflineActions();
         StatusChanged?.Invoke(this, EventArgs.Empty);
     }
 }

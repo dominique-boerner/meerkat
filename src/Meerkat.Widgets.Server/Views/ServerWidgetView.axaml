@@ -32,9 +32,194 @@
             </Border>
         </DataTemplate>
 
+        <!-- An entry of the menu of a machine. -->
+        <ControlTheme x:Key="MenuEntry" TargetType="Button">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="Button">
+                    <Border Name="Chrome" Background="{TemplateBinding Background}" CornerRadius="4" Padding="10,6">
+                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#Chrome">
+                <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
+            </Style>
+        </ControlTheme>
+
+        <!-- What a plugin offers for a machine that does not answer: a button on its card. -->
+        <DataTemplate x:Key="OfflineAction">
+            <Button Classes="offlineAction"
+                    Content="{Binding Title}"
+                    Margin="8,0,0,0"
+                    Command="{Binding $parent[ItemsControl].DataContext.Menu.StartCommand}"
+                    CommandParameter="{Binding}" />
+        </DataTemplate>
+        <ItemsPanelTemplate x:Key="Row">
+            <StackPanel Orientation="Horizontal" />
+        </ItemsPanelTemplate>
+
         <DataTemplate x:Key="HostTemplate">
-            <Border Classes="host" Margin="0,0,0,10">
+            <Border Classes="host" Margin="0,0,0,10" ContextRequested="OnHostContextRequested">
                 <StackPanel>
+
+                    <!-- The menu of the machine. What an action asks, and how it ended, is shown in the same place. -->
+                    <Popup Classes="machineMenu"
+                           IsOpen="{Binding Menu.IsOpen, Mode=TwoWay}"
+                           IsLightDismissEnabled="True"
+                           PlacementTarget="{Binding $parent[Border]}"
+                           Placement="AnchorAndGravity"
+                           PlacementAnchor="TopRight"
+                           PlacementGravity="BottomLeft"
+                           HorizontalOffset="-6"
+                           VerticalOffset="34"
+                           Opened="OnMenuOpened">
+                        <Border DataContext="{Binding Menu}"
+                                Background="{DynamicResource Overlay.SurfaceRaised}"
+                                BorderBrush="{DynamicResource Overlay.Border}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="4"
+                                Width="290"
+                                Focusable="True"
+                                KeyDown="OnMenuKeyDown"
+                                TextElement.FontFamily="{DynamicResource Overlay.UiFont}"
+                                TextElement.FontSize="12"
+                                TextElement.Foreground="{DynamicResource Overlay.Text}">
+                            <StackPanel>
+                                <DockPanel Classes="menuHead" Margin="6,4,6,6" IsVisible="{Binding !IsMenu}">
+                                    <Button DockPanel.Dock="Left"
+                                            Classes="back"
+                                            Theme="{DynamicResource Overlay.IconButton}"
+                                            FontFamily="{DynamicResource Overlay.UiFont}"
+                                            FontSize="13"
+                                            Content="←"
+                                            Padding="5,1"
+                                            Margin="-4,0,4,0"
+                                            ToolTip.Tip="Back"
+                                            Command="{Binding BackCommand}"
+                                            IsVisible="{Binding CanGoBack}" />
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+
+                                <!-- The list -->
+                                <ItemsControl Classes="groups" ItemsSource="{Binding Groups}" IsVisible="{Binding IsMenu}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel>
+                                                <Border Height="1" Margin="6,4" Background="{DynamicResource Overlay.Border}" IsVisible="{Binding HasLine}" />
+                                                <DockPanel Margin="10,3,10,2" IsVisible="{Binding HasTitle}">
+                                                    <TextBlock DockPanel.Dock="Right" Text="plugin" FontSize="10" Foreground="{DynamicResource Overlay.TextMuted}" Margin="8,0,0,0" />
+                                                    <TextBlock Classes="groupTitle" Text="{Binding Title}" FontSize="10.5" Foreground="{DynamicResource Overlay.TextMuted}" TextTrimming="CharacterEllipsis" />
+                                                </DockPanel>
+                                                <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Button Theme="{StaticResource MenuEntry}"
+                                                                    Classes="entry"
+                                                                    Classes.danger="{Binding IsDanger}"
+                                                                    Command="{Binding Choose}"
+                                                                    CommandParameter="{Binding}">
+                                                                <DockPanel>
+                                                                    <TextBlock DockPanel.Dock="Right"
+                                                                               Text="{Binding Hint}"
+                                                                               FontSize="10.5"
+                                                                               Foreground="{DynamicResource Overlay.TextMuted}"
+                                                                               VerticalAlignment="Center"
+                                                                               Margin="10,0,0,0" />
+                                                                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                                                </DockPanel>
+                                                            </Button>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <!-- Something is chosen first -->
+                                <StackPanel Classes="pick" Margin="6,0,6,6" IsVisible="{Binding IsPick}">
+                                    <TextBlock Text="{Binding PickText}" TextWrapping="Wrap" Foreground="{DynamicResource Overlay.TextMuted}" />
+                                    <TextBlock Text="{Binding PickDetails}"
+                                               TextWrapping="Wrap"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource Overlay.TextMuted}"
+                                               Margin="0,4,0,0"
+                                               IsVisible="{Binding PickDetails, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                    <TextBox Classes="filter" Text="{Binding Filter}" PlaceholderText="Filter …" Margin="0,8,0,0" IsVisible="{Binding ShowsFilter}" />
+                                    <ScrollViewer MaxHeight="230" Margin="0,6,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                                        <ItemsControl Classes="choices" ItemsSource="{Binding VisibleChoices}" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <DockPanel Margin="0,3">
+                                                        <Button DockPanel.Dock="Right"
+                                                                Classes="choose"
+                                                                Content="{Binding ChooseText}"
+                                                                VerticalAlignment="Center"
+                                                                Margin="8,0,0,0"
+                                                                Command="{Binding Pick}"
+                                                                CommandParameter="{Binding Choice}" />
+                                                        <StackPanel VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding Hint}"
+                                                                       FontSize="10.5"
+                                                                       Foreground="{DynamicResource Overlay.TextMuted}"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </StackPanel>
+
+                                <!-- The action asks first -->
+                                <StackPanel Classes="confirm" Margin="6,0,6,6" IsVisible="{Binding IsConfirm}">
+                                    <TextBlock Text="{Binding Question}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource Overlay.TextMuted}" Margin="0,4,0,0" />
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                                        <Button Content="Cancel" Command="{Binding CloseCommand}" />
+                                        <Button Classes="confirmButton"
+                                                Classes.danger="{Binding IsDanger}"
+                                                Theme="{DynamicResource Overlay.PrimaryButton}"
+                                                Content="{Binding ConfirmText}"
+                                                Margin="8,0,0,0"
+                                                Command="{Binding ConfirmCommand}" />
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <TextBlock Classes="running"
+                                           Text="{Binding RunningText}"
+                                           TextWrapping="Wrap"
+                                           Foreground="{DynamicResource Overlay.TextMuted}"
+                                           Margin="6,0,6,8"
+                                           IsVisible="{Binding IsRunning}" />
+
+                                <!-- How it ended -->
+                                <StackPanel Classes="result" Margin="6,0,6,6" IsVisible="{Binding IsResult}">
+                                    <TextBlock Classes="resultMessage" Classes.failure="{Binding IsFailure}" Text="{Binding ResultMessage}" TextWrapping="Wrap" />
+                                    <ScrollViewer MaxHeight="170"
+                                                  Margin="0,6,0,0"
+                                                  VerticalScrollBarVisibility="Auto"
+                                                  HorizontalScrollBarVisibility="Disabled"
+                                                  Focusable="False"
+                                                  IsVisible="{Binding ResultDetail, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                        <TextBlock Text="{Binding ResultDetail}" Classes="monoValue" TextWrapping="Wrap" Foreground="{DynamicResource Overlay.TextMuted}" />
+                                    </ScrollViewer>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                                        <Button Content="Try again" Command="{Binding RetryCommand}" IsVisible="{Binding IsFailure}" />
+                                        <Button Content="Close" Margin="8,0,0,0" Command="{Binding CloseCommand}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </Popup>
 
                     <!-- Not reachable or sign-in refused -->
                     <Border Classes="failure"
@@ -45,6 +230,22 @@
                             Padding="12,9"
                             IsVisible="{Binding IsConnectionFailure}">
                         <DockPanel>
+                            <Button DockPanel.Dock="Right"
+                                    Classes="more"
+                                    Theme="{DynamicResource Overlay.IconButton}"
+                                    Content="&#xE712;"
+                                    Padding="6,4"
+                                    Margin="6,0,-4,0"
+                                    VerticalAlignment="Center"
+                                    ToolTip.Tip="More"
+                                    Command="{Binding #Root.DataContext.OpenMenuCommand}"
+                                    CommandParameter="{Binding}" />
+                            <ItemsControl DockPanel.Dock="Right"
+                                          ItemsSource="{Binding OfflineActions}"
+                                          ItemTemplate="{StaticResource OfflineAction}"
+                                          ItemsPanel="{StaticResource Row}"
+                                          VerticalAlignment="Center"
+                                          Focusable="False" />
                             <Button DockPanel.Dock="Right"
                                     Content="Check again"
                                     VerticalAlignment="Center"
@@ -84,6 +285,16 @@
                             IsVisible="{Binding IsHostKeyProblem}">
                         <StackPanel>
                             <DockPanel>
+                                <Button DockPanel.Dock="Right"
+                                        Classes="more"
+                                        Theme="{DynamicResource Overlay.IconButton}"
+                                        Content="&#xE712;"
+                                        Padding="6,4"
+                                        Margin="6,0,-4,0"
+                                        VerticalAlignment="Center"
+                                        ToolTip.Tip="More"
+                                        Command="{Binding #Root.DataContext.OpenMenuCommand}"
+                                        CommandParameter="{Binding}" />
                                 <TextBlock DockPanel.Dock="Left"
                                            Text="&#xEA18;"
                                            FontFamily="{DynamicResource Overlay.IconFont}"
@@ -122,10 +333,26 @@
                             IsVisible="{Binding IsIdle}">
                         <DockPanel>
                             <Button DockPanel.Dock="Right"
+                                    Classes="more"
+                                    Theme="{DynamicResource Overlay.IconButton}"
+                                    Content="&#xE712;"
+                                    Padding="6,4"
+                                    Margin="6,0,-4,0"
+                                    VerticalAlignment="Center"
+                                    ToolTip.Tip="More"
+                                    Command="{Binding #Root.DataContext.OpenMenuCommand}"
+                                    CommandParameter="{Binding}" />
+                            <Button DockPanel.Dock="Right"
                                     Content="Resume"
                                     Command="{Binding #Root.DataContext.ResumeHostCommand}"
                                     CommandParameter="{Binding}"
                                     IsVisible="{Binding IsPaused}" />
+                            <ItemsControl DockPanel.Dock="Right"
+                                          ItemsSource="{Binding OfflineActions}"
+                                          ItemTemplate="{StaticResource OfflineAction}"
+                                          ItemsPanel="{StaticResource Row}"
+                                          VerticalAlignment="Center"
+                                          Focusable="False" />
                             <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="0,0,10,0" Fill="{DynamicResource Overlay.TextMuted}" />
                             <TextBlock VerticalAlignment="Center">
                                 <Run Classes="idleName" Classes.off="{Binding IsOff}" Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" />
@@ -142,6 +369,16 @@
                             IsVisible="{Binding IsOnline}">
                         <StackPanel>
                             <DockPanel>
+                                <Button DockPanel.Dock="Right"
+                                        Classes="more"
+                                        Theme="{DynamicResource Overlay.IconButton}"
+                                        Content="&#xE712;"
+                                        Padding="6,4"
+                                        Margin="0,7,8,0"
+                                        VerticalAlignment="Top"
+                                        ToolTip.Tip="More"
+                                        Command="{Binding #Root.DataContext.OpenMenuCommand}"
+                                        CommandParameter="{Binding}" />
                                 <Button Theme="{StaticResource HostHeader}"
                                         Command="{Binding #Root.DataContext.ToggleExpandedCommand}"
                                         CommandParameter="{Binding}"
@@ -250,6 +487,22 @@
                             </StackPanel>
                         </StackPanel>
                     </Border>
+
+                    <!-- With the menu closed: what runs for the machine, or how it ended. A click shows the menu again. -->
+                    <Button Classes="cardLine"
+                            Theme="{StaticResource HostHeader}"
+                            Cursor="Hand"
+                            Focusable="False"
+                            Command="{Binding Menu.ShowCommand}"
+                            IsVisible="{Binding Menu.ShowsCardLine}">
+                        <TextBlock Classes="cardLineText"
+                                   Classes.done="{Binding Menu.IsResult}"
+                                   Classes.failure="{Binding Menu.IsFailure}"
+                                   Text="{Binding Menu.CardLine}"
+                                   FontSize="11"
+                                   TextTrimming="CharacterEllipsis"
+                                   Margin="12,5,12,0" />
+                    </Button>
                 </StackPanel>
             </Border>
         </DataTemplate>
@@ -279,6 +532,30 @@
 
         <Style Selector="Border.head">
             <Setter Property="Padding" Value="12,10" />
+        </Style>
+
+        <!-- The menu of a machine -->
+        <Style Selector="Button.entry.danger">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <Style Selector="Button.confirmButton.danger">
+            <Setter Property="Background" Value="{DynamicResource Overlay.Danger}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <Style Selector="TextBlock.resultMessage">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+        <Style Selector="TextBlock.resultMessage.failure">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <Style Selector="TextBlock.cardLineText">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <Style Selector="TextBlock.cardLineText.done">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+        <Style Selector="TextBlock.cardLineText.failure">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
         </Style>
 
         <!-- Small dot in the color of a severity. -->

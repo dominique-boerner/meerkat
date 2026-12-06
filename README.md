@@ -597,6 +597,7 @@ figure for `main`; the workflow *Pages* measures it with every change there.
 | `src/Meerkat.Widgets.Notes` | The Notes widget with the scratchpad |
 | `samples/Meerkat.Plugins.Sample` | A widget that is loaded as a plugin instead of being built in |
 | `samples/Meerkat.Plugins.LogHints` | A plugin without a widget, which extends Meerkat with an action on what widgets report |
+| `samples/Meerkat.Plugins.MachineDemo` | A plugin without a widget, which adds actions to the menu of every machine and reaches none of them |
 | `templates/Meerkat.Templates` | The template `dotnet new meerkat-plugin` creates a plugin from |
 | `tests/Meerkat.Tests` | Unit tests (xUnit) |
 

@@ -66,9 +66,24 @@ public static class ServerWidgetServiceCollectionExtensions
             provider.GetRequiredService<ServerSettingsSource>(),
             provider.GetRequiredService<IOverlayState>(),
             provider.GetRequiredService<IOverlayCommands>(),
-            TimeProvider.System));
+            TimeProvider.System,
+            provider.GetRequiredService<MachineRegistry>(),
+            MachineActions(provider)));
         services.AddSingleton<ServerSettingsPage>();
         services.AddSingleton<IOverlayWidget, ServerWidget>();
         return services;
+    }
+
+    /// <summary>What plugins offer for machines; null in a Meerkat that does not collect it.</summary>
+    private static IMeerkatMachines? MachineActions(IServiceProvider provider)
+    {
+        try
+        {
+            return provider.GetService<IMeerkatApp>()?.Machines;
+        }
+        catch (NotSupportedException)
+        {
+            return null;
+        }
     }
 }

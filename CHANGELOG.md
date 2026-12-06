@@ -15,7 +15,13 @@ The section of a version becomes the text of its GitHub release and is what Meer
   MachineAction { … })`, like everything else a plugin adds to Meerkat. A plugin without a widget can
   offer them that way. The contracts are 2.1 with it. `IOverlayWidget.GetMachineActions` and
   `IWidgetMachineActions` of the contracts 2.0 still work and are marked as obsolete; what they offer
-  and what was added the new way is one list. The Server widget does not show these actions yet.
+  and what was added the new way is one list.
+- Server: the card of a machine has a menu, behind its button and behind a right click. It checks the
+  machine, opens a terminal, leads to the entry of the machine in the settings and removes the
+  machine, and it lists what plugins added for machines. An action that has something chosen or asks
+  first does so in the menu, which also says how the action ended. The card of a machine that does
+  not answer shows what a plugin offers to bring it back, such as waking it, as a button. Actions of
+  plugins that name a label for it are found in the action search.
 - Settings: the window can be made larger, by dragging its right or lower edge or the corner between
   them. Meerkat remembers the size. It does not get smaller than it was so far.
 - A running Meerkat can also be told `meerkat visibility`, `meerkat capture-note` and

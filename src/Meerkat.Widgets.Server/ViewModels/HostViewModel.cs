@@ -121,13 +121,24 @@ public sealed partial class HostViewModel : ObservableObject
     [ObservableProperty]
     private bool _isBusy;
 
-    public HostViewModel(ServerHost host)
+    /// <summary>What plugins offer for a machine that does not answer, such as waking it; shown on its card.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOfflineActions))]
+    private IReadOnlyList<MachineMenuItem> _offlineActions = [];
+
+    public HostViewModel(ServerHost host, TimeProvider? timeProvider = null)
     {
         Host = host;
+        Menu = new MachineMenuViewModel(timeProvider ?? TimeProvider.System);
         _state = host.IsPaused ? HostState.Paused : HostState.Pending;
     }
 
     public ServerHost Host { get; }
+
+    /// <summary>The menu on the card of the machine.</summary>
+    public MachineMenuViewModel Menu { get; }
+
+    public bool HasOfflineActions => OfflineActions.Count > 0;
 
     public string Name => Host.Name;
 

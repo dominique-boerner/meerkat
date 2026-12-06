@@ -543,10 +543,12 @@ Some of what a plugin does belongs to one of the machines that are shared betwee
 action is offered where the machine is shown: the Server widget puts it into the menu of the machine's
 card and into the action search, without knowing anything about the plugin behind it.
 
-> **Not shown yet.** Meerkat collects these actions, and the Server widget does not show them yet,
-> neither in the menu of a machine nor in the action search. A plugin that adds them builds and loads,
-> and nothing of it is seen with the machine: until the Server widget follows, offer the same on the
-> page of your widget.
+The menu opens with the button on the card or a right click. It lists what Meerkat offers for the
+machine, then what each plugin added under the name of the plugin, and marks an entry that has
+something chosen ("choose") or asks first ("asks first"). What an action asks, the choices it offers
+and how it ended are shown in that menu; with the menu closed, the card says what runs and what went
+wrong. `samples/Meerkat.Plugins.MachineDemo` adds one action of each kind and reaches no machine, to
+see all of that without writing a plugin.
 
 An action is added through `IMeerkatApp`, like everything a plugin adds to Meerkat (see
 [Extending Meerkat](#extending-meerkat)). It is added once and asked about for every machine:

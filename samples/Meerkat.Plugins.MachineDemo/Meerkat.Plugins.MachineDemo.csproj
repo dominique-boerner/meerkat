@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    A plugin without a widget: it adds actions to the menu of every machine, which the Server
+    widget shows on the card of the machine. Nothing it does reaches a machine. Install it with
+      dotnet build samples/Meerkat.Plugins.MachineDemo -t:InstallPlugin
+  -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Meerkat brings the contracts itself; a copy in the plugin's folder would only be ignored. -->
+    <ProjectReference Include="..\..\src\Meerkat.Abstractions\Meerkat.Abstractions.csproj" Private="false" />
+  </ItemGroup>
+
+  <Target Name="InstallPlugin" DependsOnTargets="Build">
+    <PropertyGroup>
+      <PluginFolder>$(LocalAppData)\Meerkat\plugins\$(AssemblyName)\</PluginFolder>
+    </PropertyGroup>
+    <ItemGroup>
+      <PluginFile Include="$(OutDir)**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(PluginFile)" DestinationFolder="$(PluginFolder)%(RecursiveDir)" Retries="0" ContinueOnError="true" />
+    <Error Condition="'$(MSBuildLastTaskResult)' == 'false'"
+           Text="The plugin could not be copied to $(PluginFolder). Exit Meerkat first: a loaded plugin keeps its files open." />
+    <Message Importance="high" Text="Installed to $(PluginFolder). Start Meerkat to load it." />
+  </Target>
+</Project>
