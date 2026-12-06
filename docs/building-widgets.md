@@ -165,7 +165,8 @@ A plugin is a folder that holds an assembly of the same name:
     Some.Library.dll      whatever else the plugin needs
 ```
 
-Meerkat looks into that folder when it starts, and into a `plugins` folder next to `Meerkat.exe`,
+On Linux that folder is `~/.local/share/Meerkat/plugins`. Meerkat looks into it when it starts, and
+into a `plugins` folder next to its program, `Meerkat.exe` on Windows,
 where an administrator can install plugins for everybody who uses the computer. Updates of Meerkat
 leave both alone. *Open plugins folder* on the *Plugins* page of the settings leads there; the page
 also lists the plugins that were found, and says why if one does not work.
@@ -237,6 +238,11 @@ widget from step 2 works as it is. Its constructor may ask for the
 [services provided by the shell](#services-provided-by-the-shell), and for `ISshClient` and
 `MachineRegistry` when the project references `Meerkat.Ssh`. Build the project, copy the output into
 a folder below the plugins folder, and restart Meerkat.
+
+A test project that references the plugin gets the contracts without their libraries too, as
+`ExcludeAssets="runtime"` goes along with the reference, and its tests then fail to load
+`Meerkat.Abstractions`. Reference the package once more in the test project, without
+`ExcludeAssets`: no Meerkat brings the contracts there.
 
 `samples/Meerkat.Plugins.Sample` is such a plugin, with a page written in XAML (`DiskView.axaml`). It references the
 project instead of the package only because it lives in this repository.
@@ -537,6 +543,11 @@ Some of what a widget does belongs to one of the machines that are shared betwee
 action is offered where the machine is shown: the Server widget puts it into the menu of the machine's
 card and into the action search, without knowing anything about the widget behind it.
 
+> **Not shown yet.** The contracts 2.0 have these actions, and Meerkat collects what the widgets
+> offer. The Server widget of Meerkat 2.0 does not show them yet, neither in the menu of a machine
+> nor in the action search. A plugin that offers them builds and loads, and nothing of it is seen
+> with the machine: until the Server widget follows, offer the same on the page of your widget.
+
 ```csharp
 public IReadOnlyList<WidgetMachineAction> GetMachineActions(WidgetMachine machine) =>
     !machine.IsOnline || !IsSetUpFor(machine.Id) ? [] :
@@ -611,7 +622,7 @@ public sealed class LogHintsPlugin : IMeerkatPlugin
   [actions on reports](#actions-on-reports) and the [menu of a note](#the-menu-of-a-note); further
   ones will take the same shape.
 - **What is added belongs to the plugin.** Meerkat names the plugin where the addition shows and in
-  the settings, under *General*. Adding the same id again replaces the earlier one. `Add` returns
+  the settings, under *Plugins*. Adding the same id again replaces the earlier one. `Add` returns
   something to dispose, for a widget that takes its additions back when it stops; a plugin that
   never does can ignore it.
 - **`Load` only adds.** It runs on the UI thread before the widgets start; what takes time belongs
