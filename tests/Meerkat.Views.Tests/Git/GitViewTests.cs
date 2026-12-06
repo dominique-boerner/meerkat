@@ -31,10 +31,22 @@ public sealed class GitViewTests
         Assert.False(view.FindControl<ContentControl>("FailureHost")!.IsVisible);
         Assert.False(view.FindControl<TextBlock>("ActionErrorText")!.IsVisible);
 
-        window.Click(Button(view, "Open job log"));
+        // The card of the failed run has no buttons of its own: what can be done with it is in its menu.
+        var failed = model.Pipelines.Single(row => row.IsFailed);
+        var popup = Menu(view, failed);
+        Assert.DoesNotContain(view.Visible<Button>(), button => button.Content is "Open job log" or "Retry");
+        window.Click(view.Visible<Button>().Single(button => button.Classes.Contains("more") && button.DataContext == failed));
+        Settle();
+        Assert.Equal(["Open in browser", "Open job log", "Copy link", "Retry"], Entries(popup).Select(entry => entry.Content));
+
+        Press(Entries(popup)[1]);
+        Settle();
         Assert.Equal(new Uri("https://example.com/log"), _commands.Opened.Single());
 
-        window.Click(Button(view, "Retry"));
+        window.Click(view.Visible<Button>().Single(button => button.Classes.Contains("more") && button.DataContext == failed));
+        Settle();
+        Press(Entries(popup)[^1]);
+        Settle();
         Assert.Equal(["7"], _factory.Providers[GitProviderKind.GitLab].Retried);
 
         // A click on the row of the successful run opens it.
@@ -72,7 +84,7 @@ public sealed class GitViewTests
         Settle();
 
         Assert.True(popup.IsOpen);
-        Assert.Equal(["Open in browser", "Open job log", "Copy link", "Why?"], Entries(popup).Select(entry => entry.Content));
+        Assert.Equal(["Open in browser", "Open job log", "Copy link", "Retry", "Why?"], Entries(popup).Select(entry => entry.Content));
         Assert.Equal(["Acme.Hints"], Texts(popup, "groupTitle"));
         Picture(window, "menu");
 

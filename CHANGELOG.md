@@ -22,6 +22,9 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - Git widget: what plugins offer on a failed run is listed in the menu of the run, under the name of
   the plugin, instead of as buttons in the row. While a plugin is at work the run says so, and the
   answer is shown below the run as before.
+- Git widget: the card of a failed pipeline has no buttons of its own any more. *Open job log* and
+  *Retry* are in its menu, behind the *⋯* and a right click, with everything else that can be done
+  with the run.
 
 ## [2.1.0] - 2026-12-06
 

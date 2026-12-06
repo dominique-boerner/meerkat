@@ -224,14 +224,7 @@
                     <StackPanel>
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
-                                <Button Content="Open job log"
-                                        Command="{Binding $parent[UserControl].DataContext.OpenUrlCommand}"
-                                        CommandParameter="{Binding JobLogUrl}" />
-                                <Button Content="Retry"
-                                        Margin="8,0,0,0"
-                                        Command="{Binding $parent[UserControl].DataContext.RetryCommand}"
-                                        CommandParameter="{Binding}" />
-                                <!-- What plugins offer on the run is in the menu, so that the row stays as wide as it is. -->
+                                <!-- What can be done with the run is in the menu: retrying it, its log, and what plugins offer. -->
                                 <Button Classes="more"
                                         Theme="{DynamicResource Overlay.IconButton}"
                                         Content="&#xE712;"
@@ -611,12 +604,12 @@
         <Style Selector="Border.row:pointerover Button.more">
             <Setter Property="Opacity" Value="1" />
         </Style>
-        <!-- The card of a failed run is higher than a line, and its menu opens below its buttons. -->
+        <!-- The card of a failed run has a frame around it, and its menu opens below its button. -->
         <Style Selector="Popup.pipelineMenu">
             <Setter Property="VerticalOffset" Value="32" />
         </Style>
         <Style Selector="Popup.pipelineMenu.failed">
-            <Setter Property="VerticalOffset" Value="56" />
+            <Setter Property="VerticalOffset" Value="40" />
         </Style>
         <Style Selector="Border.row Button.more.open">
             <Setter Property="Opacity" Value="1" />

@@ -241,23 +241,29 @@ public sealed class GitReportActionsTests : IAsyncLifetime
 
         var groups = _viewModel.MenuFor(failed);
 
-        Assert.Equal([null, "Acme.Hints"], groups.Select(group => group.Title));
+        Assert.Equal([null, null, "Acme.Hints"], groups.Select(group => group.Title));
         Assert.Equal(["Open in browser", "Open job log", "Copy link"], groups[0].Items.Select(item => item.Title));
-        Assert.Equal(["Why?", "Copy log"], groups[1].Items.Select(item => item.Title));
-        Assert.True(groups[1].HasLine);
+        Assert.Equal(["Retry"], groups[1].Items.Select(item => item.Title));
+        Assert.Equal((false, true), (groups[1].HasTitle, groups[1].HasLine));
+        Assert.Equal(["Why?", "Copy log"], groups[2].Items.Select(item => item.Title));
+        Assert.True(groups[2].HasLine);
 
         // Choosing closes the menu at once; that the plugin is at work is said with the row.
         _viewModel.OpenMenuCommand.Execute(failed);
-        var chosen = failed.Menu.ChooseCommand.ExecuteAsync(failed.Menu.Groups[1].Items[0]);
+        var chosen = failed.Menu.ChooseCommand.ExecuteAsync(failed.Menu.Groups[2].Items[0]);
         Assert.False(failed.Menu.IsOpen);
         Assert.Equal("Why? · Acme.Hints · working …", Assert.Single(Failed.Running).RunningText);
-        Assert.Equal([false, true], _viewModel.MenuFor(failed)[1].Items.Select(item => item.IsEnabled));
+        Assert.Equal([false, true], _viewModel.MenuFor(failed)[2].Items.Select(item => item.IsEnabled));
 
         working.SetResult(WidgetActionResult.Success("The queue was renamed."));
         await chosen;
 
         Assert.Empty(Failed.Running);
         Assert.Equal("The queue was renamed.", Assert.Single(Failed.Results).Message);
+
+        // Retrying is chosen in the menu as well.
+        await _viewModel.MenuFor(failed)[1].Items[0].Run();
+        Assert.Equal(["11"], GitLab.Retried);
 
         // The schedule whose last run failed has the same, a review request has nothing of a plugin.
         Assert.Equal([null, "Acme.Hints"], _viewModel.MenuFor(_viewModel.Schedules[0]).Select(group => group.Title));

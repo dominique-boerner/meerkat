@@ -34,6 +34,12 @@ public sealed partial class GitWidgetViewModel
         own.Add(new GitRowMenuItem("Copy link", () => CopyAsync(row.WebUrl)));
 
         var groups = new List<GitRowMenuGroup> { new(null, own, HasLine: false) };
+        if (row is PipelineRowViewModel { IsFailed: true } toRetry)
+        {
+            // Set apart from the rest: it is the one entry that changes something on the server.
+            groups.Add(new GitRowMenuGroup(null, [new GitRowMenuItem("Retry", () => RetryCommand.ExecuteAsync(toRetry))]));
+        }
+
         var reportActions = row switch
         {
             PipelineRowViewModel pipeline => pipeline.ReportActions.Actions,
