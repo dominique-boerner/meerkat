@@ -10,7 +10,7 @@ namespace Meerkat.App.Overlay;
 /// </summary>
 public sealed class MeerkatLogo : Control
 {
-    /// <summary>From 0, ducked, to 1, standing up.</summary>
+    /// <summary>From 0, ducked, to 1, standing up; a little more while it stretches on getting up.</summary>
     public static readonly StyledProperty<double> RaisedProperty = AvaloniaProperty.Register<MeerkatLogo, double>(nameof(Raised));
 
     // The drawing of assets/logo/meerkat-color-small.svg, in its square of 100 units.
@@ -19,6 +19,9 @@ public sealed class MeerkatLogo : Control
     private const double Ground = 78;
     private const double DuckedHeight = 0.72;
     private const double EyeRadius = 6;
+
+    // Beyond this the head would leave the drawing.
+    private const double MostRaised = 1.2;
 
     private static readonly Geometry Ring = Geometry.Parse("M70 29.75 A33 33 0 1 1 38 25.26");
     private static readonly Geometry Body = Geometry.Parse(
@@ -42,7 +45,7 @@ public sealed class MeerkatLogo : Control
 
     public override void Render(DrawingContext context)
     {
-        var raised = Math.Clamp(Raised, 0, 1);
+        var raised = Math.Clamp(Raised, 0, MostRaised);
         using var scale = context.PushTransform(Matrix.CreateScale(Bounds.Width / DrawingSize, Bounds.Height / DrawingSize));
         context.DrawGeometry(null, Stroke, Ring);
 
@@ -53,7 +56,8 @@ public sealed class MeerkatLogo : Control
         context.DrawGeometry(null, Stroke, Belly);
         if (raised > 0)
         {
-            context.DrawEllipse(EyeFill, null, Eye, EyeRadius * raised, EyeRadius * raised);
+            var open = EyeRadius * Math.Min(1, raised);
+            context.DrawEllipse(EyeFill, null, Eye, open, open);
         }
     }
 }

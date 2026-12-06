@@ -165,6 +165,8 @@ public class PanelWindowTests
         var window = new PanelWindow(system, animations) { DataContext = viewModel, BarOpacity = 0.8 };
         var root = window.FindControl<Control>("PanelRoot")!;
         var body = window.FindControl<Control>("Body")!;
+        var page = window.FindControl<Control>("Page")!;
+        var buttons = window.FindControl<Control>("HeaderButtons")!;
         var logo = window.FindControl<MeerkatLogo>("Logo")!;
         var collapsed = 0;
         window.Collapsed += (_, _) => collapsed++;
@@ -177,7 +179,8 @@ public class PanelWindowTests
         Assert.Equal(0, window.Progress);
         Assert.Equal(bar.Size, new Size(root.Width, root.Height));
         Assert.Equal(new Thickness(bar.X, bar.Y, 0, 0), root.Margin);
-        Assert.Equal(0, body.Opacity);
+        Assert.Equal(0, page.Opacity);
+        Assert.Equal(0, buttons.Opacity);
         Assert.Equal(0, logo.Raised);
         Assert.True(root.Opacity < 0.8);
 
@@ -197,7 +200,9 @@ public class PanelWindowTests
         Headless.Settle();
         Assert.Equal(1, window.Progress);
         Assert.Equal(panel, root.Bounds);
-        Assert.Equal(1, body.Opacity);
+        Assert.Equal(1, page.Opacity);
+        Assert.Equal(1, buttons.Opacity);
+        Assert.Null(page.RenderTransform);
         Assert.Equal(1, logo.Raised);
         Assert.Equal(1, root.Opacity);
 
@@ -208,6 +213,47 @@ public class PanelWindowTests
         window.Dismiss(animated: true);
         Assert.False(window.IsVisible);
         Assert.Equal(2, collapsed);
+        Assert.Equal(0, window.Progress);
+        window.Close();
+    });
+
+    [Fact]
+    public Task Panel_ArrivesPictureByPicture_AndAChangeOfMindOnTheWayIsFollowed() => Headless.Run(() =>
+    {
+        var system = new NoOverlayWindows();
+        var viewModel = new PanelViewModel();
+        viewModel.AddWidget(Entry("Docker", "containers", "6/6"));
+        viewModel.AddWidget(Entry("Notes", "page of the notes"));
+        var window = new PanelWindow(system, new FakeSystemAnimations()) { DataContext = viewModel };
+        var page = window.FindControl<Control>("Page")!;
+        var buttons = window.FindControl<Control>("HeaderButtons")!;
+        var collapsed = 0;
+        window.Collapsed += (_, _) => collapsed++;
+        window.Place(Placement(1, 0), WorkingArea, 1);
+
+        // On the way the buttons of the head are there before the page is.
+        window.Open();
+        var sawTheButtonsFirst = false;
+        Frames(() =>
+        {
+            sawTheButtonsFirst |= buttons.Opacity > 0 && page.Opacity == 0;
+            return system.Clickable is not null && page.Opacity == 1;
+        });
+        Assert.True(sawTheButtonsFirst);
+        Assert.Equal(1, window.Progress, precision: 2);
+
+        // Closed and opened again before it is gone: it turns round where it is and never disappears.
+        window.Dismiss(animated: true);
+        Frames(() => window.Progress < 0.8);
+        Assert.True(window.Progress > 0);
+        window.Open();
+        Frames(() => system.Clickable is not null);
+        Assert.True(window.IsVisible);
+        Assert.Equal(0, collapsed);
+
+        window.Dismiss(animated: true);
+        Frames(() => !window.IsVisible);
+        Assert.Equal(1, collapsed);
         Assert.Equal(0, window.Progress);
         window.Close();
     });
@@ -260,6 +306,18 @@ public class PanelWindowTests
         Assert.Equal(1, committed);
         window.Close();
     });
+
+    // Lets pictures be drawn until something is the case; a movement takes a few hundred milliseconds.
+    private static void Frames(Func<bool> until)
+    {
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        while (!until())
+        {
+            Assert.True(started.Elapsed < TimeSpan.FromSeconds(5), "The panel did not get there.");
+            Thread.Sleep(8);
+            Headless.Settle();
+        }
+    }
 
     private static PanelPlacement Placement(double x, double y) =>
         PanelPlacement.Compute(x, y, ScreenGeometry.ToUnits(WorkingArea, 1), Bar, Wanted, minimumHeight: 360);

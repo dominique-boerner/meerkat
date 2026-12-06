@@ -167,7 +167,8 @@
 
                             <!-- What the bar does not show comes in once there is room for it. -->
                             <StackPanel Name="PlainPart" Orientation="Horizontal">
-                                <Border Width="1"
+                                <Border Name="Separator"
+                                        Width="1"
                                         Margin="6,3"
                                         Background="{DynamicResource Overlay.Border}"
                                         IsVisible="{Binding HasBothKindsOfTabs}" />
@@ -209,12 +210,14 @@
 
                     <!--
                         The page keeps the size it has in the open panel while the panel grows and shrinks around
-                        it; laying it out anew for every step would make it jump.
+                        it; laying it out anew for every step would make it jump. Its parts come in one after
+                        the other, which the code-behind sees to.
                     -->
                     <Canvas Name="BodyHost" ClipToBounds="True">
                         <DockPanel Name="Body">
                             <!-- Update card: the panel is where the user can act on it. -->
-                            <Border DockPanel.Dock="Top"
+                            <Border Name="PageCard"
+                                    DockPanel.Dock="Top"
                                     DataContext="{Binding Update}"
                                     Margin="16,8,16,0"
                                     Padding="14,12"
@@ -243,9 +246,9 @@
                                 </DockPanel>
                             </Border>
 
-                            <ContentPresenter DockPanel.Dock="Top" Content="{Binding SelectedWidget.HeaderContent}" Margin="16,10,16,0" />
+                            <ContentPresenter Name="PageHead" DockPanel.Dock="Top" Content="{Binding SelectedWidget.HeaderContent}" Margin="16,10,16,0" />
 
-                            <Panel Margin="16,10,16,16">
+                            <Panel Name="Page" Margin="16,10,16,16">
                                 <ContentPresenter Content="{Binding SelectedWidget.Content}" />
                                 <ContentControl Content="{Binding SelectedWidget.Failure}"
                                                 ContentTemplate="{StaticResource WidgetFailureTemplate}"
