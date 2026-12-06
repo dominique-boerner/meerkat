@@ -221,6 +221,76 @@ public sealed class MeerkatAppsTests : IDisposable
         Assert.Equal(["\"Summarize\" in the menu of a note"], _apps.Describe("Acme.Hints"));
     }
 
+    [Fact]
+    public void ANote_IsWrittenByWhoeverOfferedTo_AndByNobodyOtherwise()
+    {
+        Assert.False(_plugin.Notes.CanWrite);
+        var refused = _plugin.Notes.AddQuickNote("the token expires on Friday");
+        Assert.Equal((false, "The Notes widget is not running, so there is nowhere to write to."), (refused.Succeeded, refused.Error));
+
+        var writer = new RecordingWriter();
+        var offer = _widget.Notes.Provide(writer);
+
+        Assert.True(_plugin.Notes.CanWrite);
+        var quick = _plugin.Notes.AddQuickNote("  the token expires on Friday ");
+        var created = _plugin.Notes.CreateNote(" Is it releasable? ", "Not yet.", "AI");
+        Assert.Equal(["quick: the token expires on Friday", "note: AI/Is it releasable? = Not yet."], writer.Written);
+        Assert.Equal("scratchpad", quick.Note?.Title);
+        Assert.Equal(("Is it releasable?", "AI"), (created.Note?.Title, created.Note?.Folder));
+
+        // Nothing to write is not handed on, and the top level is the folder nobody named.
+        Assert.Equal("There is nothing to note.", _plugin.Notes.AddQuickNote("  ").Error);
+        Assert.Equal("A note needs a title.", _plugin.Notes.CreateNote(" ", "text").Error);
+        Assert.Equal(string.Empty, _plugin.Notes.CreateNote("Top", "text").Note?.Folder);
+        Assert.Equal(3, writer.Written.Count);
+
+        offer.Dispose();
+        Assert.False(_plugin.Notes.CanWrite);
+    }
+
+    [Fact]
+    public void ANoteThatCouldNotBeWritten_IsAFailureForThePlugin_AndTheLastOfferWrites()
+    {
+        var first = new RecordingWriter();
+        var firstOffer = _widget.Notes.Provide(first);
+        var second = new RecordingWriter { Fails = new IOException("The disk is full.") };
+        _widget.Notes.Provide(second);
+
+        var failed = _plugin.Notes.AddQuickNote("a thought");
+
+        Assert.Equal((false, "The disk is full."), (failed.Succeeded, failed.Error));
+        Assert.Empty(first.Written);
+        Assert.Contains("Writing a quick note for 'Acme.Hints' failed", File.ReadAllText(Path.Combine(_directory, "error.log")), StringComparison.Ordinal);
+
+        // The one who offered first takes back only its own offer.
+        firstOffer.Dispose();
+        Assert.True(_plugin.Notes.CanWrite);
+    }
+
+    private sealed class RecordingWriter : INoteWriter
+    {
+        public List<string> Written { get; } = [];
+
+        public Exception? Fails { get; init; }
+
+        public NoteWriteResult AddQuickNote(string text)
+        {
+            if (Fails is not null)
+            {
+                throw Fails;
+            }
+
+            Written.Add($"quick: {text}");
+            return NoteWriteResult.Written(new NoteContext("scratchpad", string.Empty, "scratchpad.md"));
+        }
+
+        public NoteWriteResult CreateNote(string title, string markdown, string folder)
+        {
+            Written.Add($"note: {(folder.Length == 0 ? title : $"{folder}/{title}")} = {markdown}");
+            return NoteWriteResult.Written(new NoteContext(title, folder, $"{title}.md"));
+        }
+    }
+
     private static Contribution<WidgetReportContext> Action(
         string id,
         string label,

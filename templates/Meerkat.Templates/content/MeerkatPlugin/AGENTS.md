@@ -33,6 +33,8 @@ for how they are meant to be used.
   which the widget a report belongs to shows as buttons on its own page.
 - `IMeerkatApp.Notes.NoteMenu` adds an entry to the menu of a note in the Notes widget; it gets the
   title, the folders and the file of the note the user chose it on.
+- `IMeerkatApp.Notes.AddQuickNote` and `CreateNote` write a line to the scratchpad or a new note,
+  while `CanWrite` is true. They need the contracts 2.2.
 - A plugin does not need a widget: a public class that implements `IMeerkatPlugin` gets the
   `IMeerkatApp` in `Load` and adds what the plugin contributes there.
 

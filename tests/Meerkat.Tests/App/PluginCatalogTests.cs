@@ -212,8 +212,9 @@ public sealed class PluginCatalogTests : IDisposable
         var application = typeof(PluginCatalog).Assembly.GetName().Version;
 
         // Meerkat 2.0.0 brings the contracts 2.0.0 and Meerkat 2.1.0 the contracts 2.1.0: the releases where
-        // the two are the same by chance.
-        if (application != new Version(2, 0, 0, 0) && application != new Version(2, 1, 0, 0))
+        // the two are the same by chance. So are they in what is built after the release 2.2.0, which
+        // still carries its version, since the contracts became 2.2.0.
+        if (application != new Version(2, 0, 0, 0) && application != new Version(2, 1, 0, 0) && application != new Version(2, 2, 0, 0))
         {
             Assert.NotEqual(application, PluginContract.Offered[PluginContract.WidgetAssemblyName]);
         }

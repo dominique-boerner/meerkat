@@ -678,6 +678,35 @@ app.Notes.NoteMenu.Add(new Contribution<NoteContext>
   failure is shown there with its detail. Return `WidgetActionResult.Done` to say nothing.
 - These types are in the namespace `Meerkat.Abstractions.Notes`.
 
+### Writing notes
+
+A plugin can also write notes, without knowing where they are kept. It needs the contracts 2.2:
+
+```csharp
+if (app.Notes.CanWrite)
+{
+    // A line in the quick notes of the scratchpad, stamped with the time, as Ctrl+Alt+N writes it.
+    app.Notes.AddQuickNote("the test token expires on Friday");
+
+    // A note of its own, here in the folder "Builds".
+    var written = app.Notes.CreateNote("Nightly of 6 December", "## What failed\n\n- …", "Builds");
+    if (!written.Succeeded)
+    {
+        return WidgetActionResult.Failure("The note was not written", written.Error);
+    }
+}
+```
+
+- `CanWrite` is true while the Notes widget runs. Without it both calls return a result that says
+  so, and nothing throws.
+- `CreateNote` never replaces a note. Where the title is taken, the note gets another one; the
+  `NoteContext` of the result names the title, the folder and the file it ended up with. Folders are
+  named with `/` between them and are created if they are missing.
+- Both are called on the UI thread and return when the note is written. What went wrong is in
+  `Error`, in words for the user.
+- Write only what the user asked for, and tell them where it went: Meerkat does not mark a note as
+  written by a plugin.
+
 ## Reports
 
 A widget can let plugins read what it knows. A widget that watches pipelines offers the ones that

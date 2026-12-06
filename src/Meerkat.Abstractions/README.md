@@ -35,7 +35,7 @@ describes the interface, the services of the shell and the theme.
 | `IWidgetSettingsStore`, `IWidgetSecretStore` | Settings in the settings file, secrets in the keyring of the system |
 | `IMeerkatApp`, `IMeerkatPlugin` | The places where a plugin adds to what Meerkat and its widgets show, and the entry of a plugin without a widget |
 | `Contribution<TContext>` | The shape of everything a plugin adds: a label, and what to do once the user asked for it |
-| `Notes.IMeerkatNotes`, `Notes.NoteContext` | The menu of a note in the Notes widget, for a plugin to add entries to |
+| `Notes.IMeerkatNotes`, `Notes.NoteContext` | The menu of a note in the Notes widget, for a plugin to add entries to, and writing a quick note or a new note |
 | `WidgetReport`, `IMeerkatReports` | What a widget lets plugins read, and the actions plugins offer on it |
 | `MachineAction`, `IMeerkatMachines` | What a plugin does for one of the shared machines, offered where the machine is shown |
 | `WidgetMachineAction`, `IWidgetMachineActions` | The same as the contracts 2.0 had it, offered by a widget only; obsolete, and still working |

@@ -18,6 +18,7 @@ public sealed class MeerkatApps
     private readonly ErrorLog _errorLog;
     private readonly List<OfferedAction> _actions = [];
     private readonly List<OfferedNoteEntry> _noteMenu = [];
+    private INoteWriter? _noteWriter;
     private readonly Dictionary<RunKey, WidgetActionResult> _results = [];
     private readonly Dictionary<RunKey, Task<WidgetActionResult>> _running = [];
 
@@ -104,6 +105,52 @@ public sealed class MeerkatApps
             _errorLog.Write($"Menu entry '{entry.Contribution.Id}' of '{entry.Owner}' failed", exception);
             return WidgetActionResult.Failure($"{entry.Contribution.Label} failed", exception.Message);
         }
+    }
+
+    private IDisposable ProvideNoteWriter(INoteWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        _noteWriter = writer;
+        return new Withdrawal(() =>
+        {
+            // Only the one who still writes takes it back; a later one stays.
+            if (ReferenceEquals(_noteWriter, writer))
+            {
+                _noteWriter = null;
+            }
+        });
+    }
+
+    private NoteWriteResult WriteNote(string owner, string what, Func<INoteWriter, NoteWriteResult> write)
+    {
+        if (_noteWriter is not { } writer)
+        {
+            return NoteWriteResult.Failed("The Notes widget is not running, so there is nowhere to write to.");
+        }
+
+        try
+        {
+            return write(writer);
+        }
+        catch (Exception exception)
+        {
+            // What the widget throws while it writes is told to the plugin, which tells the user.
+            _errorLog.Write($"Writing {what} for '{owner}' failed", exception);
+            return NoteWriteResult.Failed(exception.Message);
+        }
+    }
+
+    private NoteWriteResult AddQuickNote(string owner, string text) =>
+        string.IsNullOrWhiteSpace(text)
+            ? NoteWriteResult.Failed("There is nothing to note.")
+            : WriteNote(owner, "a quick note", writer => writer.AddQuickNote(text.Trim()));
+
+    private NoteWriteResult CreateNote(string owner, string title, string markdown, string folder)
+    {
+        ArgumentNullException.ThrowIfNull(markdown);
+        return string.IsNullOrWhiteSpace(title)
+            ? NoteWriteResult.Failed("A note needs a title.")
+            : WriteNote(owner, $"the note '{title}'", writer => writer.CreateNote(title.Trim(), markdown, folder ?? string.Empty));
     }
 
     private IDisposable Add(string owner, Contribution<WidgetReportContext> contribution)
@@ -286,6 +333,14 @@ public sealed class MeerkatApps
         public IReadOnlyList<NoteMenuEntry> NoteMenuFor(NoteContext note) => apps.NoteMenuFor(note);
 
         public IDisposable Add(Contribution<NoteContext> contribution) => apps.AddNoteEntry(owner, contribution);
+
+        public bool CanWrite => apps._noteWriter is not null;
+
+        public NoteWriteResult AddQuickNote(string text) => apps.AddQuickNote(owner, text);
+
+        public NoteWriteResult CreateNote(string title, string markdown, string folder = "") => apps.CreateNote(owner, title, markdown, folder);
+
+        public IDisposable Provide(INoteWriter writer) => apps.ProvideNoteWriter(writer);
 
         public IMeerkatMachines Machines => this;
 
