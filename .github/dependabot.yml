@@ -8,6 +8,10 @@ updates:
     groups:
       nuget:
         patterns: ['*']
+    ignore:
+      # Avalonia talks to the desktop with this package too, so Meerkat stays on the version Avalonia
+      # brings along. It is raised by hand, together with Avalonia.
+      - dependency-name: Tmds.DBus.Protocol
 
   - package-ecosystem: dotnet-sdk
     directory: /
