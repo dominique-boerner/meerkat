@@ -9,6 +9,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-06
+
 ### Added
 
 - Plugins: actions for a machine are added through `IMeerkatApp`, as `app.Machines.Actions.Add(new
