@@ -289,6 +289,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     private const string GeneralTitle = "General";
     private const string MachinesTitle = "Machines";
     private const string PluginsTitle = "Plugins";
+    private const string AboutTitle = "About";
+
+    private static readonly Uri RepositoryUrl = new("https://github.com/dominique-boerner/meerkat");
+    private static readonly Uri ChangelogUrl = new("https://github.com/dominique-boerner/meerkat/blob/main/CHANGELOG.md");
 
     private readonly SettingsService _settings;
     private readonly IAutostart? _autostart;
@@ -298,7 +302,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly bool _isLoading = true;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsGeneralSelected), nameof(IsMachinesSelected), nameof(IsPluginsSelected), nameof(FooterText), nameof(SelectedWidget), nameof(PageTitle))]
+    [NotifyPropertyChangedFor(nameof(IsGeneralSelected), nameof(IsMachinesSelected), nameof(IsPluginsSelected), nameof(IsAboutSelected), nameof(FooterText), nameof(SelectedWidget), nameof(PageTitle))]
     private NavigationItem _selectedItem;
 
     [ObservableProperty]
@@ -376,14 +380,16 @@ public sealed partial class SettingsViewModel : ObservableObject
         Update = update;
 
         // The shell has its pages, and each widget has its own. What plugins are there and what others
-        // built is not a setting of one widget, so it has a page of the shell.
-        NavigationItems.Add(new NavigationItem(GeneralTitle, badge: update));
+        // built is not a setting of one widget, so it has a page of the shell. So has what Meerkat says
+        // about itself: its version and its updates, which is where a pending update is marked.
+        NavigationItems.Add(new NavigationItem(GeneralTitle));
         if (machines is not null)
         {
             NavigationItems.Add(new NavigationItem(MachinesTitle));
         }
 
         NavigationItems.Add(new NavigationItem(PluginsTitle));
+        NavigationItems.Add(new NavigationItem(AboutTitle, badge: update));
         foreach (var widget in widgets)
         {
             NavigationItems.Add(new NavigationItem(widget.Title, widget) { StartsGroup = ReferenceEquals(widget, widgets[0]) });
@@ -433,6 +439,11 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     /// <summary>Opens the folder plugins are installed into.</summary>
     public Action? OpenPluginsFolder { get; init; }
+
+    /// <summary>Opens a website in the browser; null leaves the links of the page about Meerkat out.</summary>
+    public Action<Uri>? OpenUrl { get; init; }
+
+    public bool CanOpenUrl => OpenUrl is not null;
 
     public ObservableCollection<NavigationItem> NavigationItems { get; } = [];
 
@@ -506,6 +517,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public bool IsPluginsSelected => SelectedItem.Title == PluginsTitle && SelectedItem.Widget is null;
 
+    public bool IsAboutSelected => SelectedItem.Title == AboutTitle && SelectedItem.Widget is null;
+
     /// <summary>The widget whose page is shown; null on the pages of the shell.</summary>
     public WidgetPageViewModel? SelectedWidget => SelectedItem.Widget;
 
@@ -544,6 +557,15 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     /// <summary>Shows the page of the plugins.</summary>
     public void SelectPlugins() => SelectedItem = NavigationItems.First(item => item.Title == PluginsTitle && item.Widget is null);
+
+    /// <summary>Shows the page about Meerkat, which is where its updates are.</summary>
+    public void SelectAbout() => SelectedItem = NavigationItems.First(item => item.Title == AboutTitle && item.Widget is null);
+
+    [RelayCommand]
+    private void OpenRepository() => OpenUrl?.Invoke(RepositoryUrl);
+
+    [RelayCommand]
+    private void OpenChangelog() => OpenUrl?.Invoke(ChangelogUrl);
 
     [RelayCommand]
     private void Restart() => RestartApplication?.Invoke();

@@ -324,11 +324,13 @@ Open the settings from the tray icon or the gear button in the panel. There is n
 every change is stored and applied the moment you make it.
 
 - *General* holds what concerns Meerkat as a whole: starting with Windows, the opacity of the status
-  bar, the monitor Meerkat appears on, all hotkeys, and updates. *Hide Meerkat from screen sharing
+  bar, the monitor Meerkat appears on and all hotkeys. *Hide Meerkat from screen sharing
   and recordings* keeps all of its windows out of what others see of your screen, in a call or a
   recording, while you go on seeing them; your own screenshots leave Meerkat out as well then.
 - *Machines* is where other machines are entered, once for all widgets: name, address, user, port
   and how to sign in. See [Other machines](#other-machines).
+- *About* says which version runs and holds everything about updates: looking for one, the release
+  notes of a newer version, and how updates are looked for. See [Updates](#updates).
 - Every widget has a page of its own, with the switch that turns the widget on and off. A widget
   that is switched off offers no settings and no hotkeys until it is switched on again; what was set
   for it is kept.
@@ -368,7 +370,7 @@ checksum file to be signed with it. Nothing is installed without your consent:
 
 - A hint below the status bar and a dot on the tray icon show that an update is ready.
 - A card in the panel offers to restart and install now, or to install when Meerkat exits.
-- The *General* page of the settings shows the release notes and lets you turn off the automatic
+- The *About* page of the settings shows the release notes and lets you turn off the automatic
   check or the background download and switch to the pre-release channel.
 
 The update check contacts `api.github.com` and `github.com` and sends no data besides the request

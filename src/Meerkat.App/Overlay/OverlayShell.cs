@@ -726,6 +726,7 @@ public sealed class OverlayShell(
             SuspendHotkeys = shortcuts.Suspend,
             OpenSettingsFile = OpenSettingsFile,
             OpenPluginsFolder = OpenPluginsFolder,
+            OpenUrl = commands.OpenUrl,
             Registry = registry,
             RestartApplication = () => _ = ExitAsync(restart: true),
         };

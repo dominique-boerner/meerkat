@@ -238,8 +238,8 @@ public sealed class SettingsWindowTests : IDisposable
     {
         var (window, viewModel) = Show(fromPlugin: true);
 
-        Assert.Equal(["General", "Machines", "Plugins", "Notes"], viewModel.NavigationItems.Select(item => item.Title));
-        Assert.Equal([false, false, false, true], viewModel.NavigationItems.Select(item => item.StartsGroup));
+        Assert.Equal(["General", "Machines", "Plugins", "About", "Notes"], viewModel.NavigationItems.Select(item => item.Title));
+        Assert.Equal([false, false, false, false, true], viewModel.NavigationItems.Select(item => item.StartsGroup));
         Assert.Contains("plugin", Texts(window));
         window.Close();
     });
@@ -252,6 +252,116 @@ public sealed class SettingsWindowTests : IDisposable
         Assert.DoesNotContain("plugin", Texts(window));
         window.Close();
     });
+
+    [Fact]
+    public Task AboutPage_SaysWhichVersionRuns_AndHowUpdatesAreLookedFor() => Headless.Run(() =>
+    {
+        var opened = new List<Uri>();
+        var (window, viewModel) = Show(openUrl: opened.Add);
+
+        // The page of the shell has nothing about updates any more: they have a page of their own.
+        Assert.DoesNotContain("UPDATES", Texts(window));
+        Assert.DoesNotContain(window.Visible<Avalonia.Controls.Shapes.Ellipse>(), dot => dot.Classes.Contains("update"));
+
+        viewModel.SelectAbout();
+        Headless.Settle(window);
+
+        var texts = Texts(window);
+        Assert.Contains("About", texts);
+        Assert.Contains("Meerkat is up to date", texts);
+        Assert.Contains("Installed: 1.0.0 · Channel: Stable", texts);
+        Assert.Contains("UPDATES", texts);
+        Assert.Contains("Channel", texts);
+        Assert.DoesNotContain("HOTKEYS", texts);
+        Assert.False(window.FindControl<StackPanel>("ReleaseNotes")!.IsEffectivelyVisible);
+        Assert.NotNull(window.ButtonWith("Check now"));
+        Assert.DoesNotContain(window.Visible<Button>(), button => button.Content as string is "Download" or "Restart and install");
+        Picture(window, "about");
+
+        // What is chosen here is stored like everything else.
+        Assert.True(_updates.Settings.Current.Updates.DownloadInBackground);
+        window.Click(window.Visible<CheckBox>().Single(box => box.Content as string == "Download in the background"));
+        Assert.False(_updates.Settings.Current.Updates.DownloadInBackground);
+
+        window.Click(window.ButtonWith("Repository on GitHub"));
+        window.Click(window.ButtonWith("Changelog"));
+        Assert.Equal(
+            [new Uri("https://github.com/dominique-boerner/meerkat"), new Uri("https://github.com/dominique-boerner/meerkat/blob/main/CHANGELOG.md")],
+            opened);
+        window.Close();
+    });
+
+    [Fact]
+    public Task AboutPage_OffersANewerVersion_AndItsEntryIsMarked() => Headless.Run(async () =>
+    {
+        _updates.Settings.Current.Updates.DownloadInBackground = false;
+        _updates.Feed.Latest = FakeReleaseFeed.CreateRelease("1.1.0", "## New\n* Faster polling\n");
+        var (window, viewModel) = Show();
+
+        await _updates.Service.CheckAsync(userInitiated: false);
+        Headless.Settle(window);
+
+        // The dot is on the entry of the page that offers the update, whichever page is open.
+        Assert.Single(window.Visible<Avalonia.Controls.Shapes.Ellipse>(), dot => dot.Classes.Contains("update"));
+
+        viewModel.SelectAbout();
+        Headless.Settle(window);
+
+        var texts = Texts(window);
+        Assert.Contains("Version 1.1.0 is available", texts);
+        Assert.Contains("What's new in 1.1.0", texts);
+        Assert.Contains(texts, text => text?.Contains("Faster polling", StringComparison.Ordinal) == true);
+        Assert.NotNull(window.ButtonWith("Download"));
+        Assert.NotNull(window.ButtonWith("Full release notes"));
+        Assert.DoesNotContain(window.Visible<Button>(), button => button.Content as string is "Check now" or "Restart and install");
+        Picture(window, "about-update");
+
+        window.Click(window.ButtonWith("Download"));
+        await WaitFor(() => _updates.ViewModel.IsReady);
+        Headless.Settle(window);
+
+        texts = Texts(window);
+        Assert.Contains("Version 1.1.0 is ready to install", texts);
+        Assert.NotNull(window.ButtonWith("Restart and install"));
+        Assert.NotNull(window.ButtonWith("Install on exit"));
+        Picture(window, "about-ready");
+
+        window.Click(window.ButtonWith("Install on exit"));
+        Headless.Settle(window);
+
+        Assert.Contains("Will be installed when Meerkat exits.", Texts(window));
+        window.Close();
+    });
+
+    [Fact]
+    public Task AboutPage_OffersNothingToChoose_WhereMeerkatCannotUpdateItself() => Headless.Run(() =>
+    {
+        using var unsupported = new UpdateTestContext(isSupported: false);
+        var (window, viewModel) = Show(updates: unsupported, openUrl: _ => { });
+
+        viewModel.SelectAbout();
+        Headless.Settle(window);
+
+        var texts = Texts(window);
+        Assert.Contains("Updates are unavailable in this build", texts);
+        Assert.Contains("Installed: 1.0.0 · Channel: Stable", texts);
+        Assert.DoesNotContain("UPDATES", texts);
+        Assert.DoesNotContain(window.Visible<Button>(), button => button.Content as string == "Check now");
+        Assert.NotNull(window.ButtonWith("Changelog"));
+        Picture(window, "about-unsupported");
+        window.Close();
+    });
+
+    private static async Task WaitFor(Func<bool> condition)
+    {
+        for (var attempt = 0; attempt < 200 && !condition(); attempt++)
+        {
+            await Task.Delay(25);
+            Headless.Settle();
+        }
+
+        Assert.True(condition());
+    }
 
     [Fact]
     public Task APlugin_IsSwitchedOffAndRemoved_ForTheNextStart() => Headless.Run(() =>
@@ -374,16 +484,19 @@ public sealed class SettingsWindowTests : IDisposable
         PluginRegistryViewModel? registry = null,
         IReadOnlyList<PluginViewModel>? plugins = null,
         bool fromPlugin = false,
-        Action? restart = null)
+        Action? restart = null,
+        UpdateTestContext? updates = null,
+        Action<Uri>? openUrl = null)
     {
+        updates ??= _updates;
         var store = new FakeStore();
         var machines = new MachinesPageViewModel(new MachineRegistry(store, store), new FakeSshClient(), ["build"]);
         var notes = new WidgetPageViewModel("notes", "Notes", isEnabled: true, new TextBlock { Text = "page of the notes" }) { IsFromPlugin = fromPlugin };
         var viewModel = new SettingsViewModel(
-            _updates.Settings,
+            updates.Settings,
             [new MonitorOption(null, "Primary monitor")],
             [notes],
-            _updates.ViewModel,
+            updates.ViewModel,
             machines,
             [new WidgetHotkeyViewModel("notes/quick-note", "Quick note", "Notes", "Ctrl+Alt+N", "notes")],
             plugins: plugins)
@@ -391,6 +504,7 @@ public sealed class SettingsWindowTests : IDisposable
             SuspendHotkeys = suspendHotkeys,
             Registry = registry,
             RestartApplication = restart,
+            OpenUrl = openUrl,
         };
         var window = new SettingsWindow { DataContext = viewModel };
         window.Show();

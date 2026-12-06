@@ -16,6 +16,14 @@
             <!-- A widget that is switched off stays in the list, where it can be switched on again, but steps back. -->
             <StackPanel Orientation="Horizontal">
                 <TextBlock Classes="navigation" Classes.off="{Binding Widget?.IsEnabled, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:False}}" Text="{Binding Title}" VerticalAlignment="Center" />
+                <!-- A dot while an update is pending, on the entry of the page that offers it. -->
+                <Ellipse Classes="update"
+                         Width="6"
+                         Height="6"
+                         Margin="8,1,0,0"
+                         VerticalAlignment="Center"
+                         Fill="{DynamicResource Overlay.Accent}"
+                         IsVisible="{Binding Badge?.HasUpdate, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:True}}" />
                 <!-- A widget that is not part of Meerkat says where it is from. -->
                 <Border Classes="chip" Margin="8,0,0,0" Padding="5,0" IsVisible="{Binding IsFromPlugin}">
                     <TextBlock Text="plugin" FontSize="10" FontWeight="Normal" />
@@ -256,7 +264,7 @@
             </Border>
 
             <Grid Grid.Row="1" ColumnDefinitions="160,*">
-                <!-- One entry for the shell, one for the machines, one for the plugins, one per widget. -->
+                <!-- One entry for the shell, one for the machines, one for the plugins, one about Meerkat, one per widget. -->
                 <Border Grid.Column="0" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,1,0">
                     <ListBox ItemsSource="{Binding NavigationItems}"
                              SelectedItem="{Binding SelectedItem}"
@@ -621,6 +629,123 @@
                                     </StackPanel>
                                 </Panel>
                             </StackPanel>
+
+                            <!-- What Meerkat says about itself: its version, and the newer one once there is one. -->
+                            <Grid Name="AboutPage" ColumnDefinitions="*,Auto" IsVisible="{Binding IsAboutSelected}">
+                                <StackPanel Grid.Column="0">
+                                    <StackPanel DataContext="{Binding Update}">
+                                        <DockPanel>
+                                            <Image DockPanel.Dock="Left"
+                                                   Source="/Assets/meerkat-app.ico"
+                                                   Width="36"
+                                                   Height="36"
+                                                   RenderOptions.BitmapInterpolationMode="HighQuality"
+                                                   Margin="0,0,12,0" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Headline}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                <TextBlock Theme="{DynamicResource Overlay.Hint}" Text="{Binding Subtitle}" />
+                                            </StackPanel>
+                                        </DockPanel>
+
+                                        <DockPanel Margin="0,12,0,0" IsVisible="{Binding HasStatus}">
+                                            <TextBlock DockPanel.Dock="Right"
+                                                       Text="{Binding ProgressText}"
+                                                       FontFamily="{DynamicResource Overlay.MonoFont}"
+                                                       FontSize="11"
+                                                       Margin="10,0,0,0"
+                                                       IsVisible="{Binding IsDownloading}" />
+                                            <TextBlock Theme="{DynamicResource Overlay.Hint}" Text="{Binding StatusText}" TextWrapping="Wrap" TextTrimming="None" />
+                                        </DockPanel>
+                                        <ProgressBar Theme="{DynamicResource Overlay.Meter}"
+                                                     Height="4"
+                                                     Margin="0,6,0,0"
+                                                     Maximum="100"
+                                                     Value="{Binding ProgressPercent, Mode=OneWay}"
+                                                     IsVisible="{Binding IsDownloading}" />
+
+                                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0" IsVisible="{Binding IsSupported}">
+                                            <Button Theme="{DynamicResource Overlay.PrimaryButton}"
+                                                    Content="Restart and install"
+                                                    Margin="0,0,8,0"
+                                                    Command="{Binding RestartAndInstallCommand}"
+                                                    IsVisible="{Binding IsInstallActionVisible}" />
+                                            <Button Theme="{DynamicResource Overlay.Button}"
+                                                    Content="Install on exit"
+                                                    Margin="0,0,8,0"
+                                                    Command="{Binding InstallOnExitCommand}"
+                                                    IsVisible="{Binding IsReady}" />
+                                            <Button Theme="{DynamicResource Overlay.Button}"
+                                                    Content="Cancel"
+                                                    Margin="0,0,8,0"
+                                                    Command="{Binding CancelDownloadCommand}"
+                                                    IsVisible="{Binding IsDownloading}" />
+                                            <Button Theme="{DynamicResource Overlay.PrimaryButton}"
+                                                    Content="Download"
+                                                    Margin="0,0,8,0"
+                                                    Command="{Binding DownloadCommand}"
+                                                    IsVisible="{Binding CanDownload}" />
+                                            <Button Theme="{DynamicResource Overlay.Button}"
+                                                    Content="Check now"
+                                                    Command="{Binding CheckNowCommand}"
+                                                    IsVisible="{Binding CanCheck}" />
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <!-- A build that cannot update itself has nothing to choose about updates. -->
+                                    <StackPanel Name="UpdateOptions" IsVisible="{Binding Update.IsSupported}">
+                                        <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="UPDATES" Margin="0,22,0,6" HorizontalAlignment="Left" />
+                                        <CheckBox Content="Check for updates automatically (at startup and every 24 h)"
+                                                  IsChecked="{Binding CheckForUpdatesAutomatically}" />
+                                        <CheckBox Margin="0,8,0,0"
+                                                  Content="Download in the background"
+                                                  IsChecked="{Binding DownloadUpdatesInBackground}" />
+                                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                            <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="Channel" Margin="0,0,12,0" />
+                                            <ComboBox Width="130"
+                                                      ItemsSource="{Binding Channels}"
+                                                      SelectedItem="{Binding SelectedChannel}">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate DataType="local:ChannelOption">
+                                                        <TextBlock Text="{Binding DisplayName}" />
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <StackPanel IsVisible="{Binding CanOpenUrl}">
+                                        <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="MEERKAT" Margin="0,22,0,6" HorizontalAlignment="Left" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Theme="{StaticResource LinkButton}"
+                                                    Content="Repository on GitHub"
+                                                    Command="{Binding OpenRepositoryCommand}" />
+                                            <Button Theme="{StaticResource LinkButton}"
+                                                    Content="Changelog"
+                                                    Margin="16,0,0,0"
+                                                    Command="{Binding OpenChangelogCommand}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <!-- What the pending version brings, next to the offer to install it. -->
+                                <StackPanel Name="ReleaseNotes"
+                                            Grid.Column="1"
+                                            Width="250"
+                                            Margin="20,0,0,0"
+                                            DataContext="{Binding Update}"
+                                            IsVisible="{Binding HasUpdate}">
+                                    <TextBlock Text="{Binding ReleaseNotesTitle}" FontWeight="SemiBold" />
+                                    <Border Classes="card" Height="190" Margin="0,8,0,8" Padding="10,8" CornerRadius="4">
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                                            <TextBlock Text="{Binding ReleaseNotes}" TextWrapping="Wrap" FontSize="11" />
+                                        </ScrollViewer>
+                                    </Border>
+                                    <Button Theme="{StaticResource LinkButton}"
+                                            Content="Full release notes"
+                                            HorizontalAlignment="Left"
+                                            Command="{Binding OpenReleaseNotesCommand}" />
+                                </StackPanel>
+                            </Grid>
 
                             <!-- The pages of the widgets; only the one that is selected shows. -->
                             <ItemsControl ItemsSource="{Binding NavigationItems}" Focusable="False">

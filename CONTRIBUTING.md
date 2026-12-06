@@ -6,7 +6,7 @@ useful contributions are the ones that are easy to understand and to check.
 ## Ways to help
 
 - **Report a bug.** [Open an issue](https://github.com/dominique-boerner/meerkat/issues/new/choose)
-  and say what you did, what you expected and what happened. The version is on the *General* page
+  and say what you did, what you expected and what happened. The version is on the *About* page
   of the settings.
 - **Suggest something.** An idea for a widget, an action or a setting is welcome as an issue, also
   when you do not plan to build it yourself.

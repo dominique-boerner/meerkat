@@ -190,7 +190,7 @@ public sealed class SettingsServiceTests : IDisposable
             widgetHotkeys: [new WidgetHotkeyViewModel("notes/quick-note", "Quick note", "Notes", "Ctrl+Alt+N", "notes")]);
 
         // A widget that is switched off keeps its entry: that is where it is switched on again.
-        Assert.Equal(["General", "Plugins", "Docker", "Notes"], viewModel.NavigationItems.Select(item => item.Title));
+        Assert.Equal(["General", "Plugins", "About", "Docker", "Notes"], viewModel.NavigationItems.Select(item => item.Title));
         Assert.True(viewModel.IsGeneralSelected);
         Assert.Null(viewModel.SelectedWidget);
         Assert.False(viewModel.WidgetHotkeys[0].IsAvailable);
@@ -199,7 +199,7 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.Same(notes, viewModel.SelectedWidget);
         Assert.Equal("Notes", viewModel.PageTitle);
         Assert.False(viewModel.IsGeneralSelected);
-        Assert.Equal([false, false, false, true], viewModel.NavigationItems.Select(item => item.IsSelected));
+        Assert.Equal([false, false, false, false, true], viewModel.NavigationItems.Select(item => item.IsSelected));
 
         // Without a page for the machines, being sent there changes nothing.
         viewModel.SelectMachines();

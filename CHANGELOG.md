@@ -23,6 +23,14 @@ The section of a version becomes the text of its GitHub release and is what Meer
   along with every request to its server. The secret is kept where the access token is and belongs to
   the host and port it was entered for. When Access turns a request away, the widget says so.
 
+### Fixed
+
+- Settings: the version of Meerkat and everything about updates are back, on a page of their own,
+  *About*: looking for an update, downloading and installing it, its release notes, and whether
+  Meerkat looks for updates by itself, downloads them in the background and takes pre-releases.
+  2.0.0 had lost them with the move to Avalonia; the settings themselves were kept. The dot for a
+  pending update is on the entry of that page.
+
 ## [2.0.0] - 2026-12-05
 
 ### Changed
