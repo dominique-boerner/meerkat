@@ -196,7 +196,7 @@ The pictures show sample data.
 
 | | |
 |---|---|
-| Operating system | Windows 10 or 11, x64 |
+| Operating system | Windows 10 or 11, x64. On Linux Meerkat is built from source, see [On Linux](#on-linux); the rest of this table is about Windows. |
 | Runtime | [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (not needed for the self-contained download) |
 | Docker widget | WSL 2 with Docker Engine installed **inside** a distribution. Docker Desktop is not required. For other machines: the OpenSSH client of Windows and an SSH user who may use Docker on the host. |
 | Git widget | A personal access token for GitLab (gitlab.com or self-managed) or GitHub (github.com or Enterprise Server) |
@@ -216,6 +216,34 @@ Take one of these from the [releases page](https://github.com/dominique-boerner/
 Meerkat shows its status bar in the top right corner, from where you can move it anywhere, and adds
 an icon to the notification area. To have Meerkat start with Windows, switch that on in the settings
 under *General*.
+
+### On Linux
+
+Meerkat runs on Linux from the same source. A release has downloads for Windows only, so on Linux it
+is built, with the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0):
+
+```sh
+git clone https://github.com/dominique-boerner/meerkat.git
+cd meerkat
+dotnet build src/Meerkat.App/Meerkat.App.csproj --configuration Release
+src/Meerkat.App/bin/Release/net10.0/Meerkat
+```
+
+CI builds and starts Meerkat this way on Ubuntu, on a screen that only exists in memory. On a real
+desktop it is tried less than on Windows; [say](https://github.com/dominique-boerner/meerkat/issues/new/choose)
+what does not work there.
+
+What differs from Windows:
+
+- **Secrets** such as access tokens are kept in your keyring (GNOME Keyring, KWallet) through
+  `secret-tool` of libsecret. On Ubuntu that is the package `libsecret-tools`.
+- **Settings** and the error log are in `~/.config/Meerkat`, **plugins** in
+  `~/.local/share/Meerkat/plugins`.
+- **Updates** are not installed by Meerkat itself: fetch the source again and build it.
+- **Shortcuts** are asked of the desktop. Where it grants none, bind keys of the desktop to what a
+  running Meerkat can be told: `Meerkat toggle` opens or closes the panel, `Meerkat search` opens the
+  action search. The entry in the start menu offers these as actions.
+- **Starting when you sign in**, a setting under *General*, writes an entry to `~/.config/autostart`.
 
 ### Verifying a download
 
