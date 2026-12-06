@@ -9,6 +9,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-06
+
 ### Added
 
 - Downloads for Linux: a release has two archives for Linux, x64, next to those for Windows,
