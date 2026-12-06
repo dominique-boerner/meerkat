@@ -213,7 +213,7 @@ cd Acme.Certificates</code></pre>
       </ul>
       <div class="note warn"><p><strong>Exit Meerkat before every install.</strong> A loaded plugin keeps its files open, so they cannot be replaced while Meerkat runs. The target says so when it fails for that reason.</p></div>
       <p>This is the loop for everything that follows: exit Meerkat, <code>dotnet build -t:InstallPlugin</code>, start Meerkat.</p>
-      <div class="note"><p><strong>On Linux</strong> the plugins folder is <code>~/.local/share/Meerkat/plugins</code>, and the target <code>InstallPlugin</code> does not know it. Run <code>dotnet build</code> and copy the content of <code>bin/Debug/net10.0</code> into <code>~/.local/share/Meerkat/plugins/Acme.Certificates</code> yourself.</p></div>
+      <div class="note"><p><strong>On Linux</strong> the plugins folder is <code>~/.local/share/Meerkat/plugins</code>. The target <code>InstallPlugin</code> copies the plugin there, to <code>~/.local/share/Meerkat/plugins/Acme.Certificates</code>.</p></div>
     </section>
 
     <section id="tour">
