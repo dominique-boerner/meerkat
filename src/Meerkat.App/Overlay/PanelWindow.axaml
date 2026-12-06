@@ -149,6 +149,21 @@
                         distances. It is at the edge the bar was at, which the code-behind sees to.
                     -->
                     <Panel Name="Header" DockPanel.Dock="Top">
+                        <!--
+                            The mark of the selected tab. There is one for all tabs, so that it can travel
+                            from one to the other instead of going out here and on there; the code-behind
+                            moves it. It has the shape of a chip and lies behind the tabs.
+                        -->
+                        <Border Name="Selection"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Top"
+                                CornerRadius="10"
+                                BorderThickness="1"
+                                BorderBrush="{DynamicResource Overlay.Accent}"
+                                Background="{DynamicResource Overlay.Hover}"
+                                IsHitTestVisible="False"
+                                IsVisible="False" />
+
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="9,4,0,4">
                             <overlay:MeerkatLogo Name="Logo" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center" />
 

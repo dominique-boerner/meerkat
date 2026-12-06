@@ -259,6 +259,48 @@ public class PanelWindowTests
     });
 
     [Fact]
+    public Task MarkOfTheSelectedTab_IsAroundItsChip_AndTravelsToTheTabThatIsChosen() => Headless.Run(() =>
+    {
+        var system = new NoOverlayWindows();
+        var animations = new FakeSystemAnimations { AreEnabled = false };
+        var viewModel = new PanelViewModel();
+        viewModel.AddWidget(Entry("Docker", "containers", "6/6"));
+        viewModel.AddWidget(Entry("Git", "pull requests", "4/5"));
+        viewModel.AddWidget(Entry("Notes", "page of the notes"));
+        var window = new PanelWindow(system, animations) { DataContext = viewModel };
+        window.Place(Placement(1, 0), WorkingArea, 1);
+        window.Open();
+        Headless.Settle();
+        var header = window.FindControl<Control>("Header")!;
+        var mark = window.FindControl<Control>("Selection")!;
+        var tabs = window.All<Button>().Where(button => button.Classes.Contains("tab")).ToList();
+        Rect Chip(int index) => new Rect(tabs[index].TranslatePoint(default, header)!.Value, tabs[index].Bounds.Size).Deflate(new Thickness(2, 0));
+
+        // In a panel that opens, the mark is where it belongs at once.
+        Assert.True(mark.IsVisible);
+        Assert.Equal(1, mark.Opacity);
+        Assert.Equal(Chip(0), mark.Bounds);
+
+        // Chosen in the open panel, another tab is travelled to: the front edge ahead, so the mark stretches.
+        animations.AreEnabled = true;
+        viewModel.SelectCommand.Execute(viewModel.Widgets[2]);
+        var widest = 0.0;
+        Frames(() =>
+        {
+            widest = Math.Max(widest, mark.Bounds.Width);
+            return mark.Bounds == Chip(2);
+        });
+        Assert.True(widest > Math.Max(Chip(0).Width, Chip(2).Width));
+
+        // Without animations it is there at once, as before.
+        animations.AreEnabled = false;
+        viewModel.SelectCommand.Execute(viewModel.Widgets[1]);
+        Headless.Settle();
+        Assert.Equal(Chip(1), mark.Bounds);
+        window.Close();
+    });
+
+    [Fact]
     public Task DraggingATabSideways_MovesItToThePlaceOfTheTabItIsDroppedOn() => Headless.Run(() =>
     {
         var (window, viewModel, _) = Open(Entry("Docker", "containers", "6/6"), Entry("Git", "pull requests", "4/5"), Entry("Notes", "page of the notes"));

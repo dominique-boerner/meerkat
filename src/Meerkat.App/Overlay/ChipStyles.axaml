@@ -36,6 +36,7 @@
             <Setter Property="Template">
                 <ControlTemplate TargetType="Button">
                     <Panel Background="Transparent">
+                        <!-- Which tab is the selected one is not said here: one mark for all of them moves to it. -->
                         <Border Name="Chrome" Margin="2,0" CornerRadius="10" BorderThickness="1" BorderBrush="Transparent" Background="Transparent" />
                         <ContentPresenter Name="PART_ContentPresenter"
                                           Content="{TemplateBinding Content}"
@@ -45,10 +46,6 @@
             </Setter>
             <Style Selector="^:pointerover /template/ Border#Chrome">
                 <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
-            </Style>
-            <Style Selector="^.selected /template/ Border#Chrome">
-                <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Accent}" />
             </Style>
             <Style Selector="^.dragging /template/ Border#Chrome">
                 <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceRaised}" />

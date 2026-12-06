@@ -42,5 +42,8 @@ internal sealed class Spring
         }
     }
 
-    public bool IsAtRest(double target) => Math.Abs(target - Position) < RestDistance && Math.Abs(Velocity) < RestSpeed;
+    /// <param name="distance">How near the target counts as there; the default suits a value between 0 and 1.</param>
+    /// <param name="speed">How slow counts as still.</param>
+    public bool IsAtRest(double target, double distance = RestDistance, double speed = RestSpeed) =>
+        Math.Abs(target - Position) < distance && Math.Abs(Velocity) < speed;
 }

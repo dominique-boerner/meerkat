@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -49,6 +50,17 @@ public partial class PanelWindow : Window
     private const double PoseStiffness = 300;
     private const double PoseDamping = 0.55;
 
+    // The mark of the selected tab travels to another tab with its front edge ahead and its back edge
+    // behind, so it stretches on the way and gathers itself where it arrives.
+    private const double FrontStiffness = 700;
+    private const double BackStiffness = 300;
+    private const double EdgeDamping = 0.85;
+    private const double EdgeRestDistance = 0.25;
+    private const double EdgeRestSpeed = 5;
+
+    // What a tab keeps free on either side; the mark is as wide as the chip, not as the tab.
+    private const double TabGap = 2;
+
     // The panel is as opaque as the bar at first and fully opaque once it has grown this far.
     private const double OpaqueFrom = 0.3;
 
@@ -65,6 +77,16 @@ public partial class PanelWindow : Window
     private readonly Part _pageHead = new(PageHeadFrom);
     private readonly Part _page = new(PageFrom);
     private readonly List<Part> _tabs = [];
+
+    // The left and the right edge of the mark of the selected tab, in units from the left of the head.
+    private readonly Spring _markLeft = new();
+    private readonly Spring _markRight = new();
+    private WidgetEntryViewModel? _marked;
+    private Rect _markTarget;
+    private bool _markTravelsRight;
+    private bool _isMarkMoving;
+    private TimeSpan? _lastMarkFrame;
+    private PanelViewModel? _viewModel;
 
     // 1 while the panel is to be open, 0 while it is to be the bar.
     private double _target;
@@ -110,6 +132,9 @@ public partial class PanelWindow : Window
 
         // The head is measured only once the window is shown; the page takes what the head leaves.
         Header.SizeChanged += (_, _) => Apply();
+
+        // A tab may move or change its width at any time, and the mark stays with it.
+        LayoutUpdated += (_, _) => PlaceMark();
         Apply();
     }
 
@@ -222,6 +247,116 @@ public partial class PanelWindow : Window
             Collapse();
         }
     }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (_viewModel is not null)
+        {
+            _viewModel.PropertyChanged -= OnViewModelChanged;
+        }
+
+        _viewModel = DataContext as PanelViewModel;
+        if (_viewModel is not null)
+        {
+            _viewModel.PropertyChanged += OnViewModelChanged;
+        }
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        DataContext = null;
+        base.OnClosed(e);
+    }
+
+    private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(PanelViewModel.SelectedWidget))
+        {
+            PlaceMark();
+        }
+    }
+
+    /// <summary>
+    /// Puts the mark at the selected tab. It travels there when the user chose another tab in an open
+    /// panel; whatever else changes where the tab is, the mark is there with it at once.
+    /// </summary>
+    private void PlaceMark()
+    {
+        var selected = _viewModel?.SelectedWidget;
+        if (selected is null
+            || FindTab(selected) is not { Bounds.Width: > 0 } tab
+            || tab.TranslatePoint(default, Header) is not { } origin)
+        {
+            Selection.IsVisible = false;
+            _marked = null;
+            _isMarkMoving = false;
+            return;
+        }
+
+        var target = new Rect(origin.X + TabGap, origin.Y, Math.Max(0, tab.Bounds.Width - (2 * TabGap)), tab.Bounds.Height);
+        var chosen = selected != _marked;
+        if (chosen && _marked is not null && _isSettled && _animations.AreEnabled)
+        {
+            _markTravelsRight = target.Center.X > (_markLeft.Position + _markRight.Position) / 2;
+            if (!_isMarkMoving)
+            {
+                _isMarkMoving = true;
+                _lastMarkFrame = null;
+                RequestAnimationFrame(OnMarkFrame);
+            }
+        }
+        else if (chosen || !_isMarkMoving || !_isSettled)
+        {
+            _isMarkMoving = false;
+            _markLeft.SnapTo(target.X);
+            _markRight.SnapTo(target.Right);
+        }
+
+        _marked = selected;
+        _markTarget = target;
+
+        // A tab that is still coming in brings its mark along, and the bar the panel starts as has none.
+        var grown = Math.Clamp(_growth.Position / OpaqueFrom, 0, 1);
+        Selection.Opacity = grown * tab.Opacity;
+        Selection.IsVisible = true;
+        ShowMark();
+    }
+
+    private void OnMarkFrame(TimeSpan time)
+    {
+        if (!_isMarkMoving)
+        {
+            return;
+        }
+
+        var seconds = _lastMarkFrame is { } last ? Math.Max(0, (time - last).TotalSeconds) : 0;
+        _lastMarkFrame = time;
+        _markLeft.Advance(_markTarget.X, _markTravelsRight ? BackStiffness : FrontStiffness, EdgeDamping, seconds);
+        _markRight.Advance(_markTarget.Right, _markTravelsRight ? FrontStiffness : BackStiffness, EdgeDamping, seconds);
+        if (_markLeft.IsAtRest(_markTarget.X, EdgeRestDistance, EdgeRestSpeed) && _markRight.IsAtRest(_markTarget.Right, EdgeRestDistance, EdgeRestSpeed))
+        {
+            _isMarkMoving = false;
+            _markLeft.SnapTo(_markTarget.X);
+            _markRight.SnapTo(_markTarget.Right);
+        }
+        else
+        {
+            RequestAnimationFrame(OnMarkFrame);
+        }
+
+        ShowMark();
+    }
+
+    private void ShowMark()
+    {
+        Selection.Margin = new Thickness(_markLeft.Position, _markTarget.Y, 0, 0);
+        Selection.Width = Math.Max(0, _markRight.Position - _markLeft.Position);
+        Selection.Height = _markTarget.Height;
+    }
+
+    private Control? FindTab(WidgetEntryViewModel widget) =>
+        StatusTabs.ContainerFromItem(widget) ?? PlainTabs.ContainerFromItem(widget);
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
@@ -389,6 +524,8 @@ public partial class PanelWindow : Window
         HeaderButtons.IsHitTestVisible = HeaderButtons.Opacity > 0;
         PlainPart.IsHitTestVisible = HeaderButtons.Opacity > 0;
         BodyHost.IsHitTestVisible = Page.Opacity > 0;
+
+        PlaceMark();
 
         // The animal stands up as the panel opens, and ducks again as it closes.
         Logo.Raised = _pose.Position;
