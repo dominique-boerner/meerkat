@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Plugin xmlns="https://dominique-boerner.github.io/meerkat/registry/1">
+  <Id>Meerkat.Plugins.AI</Id>
+  <Name>AI</Name>
+  <Author>Dominique Börner</Author>
+  <Description>Ask a model of Claude, Claude Code or Ollama without leaving your work: about what the widgets report, why a pipeline failed, or a note. Nothing is read or sent before you ask.</Description>
+  <Repository>https://github.com/dominique-boerner/meerkat-ai</Repository>
+  <Platforms>
+    <Platform>windows</Platform>
+    <Platform>linux</Platform>
+  </Platforms>
+  <Contracts>2</Contracts>
+  <Version>2.1.0</Version>
+  <Download>
+    <Url>https://github.com/dominique-boerner/meerkat-ai/releases/download/v2.1.0/Meerkat.Plugins.AI.zip</Url>
+    <Sha256>afa1b7cbfcb2d41fb74b6026ec2f0c394b1f9fff66fc7b54f1b2c92bec2571a4</Sha256>
+  </Download>
+</Plugin>
