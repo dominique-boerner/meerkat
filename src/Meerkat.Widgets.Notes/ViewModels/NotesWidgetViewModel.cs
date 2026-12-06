@@ -58,7 +58,7 @@ public sealed record NoteMoveTarget(string Folder, string Title);
 /// <param name="Snippet">The first line the text was found in.</param>
 public sealed record NoteSearchResult(string Name, string Title, string Snippet);
 
-public sealed partial class NotesWidgetViewModel : ObservableObject
+public sealed partial class NotesWidgetViewModel : ObservableObject, INoteWriter
 {
     public const string ScratchpadName = "scratchpad";
     public const string ArchiveName = "archive";
@@ -92,6 +92,7 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
 
     // The folders whose content is listed; kept in the settings so the list looks the same after a restart.
     private readonly IMeerkatApp? _app;
+    private IDisposable? _writerOffer;
     private HashSet<string> _expanded = new(NotePath.Comparer);
     private string? _renamingFolder;
 
@@ -171,10 +172,13 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
         _expanded = new HashSet<string>(_settings.Current.ExpandedFolders, NotePath.Comparer);
         Guard(LoadSelected);
         Refresh();
+        OfferToWrite();
     }
 
     public void Stop()
     {
+        _writerOffer?.Dispose();
+        _writerOffer = null;
         CommitEditing();
         _store.Changed -= OnStoreChanged;
         _settings.Changed -= OnSettingsChanged;
@@ -294,11 +298,11 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
     /// <summary>Saves what was typed into the capture field. Returns false if there was nothing to save or saving failed.</summary>
     public bool Capture(string input, CaptureKind kind)
     {
-        if (QuickCapture.Parse(input, kind) is not { } capture)
-        {
-            return false;
-        }
+        return QuickCapture.Parse(input, kind) is { } capture && Save(capture);
+    }
 
+    private bool Save(QuickCapture capture)
+    {
         CommitEditing();
         return Guard(() =>
         {
@@ -589,6 +593,63 @@ public sealed partial class NotesWidgetViewModel : ObservableObject
         {
             ShowSaved();
         }
+    }
+
+    // While the widget runs it writes the notes plugins ask for. An app that came before the contracts
+    // 2.2, such as a stand-in in a test, takes no offer.
+    private void OfferToWrite()
+    {
+        try
+        {
+            _writerOffer = _app?.Notes.Provide(this);
+        }
+        catch (NotSupportedException)
+        {
+        }
+    }
+
+    /// <summary>Adds a quick note for a plugin. Unlike what is typed into the capture field, the text is taken as it is: a leading dash makes no task of it.</summary>
+    NoteWriteResult INoteWriter.AddQuickNote(string text) =>
+        text.Trim() is { Length: > 0 } note && Save(new QuickCapture(CaptureKind.QuickNote, note))
+            ? NoteWriteResult.Written(CreateContext(ScratchpadName))
+            : NoteWriteResult.Failed(HasError ? SaveState : "There is nothing to note.");
+
+    /// <summary>Creates a note for a plugin, next to what is open: the page stays where the user left it.</summary>
+    NoteWriteResult INoteWriter.CreateNote(string title, string markdown, string folder)
+    {
+        var leaf = ToFileName(title);
+        var parent = string.Join(NotePath.Separator, folder.Split(NotePath.Separator).Select(part => part.Trim()).Where(part => part.Length > 0));
+        if (leaf.Length == 0)
+        {
+            return NoteWriteResult.Failed($"\"{title}\" has nothing in it that a file can be named with.");
+        }
+
+        if (parent.Length > 0 && !NotePath.IsValid(parent))
+        {
+            return NoteWriteResult.Failed($"\"{folder}\" cannot be used as a folder.");
+        }
+
+        string? name = null;
+        var written = Guard(() =>
+        {
+            // The scratchpad and the archive are taken even before they exist.
+            var taken = _store.List().Select(note => note.Name).Append(ScratchpadName).Append(ArchiveName);
+            name = FreeName(parent, leaf, taken);
+            Write(name, markdown.ReplaceLineEndings("\n"));
+            RefreshList();
+        });
+
+        return written && name is not null
+            ? NoteWriteResult.Written(CreateContext(name))
+            : NoteWriteResult.Failed(HasError ? SaveState : "The note could not be written.");
+    }
+
+    // What a file name cannot hold is left out, and so is the separator, which would name a folder.
+    private static string ToFileName(string title)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var kept = new string([.. title.Where(character => character != NotePath.Separator && character != '\\' && Array.IndexOf(invalid, character) < 0 && !char.IsControl(character))]);
+        return kept.Trim().Trim('.').Trim();
     }
 
     private NoteContext CreateContext(string name) =>

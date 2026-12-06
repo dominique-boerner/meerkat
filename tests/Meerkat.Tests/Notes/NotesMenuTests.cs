@@ -43,6 +43,65 @@ public sealed class NotesMenuTests : IDisposable
     private NoteListItemViewModel Row(string name) => _viewModel.Notes.Single(item => item.Name == name);
 
     [Fact]
+    public void APlugin_AddsAQuickNoteToTheScratchpad_AsItIs()
+    {
+        Assert.True(_plugin.Notes.CanWrite);
+
+        var written = _plugin.Notes.AddQuickNote("- the test token expires\non Friday");
+
+        Assert.Equal(("Scratchpad", string.Empty), (written.Note?.Title, written.Note?.Folder));
+        var scratchpad = _store.Read(NotesWidgetViewModel.ScratchpadName);
+
+        // With the time, on one line, and as a note although it begins like a task.
+        Assert.Contains("- 15:42 - the test token expires on Friday", scratchpad, StringComparison.Ordinal);
+        Assert.DoesNotContain("- [ ]", scratchpad, StringComparison.Ordinal);
+
+        // The page stays on the note that was open.
+        Assert.Equal("Acme", _viewModel.Title);
+    }
+
+    [Fact]
+    public void APlugin_CreatesANote_ThatNeverReplacesOne()
+    {
+        var first = _plugin.Notes.CreateNote("Is it releasable?", "Not yet.\r\nTwo runs failed.", " AI / Answers ");
+        var second = _plugin.Notes.CreateNote("Is it releasable?", "Yes.", "AI/Answers");
+
+        // What a file cannot be named with is left out; the second one gets a title of its own.
+        var title = OperatingSystem.IsWindows() ? "Is it releasable" : "Is it releasable?";
+        Assert.Equal((title, "AI/Answers"), (first.Note?.Title, first.Note?.Folder));
+        Assert.Equal($"{title} 2", second.Note?.Title);
+        Assert.Equal("Not yet.\nTwo runs failed.", _store.Read($"AI/Answers/{title}"));
+        Assert.Equal("Yes.", _store.Read($"AI/Answers/{title} 2"));
+
+        // It is in the list, and the page stays on the note that was open.
+        Assert.Contains(_viewModel.Notes, item => item.Name == "AI");
+        Assert.Equal("Acme", _viewModel.Title);
+    }
+
+    [Fact]
+    public void APlugin_IsToldWhyANoteWasNotWritten()
+    {
+        // The names Meerkat writes to itself are taken, even where no such note is there yet.
+        Assert.Equal("archive 2", _plugin.Notes.CreateNote("archive", "text").Note?.Title);
+
+        Assert.Equal("\"/ . /\" has nothing in it that a file can be named with.", _plugin.Notes.CreateNote("/ . /", "text").Error);
+        Assert.Equal("\"../Elsewhere\" cannot be used as a folder.", _plugin.Notes.CreateNote("Plan", "text", "../Elsewhere").Error);
+
+        _store.FailWrites = true;
+        Assert.Equal("The disk is full.", _plugin.Notes.CreateNote("Plan", "text").Error);
+        Assert.Equal("The disk is full.", _plugin.Notes.AddQuickNote("a thought").Error);
+    }
+
+    [Fact]
+    public void AStoppedWidget_WritesForNobody()
+    {
+        _viewModel.Stop();
+
+        Assert.False(_plugin.Notes.CanWrite);
+        Assert.False(_plugin.Notes.AddQuickNote("a thought").Succeeded);
+    }
+
+    [Fact]
     public void WithoutAPlugin_TheMenuHasNothingAdded() =>
         Assert.All(_viewModel.Notes, item => Assert.Empty(_viewModel.GetMenuEntries(item)));
 

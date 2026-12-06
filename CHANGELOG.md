@@ -14,8 +14,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - Plugins: a plugin can write notes through `IMeerkatApp`: `app.Notes.AddQuickNote(…)` adds a line to
   the quick notes of the scratchpad, as the hotkey does, and `app.Notes.CreateNote(…)` creates a
   note, in a folder if one is named, without ever replacing one that is there. The contracts are 2.2
-  with it. The Notes widget does not write for plugins yet, so both say for now that there is nowhere
-  to write to.
+  with it. The Notes widget writes them while it runs: a quick note is taken as it is, so a leading
+  dash makes no task of it, and a new note leaves the page on the note that was open.
 
 ## [2.2.0] - 2026-12-06
 
