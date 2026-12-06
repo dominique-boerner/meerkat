@@ -9,6 +9,20 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Added
+
+- Git widget: every row has a menu, behind a *⋯* that appears under the pointer and behind a right
+  click. It opens the row in the browser, copies its link and, for a pipeline that failed, opens the
+  log of the job.
+
+### Changed
+
+- Git widget: a click anywhere on a row opens it in the browser; the *Open* link at the end of a row
+  is gone.
+- Git widget: what plugins offer on a failed run is listed in the menu of the run, under the name of
+  the plugin, instead of as buttons in the row. While a plugin is at work the run says so, and the
+  answer is shown below the run as before.
+
 ## [2.1.0] - 2026-12-06
 
 ### Added

@@ -462,6 +462,11 @@ The access token is stored in the Windows Credential Manager (on Linux in your k
 server keeps the log of a job elsewhere, as GitHub does, the log is loaded from there over `https`,
 without your access token or service token.
 
+A click on a row opens it in the browser. Every row has a menu, behind the *⋯* that appears under
+the pointer and behind a right click: it opens the row in the browser, copies its link and, for a
+pipeline that failed, opens the log of the job. What plugins offer on a failed run is listed there
+as well, under the name of the plugin; the answer is shown below the run.
+
 *Share with other widgets* at the end of the page lets plugins read what this widget knows: the
 pipelines it shows, and for one that failed its stages and the last 40 lines of the log of up to
 three jobs that failed. The log is fetched when a plugin asks for it, not before. It is off until

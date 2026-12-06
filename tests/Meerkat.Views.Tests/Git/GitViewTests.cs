@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Meerkat.Abstractions;
@@ -36,8 +37,8 @@ public sealed class GitViewTests
         window.Click(Button(view, "Retry"));
         Assert.Equal(["7"], _factory.Providers[GitProviderKind.GitLab].Retried);
 
-        // The link of the successful run.
-        window.Click(view.Visible<Button>().Single(button => Equals(button.Content, "Open")));
+        // A click on the row of the successful run opens it.
+        window.Click(Row<PipelineRowViewModel>(view));
         Assert.Equal(new Uri("https://example.com/8"), _commands.Opened.Last());
 
         model.ActionError = "Retry failed: no";
@@ -46,7 +47,7 @@ public sealed class GitViewTests
     });
 
     [Fact]
-    public Task AnActionOfAPlugin_IsAButtonOnAFailedRunAndItsAnswerCanBeDismissed() => Run(() =>
+    public Task AnActionOfAPlugin_IsInTheMenuOfAFailedRunAndItsAnswerCanBeDismissed() => Run(() =>
     {
         var errorLog = new ErrorLog(Path.Combine(Path.GetTempPath(), "meerkat-tests", "reports.log"));
         var reports = new WidgetReports(errorLog);
@@ -62,18 +63,86 @@ public sealed class GitViewTests
         reports.Attach(() => [new RunningWidget(widget, IsShared: true)]);
         reports.Refresh();
         Settle();
+        var failed = model.Pipelines.Single(row => row.IsFailed);
+        var popup = Menu(view, failed);
+        Assert.False(popup.IsOpen);
 
-        var button = Button(view, "Why?");
-        Assert.Equal("From the plugin Acme.Hints", ToolTip.GetTip(button));
-        window.Click(button);
+        // The card of the failed run always shows the button of its menu.
+        window.Click(view.Visible<Button>().Single(button => button.Classes.Contains("more") && button.DataContext == failed));
+        Settle();
 
+        Assert.True(popup.IsOpen);
+        Assert.Equal(["Open in browser", "Open job log", "Copy link", "Why?"], Entries(popup).Select(entry => entry.Content));
+        Assert.Equal(["core · main", "Acme.Hints"], Texts(popup, "menuHeading", "groupTitle"));
+        Picture(window, "menu");
+
+        Press(Entries(popup)[^1]);
+        Settle();
+
+        Assert.False(popup.IsOpen);
         var answer = view.Visible<Border>().Single(border => border.Classes.Contains("reportResult"));
         Assert.Equal(
             ["Why? · Acme.Hints", "The database was down.", "refused"],
             answer.Visible<TextBlock>().Where(text => text.Classes.Count > 0).Select(text => text.Text));
+        Picture(window, "answer");
 
         window.Click(Button(view, "Dismiss"));
         Assert.DoesNotContain(view.Visible<Border>(), border => border.Classes.Contains("reportResult"));
+    });
+
+    [Fact]
+    public Task ARightClickOnARow_OpensItsMenu_AndEscClosesIt() => Run(() =>
+    {
+        var (window, view, model) = ShowWidget();
+        var row = Row<PipelineRowViewModel>(view);
+        var popup = Menu(view, (IGitRow)row.DataContext!);
+
+        row.RaiseEvent(new ContextRequestedEventArgs());
+        Settle();
+
+        Assert.True(popup.IsOpen);
+        Assert.Equal(["Open in browser", "Copy link"], Entries(popup).Select(entry => entry.Content));
+        Assert.Empty(Texts(popup, "groupTitle"));
+        Picture(window, "row");
+
+        popup.Child!.All<Border>().First(border => border.Classes.Contains("rowMenu")).RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });
+        Settle();
+        Assert.False(popup.IsOpen);
+
+        // What the menu offers does the same as the click on the row.
+        row.RaiseEvent(new ContextRequestedEventArgs());
+        Settle();
+        Press(Entries(popup)[0]);
+        Settle();
+        Assert.Equal(new Uri("https://example.com/8"), _commands.Opened.Single());
+        Assert.False(popup.IsOpen);
+
+        // The button of the row opens the menu and not the browser.
+        window.Click(row.All<Button>().Single(button => button.Classes.Contains("more")));
+        Settle();
+        Assert.True(popup.IsOpen);
+        Assert.Single(_commands.Opened);
+        Press(Entries(popup)[^1]);
+        Settle();
+        Assert.Null(model.ActionError);
+    });
+
+    [Fact]
+    public Task ARequest_HasTheMenuAndOpensOnAClickToo() => Run(() =>
+    {
+        var (window, view, model) = ShowWidget();
+        window.Click(view.Visible<Button>().Where(button => button.Classes.Contains("tab")).ElementAt(1));
+        Settle();
+        var row = Row<ChangeRequestRowViewModel>(view);
+        var popup = Menu(view, (IGitRow)row.DataContext!);
+
+        window.Click(row);
+        Assert.Equal(new Uri("https://example.com/mr"), _commands.Opened.Single());
+
+        row.RaiseEvent(new ContextRequestedEventArgs());
+        Settle();
+        Assert.Equal(["acme/core · !1"], Texts(popup, "menuHeading"));
+        Assert.Equal(["Open in browser", "Copy link"], Entries(popup).Select(entry => entry.Content));
     });
 
     [Fact]
@@ -266,6 +335,35 @@ public sealed class GitViewTests
         Assert.Equal(90, model.IntervalSeconds);
         Assert.Equal(90, _store.Git.IntervalSeconds);
     });
+
+    private static Border Row<T>(Control view) => view.Visible<Border>().Single(border => border.Classes.Contains("row") && border.DataContext is T);
+
+    private static Popup Menu(Control view, IGitRow row) =>
+        view.All<Popup>().Single(popup => popup.Classes.Contains("rowMenu") && popup.DataContext == row);
+
+    private static List<Button> Entries(Popup popup) =>
+        [.. popup.Child!.All<Button>().Where(button => button.Classes.Contains("entry") && button.IsEffectivelyVisible)];
+
+    private static IEnumerable<string?> Texts(Popup popup, params string[] classes) =>
+        popup.Child!.All<TextBlock>().Where(text => text.IsEffectivelyVisible && classes.Any(text.Classes.Contains)).Select(text => text.Text);
+
+    /// <summary>What a click on an entry of the menu does; the menu is no part of the window a test can click into.</summary>
+    private static void Press(Button button)
+    {
+        Assert.True(button.IsEffectivelyVisible);
+        button.Command!.Execute(button.CommandParameter);
+    }
+
+    // Set MEERKAT_PICTURES to a folder to see what the tests see.
+    private static void Picture(Window window, string name)
+    {
+        if (Environment.GetEnvironmentVariable("MEERKAT_PICTURES") is { Length: > 0 } folder)
+        {
+            Settle(window);
+            using var file = File.Create(Path.Combine(folder, $"git-{name}.png"));
+            window.CaptureRenderedFrame()?.Save(file, new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        }
+    }
 
     private static Button Button(Control view, string content) => view.Visible<Button>().Single(button => Equals(button.Content, content));
 

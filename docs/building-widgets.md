@@ -602,8 +602,8 @@ becomes `AppliesTo`, `Title` becomes `Label`, `SearchTitle` becomes `SearchLabel
 ## Extending Meerkat
 
 A plugin does not have to bring a widget. It can also add to what Meerkat and its widgets already
-show: an action on a failed pipeline, for example, that the Git widget shows as a button next to
-the pipeline. Such a plugin is an **extension**. A plugin may hold widgets, extensions or both.
+show: an action on a failed pipeline, for example, that the Git widget lists in the menu of the
+pipeline. Such a plugin is an **extension**. A plugin may hold widgets, extensions or both.
 
 Everything a plugin adds goes through one object, `IMeerkatApp`:
 
@@ -752,10 +752,11 @@ foreach (var source in app.Reports.All())
 ### Actions on reports
 
 A plugin adds an action with `app.Reports.Actions.Add`, as in the example
-[above](#extending-meerkat). The widget the report belongs to shows it as a button.
+[above](#extending-meerkat). The widget the report belongs to offers it: the Git widget lists it in
+the menu of the run, under the name of the plugin, and shows the answer below the run.
 
 - An action is only ever handed a report of a widget the user allowed to share. `AppliesTo` is
-  called whenever the buttons are listed, so keep it cheap; without it the action is offered for
+  called whenever the actions are listed, so keep it cheap; without it the action is offered for
   every report.
 - `Run` gets the report of the moment the user clicked, and may take as long as it needs; the
   widget shows that it is at work. A second click meanwhile waits for the same answer.

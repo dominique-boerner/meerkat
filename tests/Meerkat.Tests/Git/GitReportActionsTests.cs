@@ -22,6 +22,7 @@ public sealed class GitReportActionsTests : IAsyncLifetime
     private readonly FakeGitProviderFactory _factory = new();
     private readonly InMemoryWidgetSettingsStore _settingsStore = new();
     private readonly InMemorySecretStore _secrets = new();
+    private readonly FakeOverlayCommands _commands = new();
     private readonly WidgetReports _reports;
     private readonly IMeerkatApp _plugin;
     private readonly GitWidgetViewModel _viewModel;
@@ -38,7 +39,7 @@ public sealed class GitReportActionsTests : IAsyncLifetime
         _settingsStore.Save(GitWidget.WidgetId, settings);
         _secrets.Write(settings.SecretKey, "secret");
         var source = new GitSettingsSource(_settingsStore, _secrets);
-        _viewModel = new GitWidgetViewModel(_factory, source, new FakeOverlayState(), new FakeOverlayCommands(), TimeProvider.System, apps.For(MeerkatApps.BuiltIn));
+        _viewModel = new GitWidgetViewModel(_factory, source, new FakeOverlayState(), _commands, TimeProvider.System, apps.For(MeerkatApps.BuiltIn));
         var widget = new GitWidget(_viewModel, new GitSettingsPage(source, _factory));
         _reports.Attach(() => [new RunningWidget(widget, _isShared)]);
 
@@ -188,6 +189,86 @@ public sealed class GitReportActionsTests : IAsyncLifetime
 
         Assert.All(_viewModel.Pipelines, row => Assert.False(row.ReportActions.HasResults));
         Assert.All(_viewModel.Pipelines, row => Assert.Empty(row.ReportActions.Actions));
+    }
+
+    [Fact]
+    public async Task TheMenuOfARow_OpensItAndCopiesItsLink()
+    {
+        var copied = new List<string>();
+        _viewModel.CopyText = text =>
+        {
+            copied.Add(text);
+            return Task.CompletedTask;
+        };
+        var passed = _viewModel.Pipelines.Single(row => !row.IsFailed);
+
+        _viewModel.OpenMenuCommand.Execute(passed);
+
+        Assert.True(passed.Menu.IsOpen);
+        Assert.Equal("shop-core · main", passed.Menu.Heading);
+        var group = Assert.Single(passed.Menu.Groups);
+        Assert.Equal((false, false), (group.HasTitle, group.HasLine));
+        Assert.Equal(["Open in browser", "Copy link"], group.Items.Select(item => item.Title));
+
+        await passed.Menu.ChooseCommand.ExecuteAsync(group.Items[0]);
+        Assert.False(passed.Menu.IsOpen);
+        Assert.Equal(new Uri("https://git.example.com/p/12"), Assert.Single(_commands.OpenedUrls));
+
+        await passed.Menu.ChooseCommand.ExecuteAsync(group.Items[1]);
+        Assert.Equal(["https://git.example.com/p/12"], copied);
+        Assert.Null(_viewModel.ActionError);
+    }
+
+    [Fact]
+    public async Task WithoutAClipboard_CopyingSaysSo()
+    {
+        var passed = _viewModel.Pipelines.Single(row => !row.IsFailed);
+
+        await _viewModel.MenuFor(passed)[0].Items[^1].Run();
+        Assert.Equal("The link could not be copied: the clipboard is not available.", _viewModel.ActionError);
+
+        _viewModel.CopyText = _ => throw new InvalidOperationException("locked");
+        await _viewModel.MenuFor(passed)[0].Items[^1].Run();
+        Assert.Equal("The link could not be copied: locked", _viewModel.ActionError);
+    }
+
+    [Fact]
+    public async Task TheMenuOfAFailedRun_ListsWhatEachPluginOffers_AndTheAnswerGoesBelowTheRun()
+    {
+        var working = new TaskCompletionSource<WidgetActionResult>();
+        _plugin.Reports.Actions.Add(new Contribution<WidgetReportContext> { Id = "why", Label = "Why?", Run = (_, _) => working.Task });
+        Offer("copy", "Copy log");
+        var failed = _viewModel.Pipelines.Single(row => row.IsFailed);
+
+        var groups = _viewModel.MenuFor(failed);
+
+        Assert.Equal([null, "Acme.Hints"], groups.Select(group => group.Title));
+        Assert.Equal(["Open in browser", "Open job log", "Copy link"], groups[0].Items.Select(item => item.Title));
+        Assert.Equal(["Why?", "Copy log"], groups[1].Items.Select(item => item.Title));
+        Assert.True(groups[1].HasLine);
+
+        // Choosing closes the menu at once; that the plugin is at work is said with the row.
+        _viewModel.OpenMenuCommand.Execute(failed);
+        var chosen = failed.Menu.ChooseCommand.ExecuteAsync(failed.Menu.Groups[1].Items[0]);
+        Assert.False(failed.Menu.IsOpen);
+        Assert.Equal("Why? · Acme.Hints · working …", Assert.Single(Failed.Running).RunningText);
+        Assert.Equal([false, true], _viewModel.MenuFor(failed)[1].Items.Select(item => item.IsEnabled));
+
+        working.SetResult(WidgetActionResult.Success("The queue was renamed."));
+        await chosen;
+
+        Assert.Empty(Failed.Running);
+        Assert.Equal("The queue was renamed.", Assert.Single(Failed.Results).Message);
+
+        // The schedule whose last run failed has the same, a review request has nothing of a plugin.
+        Assert.Equal([null, "Acme.Hints"], _viewModel.MenuFor(_viewModel.Schedules[0]).Select(group => group.Title));
+        Assert.Equal("shop-core · Nightly build", HeadingAfterOpening(_viewModel.Schedules[0]));
+    }
+
+    private string HeadingAfterOpening(IGitRow row)
+    {
+        _viewModel.OpenMenuCommand.Execute(row);
+        return row.Menu.Heading;
     }
 
     private void Offer(string id, string label, Func<WidgetReportContext, bool>? appliesTo = null, Func<WidgetReportContext, WidgetActionResult>? run = null) =>

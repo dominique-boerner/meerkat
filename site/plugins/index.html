@@ -686,7 +686,7 @@ expired.badssl.com</code></pre>
       </table></div>
 
       <h3>Extensions: a plugin without a widget</h3>
-      <p>A plugin does not have to bring a widget. It can also add to what Meerkat and its widgets already show, such as an action on a failed pipeline that the Git widget shows as a button. Such a plugin is an extension, and a plugin may hold widgets, extensions or both.</p>
+      <p>A plugin does not have to bring a widget. It can also add to what Meerkat and its widgets already show, such as an action on a failed pipeline that the Git widget lists in the menu of that pipeline. Such a plugin is an extension, and a plugin may hold widgets, extensions or both.</p>
       <p>Everything a plugin adds goes through one object, <code>IMeerkatApp</code>. A widget asks for it in its constructor. A plugin without a widget implements <code>IMeerkatPlugin</code> in a public class and gets it in <code>Load</code>, once when Meerkat starts:</p>
       <pre data-lang="cs"><code>public sealed class LogHintsPlugin : IMeerkatPlugin
 {

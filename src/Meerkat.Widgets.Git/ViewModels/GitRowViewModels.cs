@@ -3,7 +3,7 @@ using Meerkat.Widgets.Git.Providers;
 
 namespace Meerkat.Widgets.Git.ViewModels;
 
-public sealed partial class PipelineRowViewModel : ObservableObject
+public sealed partial class PipelineRowViewModel : ObservableObject, IGitRow
 {
     private readonly GitTerminology _terminology;
     private readonly PipelineStage? _failedStage;
@@ -24,6 +24,8 @@ public sealed partial class PipelineRowViewModel : ObservableObject
     }
 
     public PipelineRun Run { get; }
+
+    public GitRowMenuViewModel Menu { get; } = new();
 
     /// <summary>The actions plugins offer on the run, and what they said.</summary>
     public ReportActionsViewModel ReportActions { get; }
@@ -84,7 +86,7 @@ public sealed partial class PipelineRowViewModel : ObservableObject
             : $"{RelativeTime.Format(now - Run.UpdatedAt)} ago";
 }
 
-public sealed partial class ScheduleRowViewModel : ObservableObject
+public sealed partial class ScheduleRowViewModel : ObservableObject, IGitRow
 {
     [ObservableProperty]
     private string _timeText = string.Empty;
@@ -100,6 +102,8 @@ public sealed partial class ScheduleRowViewModel : ObservableObject
     }
 
     public PipelineSchedule Schedule { get; }
+
+    public GitRowMenuViewModel Menu { get; } = new();
 
     /// <summary>The actions plugins offer on the last run, and what they said.</summary>
     public ReportActionsViewModel ReportActions { get; }
@@ -146,10 +150,12 @@ public sealed partial class ScheduleRowViewModel : ObservableObject
     }
 }
 
-public sealed partial class ChangeRequestRowViewModel(ChangeRequest changeRequest, DateTimeOffset now) : ObservableObject
+public sealed partial class ChangeRequestRowViewModel(ChangeRequest changeRequest, DateTimeOffset now) : ObservableObject, IGitRow
 {
     [ObservableProperty]
     private string _timeText = $"{RelativeTime.Format(now - changeRequest.UpdatedAt)} ago";
+
+    public GitRowMenuViewModel Menu { get; } = new();
 
     public string Reference => changeRequest.Reference;
 

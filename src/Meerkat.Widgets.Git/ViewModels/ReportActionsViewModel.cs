@@ -14,6 +14,9 @@ public sealed partial class ReportActionViewModel(WidgetReportAction action, Fun
 
     public string Label => action.Label;
 
+    /// <summary>The plugin the action comes from; its entries are listed under this name.</summary>
+    public string Owner => action.Owner;
+
     /// <summary>Whose answer the user gets, as the tooltip of the button.</summary>
     public string OwnerText => $"From the plugin {action.Owner}";
 
@@ -36,6 +39,9 @@ public sealed partial class ReportActionViewModel(WidgetReportAction action, Fun
     /// <summary>Says above the answer who gave it: "Why? · Acme.Hints".</summary>
     public string SourceText => $"{action.Label} · {action.Owner}";
 
+    /// <summary>What the row says while the action runs, as the menu it was chosen in is closed by then.</summary>
+    public string RunningText => $"{action.Label} · {action.Owner} · working …";
+
     // The answer reaches the row through the change the shell reports, also the row that replaced this one meanwhile.
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task RunAsync() => action.Run(cancellation());
@@ -54,6 +60,7 @@ public sealed partial class ReportActionsViewModel(string? reportId) : Observabl
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Results))]
     [NotifyPropertyChangedFor(nameof(HasResults))]
+    [NotifyPropertyChangedFor(nameof(Running))]
     private IReadOnlyList<ReportActionViewModel> _actions = [];
 
     public string? ReportId { get; } = reportId;
@@ -62,4 +69,7 @@ public sealed partial class ReportActionsViewModel(string? reportId) : Observabl
     public IReadOnlyList<ReportActionViewModel> Results => [.. Actions.Where(action => action.HasResult)];
 
     public bool HasResults => Results.Count > 0;
+
+    /// <summary>The actions that were chosen and have not answered yet.</summary>
+    public IReadOnlyList<ReportActionViewModel> Running => [.. Actions.Where(action => !action.IsIdle)];
 }
