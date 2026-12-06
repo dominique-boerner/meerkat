@@ -127,7 +127,7 @@ public sealed class DiskWidget(IOverlayState overlayState) : IOverlayWidget
 | `StatusCard` | Optional card below the status bar for something the user chose to keep in view, see [Status cards and hotkeys](#status-cards-and-hotkeys). |
 | `Hotkeys` | Optional global hotkeys, see [Status cards and hotkeys](#status-cards-and-hotkeys). |
 | `Actions` | Optional things the widget does on request, see [Actions](#actions). |
-| `GetMachineActions` | Optional things the widget does for a machine, see [Actions for a machine](#actions-for-a-machine). |
+| `GetMachineActions` | Obsolete: add a `MachineAction` through `IMeerkatApp` instead, see [Actions for a machine](#actions-for-a-machine). |
 | `ReportsDescription`, `Reports` | Optional: what the widget lets plugins read and act on, see [Reports](#reports). |
 | `StatusChanged` | Raise it whenever `Status`, `AdditionalStatuses`, `Alerts`, `StatusCard` or what `GetMachineActions` answers changed. It may be raised from any thread. |
 | `SettingsPage` | Optional settings editor, see [Settings](#settings). |
@@ -539,49 +539,63 @@ remembered under it.
 
 ## Actions for a machine
 
-Some of what a widget does belongs to one of the machines that are shared between the widgets. Such an
+Some of what a plugin does belongs to one of the machines that are shared between the widgets. Such an
 action is offered where the machine is shown: the Server widget puts it into the menu of the machine's
-card and into the action search, without knowing anything about the widget behind it.
+card and into the action search, without knowing anything about the plugin behind it.
 
-> **Not shown yet.** The contracts 2.0 have these actions, and Meerkat collects what the widgets
-> offer. The Server widget of Meerkat 2.0 does not show them yet, neither in the menu of a machine
-> nor in the action search. A plugin that offers them builds and loads, and nothing of it is seen
-> with the machine: until the Server widget follows, offer the same on the page of your widget.
+> **Not shown yet.** Meerkat collects these actions, and the Server widget does not show them yet,
+> neither in the menu of a machine nor in the action search. A plugin that adds them builds and loads,
+> and nothing of it is seen with the machine: until the Server widget follows, offer the same on the
+> page of your widget.
+
+An action is added through `IMeerkatApp`, like everything a plugin adds to Meerkat (see
+[Extending Meerkat](#extending-meerkat)). It is added once and asked about for every machine:
 
 ```csharp
-public IReadOnlyList<WidgetMachineAction> GetMachineActions(WidgetMachine machine) =>
-    !machine.IsOnline || !IsSetUpFor(machine.Id) ? [] :
-    [
-        new()
-        {
-            Id = "restart-service",
-            Title = "Restart service …",
-            SearchTitle = "Restart the service on a server",
-            Confirm = _ => new WidgetActionConfirmation($"Restart the service on {machine.Name}?", "Everyone is signed out.", "Restart"),
-            RunningText = _ => "Restarting the service …",
-            Run = (_, cancellationToken) => RestartAsync(machine.Id, cancellationToken),
-        },
-    ];
+app.Machines.Actions.Add(new MachineAction
+{
+    Id = "restart-service",
+    Label = "Restart service …",
+    SearchLabel = "Restart the service on a server",
+    AppliesTo = machine => machine.IsOnline && IsSetUpFor(machine.Id),
+    Confirm = (machine, _) => new WidgetActionConfirmation($"Restart the service on {machine.Name}?", "Everyone is signed out.", "Restart"),
+    RunningText = (_, _) => "Restarting the service …",
+    Run = (machine, _, cancellationToken) => RestartAsync(machine.Id, cancellationToken),
+});
 ```
 
-- `GetMachineActions` is called on the UI thread, once per machine and often. Answer from what the
-  widget already knows; do not reach the machine there. Return nothing for a machine the widget is not
-  set up for, and raise `StatusChanged` when that changes.
+- `AppliesTo` is called on the UI thread, once per machine and often. Answer from what the plugin
+  already knows; do not reach the machine there. Say no for a machine the plugin is not set up for.
+  Without it the action is offered for every machine.
 - `Run` shows its result with the machine: `Message`, and `Detail` below it. A failure stays until the
-  user dismisses it.
+  user dismisses it. An exception is shown as a failure.
 - For something that is chosen first, set `Chooser`: it loads the choices when the user picked the
   action, the card lists them, and `Confirm` and `Run` get the chosen one. Asked from the action search,
   the card is shown for it.
-- Keep `Id` stable, and the same for every machine: the action search lists the action once and lets
-  the user pick the machine.
+- Keep `Id` stable: the action search lists the action once and lets the user pick the machine. Adding
+  the same `Id` again replaces the earlier action.
 - For what a machine that does not answer needs, such as switching it on, set `ShowOnOfflineCard`: the
-  card of such a machine then has a button with the `Title`, and menus list the action first. Offer it
+  card of such a machine then has a button with the `Label`, and menus list the action first. Offer it
   whether the machine answers or not; the widget that shows the machine decides when the button is of use.
-- A widget that is switched off or suspended offers nothing.
+- `Add` returns what takes the action back. A widget that adds actions in `StartAsync` disposes it in
+  `StopAsync`, so that a widget that is switched off offers nothing. What a plugin without a widget adds
+  in `Load` stays for as long as Meerkat runs.
+- This needs the contracts 2.1. A Meerkat that brings 2.0 refuses a plugin built against 2.1.
 
-A widget that shows machines itself can offer what others do for them: it asks for
-`IWidgetMachineActions`, calls `For` and listens to `Changed`. It runs an action only when the user
-chose it, after asking what its `Confirm` returns.
+A widget that shows machines itself can offer what plugins do for them: it calls
+`app.Machines.ActionsFor(machine)` and listens to `app.Machines.Changed`. Each offer names whose it is
+and holds the action as it is for that machine. It runs an action only when the user chose it, after
+asking what its `Confirm` returns.
+
+### The earlier way
+
+The contracts 2.0 had these actions as a member of the widget, `IOverlayWidget.GetMachineActions`,
+which only a widget could offer, and `IWidgetMachineActions` as the service that lists them. Both
+still work and are marked as obsolete: what a widget returns from `GetMachineActions` is offered next
+to what was added through `app.Machines`, and both lists answer the same. To move over, add a
+`MachineAction` for each action instead: what `GetMachineActions` decided by returning it or not
+becomes `AppliesTo`, `Title` becomes `Label`, `SearchTitle` becomes `SearchLabel`, and `Confirm`,
+`RunningText`, `Run` and the `Load` of a chooser are handed the machine.
 
 ## Extending Meerkat
 
@@ -618,9 +632,10 @@ public sealed class LogHintsPlugin : IMeerkatPlugin
 
 - **Every addition has the same shape**, a `Contribution<TContext>`: an id, a label, optionally
   `AppliesTo`, and `Run`, which returns a `WidgetActionResult`. What differs from place to place is
-  the context, which says what the user started it on. Today there are two places, the
-  [actions on reports](#actions-on-reports) and the [menu of a note](#the-menu-of-a-note); further
-  ones will take the same shape.
+  the context, which says what the user started it on. Today there are two such places, the
+  [actions on reports](#actions-on-reports) and the [menu of a note](#the-menu-of-a-note). The
+  [actions for a machine](#actions-for-a-machine) are added the same way and have the same four
+  members, and more of their own, as such an action can ask first and have something chosen.
 - **What is added belongs to the plugin.** Meerkat names the plugin where the addition shows and in
   the settings, under *Plugins*. Adding the same id again replaces the earlier one. `Add` returns
   something to dispose, for a widget that takes its additions back when it stops; a plugin that

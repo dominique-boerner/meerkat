@@ -25,8 +25,9 @@ for how they are meant to be used.
 - The constructor may ask for `IOverlayState`, `IWidgetSettingsStore`, `IWidgetSecretStore`,
   `IOverlayCommands` and `IMeerkatApp`. With the package `DominiqueBoerner.Meerkat.Ssh` also for
   `ISshClient` and `MachineRegistry`.
-- `GetMachineActions` offers things for one of those machines, shown by the Server widget with the
-  machine. Keep it cheap: it is asked once per machine and often.
+- `IMeerkatApp.Machines.Actions` adds things the plugin does for one of those machines, shown by the
+  Server widget with the machine. Keep `AppliesTo` cheap: it is asked once per machine and often. Do
+  not use `GetMachineActions` of the widget for it, which is obsolete. It needs the contracts 2.1.
 - `ReportsDescription` and `Reports` let plugins read what this widget knows, as text, once the
   user allowed it. `IMeerkatApp.Reports` reads the reports of others and adds actions to them,
   which the widget a report belongs to shows as buttons on its own page.

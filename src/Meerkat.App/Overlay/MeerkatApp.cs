@@ -14,15 +14,18 @@ public sealed class MeerkatApps
     public const string BuiltIn = "Meerkat";
 
     private readonly WidgetReports _reports;
+    private readonly WidgetMachineActions _machines;
     private readonly ErrorLog _errorLog;
     private readonly List<OfferedAction> _actions = [];
     private readonly List<OfferedNoteEntry> _noteMenu = [];
     private readonly Dictionary<RunKey, WidgetActionResult> _results = [];
     private readonly Dictionary<RunKey, Task<WidgetActionResult>> _running = [];
 
-    public MeerkatApps(WidgetReports reports, ErrorLog errorLog)
+    /// <param name="machines">What is offered for a machine; without it, the apps keep a list of their own.</param>
+    public MeerkatApps(WidgetReports reports, ErrorLog errorLog, WidgetMachineActions? machines = null)
     {
         _reports = reports;
+        _machines = machines ?? new WidgetMachineActions(errorLog);
         _errorLog = errorLog;
         reports.Changed += OnReportsChanged;
     }
@@ -37,6 +40,7 @@ public sealed class MeerkatApps
     [
         .. _actions.Where(action => action.Owner == owner).Select(action => $"\"{action.Contribution.Label}\" on reports"),
         .. _noteMenu.Where(entry => entry.Owner == owner).Select(entry => $"\"{entry.Contribution.Label}\" in the menu of a note"),
+        .. _machines.Describe(owner),
     ];
 
     private IDisposable AddNoteEntry(string owner, Contribution<NoteContext> contribution)
@@ -257,7 +261,7 @@ public sealed class MeerkatApps
         public void Dispose() => withdraw();
     }
 
-    private sealed class App(MeerkatApps apps, string owner) : IMeerkatApp, IMeerkatReports, IContributions<WidgetReportContext>, IMeerkatNotes, IContributions<NoteContext>
+    private sealed class App(MeerkatApps apps, string owner) : IMeerkatApp, IMeerkatReports, IContributions<WidgetReportContext>, IMeerkatNotes, IContributions<NoteContext>, IMeerkatMachines, IMachineActions
     {
         public event EventHandler? Changed
         {
@@ -282,5 +286,19 @@ public sealed class MeerkatApps
         public IReadOnlyList<NoteMenuEntry> NoteMenuFor(NoteContext note) => apps.NoteMenuFor(note);
 
         public IDisposable Add(Contribution<NoteContext> contribution) => apps.AddNoteEntry(owner, contribution);
+
+        public IMeerkatMachines Machines => this;
+
+        event EventHandler? IMeerkatMachines.Changed
+        {
+            add => apps._machines.Changed += value;
+            remove => apps._machines.Changed -= value;
+        }
+
+        IMachineActions IMeerkatMachines.Actions => this;
+
+        public IReadOnlyList<WidgetMachineActionOffer> ActionsFor(WidgetMachine machine) => apps._machines.For(machine);
+
+        public IDisposable Add(MachineAction action) => apps._machines.Add(owner, action);
     }
 }

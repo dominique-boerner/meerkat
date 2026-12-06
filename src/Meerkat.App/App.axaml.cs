@@ -169,10 +169,19 @@ public sealed partial class App : Application
         services.AddSingleton<OverlayCommands>();
         services.AddSingleton<IOverlayCommands>(provider => provider.GetRequiredService<OverlayCommands>());
         services.AddSingleton<WidgetReports>();
-        services.AddSingleton<MeerkatApps>();
-        services.AddSingleton(provider => provider.GetRequiredService<MeerkatApps>().For(MeerkatApps.BuiltIn));
         services.AddSingleton<WidgetMachineActions>();
+
+        // The apps add to the one list of machine actions that the shell fills and widgets read.
+        services.AddSingleton(provider => new MeerkatApps(
+            provider.GetRequiredService<WidgetReports>(),
+            provider.GetRequiredService<ErrorLog>(),
+            provider.GetRequiredService<WidgetMachineActions>()));
+        services.AddSingleton(provider => provider.GetRequiredService<MeerkatApps>().For(MeerkatApps.BuiltIn));
+
+        // Plugins built against the contracts 2.0 still ask for the service by its earlier name.
+#pragma warning disable CS0618
         services.AddSingleton<IWidgetMachineActions>(provider => provider.GetRequiredService<WidgetMachineActions>());
+#pragma warning restore CS0618
         services.AddSingleton<TrayIconService>();
         services.AddSingleton<OverlayShell>();
 

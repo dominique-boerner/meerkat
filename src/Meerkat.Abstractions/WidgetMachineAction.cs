@@ -9,7 +9,8 @@ public sealed record WidgetMachine(string Id, string Name, bool IsOnline);
 /// <summary>
 /// Something a widget does for one machine. Widgets that show machines offer it where they show that
 /// machine, so that the user does not have to look for the widget that can do it.
-/// <see cref="IOverlayWidget.GetMachineActions"/> builds it for the machine it is asked about.
+/// It is what <see cref="IMeerkatMachines.ActionsFor"/> answers; a plugin adds a <see cref="MachineAction"/>
+/// through <see cref="IMeerkatMachines.Actions"/> and Meerkat builds this for the machine that is asked about.
 /// </summary>
 public sealed class WidgetMachineAction
 {
@@ -82,7 +83,13 @@ public sealed record WidgetMachineChoices(string Text, IReadOnlyList<WidgetMachi
 /// <param name="Hint">A short value shown in front of the title, such as a number.</param>
 public sealed record WidgetMachineChoice(string Id, string Title, string? Hint = null);
 
-/// <summary>A machine action and the id of the widget that offers it.</summary>
+/// <summary>
+/// A machine action and who offers it.
+/// </summary>
+/// <param name="WidgetId">
+/// The id of the widget that offers it; for an action added through <see cref="IMeerkatMachines.Actions"/>,
+/// the name of the plugin it belongs to.
+/// </param>
 public sealed record WidgetMachineActionOffer(string WidgetId, WidgetMachineAction Action);
 
 /// <summary>
@@ -90,6 +97,7 @@ public sealed record WidgetMachineActionOffer(string WidgetId, WidgetMachineActi
 /// for this through constructor injection. To be used on the UI thread. Whoever runs an action asks the
 /// user with its <see cref="WidgetMachineAction.Confirm"/> first, and runs it only when the user wants it.
 /// </summary>
+[Obsolete("Ask IMeerkatApp.Machines instead: its ActionsFor answers the same, and it is the one way plugins reach Meerkat.")]
 public interface IWidgetMachineActions
 {
     /// <summary>

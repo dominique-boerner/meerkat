@@ -43,6 +43,7 @@ public interface IOverlayWidget
     /// it cheap and leave what reaches the machine to the action. Raise <see cref="StatusChanged"/> when
     /// the answer changed for another reason than the machine itself.
     /// </summary>
+    [Obsolete("Add the actions through IMeerkatApp.Machines.Actions instead, which a plugin without a widget can do as well. What is returned here is still offered.")]
     IReadOnlyList<WidgetMachineAction> GetMachineActions(WidgetMachine machine) => [];
 
     /// <summary>

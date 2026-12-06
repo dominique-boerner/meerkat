@@ -16,6 +16,13 @@ public interface IMeerkatApp
 
     /// <summary>What the Notes widget opens to plugins: the menu of a note.</summary>
     IMeerkatNotes Notes { get; }
+
+    /// <summary>
+    /// What Meerkat opens to plugins about the machines of the shared list: the actions on a machine.
+    /// Meerkat always has it. It came with the contracts 2.1 and has a body so that what implemented this
+    /// interface before, such as a stand-in in the tests of a plugin, still builds; that one has none.
+    /// </summary>
+    IMeerkatMachines Machines => throw new NotSupportedException("This IMeerkatApp does not offer Machines, which came with the contracts 2.1.");
 }
 
 /// <summary>

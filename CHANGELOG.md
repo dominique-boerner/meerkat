@@ -11,6 +11,11 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ### Added
 
+- Plugins: actions for a machine are added through `IMeerkatApp`, as `app.Machines.Actions.Add(new
+  MachineAction { … })`, like everything else a plugin adds to Meerkat. A plugin without a widget can
+  offer them that way. The contracts are 2.1 with it. `IOverlayWidget.GetMachineActions` and
+  `IWidgetMachineActions` of the contracts 2.0 still work and are marked as obsolete; what they offer
+  and what was added the new way is one list. The Server widget does not show these actions yet.
 - Settings: the window can be made larger, by dragging its right or lower edge or the corner between
   them. Meerkat remembers the size. It does not get smaller than it was so far.
 - A running Meerkat can also be told `meerkat visibility`, `meerkat capture-note` and
