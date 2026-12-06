@@ -190,18 +190,62 @@ public class ShellViewModelTests
     }
 
     [Fact]
-    public void Panel_SummarizesHowMuchNeedsAttention()
+    public void Chip_KnowsTheWidgetItSpeaksFor()
+    {
+        var statusBar = new StatusBarViewModel();
+        statusBar.Update(
+            [
+                new WidgetSnapshot(new WidgetStatus("Docker", "6/6", WidgetSeverity.Ok), [], WidgetId: "docker", AdditionalStatuses: [new WidgetStatus("Images", "2", WidgetSeverity.Warning)]),
+                new WidgetSnapshot(new WidgetStatus("Pipelines", "4/5", WidgetSeverity.Error), [], WidgetId: "git"),
+            ],
+            Now,
+            "Ctrl+Alt+M",
+            notice: null);
+
+        Assert.Equal(["docker", "docker", "git"], statusBar.Chips.Select(chip => chip.WidgetId));
+    }
+
+    [Fact]
+    public void Panel_ShowsTheTabsWithChipsFirst_AsTheStatusBarDoes()
     {
         var panel = new PanelViewModel();
+        var notes = new WidgetEntryViewModel("notes", "Notes", "N");
+        var docker = new WidgetEntryViewModel("docker", "Docker", "D");
+        var git = new WidgetEntryViewModel("git", "Git", "G");
+        panel.AddWidget(notes);
+        panel.AddWidget(docker);
+        panel.AddWidget(git);
 
-        panel.SetAttentionCount(0);
-        Assert.Equal("All quiet", panel.AttentionText);
+        // Before a widget reported, no tab has chips.
+        Assert.Empty(panel.StatusTabs);
+        Assert.Equal([notes, docker, git], panel.PlainTabs);
+        Assert.False(panel.HasBothKindsOfTabs);
 
-        panel.SetAttentionCount(1);
-        Assert.Equal("1 needs attention", panel.AttentionText);
+        docker.SetChips([new StatusChipViewModel("Docker", "6/6", WidgetSeverity.Ok, WidgetId: "docker")]);
+        git.SetChips([new StatusChipViewModel("Pipelines", "4/5", WidgetSeverity.Error, WidgetId: "git")]);
 
-        panel.SetAttentionCount(2);
-        Assert.Equal("2 need attention", panel.AttentionText);
+        Assert.Equal([docker, git], panel.StatusTabs);
+        Assert.Equal([notes], panel.PlainTabs);
+        Assert.True(panel.HasBothKindsOfTabs);
+
+        // Chips that say the same leave the tab alone.
+        var chips = docker.Chips;
+        docker.SetChips([new StatusChipViewModel("Docker", "6/6", WidgetSeverity.Ok, WidgetId: "docker")]);
+        Assert.Same(chips, docker.Chips);
+
+        // A tab takes the place of the one it is dragged onto, among all widgets.
+        Assert.True(panel.MoveWidget(git, docker));
+        Assert.Equal([git, docker], panel.StatusTabs);
+        Assert.Equal(["notes", "git", "docker"], panel.Widgets.Select(widget => widget.Id));
+
+        // A widget that stops reporting moves to the tabs without chips, one that is switched off leaves.
+        docker.SetChips([]);
+        Assert.Equal([git], panel.StatusTabs);
+        Assert.Equal([notes, docker], panel.PlainTabs);
+
+        panel.RemoveWidget(git);
+        Assert.Empty(panel.StatusTabs);
+        Assert.False(panel.HasBothKindsOfTabs);
     }
 
     [Fact]

@@ -9,6 +9,23 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Changed
+
+- The status bar and the panel are one thing now. With `Ctrl+Alt+M` or a click the bar grows into the
+  panel and, when you close it, shrinks back into the bar; nothing slides in from the side of the
+  screen any more. The chips of the bar are the tabs of the panel, followed by the tabs of the
+  widgets that report no status, such as Notes, so a click on a chip opens the panel on the page of
+  that widget. The panel grows from wherever the bar is towards the middle of the screen, and its
+  head with the tabs stays where the bar was: at the top of a panel that grows down, at the bottom
+  of one that grows up. The meerkat of the logo stands up and opens its eye while the panel is open.
+- The panel floats instead of filling the right edge of the screen. Dragging the corner that faces
+  the middle of the screen changes its width and its height, a double click there gives it its
+  usual size again. While the panel is open, the cards below the bar are hidden with the bar.
+
+### Removed
+
+- The line "2 need attention" in the head of the panel: the chips there say it.
+
 ## [2.3.0] - 2026-12-06
 
 ### Added

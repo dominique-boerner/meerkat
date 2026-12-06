@@ -1,0 +1,92 @@
+using Avalonia;
+using Meerkat.App.Overlay;
+
+namespace Meerkat.Tests.App;
+
+public class PanelPlacementTests
+{
+    private const double MinimumHeight = 360;
+
+    private static readonly Size Bar = new(300, 30);
+    private static readonly Size FullHd = new(1920, 1040);
+    private static readonly Size Wanted = new(680, 640);
+
+    // The panel grows away from the bar towards the middle of the screen, and its head stays where the bar was.
+    [Theory]
+    [InlineData(1, 0, PanelGrowth.Left, false)]
+    [InlineData(0, 0, PanelGrowth.Right, false)]
+    [InlineData(1, 1, PanelGrowth.Left, true)]
+    [InlineData(0, 1, PanelGrowth.Right, true)]
+    [InlineData(0.5, 0, PanelGrowth.BothSides, false)]
+    [InlineData(0.5, 1, PanelGrowth.BothSides, true)]
+    public void Panel_GrowsAwayFromTheBar_TowardsTheMiddleOfTheScreen(double x, double y, PanelGrowth growth, bool growsUp)
+    {
+        var placement = Compute(x, y);
+
+        Assert.Equal(growth, placement.Growth);
+        Assert.Equal(growsUp, placement.GrowsUp);
+        Assert.Equal(Wanted, placement.Panel.Size);
+
+        // The edge the head is at is the edge of the bar.
+        Assert.Equal(growsUp ? placement.Bar.Bottom : placement.Bar.Top, growsUp ? placement.Panel.Bottom : placement.Panel.Top, precision: 6);
+        switch (growth)
+        {
+            case PanelGrowth.Left:
+                Assert.Equal(placement.Bar.Right, placement.Panel.Right, precision: 6);
+                break;
+            case PanelGrowth.Right:
+                Assert.Equal(placement.Bar.Left, placement.Panel.Left, precision: 6);
+                break;
+            default:
+                Assert.Equal(placement.Bar.Center.X, placement.Panel.Center.X, precision: 6);
+                break;
+        }
+    }
+
+    [Fact]
+    public void BarInTheOpen_GrowsToTheSideWithMoreRoom_AndStaysOnTheScreen()
+    {
+        // Left of the middle and a little above it: more room to the right and below.
+        var placement = Compute(0.3, 0.4);
+
+        Assert.Equal(PanelGrowth.Right, placement.Growth);
+        Assert.False(placement.GrowsUp);
+        Assert.Equal(placement.Bar.Top, placement.Panel.Top, precision: 6);
+        Assert.True(placement.Panel.Bottom <= FullHd.Height - StatusBarPlacement.VerticalEdge);
+        Assert.True(placement.Panel.Height < Wanted.Height);
+    }
+
+    [Fact]
+    public void Panel_IsNeverLowerThanItsPagesNeed_EvenIfItLeavesTheBarForThat()
+    {
+        // In the very middle there is not enough room on either side of the bar.
+        var placement = PanelPlacement.Compute(0.5, 0.5, new Size(1280, 680), Bar, Wanted, MinimumHeight);
+
+        Assert.Equal(MinimumHeight, placement.Panel.Height);
+        Assert.True(placement.Panel.Top >= StatusBarPlacement.VerticalEdge);
+        Assert.True(placement.Panel.Bottom <= 680 - StatusBarPlacement.VerticalEdge);
+    }
+
+    [Fact]
+    public void Panel_IsAtLeastAsWideAsTheBar_AndNoWiderThanTheScreen()
+    {
+        var wideBar = new Size(900, 30);
+        Assert.Equal(900, PanelPlacement.Compute(1, 0, FullHd, wideBar, Wanted, MinimumHeight).Panel.Width);
+
+        var narrow = PanelPlacement.Compute(1, 0, new Size(600, 800), Bar, Wanted, MinimumHeight);
+        Assert.Equal(600 - (2 * StatusBarPlacement.HorizontalEdge), narrow.Panel.Width);
+        Assert.Equal(StatusBarPlacement.HorizontalEdge, narrow.Panel.Left);
+    }
+
+    [Fact]
+    public void Window_HoldsTheBar_ThePanel_AndRoomForTheSwing()
+    {
+        var placement = Compute(1, 0);
+        var swing = PanelPlacement.Overshoot * (Wanted.Height - Bar.Height);
+
+        Assert.True(placement.Window.Contains(placement.Bar));
+        Assert.True(placement.Window.Contains(placement.Panel.Inflate(swing)));
+    }
+
+    private static PanelPlacement Compute(double x, double y) => PanelPlacement.Compute(x, y, FullHd, Bar, Wanted, MinimumHeight);
+}

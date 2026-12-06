@@ -38,13 +38,12 @@ public static class ScreenGeometry
             placement.GrowsUp ? area.Height - placement.Margin.Bottom - bar.Height : placement.Margin.Top);
     }
 
-    /// <summary>The strip at the right edge of the working area the panel is docked to, in pixels.</summary>
-    /// <param name="width">The width wanted, in units.</param>
-    public static PixelRect DockRight(PixelRect workingArea, double scaling, double width)
-    {
-        var pixels = Math.Min(workingArea.Width, (int)Math.Round(width * scaling));
-        return new PixelRect(workingArea.Right - pixels, workingArea.Y, pixels, workingArea.Height);
-    }
+    /// <summary>A rectangle given in units relative to a working area, in pixels of the screen.</summary>
+    public static PixelRect ToPixels(Rect rectangle, PixelRect workingArea, double scaling) => new(
+        workingArea.X + (int)Math.Round(rectangle.X * scaling),
+        workingArea.Y + (int)Math.Round(rectangle.Y * scaling),
+        (int)Math.Round(rectangle.Width * scaling),
+        (int)Math.Round(rectangle.Height * scaling));
 
     /// <summary>
     /// A size in units that comes out as exactly this many pixels, also though Avalonia cuts off the fraction.

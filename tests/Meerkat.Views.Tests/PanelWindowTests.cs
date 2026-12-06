@@ -1,10 +1,9 @@
-using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Media;
 using CommunityToolkit.Mvvm.Input;
 using Meerkat.Abstractions;
 using Meerkat.App.Overlay;
@@ -14,52 +13,47 @@ namespace Meerkat.Views.Tests;
 
 public class PanelWindowTests
 {
-    private static readonly PixelRect Bounds = new(1240, 0, 680, 1040);
+    private static readonly PixelRect WorkingArea = new(0, 0, 1920, 1040);
+    private static readonly Size Bar = new(300, 30);
+    private static readonly Size Wanted = new(680, 640);
 
     [Fact]
-    public Task Panel_ShowsATabForEveryWidget_AndThePageOfTheSelectedOne() => Headless.Run(() =>
+    public Task Panel_ShowsTheChipsOfTheBarAsTabs_AndThePageOfTheSelectedOne() => Headless.Run(() =>
     {
-        var (window, viewModel, _) = Open(Entry("Docker", "containers"), Entry("Git", "pull requests"));
+        var (window, viewModel, _) = Open(Entry("Docker", "containers", "6/6"), Entry("Git", "pull requests", "4/5"), Entry("Notes", "page of the notes"));
 
         var texts = VisibleTexts(window);
         Assert.Contains("Docker", texts);
+        Assert.Contains("6/6", texts);
         Assert.Contains("Git", texts);
+        Assert.Contains("Notes", texts);
         Assert.Contains("containers", texts);
         Assert.Contains("header of Docker", texts);
         Assert.DoesNotContain("pull requests", texts);
 
-        viewModel.SelectCommand.Execute(viewModel.Widgets[1]);
-        Headless.Settle();
+        // The tabs with chips come first, as in the bar, and a click on one shows its page.
+        var tabs = window.All<Button>().Where(button => button.Classes.Contains("tab")).ToList();
+        Assert.Equal(["Docker", "Git", "Notes"], tabs.Select(tab => ((WidgetEntryViewModel)tab.DataContext!).Title));
+        window.Click(tabs[2]);
 
+        Assert.Same(viewModel.Widgets[2], viewModel.SelectedWidget);
         texts = VisibleTexts(window);
-        Assert.Contains("pull requests", texts);
+        Assert.Contains("page of the notes", texts);
         Assert.DoesNotContain("containers", texts);
         window.Close();
     });
 
     [Fact]
-    public Task Panel_SaysHowManyWidgetsNeedAttention() => Headless.Run(() =>
+    public Task TabWithoutChips_ShowsABadge_OnlyWhileItsWidgetWarnsOrFails() => Headless.Run(() =>
     {
-        var (window, viewModel, _) = Open(Entry("Docker", "containers"));
+        var (window, viewModel, _) = Open(Entry("Docker", "containers", "6/6"), Entry("Notes", "page of the notes"));
 
-        viewModel.SetAttentionCount(2);
-        Headless.Settle();
-
-        Assert.Contains("2 need attention", VisibleTexts(window));
-        window.Close();
-    });
-
-    [Fact]
-    public Task Tab_ShowsABadge_OnlyWhileItsWidgetWarnsOrFails() => Headless.Run(() =>
-    {
-        var (window, viewModel, _) = Open(Entry("Docker", "containers"), Entry("Git", "pull requests"));
-
-        Assert.DoesNotContain(window.All<Ellipse>(), badge => badge.IsEffectivelyVisible);
+        Assert.DoesNotContain(window.All<Ellipse>(), badge => badge.Classes.Contains("badge") && badge.IsEffectivelyVisible);
 
         viewModel.Widgets[1].Badge = WidgetSeverity.Error;
         Headless.Settle();
 
-        Assert.Single(window.All<Ellipse>(), badge => badge.IsEffectivelyVisible);
+        Assert.Single(window.All<Ellipse>(), badge => badge.Classes.Contains("badge") && badge.IsEffectivelyVisible);
         window.Close();
     });
 
@@ -84,16 +78,46 @@ public class PanelWindowTests
     });
 
     [Fact]
-    public Task Panel_TakesExactlyThePixelsItIsGiven_AndIsAPanelToTheSystem() => Headless.Run(() =>
+    public Task OpenPanel_IsWhereItsPlacementSays_AndTakesThePointerOnlyThere() => Headless.Run(() =>
     {
-        var (window, _, system) = Open(Entry("Docker", "containers"));
+        var placement = Placement(1, 0);
+        var (window, _, system) = Open(placement, Entry("Docker", "containers"));
+        var expected = ScreenGeometry.ToPixels(placement.Window, WorkingArea, 1);
 
-        Assert.Equal(Bounds.Position, window.Position);
-        Assert.Equal(Bounds.Width, (int)window.Bounds.Width);
-        Assert.Equal(Bounds.Height, (int)window.Bounds.Height);
+        Assert.Equal(expected.Position, window.Position);
+        Assert.Equal(expected.Width, (int)window.Bounds.Width);
+        Assert.Equal(expected.Height, (int)window.Bounds.Height);
         Assert.True(window.IsVisible);
         Assert.Contains(OverlayWindowKind.Panel, system.Configured);
         Assert.DoesNotContain(OverlayWindowKind.StatusBar, system.Configured);
+
+        // The panel lies in a window that is larger than it; around it clicks reach what lies below.
+        var panel = placement.Panel.Translate(-(Vector)placement.Window.TopLeft);
+        Assert.Equal(panel, window.FindControl<Control>("PanelRoot")!.Bounds);
+        Assert.Equal([new PixelRectangle((int)panel.X, (int)panel.Y, (int)panel.Width, (int)panel.Height)], system.Clickable);
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(1, 0, Dock.Top)]
+    [InlineData(0, 1, Dock.Bottom)]
+    public Task Head_IsAtTheEdgeTheBarWasAt(double x, double y, Dock edge) => Headless.Run(() =>
+    {
+        var (window, _, _) = Open(Placement(x, y), Entry("Docker", "containers", "6/6"));
+        var root = window.FindControl<Control>("PanelRoot")!;
+        var header = window.FindControl<Control>("Header")!;
+        var top = header.TranslatePoint(default, root)!.Value.Y;
+
+        Assert.Equal(edge, DockPanel.GetDock(header));
+        if (edge == Dock.Top)
+        {
+            Assert.True(top < 2);
+        }
+        else
+        {
+            Assert.True(top + header.Bounds.Height > root.Bounds.Height - 2);
+        }
+
         window.Close();
     });
 
@@ -123,7 +147,7 @@ public class PanelWindowTests
 
         foreach (var tip in new[] { "Settings", "Close panel" })
         {
-            window.All<Button>().Single(button => ToolTip.GetTip(button) as string == tip).Command!.Execute(null);
+            window.Click(window.All<Button>().Single(button => ToolTip.GetTip(button) as string == tip));
         }
 
         Assert.Equal(["settings", "close"], asked);
@@ -131,36 +155,120 @@ public class PanelWindowTests
     });
 
     [Fact]
-    public Task Panel_IsThereAtOnce_AndGoneAtOnce_WhenAnimationsAreTurnedOff() => Headless.Run(() =>
+    public Task Panel_GrowsOutOfTheBar_AndShrinksBackIntoIt() => Headless.Run(() =>
     {
         var animations = new FakeSystemAnimations();
+        var placement = Placement(1, 0);
         var viewModel = new PanelViewModel();
         viewModel.AddWidget(Entry("Notes", "page of the notes"));
-        var window = new PanelWindow(new NoOverlayWindows(), animations) { DataContext = viewModel };
+        var system = new NoOverlayWindows();
+        var window = new PanelWindow(system, animations) { DataContext = viewModel, BarOpacity = 0.8 };
         var root = window.FindControl<Control>("PanelRoot")!;
-        var slide = (TranslateTransform)root.RenderTransform!;
-        window.MoveToBounds(Bounds);
+        var body = window.FindControl<Control>("Body")!;
+        var logo = window.FindControl<MeerkatLogo>("Logo")!;
+        var collapsed = 0;
+        window.Collapsed += (_, _) => collapsed++;
+        window.Place(placement, WorkingArea, 1);
+        var bar = placement.Bar.Translate(-(Vector)placement.Window.TopLeft);
+        var panel = placement.Panel.Translate(-(Vector)placement.Window.TopLeft);
 
-        // With animations it starts out of sight and arrives over time.
+        // With animations it starts as the bar: as large, where the bar is, as transparent, the animal ducked.
         window.Open();
-        Assert.Equal(0, root.Opacity);
-        Assert.NotEqual(0, slide.X);
+        Assert.Equal(0, window.Progress);
+        Assert.Equal(bar.Size, new Size(root.Width, root.Height));
+        Assert.Equal(new Thickness(bar.X, bar.Y, 0, 0), root.Margin);
+        Assert.Equal(0, body.Opacity);
+        Assert.Equal(0, logo.Raised);
+        Assert.True(root.Opacity < 0.8);
+
+        // While it moves it may be drawn anywhere in its window.
+        Assert.Null(system.Clickable);
+
         window.Dismiss(animated: true);
         Assert.True(window.IsVisible);
+        Assert.Equal(0, collapsed);
         window.Dismiss(animated: false);
+        Assert.False(window.IsVisible);
+        Assert.Equal(1, collapsed);
 
         // The setting is asked each time, so it takes effect without a restart.
         animations.AreEnabled = false;
         window.Open();
+        Headless.Settle();
+        Assert.Equal(1, window.Progress);
+        Assert.Equal(panel, root.Bounds);
+        Assert.Equal(1, body.Opacity);
+        Assert.Equal(1, logo.Raised);
         Assert.Equal(1, root.Opacity);
-        Assert.Equal(0, slide.X);
+
+        // The page has the size it has in the open panel and lies below the head.
+        Assert.Equal(panel.Width - 2, body.Bounds.Width);
+        Assert.Equal(panel.Height - 2 - window.FindControl<Control>("Header")!.Bounds.Height, body.Bounds.Height);
 
         window.Dismiss(animated: true);
         Assert.False(window.IsVisible);
+        Assert.Equal(2, collapsed);
+        Assert.Equal(0, window.Progress);
         window.Close();
     });
 
-    private static (PanelWindow Window, PanelViewModel ViewModel, NoOverlayWindows System) Open(params WidgetEntryViewModel[] entries)
+    [Fact]
+    public Task DraggingATabSideways_MovesItToThePlaceOfTheTabItIsDroppedOn() => Headless.Run(() =>
+    {
+        var (window, viewModel, _) = Open(Entry("Docker", "containers", "6/6"), Entry("Git", "pull requests", "4/5"), Entry("Notes", "page of the notes"));
+        var orderChanges = 0;
+        viewModel.OrderChanged += (_, _) => orderChanges++;
+        var tabs = window.All<Button>().Where(button => button.Classes.Contains("tab")).ToList();
+        var from = window.Middle(tabs[0]);
+        var to = window.Middle(tabs[1]);
+
+        window.MouseMove(from, RawInputModifiers.None);
+        window.MouseDown(from, MouseButton.Left, RawInputModifiers.None);
+        window.MouseMove(new Point(from.X + 10, from.Y), RawInputModifiers.LeftMouseButton);
+        window.MouseMove(to, RawInputModifiers.LeftMouseButton);
+        Assert.True(viewModel.Widgets[1].IsDragging);
+        window.MouseUp(to, MouseButton.Left, RawInputModifiers.None);
+        Headless.Settle();
+
+        Assert.Equal(["git", "docker", "notes"], viewModel.Widgets.Select(widget => widget.Id));
+        Assert.Equal(1, orderChanges);
+        Assert.DoesNotContain(viewModel.Widgets, widget => widget.IsDragging);
+
+        // The drag did not end in a click: the page that was shown still is.
+        Assert.Equal("docker", viewModel.SelectedWidget!.Id);
+        window.Close();
+    });
+
+    [Fact]
+    public Task DraggingTheFreeCorner_AsksForTheSizeThatFollowsThePointer() => Headless.Run(() =>
+    {
+        // Top right: the panel keeps its right and its top edge, so its free corner is the bottom left one.
+        var (window, _, _) = Open(Entry("Docker", "containers"));
+        var requested = new List<Size?>();
+        var committed = 0;
+        window.SizeRequested += (_, size) => requested.Add(size);
+        window.SizeCommitted += (_, _) => committed++;
+        var corner = window.Middle(window.FindControl<Thumb>("ResizeThumb")!);
+
+        window.MouseMove(corner, RawInputModifiers.None);
+        window.MouseDown(corner, MouseButton.Left, RawInputModifiers.None);
+        window.MouseMove(new Point(corner.X - 50, corner.Y + 40), RawInputModifiers.LeftMouseButton);
+        window.MouseUp(new Point(corner.X - 50, corner.Y + 40), MouseButton.Left, RawInputModifiers.None);
+        Headless.Settle();
+
+        Assert.Equal(new Size(Wanted.Width + 50, Wanted.Height + 40), requested[^1]);
+        Assert.Equal(1, committed);
+        window.Close();
+    });
+
+    private static PanelPlacement Placement(double x, double y) =>
+        PanelPlacement.Compute(x, y, ScreenGeometry.ToUnits(WorkingArea, 1), Bar, Wanted, minimumHeight: 360);
+
+    private static (PanelWindow Window, PanelViewModel ViewModel, NoOverlayWindows System) Open(params WidgetEntryViewModel[] entries) =>
+        Open(Placement(1, 0), entries);
+
+    // Without animations, so that the panel is open at once and can be used as a user finds it.
+    private static (PanelWindow Window, PanelViewModel ViewModel, NoOverlayWindows System) Open(PanelPlacement placement, params WidgetEntryViewModel[] entries)
     {
         var viewModel = new PanelViewModel();
         foreach (var entry in entries)
@@ -169,18 +277,27 @@ public class PanelWindowTests
         }
 
         var system = new NoOverlayWindows();
-        var window = new PanelWindow(system, new FakeSystemAnimations()) { DataContext = viewModel };
-        window.MoveToBounds(Bounds);
+        var window = new PanelWindow(system, new FakeSystemAnimations { AreEnabled = false }) { DataContext = viewModel };
+        window.Place(placement, WorkingArea, 1);
         window.Open();
         Headless.Settle();
         return (window, viewModel, system);
     }
 
-    private static WidgetEntryViewModel Entry(string title, string page) => new(title.ToLowerInvariant(), title, "\uE7BA")
+    private static WidgetEntryViewModel Entry(string title, string page, string? summary = null)
     {
-        Content = new TextBlock { Text = page },
-        HeaderContent = new TextBlock { Text = $"header of {title}" },
-    };
+        var entry = new WidgetEntryViewModel(title.ToLowerInvariant(), title, "")
+        {
+            Content = new TextBlock { Text = page },
+            HeaderContent = new TextBlock { Text = $"header of {title}" },
+        };
+        if (summary is not null)
+        {
+            entry.SetChips([new StatusChipViewModel(title, summary, WidgetSeverity.Ok, WidgetId: entry.Id)]);
+        }
+
+        return entry;
+    }
 
     private static List<string?> VisibleTexts(PanelWindow window) =>
         window.All<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text).ToList();

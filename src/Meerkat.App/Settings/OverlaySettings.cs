@@ -7,6 +7,8 @@ public sealed class OverlaySettings
 {
     public const double DefaultPanelWidth = 680;
     public const double MinimumPanelWidth = 520;
+    public const double DefaultPanelHeight = 640;
+    public const double MinimumPanelHeight = 360;
     public const double MinimumSettingsWidth = 820;
     public const double MinimumSettingsHeight = 560;
 
@@ -30,7 +32,7 @@ public sealed class OverlaySettings
 
     public double StatusBarY { get; set; }
 
-    /// <summary>Opacity of the status bar; the panel is always opaque.</summary>
+    /// <summary>Opacity of the status bar; the panel it grows into is always opaque.</summary>
     public double Opacity { get; set; } = 0.9;
 
     /// <summary>
@@ -41,12 +43,17 @@ public sealed class OverlaySettings
     /// <summary>Display device name (e.g. \\.\DISPLAY2); null selects the primary monitor.</summary>
     public string? Monitor { get; set; }
 
-    /// <summary>Width of the panel in device-independent pixels; the user changes it by dragging the panel's edge.</summary>
+    /// <summary>Size of the panel in device-independent pixels; the user changes it by dragging the panel's free corner.</summary>
     public double PanelWidth { get; set; } = DefaultPanelWidth;
 
-    // Below the minimum the widget pages no longer fit; the screen width is applied when the panel is placed.
+    public double PanelHeight { get; set; } = DefaultPanelHeight;
+
+    // Below the minimum the widget pages no longer fit; the size of the screen is applied when the panel is placed.
     [JsonIgnore]
     public double EffectivePanelWidth => double.IsFinite(PanelWidth) ? Math.Max(MinimumPanelWidth, PanelWidth) : DefaultPanelWidth;
+
+    [JsonIgnore]
+    public double EffectivePanelHeight => double.IsFinite(PanelHeight) ? Math.Max(MinimumPanelHeight, PanelHeight) : DefaultPanelHeight;
 
     /// <summary>
     /// Size of the settings window in device-independent pixels; the user changes it by dragging its edges.

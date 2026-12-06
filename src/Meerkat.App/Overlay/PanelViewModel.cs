@@ -9,7 +9,7 @@ namespace Meerkat.App.Overlay;
 
 public sealed record WidgetFailureViewModel(string Detail, ICommand RestartCommand, ICommand OpenLogCommand);
 
-/// <summary>A widget's entry in the panel: its tab in the rail and the page shown when it is selected.</summary>
+/// <summary>A widget's entry in the panel: its tab in the head and the page shown when it is selected.</summary>
 public sealed partial class WidgetEntryViewModel(string id, string title, string icon) : ObservableObject
 {
     [ObservableProperty]
@@ -29,15 +29,35 @@ public sealed partial class WidgetEntryViewModel(string id, string title, string
     [ObservableProperty]
     private WidgetSeverity _badge;
 
-    /// <summary>True while the user drags the tab to a new place in the rail.</summary>
+    /// <summary>True while the user drags the tab to a new place in the head.</summary>
     [ObservableProperty]
     private bool _isDragging;
+
+    /// <summary>
+    /// The chips the widget has in the status bar. They are its tab, so that the bar can grow into the
+    /// panel; a widget without any gets a tab with its title.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStatus))]
+    private IReadOnlyList<StatusChipViewModel> _chips = [];
+
+    public bool HasStatus => Chips.Count > 0;
 
     public string Id { get; } = id;
 
     public string Title { get; } = title;
 
     public string Icon { get; } = icon;
+
+    /// <summary>Takes over the chips; a tab that says the same is left alone.</summary>
+    public void SetChips(IEnumerable<StatusChipViewModel> chips)
+    {
+        var updated = chips.ToList();
+        if (!Chips.SequenceEqual(updated))
+        {
+            Chips = updated;
+        }
+    }
 }
 
 public sealed partial class PanelViewModel : ObservableObject
@@ -45,8 +65,9 @@ public sealed partial class PanelViewModel : ObservableObject
     [ObservableProperty]
     private WidgetEntryViewModel? _selectedWidget;
 
+    /// <summary>True while there are tabs of both kinds, which a line sets apart.</summary>
     [ObservableProperty]
-    private string _attentionText = string.Empty;
+    private bool _hasBothKindsOfTabs;
 
     public event EventHandler? CloseRequested;
 
@@ -58,18 +79,30 @@ public sealed partial class PanelViewModel : ObservableObject
     /// <summary>Backs the update card; null where no update support is wired up.</summary>
     public UpdateViewModel? Update { get; init; }
 
+    /// <summary>The widgets in the order the user gave them.</summary>
     public ObservableCollection<WidgetEntryViewModel> Widgets { get; } = [];
+
+    /// <summary>
+    /// The tabs of the widgets that have chips in the status bar. They come first and in the order of
+    /// the bar, so that every chip stays in its place when the bar grows into the panel.
+    /// </summary>
+    public ObservableCollection<WidgetEntryViewModel> StatusTabs { get; } = [];
+
+    /// <summary>The tabs of the widgets that report no status; they follow the others.</summary>
+    public ObservableCollection<WidgetEntryViewModel> PlainTabs { get; } = [];
 
     public void AddWidget(WidgetEntryViewModel widget)
     {
         Widgets.Add(widget);
+        widget.PropertyChanged += OnWidgetChanged;
+        ArrangeTabs();
         if (SelectedWidget is null)
         {
             Select(widget);
         }
     }
 
-    /// <summary>Moves a tab to another place in the rail. Returns false if it already is there.</summary>
+    /// <summary>Moves a tab to another place among all widgets. Returns false if it already is there.</summary>
     public bool MoveWidget(WidgetEntryViewModel widget, int index)
     {
         var current = Widgets.IndexOf(widget);
@@ -80,14 +113,21 @@ public sealed partial class PanelViewModel : ObservableObject
         }
 
         Widgets.Move(current, index);
+        ArrangeTabs();
         return true;
     }
+
+    /// <summary>Moves a tab to the place of another one, which makes room. Returns false if nothing moved.</summary>
+    public bool MoveWidget(WidgetEntryViewModel widget, WidgetEntryViewModel target) =>
+        Widgets.IndexOf(target) is >= 0 and var index && MoveWidget(widget, index);
 
     public void CommitOrder() => OrderChanged?.Invoke(this, EventArgs.Empty);
 
     public void RemoveWidget(WidgetEntryViewModel widget)
     {
         Widgets.Remove(widget);
+        widget.PropertyChanged -= OnWidgetChanged;
+        ArrangeTabs();
         widget.IsSelected = false;
         if (SelectedWidget == widget)
         {
@@ -99,12 +139,46 @@ public sealed partial class PanelViewModel : ObservableObject
         }
     }
 
-    public void SetAttentionCount(int count) => AttentionText = count switch
+    private void OnWidgetChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        0 => "All quiet",
-        1 => "1 needs attention",
-        _ => $"{count} need attention",
-    };
+        if (e.PropertyName == nameof(WidgetEntryViewModel.HasStatus))
+        {
+            ArrangeTabs();
+        }
+    }
+
+    private void ArrangeTabs()
+    {
+        Arrange(StatusTabs, Widgets.Where(widget => widget.HasStatus));
+        Arrange(PlainTabs, Widgets.Where(widget => !widget.HasStatus));
+        HasBothKindsOfTabs = StatusTabs.Count > 0 && PlainTabs.Count > 0;
+    }
+
+    // Tabs that stay are moved, not made anew: one of them may be the one the user is dragging.
+    private static void Arrange(ObservableCollection<WidgetEntryViewModel> tabs, IEnumerable<WidgetEntryViewModel> widgets)
+    {
+        var wanted = widgets.ToList();
+        for (var index = tabs.Count - 1; index >= 0; index--)
+        {
+            if (!wanted.Contains(tabs[index]))
+            {
+                tabs.RemoveAt(index);
+            }
+        }
+
+        for (var index = 0; index < wanted.Count; index++)
+        {
+            var current = tabs.IndexOf(wanted[index]);
+            if (current < 0)
+            {
+                tabs.Insert(index, wanted[index]);
+            }
+            else if (current != index)
+            {
+                tabs.Move(current, index);
+            }
+        }
+    }
 
     [RelayCommand]
     private void Select(WidgetEntryViewModel widget)

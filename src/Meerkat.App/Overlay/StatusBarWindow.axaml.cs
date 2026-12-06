@@ -15,8 +15,9 @@ using Meerkat.Platform;
 namespace Meerkat.App.Overlay;
 
 /// <summary>
-/// The always-visible status display. Its bar and cards can be clicked to open the panel, but the window
-/// never becomes the active one, so the application the user works in keeps the keyboard focus.
+/// The status display, visible whenever the panel is not: the bar grows into the panel and comes back
+/// when the panel shrinks. Its bar and cards can be clicked to open the panel, but the window never
+/// becomes the active one, so the application the user works in keeps the keyboard focus.
 /// </summary>
 public partial class StatusBarWindow : Window
 {
@@ -35,6 +36,7 @@ public partial class StatusBarWindow : Window
     private double _positionX = StatusBarPlacement.DefaultX;
     private double _positionY = StatusBarPlacement.DefaultY;
     private PixelRect? _workingArea;
+    private Size _barSize;
 
     private PixelPoint? _dragStartCursor;
     private Point _dragStartBar;
@@ -78,6 +80,12 @@ public partial class StatusBarWindow : Window
         get => Group.Opacity;
         set => Group.Opacity = value;
     }
+
+    /// <summary>
+    /// The size of the bar alone, as it was laid out last; the panel grows out of a bar of this size.
+    /// Empty before the bar was shown for the first time.
+    /// </summary>
+    public Size BarSize => _barSize;
 
     /// <summary>Where the window takes the pointer, in pixels from its top left corner; for tests.</summary>
     internal IReadOnlyList<PixelRectangle> ClickableArea => _clickable;
@@ -163,6 +171,11 @@ public partial class StatusBarWindow : Window
 
     private void OnBarSizeChanged()
     {
+        if (Bar.Bounds.Width > 0)
+        {
+            _barSize = Bar.Bounds.Size;
+        }
+
         // The bar takes the room its chips need, however many widgets report. The cards keep a fixed
         // width so that long texts are shortened, and only widen to stay flush with a longer bar.
         CardsPanel.Width = Math.Max(CardWidth, Bar.Bounds.Width);

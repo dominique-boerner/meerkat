@@ -81,6 +81,18 @@ public sealed class SettingsServiceTests : IDisposable
     }
 
     [Theory]
+    [InlineData(700, 700)]
+    [InlineData(100, OverlaySettings.MinimumPanelHeight)]
+    [InlineData(double.NaN, OverlaySettings.DefaultPanelHeight)]
+    public void PanelHeight_IsKeptHighEnoughForTheWidgetPages(double stored, double expected)
+    {
+        var settings = new OverlaySettings { PanelHeight = stored };
+
+        Assert.Equal(expected, settings.EffectivePanelHeight);
+        Assert.Equal(OverlaySettings.DefaultPanelHeight, new OverlaySettings().PanelHeight);
+    }
+
+    [Theory]
     [InlineData(1000, 700, 1000, 700)]
     [InlineData(100, 100, OverlaySettings.MinimumSettingsWidth, OverlaySettings.MinimumSettingsHeight)]
     [InlineData(double.NaN, double.PositiveInfinity, OverlaySettings.MinimumSettingsWidth, OverlaySettings.MinimumSettingsHeight)]

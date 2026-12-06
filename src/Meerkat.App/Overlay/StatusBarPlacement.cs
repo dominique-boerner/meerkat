@@ -15,8 +15,11 @@ public sealed record StatusBarPlacement(bool GrowsLeft, bool GrowsUp, Thickness 
     public const double DefaultX = 1;
     public const double DefaultY = 0;
 
-    private const double HorizontalEdge = 16;
-    private const double VerticalEdge = 12;
+    /// <summary>The distance the bar, and the panel it grows into, keep from the left and right edge of the screen.</summary>
+    public const double HorizontalEdge = 16;
+
+    /// <summary>The distance they keep from the top and bottom edge.</summary>
+    public const double VerticalEdge = 12;
 
     public static StatusBarPlacement Compute(double x, double y, Size area, Size bar)
     {

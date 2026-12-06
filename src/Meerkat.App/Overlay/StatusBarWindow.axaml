@@ -2,6 +2,7 @@
         xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:abstractions="using:Meerkat.Abstractions"
+        xmlns:overlay="using:Meerkat.App.Overlay"
         Title="Meerkat"
         WindowDecorations="None"
         TransparencyLevelHint="Transparent"
@@ -14,9 +15,6 @@
         SizeToContent="WidthAndHeight"
         WindowStartupLocation="Manual">
     <Window.Resources>
-        <SolidColorBrush x:Key="DangerSurface" Color="#33FF6B6B" />
-        <SolidColorBrush x:Key="WarningSurface" Color="#2EF2B84B" />
-
         <!-- A clickable area that keeps the look of its content and only lightens slightly under the pointer. -->
         <ControlTheme x:Key="CardButton" TargetType="Button">
             <Setter Property="Focusable" Value="False" />
@@ -66,26 +64,6 @@
                 <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
             </Style>
         </ControlTheme>
-
-        <DataTemplate x:Key="Chip">
-            <Border Classes="chip"
-                    Classes.warning="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Warning}}"
-                    Classes.error="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Error}}"
-                    Classes.ack="{Binding IsAcknowledged}"
-                    Classes.off="{Binding Summary, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=off}"
-                    CornerRadius="10" Padding="7,1" Margin="2,0" BorderThickness="1">
-                <StackPanel Orientation="Horizontal">
-                    <Ellipse Classes="dot" Width="6" Height="6" Margin="0,1,6,0" StrokeThickness="1.5" />
-                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" Foreground="{DynamicResource Overlay.Text}" />
-                    <TextBlock Text="{Binding Summary}"
-                               Margin="6,0,0,0"
-                               FontFamily="{DynamicResource Overlay.MonoFont}"
-                               FontSize="11"
-                               VerticalAlignment="Center"
-                               Foreground="{DynamicResource Overlay.TextMuted}" />
-                </StackPanel>
-            </Border>
-        </DataTemplate>
 
         <!--
             A card can be put away in two ways: with the cross that takes the place of its age under the
@@ -178,46 +156,7 @@
     </Window.Resources>
 
     <Window.Styles>
-        <Style Selector="Border.chip">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-        </Style>
-        <Style Selector="Border.chip Ellipse.dot">
-            <Setter Property="Fill" Value="{DynamicResource Overlay.Success}" />
-        </Style>
-        <!-- What an entry watches is switched off. A warning or an error, listed below, still wins. -->
-        <Style Selector="Border.chip.off Ellipse.dot">
-            <Setter Property="Fill" Value="{DynamicResource Overlay.TextMuted}" />
-        </Style>
-        <Style Selector="Border.chip.warning">
-            <Setter Property="Background" Value="{DynamicResource WarningSurface}" />
-        </Style>
-        <Style Selector="Border.chip.warning Ellipse.dot">
-            <Setter Property="Fill" Value="{DynamicResource Overlay.Warning}" />
-        </Style>
-        <Style Selector="Border.chip.error">
-            <Setter Property="Background" Value="{DynamicResource DangerSurface}" />
-        </Style>
-        <Style Selector="Border.chip.error Ellipse.dot">
-            <Setter Property="Fill" Value="{DynamicResource Overlay.Danger}" />
-        </Style>
-        <!-- Filled means news, outlined means known: the problem is still there, but its card was put away. -->
-        <Style Selector="Border.chip.warning.ack">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Warning}" />
-        </Style>
-        <Style Selector="Border.chip.warning.ack Ellipse.dot">
-            <Setter Property="Fill" Value="Transparent" />
-            <Setter Property="Stroke" Value="{DynamicResource Overlay.Warning}" />
-        </Style>
-        <Style Selector="Border.chip.error.ack">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Danger}" />
-        </Style>
-        <Style Selector="Border.chip.error.ack Ellipse.dot">
-            <Setter Property="Fill" Value="Transparent" />
-            <Setter Property="Stroke" Value="{DynamicResource Overlay.Danger}" />
-        </Style>
+        <StyleInclude Source="/Overlay/ChipStyles.axaml" />
 
         <Style Selector="Ellipse.badge">
             <Setter Property="Fill" Value="{DynamicResource Overlay.Danger}" />
@@ -263,17 +202,31 @@
             <Button Name="Bar" Classes="hit" DockPanel.Dock="Top" Theme="{StaticResource BarButton}"
                     HorizontalAlignment="Right"
                     Command="{Binding TogglePanelCommand}">
-                <Border CornerRadius="14" Padding="10,5,4,5" Background="{DynamicResource Overlay.Surface}">
+                <!-- The line around it is the one the panel has, which the bar grows into. -->
+                <Border CornerRadius="14"
+                        Padding="9,4,3,4"
+                        Background="{DynamicResource Overlay.Surface}"
+                        BorderBrush="{DynamicResource Overlay.Border}"
+                        BorderThickness="1">
                     <StackPanel Orientation="Horizontal">
                         <!-- The hotkey is there for those who look for it, without taking space from everyone else. -->
-                        <Image Source="/Assets/meerkat-app.ico"
-                               Width="16"
-                               Height="16"
-                               Margin="0,0,6,0"
-                               ToolTip.Tip="{Binding DetailsToolTip}"
-                               ToolTip.ShowDelay="300"
-                               RenderOptions.BitmapInterpolationMode="HighQuality" />
-                        <ItemsControl ItemsSource="{Binding Chips}" ItemTemplate="{StaticResource Chip}" Focusable="False">
+                        <!-- Ducked while the bar rests; it stands up in the panel the bar grows into. -->
+                        <overlay:MeerkatLogo Width="16"
+                                             Height="16"
+                                             Margin="0,0,6,0"
+                                             ToolTip.Tip="{Binding DetailsToolTip}"
+                                             ToolTip.ShowDelay="300" />
+                        <!-- A click on a chip opens the panel on the page of its widget, one beside them where it was left. -->
+                        <ItemsControl ItemsSource="{Binding Chips}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Theme="{StaticResource ChipButton}"
+                                            Content="{Binding}"
+                                            ContentTemplate="{StaticResource Chip}"
+                                            Command="{Binding $parent[Window].DataContext.OpenWidgetCommand}"
+                                            CommandParameter="{Binding WidgetId}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <StackPanel Orientation="Horizontal" />

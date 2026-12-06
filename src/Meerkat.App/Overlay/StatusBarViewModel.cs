@@ -9,7 +9,8 @@ namespace Meerkat.App.Overlay;
 /// True when the user has put away every card behind the chip. The problem is still there, so the chip
 /// keeps its colour, but as an outline: filled means news, outlined means known.
 /// </param>
-public sealed record StatusChipViewModel(string Label, string Summary, WidgetSeverity Severity, bool IsAcknowledged = false);
+/// <param name="WidgetId">The widget the chip speaks for; its page opens when the chip is clicked.</param>
+public sealed record StatusChipViewModel(string Label, string Summary, WidgetSeverity Severity, bool IsAcknowledged = false, string? WidgetId = null);
 
 /// <param name="WidgetId">The widget that reported the alert; its page opens when the card is clicked.</param>
 /// <param name="Key">Identifies the alert for as long as it says the same thing; a card that was put away is remembered by it.</param>
@@ -119,7 +120,7 @@ public sealed partial class StatusBarViewModel : ObservableObject
         {
             var isAcknowledged = IsAcknowledged(report);
             return new[] { report.Status }.Concat(report.AdditionalStatuses ?? []).OfType<WidgetStatus>().Select(status =>
-                new StatusChipViewModel(status.Label, status.Summary, status.Severity, isAcknowledged && status.Severity != WidgetSeverity.Ok));
+                new StatusChipViewModel(status.Label, status.Summary, status.Severity, isAcknowledged && status.Severity != WidgetSeverity.Ok, report.WidgetId));
         }));
 
         Replace(Cards, reports.Where(report => report.Card is not null).Select(report => new StatusCardViewModel(report.Card!, report.WidgetId)));

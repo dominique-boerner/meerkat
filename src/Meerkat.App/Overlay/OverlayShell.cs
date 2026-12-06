@@ -60,6 +60,7 @@ public sealed class OverlayShell(
 
     private static readonly TimeSpan WidgetStopTimeout = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan AgeRefreshInterval = TimeSpan.FromSeconds(30);
+    private static readonly Size FallbackBarSize = new(240, 30);
 
     private readonly List<HostedWidget> _hostedWidgets = [];
     private readonly CancellationTokenSource _lifetime = new();
@@ -84,8 +85,9 @@ public sealed class OverlayShell(
         _panelWindow = new PanelWindow(overlayWindows, animations) { DataContext = panel };
         _panelWindow.Dismissed += (_, _) => SetPanelOpen(false);
         _panelWindow.Closing += (_, e) => KeepOpen(e, () => SetPanelOpen(false));
-        _panelWindow.WidthRequested += (_, width) => ResizePanel(width);
-        _panelWindow.WidthCommitted += (_, _) => SavePanelWidth();
+        _panelWindow.Collapsed += (_, _) => ShowStatusBarAgain();
+        _panelWindow.SizeRequested += (_, size) => ResizePanel(size);
+        _panelWindow.SizeCommitted += (_, _) => SavePanelSize();
 
         panel.CloseRequested += (_, _) => SetPanelOpen(false);
         statusBar.PanelToggleRequested += (_, _) => TogglePanel();
@@ -273,12 +275,15 @@ public sealed class OverlayShell(
             reports.Add(report);
         }
 
-        // What the panel counts are the widgets that need attention; the shell has no page there.
-        var widgetAlerts = reports.Sum(report => report.Alerts.Count);
         reports.Add(new WidgetSnapshot(null, [.. new[] { _shortcutAlert, _pluginAlert }.OfType<WidgetAlert>()], WidgetId: StatusBarViewModel.ShellId));
 
         statusBar.Update(reports, DateTimeOffset.Now, state.PanelHotkeyText, updateViewModel.Notice);
-        panel.SetAttentionCount(widgetAlerts);
+
+        // The chips of the bar are the tabs of the panel the bar grows into.
+        foreach (var hosted in _hostedWidgets.Where(hosted => hosted.IsActive))
+        {
+            hosted.Entry.SetChips(statusBar.Chips.Where(chip => chip.WidgetId == hosted.Entry.Id));
+        }
 
         // What a widget offers for a machine follows its state.
         machineActions.Refresh();
@@ -540,8 +545,20 @@ public sealed class OverlayShell(
         state.SetPanelOpen(isOpen);
         if (isOpen)
         {
-            _panelWindow.MoveToBounds(ResolvePanelBounds());
+            PlacePanel();
             _panelWindow.Open();
+
+            // The panel begins as the bar, where the bar is. The bar goes once the panel is drawn, so that
+            // there is no moment without either.
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (state.IsPanelOpen)
+                    {
+                        _statusBarWindow?.Conceal();
+                    }
+                },
+                DispatcherPriority.Background);
         }
         else
         {
@@ -549,23 +566,34 @@ public sealed class OverlayShell(
         }
     }
 
-    private void ResizePanel(double? width)
+    /// <summary>The panel has shrunk back into the bar, which takes over from it.</summary>
+    private void ShowStatusBarAgain()
     {
-        settings.Current.PanelWidth = width ?? OverlaySettings.DefaultPanelWidth;
-        _panelWindow?.MoveToBounds(ResolvePanelBounds());
+        if (state.IsVisible && !state.IsPanelOpen && !_isExiting)
+        {
+            _statusBarWindow?.Reveal();
+        }
     }
 
-    private void SavePanelWidth()
+    private void ResizePanel(Size? size)
+    {
+        settings.Current.PanelWidth = size?.Width ?? OverlaySettings.DefaultPanelWidth;
+        settings.Current.PanelHeight = size?.Height ?? OverlaySettings.DefaultPanelHeight;
+        PlacePanel();
+    }
+
+    private void SavePanelSize()
     {
         // Keep what is stored within the limits that were applied while dragging.
         settings.Current.PanelWidth = settings.Current.EffectivePanelWidth;
+        settings.Current.PanelHeight = settings.Current.EffectivePanelHeight;
         try
         {
             settings.Save();
         }
         catch (Exception exception)
         {
-            errorLog.Write("Saving the panel width failed", exception);
+            errorLog.Write("Saving the panel size failed", exception);
         }
     }
 
@@ -621,16 +649,22 @@ public sealed class OverlayShell(
 
         if (state.IsVisible)
         {
-            // Everything disappears at once; a panel still sliding out would look like a glitch.
+            // Everything disappears at once; a panel still shrinking would look like a glitch. Hidden is
+            // said first, so that the bar does not come back for the panel that closes.
+            state.SetVisible(false);
             SetPanelOpen(false, animated: false);
             _statusBarWindow.Conceal();
         }
         else
         {
-            _statusBarWindow.Reveal();
-        }
+            state.SetVisible(true);
 
-        state.SetVisible(!state.IsVisible);
+            // While the panel is open it stands in for the bar, which returns when the panel closes.
+            if (!state.IsPanelOpen)
+            {
+                _statusBarWindow.Reveal();
+            }
+        }
     }
 
     private void SaveSettingsSize(double width, double height)
@@ -885,6 +919,11 @@ public sealed class OverlayShell(
         var current = settings.Current;
         captureExclusion.SetEnabled(current.HideFromScreenCapture);
         _statusBarWindow.BarOpacity = Math.Clamp(current.Opacity, MinimumOpacity, 1.0);
+        if (_panelWindow is not null)
+        {
+            _panelWindow.BarOpacity = _statusBarWindow.BarOpacity;
+        }
+
         _statusBarWindow.SetPosition(current.StatusBarX, current.StatusBarY);
         ApplyBounds();
 
@@ -1025,7 +1064,7 @@ public sealed class OverlayShell(
         _statusBarWindow.SetWorkingArea(ResolveMonitor().WorkingArea);
         if (state.IsPanelOpen)
         {
-            _panelWindow?.MoveToBounds(ResolvePanelBounds());
+            PlacePanel();
         }
     }
 
@@ -1033,10 +1072,27 @@ public sealed class OverlayShell(
 
     private ScreenInfo ResolveMonitor() => MonitorLocator.Resolve(GetScreens(), settings.Current.Monitor);
 
-    private PixelRect ResolvePanelBounds()
+    /// <summary>Tells the panel where the bar is that it grows out of, and how large it may get from there.</summary>
+    private void PlacePanel()
     {
+        if (_panelWindow is null || _statusBarWindow is null)
+        {
+            return;
+        }
+
         var monitor = ResolveMonitor();
-        return ScreenGeometry.DockRight(monitor.WorkingArea, monitor.Scaling, settings.Current.EffectivePanelWidth);
+        var current = settings.Current;
+
+        // A bar that was never shown has no size yet; the panel then grows out of one of the usual size.
+        var bar = _statusBarWindow.BarSize is { Width: > 0 } size ? size : FallbackBarSize;
+        var placement = PanelPlacement.Compute(
+            current.StatusBarX,
+            current.StatusBarY,
+            ScreenGeometry.ToUnits(monitor.WorkingArea, monitor.Scaling),
+            bar,
+            new Size(current.EffectivePanelWidth, current.EffectivePanelHeight),
+            OverlaySettings.MinimumPanelHeight);
+        _panelWindow.Place(placement, monitor.WorkingArea, monitor.Scaling);
     }
 
     private void OnScreensChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(ApplyBounds);

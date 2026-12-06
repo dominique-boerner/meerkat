@@ -117,8 +117,8 @@ public sealed class DiskWidget(IOverlayState overlayState) : IOverlayWidget
 | Member | Purpose |
 |---|---|
 | `Id` | Stable identifier. Used as the key for the stored settings, so do not change it after release. |
-| `Title` | Shown below the widget's icon in the panel and in the settings. |
-| `Icon` | A glyph of the icon font of the theme for the panel, by its code point in Segoe Fluent Icons. See [Icons](#icons). |
+| `Title` | Shown in the settings, and on the tab of the widget in the panel. A widget that reports a `Status` has its chips of the status bar as its tab instead. |
+| `Icon` | A glyph of the icon font of the theme, by its code point in Segoe Fluent Icons; shown on the cards of the widget, in the action search and in the settings. See [Icons](#icons). |
 | `View` | The widget's page in the panel. Created lazily on the UI thread; return the same instance on every call. |
 | `HeaderView` | Optional content above the page, for example a summary and buttons. |
 | `Status` | The widget's chip in the status bar: a label, a compact figure and a severity. Return null while there is nothing to report. |
@@ -945,10 +945,11 @@ and no others; a code point that is not in the list shows nothing:
 | `E749` | Print | | | | |
 
 For an icon that is not among them, a plugin brings a font of its own as an `AvaloniaResource` and
-names it in its view; the icon of the widget in the panel can only be one of the list.
+names it in its view; the `Icon` of the widget itself can only be one of the list.
 
-The panel provides the background; your view only provides the content. The page is about 560
-device-independent pixels wide.
+The panel provides the background; your view only provides the content. The page is about 640
+device-independent pixels wide and 540 high until the user drags the panel larger, and it can be as
+narrow as 480.
 
 ## Reference implementations
 

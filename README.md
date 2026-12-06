@@ -56,8 +56,8 @@ as everything works it is one quiet line in the corner of the screen, and it nev
 focus from your editor.
 
 - **Says what broke, and since when.** A card below the bar names the crashed container, the
-  unreachable server, the failed pipeline or the vulnerable image. A click opens a side panel with
-  the details.
+  unreachable server, the failed pipeline or the vulnerable image. A click lets the bar grow into
+  a panel with the details.
 - **Lets you act from where you are.** A hotkey opens a search for actions above any window, so
   restarting a container on another machine takes a few keystrokes and no terminal.
 - **Keeps what you would otherwise lose.** Another hotkey takes a quick note or a task, one line and
@@ -121,8 +121,10 @@ The pictures show sample data.
   widget that reported it. Warnings are only counted, so the bar stays small
 - A card offers what there is to do about it, such as starting a crashed container or running a
   failed pipeline again; the button shows when the pointer is on the card
-- *Panel*: a side panel, opened with a global hotkey, with one page per widget and badges for
-  widgets that need attention; it stays open next to your work until you close it
+- *Panel*: the status bar grows into it, with a global hotkey or a click, and shrinks back into the
+  bar when you close it. The chips of the bar are its tabs, so a click on a chip opens the page of
+  that widget; it grows towards the middle of the screen from wherever the bar is, and stays open
+  next to your work until you close it
 - A second hotkey hides and shows Meerkat entirely; hidden widgets stop polling
 - *Action search*: a third hotkey opens a search field above whatever you work in that finds what the
   widgets can do, such as restarting a container, running a failed pipeline again or opening a

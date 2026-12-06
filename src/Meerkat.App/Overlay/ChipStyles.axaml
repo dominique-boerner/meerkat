@@ -1,0 +1,100 @@
+<!--
+    The chips of the status bar. The panel shows the same ones as its tabs, so that the bar can grow into
+    the panel without anything in it changing its look.
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:abstractions="using:Meerkat.Abstractions">
+    <Styles.Resources>
+        <SolidColorBrush x:Key="DangerSurface" Color="#33FF6B6B" />
+        <SolidColorBrush x:Key="WarningSurface" Color="#2EF2B84B" />
+
+        <DataTemplate x:Key="Chip">
+            <Border Classes="chip"
+                    Classes.warning="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Warning}}"
+                    Classes.error="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Error}}"
+                    Classes.ack="{Binding IsAcknowledged}"
+                    Classes.off="{Binding Summary, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=off}"
+                    CornerRadius="10" Padding="7,1" Margin="2,0" BorderThickness="1">
+                <StackPanel Orientation="Horizontal">
+                    <Ellipse Classes="dot" Width="6" Height="6" Margin="0,1,6,0" StrokeThickness="1.5" />
+                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" Foreground="{DynamicResource Overlay.Text}" />
+                    <TextBlock Text="{Binding Summary}"
+                               Margin="6,0,0,0"
+                               FontFamily="{DynamicResource Overlay.MonoFont}"
+                               FontSize="11"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource Overlay.TextMuted}" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- A chip that can be clicked; it looks like its content and adds nothing to its size. -->
+        <ControlTheme x:Key="ChipButton" TargetType="Button">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="Button">
+                    <Panel Background="Transparent">
+                        <Border Name="Chrome" Margin="2,0" CornerRadius="10" BorderThickness="1" BorderBrush="Transparent" Background="Transparent" />
+                        <ContentPresenter Name="PART_ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}" />
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#Chrome">
+                <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
+            </Style>
+            <Style Selector="^.selected /template/ Border#Chrome">
+                <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Accent}" />
+            </Style>
+            <Style Selector="^.dragging /template/ Border#Chrome">
+                <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceRaised}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Accent}" />
+            </Style>
+        </ControlTheme>
+    </Styles.Resources>
+
+    <Style Selector="Border.chip">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.chip Ellipse.dot">
+        <Setter Property="Fill" Value="{DynamicResource Overlay.Success}" />
+    </Style>
+    <!-- What an entry watches is switched off. A warning or an error, listed below, still wins. -->
+    <Style Selector="Border.chip.off Ellipse.dot">
+        <Setter Property="Fill" Value="{DynamicResource Overlay.TextMuted}" />
+    </Style>
+    <Style Selector="Border.chip.warning">
+        <Setter Property="Background" Value="{DynamicResource WarningSurface}" />
+    </Style>
+    <Style Selector="Border.chip.warning Ellipse.dot">
+        <Setter Property="Fill" Value="{DynamicResource Overlay.Warning}" />
+    </Style>
+    <Style Selector="Border.chip.error">
+        <Setter Property="Background" Value="{DynamicResource DangerSurface}" />
+    </Style>
+    <Style Selector="Border.chip.error Ellipse.dot">
+        <Setter Property="Fill" Value="{DynamicResource Overlay.Danger}" />
+    </Style>
+    <!-- Filled means news, outlined means known: the problem is still there, but its card was put away. -->
+    <Style Selector="Border.chip.warning.ack">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Warning}" />
+    </Style>
+    <Style Selector="Border.chip.warning.ack Ellipse.dot">
+        <Setter Property="Fill" Value="Transparent" />
+        <Setter Property="Stroke" Value="{DynamicResource Overlay.Warning}" />
+    </Style>
+    <Style Selector="Border.chip.error.ack">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Danger}" />
+    </Style>
+    <Style Selector="Border.chip.error.ack Ellipse.dot">
+        <Setter Property="Fill" Value="Transparent" />
+        <Setter Property="Stroke" Value="{DynamicResource Overlay.Danger}" />
+    </Style>
+</Styles>

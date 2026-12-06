@@ -24,6 +24,28 @@ public class StatusBarWindowTests
     });
 
     [Fact]
+    public Task Chip_OpensThePageOfItsWidget_AndTheBarBesideItThePanelAsItWas() => Headless.Run(() =>
+    {
+        var window = Show(Report("Docker", "4", WidgetSeverity.Ok), Report("Git", "2", WidgetSeverity.Ok));
+        var viewModel = (StatusBarViewModel)window.DataContext!;
+        var asked = new List<string?>();
+        viewModel.WidgetRequested += (_, widgetId) => asked.Add(widgetId);
+        viewModel.PanelToggleRequested += (_, _) => asked.Add("toggle");
+
+        var git = window.All<Button>().Single(button => button.Content is StatusChipViewModel { Label: "Git" });
+        window.Click(git);
+        Assert.Equal(["git"], asked);
+
+        // The logo is no chip: a click there is a click on the bar.
+        window.Click(window.All<MeerkatLogo>().Single());
+        Assert.Equal(["git", "toggle"], asked);
+
+        // The panel grows out of a bar of the size the bar has.
+        Assert.Equal(window.FindControl<Control>("Bar")!.Bounds.Size, window.BarSize);
+        window.Close();
+    });
+
+    [Fact]
     public Task Error_GetsACard_WithItsTitleAndDetail() => Headless.Run(() =>
     {
         var window = Show(Report("Docker", "1", WidgetSeverity.Error, new WidgetAlert(WidgetSeverity.Error, "api crashed", "exit code 137", Now.AddMinutes(-4))));
