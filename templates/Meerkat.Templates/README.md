@@ -2,7 +2,7 @@
 
 A template for `dotnet new` that creates a widget for
 [Meerkat](https://github.com/dominique-boerner/meerkat) as a plugin. Meerkat is a desktop overlay
-for developers on Windows, built from widgets; a plugin is a widget of your own, in a repository of
+for developers on Windows and Linux, built from widgets; a plugin is a widget of your own, in a repository of
 your own, that an unchanged Meerkat loads.
 
 ```powershell

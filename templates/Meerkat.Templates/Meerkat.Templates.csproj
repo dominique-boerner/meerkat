@@ -9,7 +9,7 @@
     <PackageId>DominiqueBoerner.Meerkat.Templates</PackageId>
     <Title>Templates for Meerkat</Title>
     <Description>A template for "dotnet new" that creates a widget for Meerkat as a plugin: dotnet new meerkat-plugin -n Acme.Deploys</Description>
-    <PackageTags>dotnet-new;templates;meerkat;wpf</PackageTags>
+    <PackageTags>dotnet-new;templates;meerkat;avalonia</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <IncludeContentInPack>true</IncludeContentInPack>

@@ -4,17 +4,17 @@ A widget for [Meerkat](https://github.com/dominique-boerner/meerkat), loaded as 
 
 ## Building and trying it
 
-It is built on Windows, with the .NET 10 SDK:
+It is built with the .NET 10 SDK, on Windows or on Linux:
 
 ```powershell
 dotnet build -t:InstallPlugin
 ```
 
-This builds the plugin and copies it to `%LocalAppData%\Meerkat\plugins\Acme.Plugin`, where Meerkat
-looks for plugins when it starts. Exit Meerkat before: a loaded plugin keeps its files open. Start
+This builds the plugin and copies it to `%LocalAppData%\Meerkat\plugins\Acme.Plugin`, on Linux to
+`~/.local/share/Meerkat/plugins/Acme.Plugin`, where Meerkat looks for plugins when it starts. Exit Meerkat before: a loaded plugin keeps its files open. Start
 it afterwards, and the widget is in the status bar, the panel and the settings.
 
-If it is not, the *General* page of the settings lists the plugins that were found, and says why
+If it is not, the *Plugins* page of the settings lists the plugins that were found, and says why
 one does not work.
 
 ## Where to go on
@@ -30,8 +30,9 @@ one does not work.
 ## Giving it to others
 
 Whoever uses the plugin copies the output of `dotnet build --configuration Release` into a folder
-named `Acme.Plugin` below `%LocalAppData%\Meerkat\plugins`. To install it for everybody who uses a
-computer, the folder goes into `plugins` next to `Meerkat.exe` instead.
+named `Acme.Plugin` below `%LocalAppData%\Meerkat\plugins`, on Linux below
+`~/.local/share/Meerkat/plugins`. To install it for everybody who uses a
+computer, the folder goes into `plugins` next to the program of Meerkat instead.
 
 On GitHub, `.github/workflows/release.yml` does the packing: push a tag that names the version of
 `Acme.Plugin.csproj`, such as `v1.0.0`, and it publishes a release with `Acme.Plugin.zip`. The

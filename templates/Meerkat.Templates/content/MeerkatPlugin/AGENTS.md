@@ -1,7 +1,7 @@
 # Notes for coding assistants
 
 This project is a plugin for [Meerkat](https://github.com/dominique-boerner/meerkat), a desktop
-overlay for developers on Windows. Meerkat loads the assembly from its plugins folder; every public
+overlay for developers on Windows and Linux. Meerkat loads the assembly from its plugins folder; every public
 class in it that implements `IOverlayWidget` becomes a widget.
 
 The contracts come from the package `DominiqueBoerner.Meerkat.Abstractions` (namespace
@@ -12,8 +12,8 @@ for how they are meant to be used.
 ## Commands
 
 - `dotnet build` builds the plugin.
-- `dotnet build -t:InstallPlugin` also copies it into `%LocalAppData%\Meerkat\plugins`. It fails
-  while Meerkat runs, as a loaded plugin keeps its files open. Do not end Meerkat yourself; ask.
+- `dotnet build -t:InstallPlugin` also copies it into the plugins folder, `%LocalAppData%\Meerkat\plugins`
+  or on Linux `~/.local/share/Meerkat/plugins`. It fails while Meerkat runs, as a loaded plugin keeps its files open. Do not end Meerkat yourself; ask.
 
 ## What a widget consists of
 
