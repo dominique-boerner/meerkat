@@ -5,7 +5,7 @@
 <h1 align="center">Meerkat</h1>
 
 <p align="center">
-  <strong>A quiet status bar for developers who run their own machines, on Windows.</strong><br>
+  <strong>A quiet status bar for developers who run their own machines, on Windows and Linux.</strong><br>
   Your containers, servers and services, on this computer and on the machines you reach over SSH,<br>
   your pipelines next to them, and one hotkey to act on all of it.
 </p>
@@ -15,7 +15,7 @@
   <a href="https://github.com/dominique-boerner/meerkat/actions/workflows/ci.yml"><img src="https://github.com/dominique-boerner/meerkat/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="#building-from-source"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fdominique-boerner.github.io%2Fmeerkat%2Fcoverage.json" alt="Test coverage"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4" alt="Platform: Windows 10 and 11">
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0078D4" alt="Platform: Windows and Linux">
   <img src="https://img.shields.io/badge/.NET-10-512BD4" alt=".NET 10">
 </p>
 
@@ -33,8 +33,9 @@
 
 ## Quick start
 
-You need Windows 10 or 11. For the Docker widget, Docker Engine runs inside a WSL 2 distribution;
-Docker Desktop is not required.
+These steps are for Windows 10 or 11. For the Docker widget, Docker Engine runs inside a WSL 2
+distribution; Docker Desktop is not required. On Linux Meerkat is built from its source, see
+[On Linux](#on-linux).
 
 1. Download `Meerkat-<version>-win-x64-setup.exe` from the
    [latest release](https://github.com/dominique-boerner/meerkat/releases/latest) and run it. It
@@ -61,8 +62,8 @@ never takes the keyboard focus from your editor.
 - **Knows your machines.** A server is entered once, with the access your own SSH configuration
   already has, and every widget can use it: for its containers, its load and disks, its systemd
   services.
-- **Comes with widgets** for Docker in WSL and on other machines, servers over SSH, the status of
-  services, GitLab and GitHub, and notes.
+- **Comes with widgets** for Docker on this computer and on other machines, servers over SSH, the
+  status of services, GitLab and GitHub, and notes.
 - **Takes what only you have as a [plugin](#writing-widgets).** Whatever else you would otherwise
   check by hand, such as a backup, a printer or a deployment of your own, becomes a widget in a
   repository of yours, built without the source of Meerkat.
@@ -71,7 +72,7 @@ never takes the keyboard focus from your editor.
 look for its own updates, and otherwise only the servers and services you entered; the image scan
 lets Trivy fetch its vulnerability database, and the list of plugins others built is read from the
 website of Meerkat, and a plugin fetched from where the list says, when you ask for it. Tokens and passwords are kept
-in the Windows Credential Manager, never in the settings file. Other machines are read-only until you
+in the Windows Credential Manager, on Linux in your keyring, never in the settings file. Other machines are read-only until you
 allow more for each of them. A plugin you install runs with your rights and can read
 what the widgets report, so only install those you trust.
 ## A look at it
@@ -134,7 +135,8 @@ The pictures show sample data.
 
 **Docker widget**
 
-- Lists all containers of a WSL distribution with status, CPU and memory usage
+- Lists all containers of a WSL distribution, on Linux those of the computer itself, with status,
+  CPU and memory usage
 - Shows the containers of other machines as well, reached over SSH, one section per machine that
   can be folded up
 - Start, stop and restart containers from the panel; other machines are read-only unless you allow it
@@ -166,7 +168,7 @@ The pictures show sample data.
 
 - Monitors Linux machines over SSH: reachability, CPU with a 30-minute history, load, memory, disk
   usage and the state of systemd services
-- Uses the OpenSSH client of Windows, so your `~/.ssh/config`, SSH agent and `known_hosts` apply
+- Uses the OpenSSH client of the system, so your `~/.ssh/config`, SSH agent and `known_hosts` apply
 - Reports unreachable hosts and nearly full disks, and refuses to connect when a host key changed
   until you have verified the new one
 - Opens a terminal session on a host with one click
@@ -234,6 +236,8 @@ what does not work there.
 
 What differs from Windows:
 
+- **Docker** is the one of the computer itself, without WSL. Your user must be allowed to use it
+  without `sudo`.
 - **Secrets** such as access tokens are kept in your keyring (GNOME Keyring, KWallet) through
   `secret-tool` of libsecret. On Ubuntu that is the package `libsecret-tools`.
 - **Settings** and the error log are in `~/.config/Meerkat`, **plugins** in
@@ -243,6 +247,8 @@ What differs from Windows:
   running Meerkat can be told: `Meerkat toggle` opens or closes the panel, `Meerkat search` opens the
   action search. The entry in the start menu offers these as actions.
 - **Starting when you sign in**, a setting under *General*, writes an entry to `~/.config/autostart`.
+- **Hiding Meerkat from screen sharing** is not available: neither X11 nor Wayland lets a window
+  ask to be left out of what is captured.
 
 ### Verifying a download
 
@@ -343,14 +349,14 @@ Meerkat takes over what you save in the file right away. Errors are logged to
 
 ### Other machines
 
-The Docker and Server widgets reach other machines over SSH, through the OpenSSH client of Windows,
+The Docker and Server widgets reach other machines over SSH, through the OpenSSH client of the system,
 so your `~/.ssh/config`, the SSH agent and `known_hosts` apply as they do in a terminal. A machine is
 entered once on the *Machines* page of the settings; the pages of the widgets then only choose what
 the machine is used for.
 
 - Hosts from your `~/.ssh/config` are offered by name; for others enter host name, user and port.
 - Meerkat signs in with the keys your SSH agent or configuration provides, with a key file you
-  pick, or with a password. A password is stored in the Windows Credential Manager under
+  pick, or with a password. A password is stored in the Windows Credential Manager (on Linux in your keyring) under
   `Meerkat:machine/...`, never in `settings.json`; where the machine allows it, a key is the safer
   choice. It is kept for the address, port and user it was entered for: change one of them and
   Meerkat asks for it again.
@@ -387,9 +393,10 @@ therefore sees what is installed, and running a newer setup over it works as wel
 
 ### Docker widget
 
-The widget talks to Docker exclusively through `wsl.exe`, for example
+On Windows the widget talks to Docker exclusively through `wsl.exe`, for example
 `wsl -d <distribution> --exec docker ps -a --format json`. Select the distribution in the settings;
-by default the WSL default distribution is used. The user Meerkat runs the commands as must be
+by default the WSL default distribution is used. On Linux it runs the `docker` of the computer
+itself. The user Meerkat runs the commands as must be
 allowed to use Docker without `sudo`.
 
 *Refresh* sets how often Docker is asked: *Fast* lists containers every 2 seconds, *Normal* every 5
@@ -592,7 +599,8 @@ figure for `main`; the workflow *Pages* measures it with every change there.
 | `src/Meerkat.Abstractions` | Contracts and shared visual theme for widgets |
 | `src/Meerkat.Platform` | What the shell needs from the operating system, as interfaces |
 | `src/Meerkat.Platform.Windows` | How Windows does what `Meerkat.Platform` asks for |
-| `src/Meerkat.Ssh` | SSH access through the OpenSSH client of Windows, shared by the Docker and Server widgets |
+| `src/Meerkat.Platform.Linux` | How Linux does it |
+| `src/Meerkat.Ssh` | SSH access through the OpenSSH client of the system, shared by the Docker and Server widgets |
 | `src/Meerkat.Widgets.Docker` | The Docker widget |
 | `src/Meerkat.Widgets.Git` | The Git widget for GitLab and GitHub |
 | `src/Meerkat.Widgets.Server` | The Server widget for machines reachable over SSH |
