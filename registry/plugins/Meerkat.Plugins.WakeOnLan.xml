@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Plugin xmlns="https://dominique-boerner.github.io/meerkat/registry/1">
+  <Id>Meerkat.Plugins.WakeOnLan</Id>
+  <Name>Wake-on-LAN</Name>
+  <Author>Nikolaj Schmidt</Author>
+  <Description>Wakes your machines alone or in groups with Wake-on-LAN and shuts them down with a program of your own.</Description>
+  <Repository>https://github.com/nschmidt34/meerkat-plugin-wakeonlan</Repository>
+  <Platforms>
+    <Platform>linux</Platform>
+  </Platforms>
+  <Contracts>2</Contracts>
+  <Version>1.2.0</Version>
+  <Download>
+    <Url>https://github.com/nschmidt34/meerkat-plugin-wakeonlan/releases/download/v1.2.0/Meerkat.Plugins.WakeOnLan.zip</Url>
+    <Sha256>3cc5fefab7aff213e41eb1ce9f5f07f2fd53f282cae67dad1fb8e3d024bd9fee</Sha256>
+  </Download>
+</Plugin>
