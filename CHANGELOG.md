@@ -11,6 +11,9 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ### Added
 
+- Downloads for Linux: a release has two archives for Linux, x64, next to those for Windows,
+  `Meerkat-<version>-linux-x64.tar.gz` and one that brings its runtime. Until now Meerkat had to be
+  built from its source there. It does not update itself on Linux yet.
 - Git widget: every row has a menu, behind a *⋯* that appears under the pointer and behind a right
   click. It opens the row in the browser, copies its link and, for a pipeline that failed, opens the
   log of the job.

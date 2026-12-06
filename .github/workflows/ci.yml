@@ -103,3 +103,14 @@ jobs:
 
       - name: Check that Meerkat starts
         run: dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24 -noreset" pwsh ./build/Test-Start.ps1
+
+      # The downloads of a release for Linux, built as a release builds them: what only a release runs
+      # would otherwise break unseen. The one that brings its runtime is extracted and started.
+      - name: Build the downloads for Linux
+        shell: pwsh
+        run: ./build/Publish-Linux.ps1 -Version 0.0.0
+
+      - name: Check that the download starts
+        run: |
+          tar --extract --gzip --file artifacts-linux/Meerkat-0.0.0-linux-x64-self-contained.tar.gz --directory "$RUNNER_TEMP"
+          dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24 -noreset" pwsh ./build/Test-Start.ps1 -Executable "$RUNNER_TEMP/Meerkat-0.0.0-linux-x64-self-contained/Meerkat"

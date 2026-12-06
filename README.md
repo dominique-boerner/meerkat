@@ -195,7 +195,7 @@ The pictures show sample data.
 
 | | |
 |---|---|
-| Operating system | Windows 10 or 11, x64. On Linux Meerkat is built from source, see [On Linux](#on-linux); the rest of this table is about Windows. |
+| Operating system | Windows 10 or 11, x64, or Linux, x64, see [On Linux](#on-linux); the rest of this table is about Windows. |
 | Runtime | [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (not needed for the self-contained download) |
 | Docker widget | WSL 2 with Docker Engine installed **inside** a distribution. Docker Desktop is not required. For other machines: the OpenSSH client of Windows and an SSH user who may use Docker on the host. |
 | Git widget | A personal access token for GitLab (gitlab.com or self-managed) or GitHub (github.com or Enterprise Server) |
@@ -218,8 +218,21 @@ under *General*.
 
 ### On Linux
 
-Meerkat runs on Linux from the same source. A release has downloads for Windows only, so on Linux it
-is built, with the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0):
+Meerkat runs on Linux from the same source. Releases after 2.1.0 have two archives for Linux, x64,
+next to the downloads for Windows:
+
+- `Meerkat-<version>-linux-x64.tar.gz` requires the
+  [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)
+- `Meerkat-<version>-linux-x64-self-contained.tar.gz` bundles the runtime
+
+Extract one and start the program in its folder:
+
+```sh
+tar -xzf Meerkat-<version>-linux-x64-self-contained.tar.gz
+Meerkat-<version>-linux-x64-self-contained/Meerkat
+```
+
+It can be built as well, with the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0):
 
 ```sh
 git clone https://github.com/dominique-boerner/meerkat.git
@@ -228,7 +241,7 @@ dotnet build src/Meerkat.App/Meerkat.App.csproj --configuration Release
 src/Meerkat.App/bin/Release/net10.0/Meerkat
 ```
 
-CI builds and starts Meerkat this way on Ubuntu, on a screen that only exists in memory. On a real
+CI builds and starts Meerkat both ways on Ubuntu, on a screen that only exists in memory. On a real
 desktop it is tried less than on Windows; [say](https://github.com/dominique-boerner/meerkat/issues/new/choose)
 what does not work there.
 
@@ -238,7 +251,8 @@ What differs from Windows:
   `secret-tool` of libsecret. On Ubuntu that is the package `libsecret-tools`.
 - **Settings** and the error log are in `~/.config/Meerkat`, **plugins** in
   `~/.local/share/Meerkat/plugins`.
-- **Updates** are not installed by Meerkat itself: fetch the source again and build it.
+- **Updates** are not installed by Meerkat itself: download the archive of the new release, or fetch
+  the source again and build it.
 - **Shortcuts** are asked of the desktop. Where it grants none, bind keys of the desktop to what a
   running Meerkat can be told: `Meerkat toggle` opens or closes the panel, `Meerkat search` opens the
   action search. The entry in the start menu offers these as actions.
@@ -251,7 +265,8 @@ runs the setup, under *Windows protected your PC*; *More info* leads to *Run any
 to take the file on trust, though:
 
 - **It is the file that was published.** Every release has a `SHA256SUMS.txt`. Compare it with
-  `(Get-FileHash Meerkat-<version>-win-x64-setup.exe).Hash`.
+  `(Get-FileHash Meerkat-<version>-win-x64-setup.exe).Hash`. On Linux,
+  `sha256sum Meerkat-<version>-linux-x64.tar.gz` prints the figure to compare.
 - **It was built from this source.** From release 1.12.0 on, GitHub states with its signature
   that a download was built by the release workflow of this repository from the tagged commit. The
   [GitHub CLI](https://cli.github.com) checks a file against that statement:

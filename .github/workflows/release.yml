@@ -22,8 +22,48 @@ permissions:
   attestations: write
 
 jobs:
+  # The downloads for Linux are built on Linux, where an archive can say that a file is a program.
+  # The release takes them in, so that one list of checksums names every download and is signed once.
+  linux:
+    name: Build the downloads for Linux
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Resolve version from tag
+        run: echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+
+      - name: Publish and package
+        shell: pwsh
+        run: ./build/Publish-Linux.ps1 -Version $env:VERSION
+
+      # What somebody downloads, extracted as they extract it, and started: on a screen that only
+      # exists in memory and with a session bus, as in CI.
+      - name: Check that the download starts
+        run: |
+          tar --extract --gzip --file "artifacts-linux/Meerkat-$VERSION-linux-x64-self-contained.tar.gz" --directory "$RUNNER_TEMP"
+          dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24 -noreset" pwsh ./build/Test-Start.ps1 -Executable "$RUNNER_TEMP/Meerkat-$VERSION-linux-x64-self-contained/Meerkat"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-archives
+          path: artifacts-linux/*.tar.gz
+          if-no-files-found: error
+          # The release keeps them; this is only the way from one job to the other.
+          retention-days: 1
+
   release:
     name: Publish release
+    needs: linux
     if: github.event_name == 'push'
     runs-on: windows-latest
     env:
@@ -60,9 +100,15 @@ jobs:
             choco install innosetup --no-progress --yes
           }
 
+      - name: Take in the downloads for Linux
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-archives
+          path: linux-archives
+
       - name: Publish and package
         shell: pwsh
-        run: ./build/Publish-Release.ps1 -Version $env:VERSION
+        run: ./build/Publish-Release.ps1 -Version $env:VERSION -LinuxArchivesDirectory linux-archives
 
       # With the key of the author, which GitHub knows only as a secret. The updater checks the
       # signature; see docs/signing-updates.md.
@@ -79,6 +125,7 @@ jobs:
         with:
           subject-path: |
             artifacts/*.zip
+            artifacts/*.tar.gz
             artifacts/*.exe
             artifacts/*.nupkg
 
@@ -87,6 +134,7 @@ jobs:
         with:
           subject-path: |
             artifacts/*.zip
+            artifacts/*.tar.gz
             artifacts/*.exe
           sbom-path: artifacts/Meerkat-${{ env.VERSION }}-sbom.cdx.json
 

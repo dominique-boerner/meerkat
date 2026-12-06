@@ -1,6 +1,7 @@
 bin/
 obj/
 artifacts/
+artifacts-linux/
 .vs/
 .idea/
 *.user

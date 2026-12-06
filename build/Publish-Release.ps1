@@ -17,12 +17,19 @@
     and the packages the application is made of, in the CycloneDX format:
       - Meerkat-<version>-sbom.cdx.json
 
+    The archives for Linux are built on Linux, by Publish-Linux.ps1. With -LinuxArchivesDirectory they
+    are taken into the output directory and into the checksum file, so that a release has one.
+
 .EXAMPLE
     ./build/Publish-Release.ps1 -Version 1.2.0
 
 .EXAMPLE
     ./build/Publish-Release.ps1 -Version 1.2.0 -SkipInstaller
     Leaves the setup out, for a computer without Inno Setup.
+
+.EXAMPLE
+    ./build/Publish-Release.ps1 -Version 1.2.0 -LinuxArchivesDirectory linux-archives
+    Adds the archives Publish-Linux.ps1 wrote, which were brought here from where it ran.
 #>
 [CmdletBinding()]
 param(
@@ -32,7 +39,10 @@ param(
 
     [string]$OutputDirectory,
 
-    [switch]$SkipInstaller
+    [switch]$SkipInstaller,
+
+    # A folder with the *.tar.gz of Publish-Linux.ps1. It must not lie in the output directory.
+    [string]$LinuxArchivesDirectory
 )
 
 $ErrorActionPreference = 'Stop'
@@ -53,6 +63,22 @@ if (-not $SkipInstaller) {
     ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
     if (-not $setupCompiler) {
         throw 'Inno Setup 6 (ISCC.exe) was not found. Install it, for example with "winget install JRSoftware.InnoSetup", or pass -SkipInstaller.'
+    }
+}
+
+# Looked at before anything is built, and before the output directory is emptied.
+$linuxSources = @()
+if ($LinuxArchivesDirectory) {
+    $linuxSources = @(Get-ChildItem -LiteralPath $LinuxArchivesDirectory -Filter '*.tar.gz' -File)
+    if ($linuxSources.Count -eq 0) {
+        throw "There are no archives for Linux in $LinuxArchivesDirectory."
+    }
+
+    $linuxDirectory = (Resolve-Path -LiteralPath $LinuxArchivesDirectory).Path.TrimEnd('\', '/')
+    $outputPath = [System.IO.Path]::GetFullPath($OutputDirectory).TrimEnd('\', '/')
+    $separator = [System.IO.Path]::DirectorySeparatorChar
+    if ("$linuxDirectory$separator".StartsWith("$outputPath$separator", [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw 'The archives for Linux lie in the output directory, which is emptied first. Put them elsewhere.'
     }
 }
 
@@ -163,7 +189,9 @@ finally {
 }
 $sbom = Get-Item (Join-Path $OutputDirectory $sbomName)
 
-$files = @($archives) + @($packages) + @($sbom)
+$linuxArchives = @($linuxSources | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $OutputDirectory -PassThru })
+
+$files = @($archives) + $linuxArchives + @($packages) + @($sbom)
 $checksums = $files | ForEach-Object {
     "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"
 }
