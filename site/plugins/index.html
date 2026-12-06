@@ -736,7 +736,7 @@ public IReadOnlyList&lt;WidgetReport&gt; Reports =&gt;
         Read = _ =&gt; Task.FromResult($"{result.Host}: {result.Detail}."),
     }),
 ];</code></pre>
-      <p>Nothing is read without the user. A widget with a <code>ReportsDescription</code> gets the switch <em>Let plugins read this without asking</em> on its page of the settings, off at first, and the shell enforces it: <code>All()</code> does not even ask a widget that may not share. An action the user chooses on a report is the asking, and is handed that one report whatever the switch says. <code>Kind</code> is a word you choose and document; whoever offers an action decides by it whether the action fits. Keep the <code>Id</code> of a report while it is about the same thing, and leave tokens and passwords out of the text, as whoever reads it may pass it on.</p>
+      <p>What you list is what plugins may read; there is nothing the user has to allow first, as a plugin has their rights anyway. Without a <code>ReportsDescription</code> a widget shares nothing, whatever it lists. <code>Kind</code> is a word you choose and document; whoever offers an action decides by it whether the action fits. Keep the <code>Id</code> of a report while it is about the same thing, and leave tokens and passwords out of the text, as whoever reads it may pass it on.</p>
       <p>A widget that offers reports shows the actions plugins added to them, and asks again whenever <code>app.Reports.Changed</code> is raised:</p>
       <pre data-lang="cs"><code>// Label, Owner, IsRunning, Result, Run, Dismiss
 row.Actions = app.Reports.ActionsFor(Id, row.ReportId);

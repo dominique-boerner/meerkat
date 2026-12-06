@@ -108,23 +108,6 @@ public sealed class ShellSettingsTests : IDisposable
         Assert.Equal(["acme"], new SettingsService(FilePath).Current.DisabledWidgets);
     }
 
-    [Fact]
-    public void WhatAWidgetThatIsNotThereMayShare_IsKept()
-    {
-        var before = new SettingsService(FilePath);
-        before.Current.SharingWidgets = ["acme"];
-        before.Save();
-        var git = new WidgetPageViewModel("git", "Git", isEnabled: true, sharedText: "Runs.");
-        var viewModel = new SettingsViewModel(
-            new SettingsService(FilePath), [new MonitorOption(null, "Primary monitor")], [git], _updates.ViewModel);
-
-        git.IsShared = true;
-        Assert.Equal(["acme", "git"], new SettingsService(FilePath).Current.SharingWidgets);
-
-        git.IsShared = false;
-        Assert.Equal(["acme"], new SettingsService(FilePath).Current.SharingWidgets);
-    }
-
     [Theory]
     [InlineData("docker,acme,git,deploys,notes", "docker,git,notes", "docker,acme,git,deploys,notes")]
     [InlineData("docker,acme,git,deploys,notes", "notes,git,docker", "notes,git,deploys,docker,acme")]

@@ -53,9 +53,9 @@ public interface IOverlayWidget
     IReadOnlyList<WidgetAction> Actions => [];
 
     /// <summary>
-    /// What the widget lets other widgets read once the user allowed it, as a line for its settings:
-    /// "Failed pipelines with the end of the log of the job that failed". Null for a widget that shares
-    /// nothing, which is what most widgets do; the settings offer no switch for it then.
+    /// What the widget lets plugins read, in a line: "Failed pipelines with the end of the log of the
+    /// job that failed". Whoever reads the reports gets it along with them. Null for a widget that
+    /// shares nothing, which is what most widgets do.
     /// </summary>
     string? ReportsDescription => null;
 
@@ -63,7 +63,7 @@ public interface IOverlayWidget
     /// What the widget knows right now, for plugins to read through <see cref="IMeerkatReports"/>.
     /// Read on the UI thread like <see cref="Actions"/>, so the list may follow the widget's state; keep
     /// it cheap and leave what takes time to <see cref="WidgetReport.Read"/>. The shell hands the list
-    /// to nobody unless <see cref="ReportsDescription"/> says what is shared and the user allowed it.
+    /// to nobody unless <see cref="ReportsDescription"/> says what is shared.
     /// </summary>
     IReadOnlyList<WidgetReport> Reports => [];
 

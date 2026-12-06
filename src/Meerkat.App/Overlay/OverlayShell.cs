@@ -132,10 +132,10 @@ public sealed class OverlayShell(
             .Where(hosted => hosted.IsActive && hosted.Entry.Failure is null)
             .Select(hosted => hosted.Widget));
 
-        // Only what runs and works is read, and only where the user allowed it.
+        // Only what runs and works is read.
         widgetReports.Attach(() => _hostedWidgets
             .Where(hosted => hosted.IsActive && hosted.Entry.Failure is null)
-            .Select(hosted => new RunningWidget(hosted.Widget, settings.Current.SharingWidgets.Contains(hosted.Entry.Id))));
+            .Select(hosted => new RunningWidget(hosted.Widget)));
 
         // After the widgets, so that what a plugin adds finds them, and before any of them starts.
         plugins.LoadExtensions(services);
@@ -720,9 +720,7 @@ public sealed class OverlayShell(
                 hosted.Entry.Id,
                 hosted.Entry.Title,
                 !settings.Current.DisabledWidgets.Contains(hosted.Entry.Id),
-                CreateSettingsView(hosted),
-                settings.Current.SharingWidgets.Contains(hosted.Entry.Id),
-                DescribeReports(hosted))
+                CreateSettingsView(hosted))
             {
                 IsFromPlugin = PluginOf(hosted) is not null,
             })],
@@ -761,19 +759,6 @@ public sealed class OverlayShell(
             }
         };
         return viewModel;
-    }
-
-    private string? DescribeReports(HostedWidget hosted)
-    {
-        try
-        {
-            return hosted.Widget.ReportsDescription;
-        }
-        catch (Exception exception)
-        {
-            errorLog.Write($"Widget '{hosted.Entry.Id}' failed to say what it shares", exception);
-            return null;
-        }
     }
 
     private Control? CreateSettingsView(HostedWidget hosted)

@@ -72,8 +72,8 @@ look for its own updates, and otherwise only the servers and services you entere
 lets Trivy fetch its vulnerability database, and the list of plugins others built is read from the
 website of Meerkat, and a plugin fetched from where the list says, when you ask for it. Tokens and passwords are kept
 in the Windows Credential Manager, never in the settings file. Other machines are read-only until you
-allow more for each of them. A widget hands what it knows to plugins only once you allowed it for
-that widget.
+allow more for each of them. A plugin you install runs with your rights and can read
+what the widgets report, so only install those you trust.
 ## A look at it
 
 **Act without leaving your editor.** `Ctrl+Alt+A` finds what the widgets can do. Actions that change
@@ -129,8 +129,7 @@ The pictures show sample data.
 - Updates itself from GitHub releases, with checksum verification and installation on request
 - Takes further widgets as plugins: folders in a plugins folder, built without the source of Meerkat
 - Plugins can also extend what is there instead of adding a widget: a widget can let them read what
-  it reports and shows the actions they offer on it, such as finding the reason a run failed; it
-  does so only once you switched that on for it in its settings. A plugin can also add entries to
+  it reports and shows the actions they offer on it, such as finding the reason a run failed. A plugin can also add entries to
   the menu of a note
 
 **Docker widget**
@@ -159,7 +158,7 @@ The pictures show sample data.
   since
 - One layout for both providers; only the vocabulary changes
 - Reports failed pipelines and failed scheduled runs as an error and waiting reviews as a hint
-- Can share its pipelines with plugins, with the end of the log of the jobs that failed, and shows
+- Shares its pipelines with plugins, with the end of the log of the jobs that failed, and shows
   the actions they offer on a run that failed, and what these said, right on its row
 - Keeps the last data visible when the token expires or a rate limit is hit, and says so
 
@@ -467,17 +466,16 @@ the pointer and behind a right click: it opens the row in the browser, copies it
 pipeline that failed, opens the log of the job or retries it. What plugins offer on a failed run is listed there
 as well, under the name of the plugin; the answer is shown below the run.
 
-A plugin gets to read what this widget knows in two ways. When you choose an action of a plugin in
-the menu of a failed run, such as *Why did it fail?*, the plugin is handed the report of that run and
-no other; nothing has to be switched on for that, as you asked for it right there. *Let plugins read
-this without asking* at the end of the page goes further and lets plugins read on their own, for a
-briefing for example: the pipelines the widget shows, and for one that failed its stages and the last
-40 lines of the log of up to three jobs that failed. That is off until you switch it on. A log is
-fetched when a plugin asks for it, not before. What looks like a token or a password in a log is replaced by `[hidden]` before
+Plugins you installed can read what this widget knows: the
+pipelines it shows, and for one that failed its stages and the last 40 lines of the log of up to
+three jobs that failed. The log is fetched when a plugin asks for it, not before. There is nothing
+to switch on for that; up to Meerkat 2.1 there was. What looks like a token or a password in a log is replaced by `[hidden]` before
 it is handed on, but a log may still hold what you would not want passed on, and a plugin that
 reads it may send it elsewhere.
 
-What the plugin said is shown below the run until you dismiss it or the run passes.
+What a plugin offers on a failed run, such as *Why did it fail?*, is in the menu of the run. Choosing
+it hands the report of the run to the plugin, and what the plugin said is shown below the run until
+you dismiss it or the run passes.
 
 For plugins: a run that failed is reported with the kind `pipeline-failed`, the list of all runs
 with `pipelines`, and a server that cannot be reached or refuses the token with

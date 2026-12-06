@@ -278,10 +278,9 @@ the file is the one its author listed, not that anybody reviewed it. Install onl
 source you
 trust.
 
-The switch *Let plugins read this without asking* is not a wall against a plugin, which could look
-for the same data on its own. It is how a widget and the user say what is meant to be read, and what
-a plugin that plays by the rules gets: what a widget shares through [reports](#reports), and the one
-report the user chose an action on, and nothing else.
+What a widget shares through [reports](#reports) is what it means plugins to read, and what a plugin
+that plays by the rules gets. It is no wall: a plugin runs with all rights of the user and could look
+for the same data on its own, which is why there is no switch that pretends otherwise.
 
 A plugin without a widget has no switch of its own. The settings list under *Plugins* what every
 plugin added. The switch on its card there keeps Meerkat from loading it, and *Remove …* deletes
@@ -706,12 +705,10 @@ public IReadOnlyList<WidgetReport> Reports =>
 ];
 ```
 
-- **Nothing is read without the user.** A widget with a `ReportsDescription` gets a switch
-  *Let plugins read this without asking* on its page of the settings, which is off at first; the
-  description tells the user what they allow. The shell enforces the switch: `All()` does not even
-  ask a widget that may not share for its reports. An action the user chooses on a report is the
-  asking, so it is handed that one report whatever the switch says. Without a description a widget
-  shares nothing and gets no actions, whatever it lists.
+- **What you list is what plugins may read.** There is nothing the user has to allow first: whoever
+  installed a plugin gave it their rights already. So list only what is meant to be read, and leave
+  out what must not leave the widget. Without a `ReportsDescription` a widget shares nothing,
+  whatever it lists.
 - `Kind` says what sort of thing a report is about, as a word you choose and document, such as
   `pipeline-failed`. Whoever offers an action decides by it whether the action fits. There is no
   list of kinds; prefix what is not obvious with something of your own, as with the id of a widget.
@@ -742,10 +739,9 @@ foreach (var source in app.Reports.All())
 ```
 
 - `All()` returns the running widgets that have something to share. One that is switched off or
-  suspended is not among them. One the user did not allow to share is, with `IsShared` false and no
-  reports, so that you can say what is missing and where to switch it on instead of reporting that
-  all is well.
-- Call `All()` on the UI thread. `Changed` is raised there when a widget started or stopped sharing
+  suspended is not among them. `IsShared` is always true; it is left from a switch Meerkat had up to
+  2.1.
+- Call `All()` on the UI thread. `Changed` is raised there when a widget started or stopped
   or offers something else, and when an action was added, started or finished. Do not answer it by
   raising `StatusChanged` unless your status did change.
 - `Read` may take a while and may throw; a report you cannot read must not take yours down.
@@ -758,11 +754,9 @@ A plugin adds an action with `app.Reports.Actions.Add`, as in the example
 [above](#extending-meerkat). The widget the report belongs to offers it: the Git widget lists it in
 the menu of the run, under the name of the plugin, and shows the answer below the run.
 
-- An action is offered on the reports of every widget that reports, whether the user lets it be read
-  without asking or not: choosing the action on a report is the asking, and the action is handed
-  that report and no other. Read nothing else of the widget because of it. `AppliesTo` is called
-  whenever the actions are listed, so keep it cheap, and do not read the report there; without it
-  the action is offered for every report.
+- An action is handed the report the user chose it on. `AppliesTo` is
+  called whenever the actions are listed, so keep it cheap; without it the action is offered for
+  every report.
 - `Run` gets the report of the moment the user clicked, and may take as long as it needs; the
   widget shows that it is at work. A second click meanwhile waits for the same answer.
 - Return what there is to say. `Message` is the line that says most, `Detail` what goes with it and
@@ -793,8 +787,8 @@ await action.Run(cancellationToken);
 
 - Show a button for every action, with its `Label`, in the order they come, and name the `Owner`
   as its tooltip: the user should see whose answer they get.
-- `ActionsFor` is empty unless the user lets the widget share. A widget without reports has nothing
-  to do here.
+- `ActionsFor` is empty for a report that is not offered right now. A widget without reports has
+  nothing to do here.
 - Look the actions up again whenever `Changed` is raised, and after you rebuilt your rows. Meerkat
   keeps what an action said until the user puts it away or the report is gone, so `Result` outlasts
   a refresh of your list.

@@ -36,11 +36,11 @@ public sealed class WidgetReportsTests : IDisposable
     }
 
     [Fact]
-    public void All_HandsOutTheReportsOfAWidgetThatIsAllowedToShare()
+    public void All_HandsOutTheReportsOfAWidgetThatSaysWhatItShares()
     {
         var git = new SharingWidget("git", "Git") { Description = "Failed pipelines." };
         git.Offered.Add(Report("pipeline:1", WidgetSeverity.Error));
-        _running.Add(new RunningWidget(git, IsShared: true));
+        _running.Add(new RunningWidget(git));
 
         var source = Assert.Single(_reports.All());
 
@@ -49,25 +49,11 @@ public sealed class WidgetReportsTests : IDisposable
     }
 
     [Fact]
-    public void All_NamesAWidgetThatIsNotAllowedToShare_ButDoesNotEvenAskIt()
-    {
-        var git = new SharingWidget("git", "Git") { Description = "Failed pipelines." };
-        git.Offered.Add(Report("pipeline:1", WidgetSeverity.Error));
-        _running.Add(new RunningWidget(git, IsShared: false));
-
-        var source = Assert.Single(_reports.All());
-
-        Assert.False(source.IsShared);
-        Assert.Empty(source.Reports);
-        Assert.Equal(0, git.TimesAsked);
-    }
-
-    [Fact]
     public void All_LeavesOutAWidgetThatSharesNothing_WhateverItLists()
     {
         var notes = new SharingWidget("notes", "Notes") { Description = null };
         notes.Offered.Add(Report("note:1", WidgetSeverity.Ok));
-        _running.Add(new RunningWidget(notes, IsShared: true));
+        _running.Add(new RunningWidget(notes));
 
         Assert.Empty(_reports.All());
         Assert.Equal(0, notes.TimesAsked);
@@ -76,8 +62,8 @@ public sealed class WidgetReportsTests : IDisposable
     [Fact]
     public void All_GoesOnWithTheOthersWhenAWidgetFails()
     {
-        _running.Add(new RunningWidget(new SharingWidget("broken", "Broken") { Description = "Things.", Failure = new InvalidOperationException("boom") }, IsShared: true));
-        _running.Add(new RunningWidget(new SharingWidget("git", "Git") { Description = "Failed pipelines." }, IsShared: true));
+        _running.Add(new RunningWidget(new SharingWidget("broken", "Broken") { Description = "Things.", Failure = new InvalidOperationException("boom") }));
+        _running.Add(new RunningWidget(new SharingWidget("git", "Git") { Description = "Failed pipelines." }));
 
         Assert.Equal(["git"], _reports.All().Select(source => source.WidgetId));
         Assert.Contains("Widget 'broken' failed to list its reports", File.ReadAllText(Path.Combine(_directory, "error.log")));
@@ -87,7 +73,7 @@ public sealed class WidgetReportsTests : IDisposable
     public void Refresh_TellsOnlyWhenSomethingElseIsOffered()
     {
         var git = new SharingWidget("git", "Git") { Description = "Failed pipelines." };
-        _running.Add(new RunningWidget(git, IsShared: true));
+        _running.Add(new RunningWidget(git));
         var changes = 0;
         _reports.Changed += (_, _) => changes++;
 
@@ -110,15 +96,10 @@ public sealed class WidgetReportsTests : IDisposable
         _reports.Refresh();
         Assert.Equal(3, changes);
 
-        // The user takes the permission back.
-        _running[0] = new RunningWidget(git, IsShared: false);
-        _reports.Refresh();
-        Assert.Equal(4, changes);
-
         // The widget is switched off.
         _running.Clear();
         _reports.Refresh();
-        Assert.Equal(5, changes);
+        Assert.Equal(4, changes);
     }
 
     private static WidgetReport Report(string id, WidgetSeverity severity) => new()

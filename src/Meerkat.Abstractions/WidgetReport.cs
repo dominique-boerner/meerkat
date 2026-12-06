@@ -3,8 +3,7 @@ namespace Meerkat.Abstractions;
 /// <summary>
 /// Something a widget knows and lets plugins read, as text: a pipeline that failed with the end of its
 /// log, the state of the containers of a machine. A widget lists its reports in
-/// <see cref="IOverlayWidget.Reports"/>; plugins reach them through <see cref="IMeerkatReports"/>, and
-/// only once the user allowed this widget to share.
+/// <see cref="IOverlayWidget.Reports"/>; plugins reach them through <see cref="IMeerkatReports"/>.
 /// </summary>
 public sealed class WidgetReport
 {
@@ -38,8 +37,8 @@ public sealed class WidgetReport
 /// <summary>A running widget that has something to share, and what it shares right now.</summary>
 /// <param name="WidgetId">The <see cref="IOverlayWidget.Id"/> of the widget.</param>
 /// <param name="WidgetTitle">Its <see cref="IOverlayWidget.Title"/>.</param>
-/// <param name="Description">What the widget shares when it is allowed to, from <see cref="IOverlayWidget.ReportsDescription"/>.</param>
-/// <param name="IsShared">False as long as the user did not allow the widget to share; <paramref name="Reports"/> is empty then.</param>
+/// <param name="Description">What the widget shares, from <see cref="IOverlayWidget.ReportsDescription"/>.</param>
+/// <param name="IsShared">Always true. Meerkat up to 2.1 had a switch for every widget that the user had to set before its reports were handed out; it is gone, and this is kept for plugins that ask for it.</param>
 /// <param name="Reports">The reports of the widget as they are now.</param>
 public sealed record WidgetReportSource(string WidgetId, string WidgetTitle, string Description, bool IsShared, IReadOnlyList<WidgetReport> Reports);
 
@@ -83,13 +82,13 @@ public sealed class WidgetReportAction
 }
 
 /// <summary>
-/// What widgets report, for plugins to read and to act on. The user decides for every widget whether
-/// it shares, in its settings, and nothing is shared until they did.
+/// What widgets report, for plugins to read and to act on: what a widget lists as its reports is what
+/// it opens to plugins, and there is nothing the user has to allow first.
 /// </summary>
 public interface IMeerkatReports
 {
     /// <summary>
-    /// Raised on the UI thread when a widget started or stopped sharing, when the reports that are
+    /// Raised on the UI thread when a widget started or stopped, when the reports that are
     /// offered changed, and when an action was added, started, finished or its result put away. Do not
     /// answer it by raising <see cref="IOverlayWidget.StatusChanged"/> unless what the widget shows in
     /// the status bar did change.
@@ -97,13 +96,12 @@ public interface IMeerkatReports
     event EventHandler? Changed;
 
     /// <summary>
-    /// The actions of plugins on reports. An action is handed the one report the user chose it on,
-    /// whether the widget may be read without asking or not.
+    /// The actions of plugins on reports. An action is handed the report the user chose it on.
     /// </summary>
     IContributions<WidgetReportContext> Actions { get; }
 
     /// <summary>
-    /// The running widgets that have something to share, with their reports where the user allowed it.
+    /// The running widgets that have something to share, with their reports.
     /// A widget that is switched off, suspended or shares nothing at all is not among them. Call it on
     /// the UI thread, as the widgets are asked right then.
     /// </summary>
@@ -111,8 +109,7 @@ public interface IMeerkatReports
 
     /// <summary>
     /// The actions offered for a report, in the order they were added. For the widget that reports: it
-    /// offers each. Empty when the report is not offered now; whether the user lets the widget be read
-    /// without asking makes no difference here.
+    /// shows a button for each. Empty when the report is not offered now.
     /// Call it on the UI thread.
     /// </summary>
     IReadOnlyList<WidgetReportAction> ActionsFor(string widgetId, string reportId);

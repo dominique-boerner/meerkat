@@ -25,12 +25,14 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - Git widget: the card of a failed pipeline has no buttons of its own any more. *Open job log* and
   *Retry* are in its menu, behind the *⋯* and a right click, with everything else that can be done
   with the run.
-- What plugins offer on a report is offered whether the widget shares or not: choosing an action on a
-  run is the asking, as it is on a note, and the plugin is handed that one report. Until now nothing
-  of a plugin showed up in the Git widget before a switch in its settings was found and set.
-- The switch *Share with other widgets* is called *Let plugins read this without asking*, which is
-  all it still decides: whether plugins may read what a widget reports on their own, as for a
-  briefing. It stays off until you switch it on, and what was set is kept.
+
+### Removed
+
+- The switch *Share with other widgets* on the page of a widget. What a widget reports can be read
+  by the plugins you installed, and what they offer on a report is there right away; until now
+  nothing of a plugin showed up in the Git widget before the switch was found and set. A plugin runs
+  with your rights in any case, so the switch kept little from it: install only plugins you trust.
+  For plugins: `WidgetReportSource.IsShared` is always true now.
 
 ## [2.1.0] - 2026-12-06
 

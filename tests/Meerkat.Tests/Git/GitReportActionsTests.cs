@@ -12,7 +12,7 @@ namespace Meerkat.Tests.Git;
 
 /// <summary>
 /// What the Git widget shows of the actions plugins offer on its runs. The shell side is the real one,
-/// so the switch that lets the widget share decides here as it does in Meerkat.
+/// so what is offered here is what Meerkat offers.
 /// </summary>
 public sealed class GitReportActionsTests : IAsyncLifetime
 {
@@ -26,7 +26,6 @@ public sealed class GitReportActionsTests : IAsyncLifetime
     private readonly WidgetReports _reports;
     private readonly IMeerkatApp _plugin;
     private readonly GitWidgetViewModel _viewModel;
-    private bool _isShared = true;
 
     public GitReportActionsTests()
     {
@@ -41,7 +40,7 @@ public sealed class GitReportActionsTests : IAsyncLifetime
         var source = new GitSettingsSource(_settingsStore, _secrets);
         _viewModel = new GitWidgetViewModel(_factory, source, new FakeOverlayState(), _commands, TimeProvider.System, apps.For(MeerkatApps.BuiltIn));
         var widget = new GitWidget(_viewModel, new GitSettingsPage(source, _factory));
-        _reports.Attach(() => [new RunningWidget(widget, _isShared)]);
+        _reports.Attach(() => [new RunningWidget(widget)]);
 
         var now = DateTimeOffset.Now;
         GitLab.Runs.AddRange(
@@ -94,20 +93,6 @@ public sealed class GitReportActionsTests : IAsyncLifetime
         // The nightly build failed, the weekly report has not run yet.
         Assert.Equal([2, 0], _viewModel.Schedules.Select(row => row.ReportActions.Actions.Count));
         Assert.Null(_viewModel.Schedules[1].ReportActions.ReportId);
-    }
-
-    [Fact]
-    public async Task WhileTheWidgetMayNotBeReadWithoutAsking_TheActionIsStillOfferedAndAnswers()
-    {
-        Offer("why", "Why?", run: context => WidgetActionResult.Success(context.Report.Id));
-
-        _isShared = false;
-        _reports.Refresh();
-        Assert.Empty(Assert.Single(_reports.All()).Reports);
-        Assert.Single(Failed.Actions);
-
-        await Failed.Actions[0].RunCommand.ExecuteAsync(null);
-        Assert.Equal("pipeline:1/11", Assert.Single(Failed.Results).Message);
     }
 
     [Fact]

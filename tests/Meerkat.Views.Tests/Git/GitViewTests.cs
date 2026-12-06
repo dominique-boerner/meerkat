@@ -72,7 +72,7 @@ public sealed class GitViewTests
         });
         var (window, view, model) = ShowWidget(apps.For(MeerkatApps.BuiltIn));
         var widget = new GitWidget(model, new GitSettingsPage(new GitSettingsSource(_store, _secrets), _factory));
-        reports.Attach(() => [new RunningWidget(widget, IsShared: true)]);
+        reports.Attach(() => [new RunningWidget(widget)]);
         reports.Refresh();
         Settle();
         var failed = model.Pipelines.Single(row => row.IsFailed);
