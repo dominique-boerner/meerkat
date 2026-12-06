@@ -497,7 +497,7 @@ footer a{color:var(--muted);text-decoration:none}footer a:hover{color:var(--text
         <span class="eyebrow">get started</span>
         <h2 style="margin:12px 0 4px">Up and running in a minute.</h2>
         <ul class="req">
-          <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>Windows 10 / 11 or Linux</span></li>
+          <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>Windows 10 / 11 or Linux, x64</span></li>
           <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>Docker for the Docker widget, on Windows inside WSL 2</span></li>
           <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>A GitHub or GitLab token and SSH access, for the other widgets</span></li>
         </ul>
@@ -505,12 +505,12 @@ footer a{color:var(--muted);text-decoration:none}footer a:hover{color:var(--text
           <a class="btn btn-pri" href="https://github.com/dominique-boerner/meerkat/releases/latest">Download latest release</a>
           <a class="btn btn-sec" href="https://github.com/dominique-boerner/meerkat">Source on GitHub</a>
         </div>
-        <p class="note">The setup for Windows isn’t code-signed yet, so Windows asks before it runs it; <a href="https://github.com/dominique-boerner/meerkat#verifying-a-download">here is how to check a download</a>. For Linux, the README says <a href="https://github.com/dominique-boerner/meerkat#on-linux">how to get Meerkat and what differs there</a>.</p>
+        <p class="note">The setup for Windows isn’t code-signed yet, so Windows asks before it runs it; <a href="https://github.com/dominique-boerner/meerkat#verifying-a-download">here is how to check a download</a>. On Linux, extract one of the two <span class="mono">linux-x64</span> archives and start <span class="mono">Meerkat</span> in its folder; the README says <a href="https://github.com/dominique-boerner/meerkat#on-linux">what differs there</a>.</p>
       </div>
       <div class="term" style="margin-top:0">
         <span class="c"># 1. check Docker (on Windows: wsl docker ps)</span><br>
         <span class="p">&gt;</span> docker ps<br>
-        <span class="c"># 2. get the latest release and start it</span><br>
+        <span class="c"># 2. get the latest release for your system and start it</span><br>
         <span class="c"># 3. look at the top right corner</span><br>
         <span style="color:var(--green)">● Docker 6/6 · Pipelines 5/5 · Server 2/2</span>
       </div>

@@ -34,8 +34,8 @@
 ## Quick start
 
 These steps are for Windows 10 or 11. For the Docker widget, Docker Engine runs inside a WSL 2
-distribution; Docker Desktop is not required. On Linux Meerkat is built from its source, see
-[On Linux](#on-linux).
+distribution; Docker Desktop is not required. On Linux, take one of the archives of the release
+instead, see [On Linux](#on-linux).
 
 1. Download `Meerkat-<version>-win-x64-setup.exe` from the
    [latest release](https://github.com/dominique-boerner/meerkat/releases/latest) and run it. It
@@ -220,8 +220,8 @@ under *General*.
 
 ### On Linux
 
-Meerkat runs on Linux from the same source. Releases after 2.1.0 have two archives for Linux, x64,
-next to the downloads for Windows:
+Meerkat runs on Linux from the same source. From release 2.2.0 on, a release has two archives for
+Linux, x64, next to the downloads for Windows:
 
 - `Meerkat-<version>-linux-x64.tar.gz` requires the
   [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)
