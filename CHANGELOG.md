@@ -9,6 +9,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-06
+
 ### Changed
 
 - The status bar and the panel are one thing now. With `Ctrl+Alt+M` or a click the bar grows into the
