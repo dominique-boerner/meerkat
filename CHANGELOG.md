@@ -9,6 +9,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-12-06
+
 ### Changed
 
 - The panel moves more smoothly. It is pulled open and shut as by a spring, in step with the pictures
