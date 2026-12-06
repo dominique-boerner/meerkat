@@ -49,15 +49,7 @@ public sealed partial class GitWidgetViewModel
     }
 
     [RelayCommand]
-    private void OpenMenu(IGitRow row) => row.Menu.Open(HeadingOf(row), MenuFor(row));
-
-    private static string HeadingOf(IGitRow row) => row switch
-    {
-        PipelineRowViewModel pipeline => $"{pipeline.ProjectName} · {pipeline.RefText}",
-        ScheduleRowViewModel schedule => $"{schedule.ProjectName} · {schedule.Name}",
-        ChangeRequestRowViewModel changeRequest => $"{changeRequest.ProjectName} · {changeRequest.Reference}",
-        _ => string.Empty,
-    };
+    private void OpenMenu(IGitRow row) => row.Menu.Open(MenuFor(row));
 
     private async Task CopyAsync(string text)
     {

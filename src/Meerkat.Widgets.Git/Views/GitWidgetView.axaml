@@ -108,13 +108,6 @@
                     TextElement.FontSize="12"
                     TextElement.Foreground="{DynamicResource Overlay.Text}">
                 <StackPanel>
-                    <TextBlock Classes="menuHeading"
-                               Text="{Binding Heading}"
-                               FontFamily="{DynamicResource Overlay.MonoFont}"
-                               FontSize="10.5"
-                               Foreground="{DynamicResource Overlay.TextMuted}"
-                               TextTrimming="CharacterEllipsis"
-                               Margin="10,5,10,4" />
                     <ItemsControl ItemsSource="{Binding Groups}" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>

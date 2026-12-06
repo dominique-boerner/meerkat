@@ -205,7 +205,6 @@ public sealed class GitReportActionsTests : IAsyncLifetime
         _viewModel.OpenMenuCommand.Execute(passed);
 
         Assert.True(passed.Menu.IsOpen);
-        Assert.Equal("shop-core · main", passed.Menu.Heading);
         var group = Assert.Single(passed.Menu.Groups);
         Assert.Equal((false, false), (group.HasTitle, group.HasLine));
         Assert.Equal(["Open in browser", "Copy link"], group.Items.Select(item => item.Title));
@@ -262,13 +261,6 @@ public sealed class GitReportActionsTests : IAsyncLifetime
 
         // The schedule whose last run failed has the same, a review request has nothing of a plugin.
         Assert.Equal([null, "Acme.Hints"], _viewModel.MenuFor(_viewModel.Schedules[0]).Select(group => group.Title));
-        Assert.Equal("shop-core · Nightly build", HeadingAfterOpening(_viewModel.Schedules[0]));
-    }
-
-    private string HeadingAfterOpening(IGitRow row)
-    {
-        _viewModel.OpenMenuCommand.Execute(row);
-        return row.Menu.Heading;
     }
 
     private void Offer(string id, string label, Func<WidgetReportContext, bool>? appliesTo = null, Func<WidgetReportContext, WidgetActionResult>? run = null) =>

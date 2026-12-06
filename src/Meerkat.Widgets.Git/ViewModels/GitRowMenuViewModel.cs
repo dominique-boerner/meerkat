@@ -44,21 +44,16 @@ public sealed partial class GitRowMenuViewModel : ObservableObject
     [ObservableProperty]
     private bool _isOpen;
 
-    /// <summary>Which row the menu belongs to, as the row itself names it.</summary>
-    [ObservableProperty]
-    private string _heading = string.Empty;
-
     [ObservableProperty]
     private IReadOnlyList<GitRowMenuGroup> _groups = [];
 
-    public void Open(string heading, IReadOnlyList<GitRowMenuGroup> groups)
+    public void Open(IReadOnlyList<GitRowMenuGroup> groups)
     {
         foreach (var item in groups.SelectMany(group => group.Items))
         {
             item.Choose = ChooseCommand;
         }
 
-        Heading = heading;
         Groups = groups;
         IsOpen = true;
     }

@@ -73,7 +73,7 @@ public sealed class GitViewTests
 
         Assert.True(popup.IsOpen);
         Assert.Equal(["Open in browser", "Open job log", "Copy link", "Why?"], Entries(popup).Select(entry => entry.Content));
-        Assert.Equal(["core · main", "Acme.Hints"], Texts(popup, "menuHeading", "groupTitle"));
+        Assert.Equal(["Acme.Hints"], Texts(popup, "groupTitle"));
         Picture(window, "menu");
 
         Press(Entries(popup)[^1]);
@@ -141,7 +141,6 @@ public sealed class GitViewTests
 
         row.RaiseEvent(new ContextRequestedEventArgs());
         Settle();
-        Assert.Equal(["acme/core · !1"], Texts(popup, "menuHeading"));
         Assert.Equal(["Open in browser", "Copy link"], Entries(popup).Select(entry => entry.Content));
     });
 
