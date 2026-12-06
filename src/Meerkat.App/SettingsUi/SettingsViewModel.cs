@@ -46,7 +46,7 @@ public sealed partial class WidgetPageViewModel(string id, string title, bool is
     /// <summary>False for a widget that shares nothing; the page offers no switch for it then.</summary>
     public bool CanShare => SharedText is not null;
 
-    public string SharingInfo => $"Lets other widgets and plugins read what this one reports: {SharedText} Whoever reads it may pass it on, for example to a service on the internet, and may add actions to what this one shows. Nothing is shared until you switch this on.";
+    public string SharingInfo => $"Lets other widgets and plugins read what this one reports whenever they want to, for a briefing for example: {SharedText} Whoever reads it may pass it on, for example to a service on the internet. While this is off, a plugin is handed a report only when you choose one of its actions on it.";
 }
 
 /// <summary>An entry of the settings navigation and the page it opens.</summary>

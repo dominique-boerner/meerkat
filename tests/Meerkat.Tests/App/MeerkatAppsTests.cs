@@ -55,7 +55,7 @@ public sealed class MeerkatAppsTests : IDisposable
     }
 
     [Fact]
-    public async Task WithoutTheSwitchOfTheUser_NothingIsOfferedAndNothingRuns()
+    public async Task WithoutTheSwitchOfTheUser_AnActionIsStillOfferedAndHandedItsReport_ButNothingIsReadWithoutAsking()
     {
         var asked = 0;
         _plugin.Reports.Actions.Add(Action("why", "Why?", run: _ =>
@@ -65,12 +65,16 @@ public sealed class MeerkatAppsTests : IDisposable
         }));
         var action = Assert.Single(_widget.Reports.ActionsFor("git", "pipeline:1"));
 
-        // The user takes the permission back while the button is still shown.
+        // The switch is about what is read without asking; choosing an action on a report is the asking.
         _running[0] = new RunningWidget(_git, IsShared: false);
 
-        Assert.Empty(_widget.Reports.ActionsFor("git", "pipeline:1"));
-        Assert.False((await action.Run(CancellationToken.None)).Succeeded);
-        Assert.Equal(0, asked);
+        Assert.Empty(Assert.Single(_widget.Reports.All()).Reports);
+        Assert.Single(_widget.Reports.ActionsFor("git", "pipeline:1"));
+        Assert.True((await action.Run(CancellationToken.None)).Succeeded);
+        Assert.Equal(1, asked);
+
+        // A report that is gone has no actions, and one that was shown before runs nothing.
+        Assert.Empty(_widget.Reports.ActionsFor("git", "pipeline:gone"));
     }
 
     [Fact]

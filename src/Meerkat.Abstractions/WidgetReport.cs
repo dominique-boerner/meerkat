@@ -97,8 +97,8 @@ public interface IMeerkatReports
     event EventHandler? Changed;
 
     /// <summary>
-    /// The actions of plugins on reports. An action is only ever handed a report of a widget the user
-    /// allowed to share.
+    /// The actions of plugins on reports. An action is handed the one report the user chose it on,
+    /// whether the widget may be read without asking or not.
     /// </summary>
     IContributions<WidgetReportContext> Actions { get; }
 
@@ -111,7 +111,8 @@ public interface IMeerkatReports
 
     /// <summary>
     /// The actions offered for a report, in the order they were added. For the widget that reports: it
-    /// shows a button for each. Empty when the widget does not share or the report is not offered now.
+    /// offers each. Empty when the report is not offered now; whether the user lets the widget be read
+    /// without asking makes no difference here.
     /// Call it on the UI thread.
     /// </summary>
     IReadOnlyList<WidgetReportAction> ActionsFor(string widgetId, string reportId);

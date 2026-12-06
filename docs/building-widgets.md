@@ -278,9 +278,10 @@ the file is the one its author listed, not that anybody reviewed it. Install onl
 source you
 trust.
 
-The switch *Share with other widgets* is not a wall against a plugin, which could look for the same
-data on its own. It is how a widget and the user say what is meant to be read, and what a plugin
-that plays by the rules gets: what a widget shares through [reports](#reports) and nothing else.
+The switch *Let plugins read this without asking* is not a wall against a plugin, which could look
+for the same data on its own. It is how a widget and the user say what is meant to be read, and what
+a plugin that plays by the rules gets: what a widget shares through [reports](#reports), and the one
+report the user chose an action on, and nothing else.
 
 A plugin without a widget has no switch of its own. The settings list under *Plugins* what every
 plugin added. The switch on its card there keeps Meerkat from loading it, and *Remove …* deletes
@@ -705,10 +706,12 @@ public IReadOnlyList<WidgetReport> Reports =>
 ];
 ```
 
-- **Nothing is shared until the user allows it.** A widget with a `ReportsDescription` gets a switch
-  *Share with other widgets* on its page of the settings, which is off at first; the description
-  tells the user what they allow. The shell enforces the switch: a widget that may not share is not
-  even asked for its reports. Without a description a widget shares nothing, whatever it lists.
+- **Nothing is read without the user.** A widget with a `ReportsDescription` gets a switch
+  *Let plugins read this without asking* on its page of the settings, which is off at first; the
+  description tells the user what they allow. The shell enforces the switch: `All()` does not even
+  ask a widget that may not share for its reports. An action the user chooses on a report is the
+  asking, so it is handed that one report whatever the switch says. Without a description a widget
+  shares nothing and gets no actions, whatever it lists.
 - `Kind` says what sort of thing a report is about, as a word you choose and document, such as
   `pipeline-failed`. Whoever offers an action decides by it whether the action fits. There is no
   list of kinds; prefix what is not obvious with something of your own, as with the id of a widget.
@@ -755,9 +758,11 @@ A plugin adds an action with `app.Reports.Actions.Add`, as in the example
 [above](#extending-meerkat). The widget the report belongs to offers it: the Git widget lists it in
 the menu of the run, under the name of the plugin, and shows the answer below the run.
 
-- An action is only ever handed a report of a widget the user allowed to share. `AppliesTo` is
-  called whenever the actions are listed, so keep it cheap; without it the action is offered for
-  every report.
+- An action is offered on the reports of every widget that reports, whether the user lets it be read
+  without asking or not: choosing the action on a report is the asking, and the action is handed
+  that report and no other. Read nothing else of the widget because of it. `AppliesTo` is called
+  whenever the actions are listed, so keep it cheap, and do not read the report there; without it
+  the action is offered for every report.
 - `Run` gets the report of the moment the user clicked, and may take as long as it needs; the
   widget shows that it is at work. A second click meanwhile waits for the same answer.
 - Return what there is to say. `Message` is the line that says most, `Detail` what goes with it and

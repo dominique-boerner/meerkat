@@ -97,17 +97,17 @@ public sealed class GitReportActionsTests : IAsyncLifetime
     }
 
     [Fact]
-    public void WhileTheWidgetMayNotShare_ThereIsNoButton()
+    public async Task WhileTheWidgetMayNotBeReadWithoutAsking_TheActionIsStillOfferedAndAnswers()
     {
-        Offer("why", "Why?");
+        Offer("why", "Why?", run: context => WidgetActionResult.Success(context.Report.Id));
 
         _isShared = false;
         _reports.Refresh();
-        Assert.Empty(Failed.Actions);
-
-        _isShared = true;
-        _reports.Refresh();
+        Assert.Empty(Assert.Single(_reports.All()).Reports);
         Assert.Single(Failed.Actions);
+
+        await Failed.Actions[0].RunCommand.ExecuteAsync(null);
+        Assert.Equal("pipeline:1/11", Assert.Single(Failed.Results).Message);
     }
 
     [Fact]

@@ -770,7 +770,7 @@
                                                             Padding="0,14,0,0"
                                                             IsVisible="{Binding Widget?.CanShare, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:True}}">
                                                         <StackPanel Orientation="Horizontal">
-                                                            <CheckBox Content="Share with other widgets" IsChecked="{Binding Widget?.IsShared}" VerticalAlignment="Center" />
+                                                            <CheckBox Content="Let plugins read this without asking" IsChecked="{Binding Widget?.IsShared}" VerticalAlignment="Center" />
                                                             <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding Widget?.SharingInfo}" Margin="8,0,0,0" VerticalAlignment="Center" />
                                                         </StackPanel>
                                                     </Border>

@@ -467,17 +467,17 @@ the pointer and behind a right click: it opens the row in the browser, copies it
 pipeline that failed, opens the log of the job or retries it. What plugins offer on a failed run is listed there
 as well, under the name of the plugin; the answer is shown below the run.
 
-*Share with other widgets* at the end of the page lets plugins read what this widget knows: the
-pipelines it shows, and for one that failed its stages and the last 40 lines of the log of up to
-three jobs that failed. The log is fetched when a plugin asks for it, not before. It is off until
-you switch it on. What looks like a token or a password in a log is replaced by `[hidden]` before
+A plugin gets to read what this widget knows in two ways. When you choose an action of a plugin in
+the menu of a failed run, such as *Why did it fail?*, the plugin is handed the report of that run and
+no other; nothing has to be switched on for that, as you asked for it right there. *Let plugins read
+this without asking* at the end of the page goes further and lets plugins read on their own, for a
+briefing for example: the pipelines the widget shows, and for one that failed its stages and the last
+40 lines of the log of up to three jobs that failed. That is off until you switch it on. A log is
+fetched when a plugin asks for it, not before. What looks like a token or a password in a log is replaced by `[hidden]` before
 it is handed on, but a log may still hold what you would not want passed on, and a plugin that
 reads it may send it elsewhere.
 
-While sharing is on, a run that failed shows a button for every action a plugin offers on it, such
-as *Why?*; the tooltip of the button names the plugin. The button hands the report of the run to
-the plugin, and what the plugin said is shown below the run until you dismiss it or the run passes.
-Nothing is handed over before you press a button.
+What the plugin said is shown below the run until you dismiss it or the run passes.
 
 For plugins: a run that failed is reported with the kind `pipeline-failed`, the list of all runs
 with `pipelines`, and a server that cannot be reached or refuses the token with

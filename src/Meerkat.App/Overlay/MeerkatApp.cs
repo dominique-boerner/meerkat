@@ -133,7 +133,7 @@ public sealed class MeerkatApps
 
     private IReadOnlyList<WidgetReportAction> ActionsFor(string widgetId, string reportId)
     {
-        // Only what the switch of the user lets out is found here, so it decides what can be acted on as well.
+        // Offered whether the widget shares or not: the user chooses the action on this very report.
         if (Find(widgetId, reportId) is not { } context)
         {
             return [];
@@ -186,7 +186,7 @@ public sealed class MeerkatApps
             return running;
         }
 
-        // Asked anew: the report may be gone, or no longer shared, since the button was shown.
+        // Asked anew: the report may be gone since the action was shown.
         if (Find(key.WidgetId, key.ReportId) is not { } context)
         {
             return Task.FromResult(WidgetActionResult.Failure("This is no longer reported."));
@@ -232,17 +232,12 @@ public sealed class MeerkatApps
         return result;
     }
 
-    private WidgetReportContext? Find(string widgetId, string reportId) =>
-        _reports.All().FirstOrDefault(source => source.WidgetId == widgetId) is { } source
-        && source.Reports.FirstOrDefault(report => report.Id == reportId) is { } report
-            ? new WidgetReportContext(source.WidgetId, source.WidgetTitle, report)
-            : null;
+    private WidgetReportContext? Find(string widgetId, string reportId) => _reports.Find(widgetId, reportId);
 
     private void OnReportsChanged(object? sender, EventArgs e)
     {
-        // An answer is about a report; once that is gone, or no longer shared, so is the answer.
-        var there = _reports.All().SelectMany(source => source.Reports.Select(report => (source.WidgetId, report.Id))).ToHashSet();
-        foreach (var key in _results.Keys.Where(key => !there.Contains((key.WidgetId, key.ReportId))).ToList())
+        // An answer is about a report; once that is gone, so is the answer.
+        foreach (var key in _results.Keys.Where(key => !_reports.Has(key.WidgetId, key.ReportId)).ToList())
         {
             _results.Remove(key);
         }
