@@ -5,9 +5,9 @@
 <h1 align="center">Meerkat</h1>
 
 <p align="center">
-  <strong>A quiet status bar for developers who run their own machines, on Windows and Linux.</strong><br>
-  Your containers, servers and services, on this computer and on the machines you reach over SSH,<br>
-  your pipelines next to them, and one hotkey to act on all of it.
+  <strong>Stay in the code.</strong><br>
+  Meerkat keeps everything around your code in view and within reach, without leaving your editor:<br>
+  a quiet status bar, an action search on a hotkey, and notes. For Windows and Linux.
 </p>
 
 <p align="center">
@@ -49,16 +49,19 @@ one without `-self-contained` needs the
 
 ## What it does
 
-Meerkat is for developers who look after more than their code: containers on this computer, a
-server or a few of them, services other things depend on. It keeps an eye on all of that so you do
-not have to. As long as everything works it is one quiet line in the corner of the screen, and it
-never takes the keyboard focus from your editor.
+Around your code there is more than code: a container that crashed, a pipeline that failed, a server
+whose disk fills up, a thought to keep for later. Each of them is a reason to leave the editor, for
+a terminal, a browser or a note. Meerkat keeps all of it in view and within reach instead. As long
+as everything works it is one quiet line in the corner of the screen, and it never takes the keyboard
+focus from your editor.
 
 - **Says what broke, and since when.** A card below the bar names the crashed container, the
   unreachable server, the failed pipeline or the vulnerable image. A click opens a side panel with
   the details.
 - **Lets you act from where you are.** A hotkey opens a search for actions above any window, so
   restarting a container on another machine takes a few keystrokes and no terminal.
+- **Keeps what you would otherwise lose.** Another hotkey takes a quick note or a task, one line and
+  Enter, into a scratchpad that is a plain Markdown file in a folder of yours.
 - **Knows your machines.** A server is entered once, with the access your own SSH configuration
   already has, and every widget can use it: for its containers, its load and disks, its systemd
   services.
