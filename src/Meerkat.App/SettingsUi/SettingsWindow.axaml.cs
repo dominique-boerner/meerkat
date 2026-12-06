@@ -1,22 +1,44 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Meerkat.App.Settings;
 
 namespace Meerkat.App.SettingsUi;
 
 public partial class SettingsWindow : Window
 {
     private IDisposable? _hotkeySuspension;
+    private Control? _resizeGrip;
+    private PixelPoint _resizeStartCursor;
+    private Size _resizeStartSize;
 
     public SettingsWindow()
     {
         InitializeComponent();
+        MinWidth = OverlaySettings.MinimumSettingsWidth;
+        MinHeight = OverlaySettings.MinimumSettingsHeight;
         TitleBar.PointerPressed += OnTitleBarPressed;
         Closed += (_, _) => ResumeHotkeys();
 
         // Another page starts at its top, and a recording does not go on out of sight.
         DataContextChanged += (_, _) => ResumeHotkeys();
+
+        // The window has no frame of the system to drag, so its right and lower edge are its own.
+        foreach (var grip in new Control[] { ResizeRight, ResizeBottom, ResizeCorner })
+        {
+            grip.PointerPressed += OnResizePressed;
+            grip.PointerMoved += OnResizeMoved;
+            grip.PointerReleased += (_, _) => EndResize();
+            grip.PointerCaptureLost += (_, _) => EndResize();
+        }
     }
+
+    /// <summary>Raised once the user let go of an edge: the size is the one to remember.</summary>
+    public event EventHandler? SizeCommitted;
+
+    /// <summary>Sets the size the window opens at, which is the one the user left it at.</summary>
+    public void Restore(double width, double height) => Resize(width, height);
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
@@ -37,6 +59,53 @@ public partial class SettingsWindow : Window
             BeginMoveDrag(e);
         }
     }
+
+    private void OnResizePressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is Control grip && e.GetCurrentPoint(grip).Properties.IsLeftButtonPressed)
+        {
+            _resizeGrip = grip;
+            _resizeStartCursor = ScreenPoint(e);
+            _resizeStartSize = Bounds.Size;
+            e.Handled = true;
+        }
+    }
+
+    private void OnResizeMoved(object? sender, PointerEventArgs e)
+    {
+        if (_resizeGrip is null)
+        {
+            return;
+        }
+
+        // Measured against the screen: the edge that is dragged moves with the window.
+        var moved = ScreenPoint(e) - _resizeStartCursor;
+        Resize(
+            ReferenceEquals(_resizeGrip, ResizeBottom) ? _resizeStartSize.Width : _resizeStartSize.Width + (moved.X / RenderScaling),
+            ReferenceEquals(_resizeGrip, ResizeRight) ? _resizeStartSize.Height : _resizeStartSize.Height + (moved.Y / RenderScaling));
+    }
+
+    // Also reached when the drag is cut short, for example by switching to another window.
+    private void EndResize()
+    {
+        if (_resizeGrip is not null)
+        {
+            _resizeGrip = null;
+            SizeCommitted?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>Never smaller than its pages need, and never larger than the screen has room for.</summary>
+    private void Resize(double width, double height)
+    {
+        var room = (Screens.ScreenFromWindow(this) ?? Screens.Primary) is { } screen
+            ? screen.WorkingArea.Size.ToSize(screen.Scaling)
+            : Size.Infinity;
+        Width = Math.Max(MinWidth, Math.Min(width, room.Width));
+        Height = Math.Max(MinHeight, Math.Min(height, room.Height));
+    }
+
+    private PixelPoint ScreenPoint(PointerEventArgs e) => this.PointToScreen(e.GetPosition(this));
 
     private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
 

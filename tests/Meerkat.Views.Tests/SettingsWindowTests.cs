@@ -360,6 +360,54 @@ public sealed class SettingsWindowTests : IDisposable
         window.Close();
     });
 
+    [Fact]
+    public Task Window_IsResizedByItsEdges_AndSaysWhenTheSizeIsToBeKept() => Headless.Run(() =>
+    {
+        var (window, _) = Show();
+        var committed = new List<(double, double)>();
+        window.SizeCommitted += (_, _) => committed.Add((window.Width, window.Height));
+        Assert.Equal((820, 560), (window.Width, window.Height));
+
+        // The corner changes both, an edge only what it is the edge of.
+        Drag(window, "ResizeCorner", 100, 60);
+        Assert.Equal((920, 620), (window.Width, window.Height));
+
+        Drag(window, "ResizeRight", 50, 40);
+        Assert.Equal((970, 620), (window.Width, window.Height));
+
+        Drag(window, "ResizeBottom", 50, 40);
+        Assert.Equal((970, 660), (window.Width, window.Height));
+        Picture(window, "resized");
+
+        // Not smaller than its pages need.
+        Drag(window, "ResizeCorner", -600, -600);
+        Assert.Equal((820, 560), (window.Width, window.Height));
+
+        // Told once per drag, when it ends.
+        Assert.Equal([(920, 620), (970, 620), (970, 660), (820, 560)], committed);
+
+        // What is restored keeps to the same limits: not smaller, and not larger than the screen.
+        window.Restore(100, 700);
+        Assert.Equal((820, 700), (window.Width, window.Height));
+        window.Restore(100_000, 100_000);
+        var screen = window.Screens.ScreenFromWindow(window)!;
+        Assert.Equal(screen.WorkingArea.Size.ToSize(screen.Scaling), new Size(window.Width, window.Height));
+        Assert.Equal(4, committed.Count);
+        window.Close();
+    });
+
+    private static void Drag(Window window, string grip, double x, double y)
+    {
+        Headless.Settle(window);
+        var from = window.Middle(window.FindControl<Border>(grip)!);
+        var to = from + new Point(x, y);
+        window.MouseMove(from, RawInputModifiers.None);
+        window.MouseDown(from, MouseButton.Left, RawInputModifiers.None);
+        window.MouseMove(to, RawInputModifiers.None);
+        window.MouseUp(to, MouseButton.Left, RawInputModifiers.None);
+        Headless.Settle(window);
+    }
+
     private sealed class Download(byte[] zip) : Meerkat.App.Plugins.IPluginDownloadSource
     {
         public Task<byte[]> ReadAsync(Uri url, CancellationToken cancellationToken) => Task.FromResult(zip);

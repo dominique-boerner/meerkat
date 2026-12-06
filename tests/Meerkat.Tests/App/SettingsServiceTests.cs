@@ -80,6 +80,22 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.Equal(OverlaySettings.DefaultPanelWidth, new OverlaySettings().PanelWidth);
     }
 
+    [Theory]
+    [InlineData(1000, 700, 1000, 700)]
+    [InlineData(100, 100, OverlaySettings.MinimumSettingsWidth, OverlaySettings.MinimumSettingsHeight)]
+    [InlineData(double.NaN, double.PositiveInfinity, OverlaySettings.MinimumSettingsWidth, OverlaySettings.MinimumSettingsHeight)]
+    public void SizeOfTheSettingsWindow_IsKeptLargeEnoughForItsPages(double width, double height, double expectedWidth, double expectedHeight)
+    {
+        var service = new SettingsService(FilePath);
+        service.Current.SettingsWidth = width;
+        service.Current.SettingsHeight = height;
+
+        Assert.Equal((expectedWidth, expectedHeight), (service.Current.EffectiveSettingsWidth, service.Current.EffectiveSettingsHeight));
+        Assert.Equal(
+            (OverlaySettings.MinimumSettingsWidth, OverlaySettings.MinimumSettingsHeight),
+            (new OverlaySettings().SettingsWidth, new OverlaySettings().SettingsHeight));
+    }
+
     [Fact]
     public void CorruptFile_FallsBackToDefaults()
     {

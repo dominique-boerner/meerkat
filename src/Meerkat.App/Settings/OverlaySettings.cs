@@ -7,6 +7,8 @@ public sealed class OverlaySettings
 {
     public const double DefaultPanelWidth = 680;
     public const double MinimumPanelWidth = 520;
+    public const double MinimumSettingsWidth = 820;
+    public const double MinimumSettingsHeight = 560;
 
     public string TogglePanelHotkey { get; set; } = "Ctrl+Alt+M";
 
@@ -45,6 +47,20 @@ public sealed class OverlaySettings
     // Below the minimum the widget pages no longer fit; the screen width is applied when the panel is placed.
     [JsonIgnore]
     public double EffectivePanelWidth => double.IsFinite(PanelWidth) ? Math.Max(MinimumPanelWidth, PanelWidth) : DefaultPanelWidth;
+
+    /// <summary>
+    /// Size of the settings window in device-independent pixels; the user changes it by dragging its edges.
+    /// </summary>
+    public double SettingsWidth { get; set; } = MinimumSettingsWidth;
+
+    public double SettingsHeight { get; set; } = MinimumSettingsHeight;
+
+    // The window opens at its smallest size, which is the one its pages were laid out for.
+    [JsonIgnore]
+    public double EffectiveSettingsWidth => double.IsFinite(SettingsWidth) ? Math.Max(MinimumSettingsWidth, SettingsWidth) : MinimumSettingsWidth;
+
+    [JsonIgnore]
+    public double EffectiveSettingsHeight => double.IsFinite(SettingsHeight) ? Math.Max(MinimumSettingsHeight, SettingsHeight) : MinimumSettingsHeight;
 
     public List<string> DisabledWidgets { get; set; } = [];
 

@@ -11,6 +11,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ### Added
 
+- Settings: the window can be made larger, by dragging its right or lower edge or the corner between
+  them. Meerkat remembers the size. It does not get smaller than it was so far.
 - A running Meerkat can also be told `meerkat visibility`, `meerkat capture-note` and
   `meerkat capture-task`, to show or hide it and to open the windows for a quick note and a new task.
   On Linux the entry in the start menu offers them, so that each can be given a keyboard shortcut.

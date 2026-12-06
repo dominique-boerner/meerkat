@@ -321,7 +321,8 @@ settings.
 ### Configuration
 
 Open the settings from the tray icon or the gear button in the panel. There is nothing to save:
-every change is stored and applied the moment you make it.
+every change is stored and applied the moment you make it. The window grows when you drag its right or
+lower edge, and opens at that size the next time.
 
 - *General* holds what concerns Meerkat as a whole: starting with Windows, the opacity of the status
   bar, the monitor Meerkat appears on, all hotkeys, and updates. *Hide Meerkat from screen sharing

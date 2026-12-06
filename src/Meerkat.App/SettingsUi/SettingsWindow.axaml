@@ -697,6 +697,34 @@
                     </Panel>
                 </DockPanel>
             </Border>
+
+            <!-- What the window is resized by. Above them is the close button, which they leave alone. -->
+            <Border Name="ResizeRight"
+                    Grid.Row="1"
+                    Width="5"
+                    HorizontalAlignment="Right"
+                    Background="Transparent"
+                    Cursor="SizeWestEast" />
+            <Border Name="ResizeBottom"
+                    Grid.Row="2"
+                    Height="5"
+                    VerticalAlignment="Bottom"
+                    Margin="0,0,14,0"
+                    Background="Transparent"
+                    Cursor="SizeNorthSouth" />
+            <Border Name="ResizeCorner"
+                    Grid.Row="2"
+                    Width="14"
+                    Height="14"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Bottom"
+                    Background="Transparent"
+                    Cursor="BottomRightCorner"
+                    ToolTip.Tip="Drag to resize">
+                <Path Data="M 11,3 L 3,11 M 11,7 L 7,11"
+                      Stroke="{DynamicResource Overlay.TextMuted}"
+                      StrokeThickness="1" />
+            </Border>
         </Grid>
     </Border>
 </Window>

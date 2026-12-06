@@ -633,13 +633,30 @@ public sealed class OverlayShell(
         state.SetVisible(!state.IsVisible);
     }
 
+    private void SaveSettingsSize(double width, double height)
+    {
+        settings.Current.SettingsWidth = width;
+        settings.Current.SettingsHeight = height;
+        try
+        {
+            settings.Save();
+        }
+        catch (Exception exception)
+        {
+            errorLog.Write("Saving the size of the settings window failed", exception);
+        }
+    }
+
     private void OpenSettings(bool onMachines = false)
     {
         // Asked for from the panel, the settings open where the user is: on the page of the widget shown there.
         var widgetId = state.IsPanelOpen && !onMachines ? panel.SelectedWidget?.Id : null;
         if (_settingsWindow is null)
         {
-            _settingsWindow = new SettingsWindow { DataContext = CreateSettingsViewModel() };
+            var window = new SettingsWindow { DataContext = CreateSettingsViewModel() };
+            window.Restore(settings.Current.EffectiveSettingsWidth, settings.Current.EffectiveSettingsHeight);
+            window.SizeCommitted += (_, _) => SaveSettingsSize(window.Width, window.Height);
+            _settingsWindow = window;
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
             _settingsWindow.Show();
         }
