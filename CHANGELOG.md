@@ -9,6 +9,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-06
+
 ### Added
 
 - Plugins: a plugin can write notes through `IMeerkatApp`: `app.Notes.AddQuickNote(…)` adds a line to
