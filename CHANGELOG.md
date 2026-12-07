@@ -9,6 +9,12 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Fixed
+
+- Linux: KDE Plasma no longer asks at every start to set up the keyboard shortcuts. Meerkat first
+  asked for its own shortcuts only and a moment later for those of the widgets too, and Plasma
+  forgot the latter in between.
+
 ## [2.4.1] - 2026-12-06
 
 ### Changed
