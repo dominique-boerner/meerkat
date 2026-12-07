@@ -117,6 +117,7 @@ public partial class PanelWindow : Window
         _overlayWindows = overlayWindows;
         _animations = animations;
         InitializeComponent();
+        NextPicture = RequestAnimationFrame;
 
         // One list holds tabs of two kinds and the line between them, each with a look of its own.
         Tabs.ItemTemplate = new FuncDataTemplate<object>((item, _) => TemplateOf(item).Build(item), supportsRecycling: false);
@@ -176,6 +177,12 @@ public partial class PanelWindow : Window
 
     /// <summary>From 0, as large as the status bar, to 1, open; for tests.</summary>
     internal double Progress => _growth.Position;
+
+    /// <summary>
+    /// Asks to be called once with the time of the next picture the screen shows. Tests put a clock of
+    /// their own here, so that a movement takes the steps they say and not those the machine has time for.
+    /// </summary>
+    internal Action<Action<TimeSpan>> NextPicture { get; set; }
 
     /// <summary>
     /// Says where the panel grows from and to, and moves the window there. An open panel is where it
@@ -310,7 +317,7 @@ public partial class PanelWindow : Window
             {
                 _isMarkMoving = true;
                 _lastMarkFrame = null;
-                RequestAnimationFrame(OnMarkFrame);
+                NextPicture(OnMarkFrame);
             }
         }
         else if (chosen || !_isMarkMoving || !_isSettled)
@@ -354,7 +361,7 @@ public partial class PanelWindow : Window
         }
         else
         {
-            RequestAnimationFrame(OnMarkFrame);
+            NextPicture(OnMarkFrame);
         }
 
         ShowMark();
@@ -425,7 +432,7 @@ public partial class PanelWindow : Window
         {
             _isMoving = true;
             _lastFrame = null;
-            RequestAnimationFrame(OnFrame);
+            NextPicture(OnFrame);
         }
     }
 
@@ -468,7 +475,7 @@ public partial class PanelWindow : Window
             return;
         }
 
-        RequestAnimationFrame(OnFrame);
+        NextPicture(OnFrame);
     }
 
     /// <summary>Puts everything where it is when the panel is the bar, 0, or open, 1, without any movement left.</summary>

@@ -19,7 +19,7 @@ public static class MacPlatform
         services.AddSingleton<IPowerStatus>(_ => new MacPowerStatus());
         services.AddSingleton<IUpdateInstaller>(_ => new NoUpdateInstaller());
         services.AddSingleton<IInstallationRecord>(_ => new NoInstallationRecord());
-        services.AddSingleton<IScreenCaptureExclusion>(_ => new MacScreenCaptureExclusion());
+        services.AddSingleton<IScreenCaptureExclusion>(_ => new NoScreenCaptureExclusion());
         services.AddSingleton<IMonitorNames>(_ => new NoMonitorNames());
         services.AddSingleton<IDesktopNotifications>(_ => new NoDesktopNotifications());
         services.AddSingleton<ISystemAnimations>(_ => new MacSystemAnimations());

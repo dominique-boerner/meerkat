@@ -311,8 +311,8 @@ What differs from Windows:
   `~/Library/LaunchAgents`; System Settings lists it under *General → Login Items*.
 - **Switching the status bar off** is not offered: Meerkat shows no notifications on macOS yet, and
   without them nothing would tell what broke.
-- **Hiding Meerkat from screen sharing** sets the sharing type of its windows. Screen recordings and
-  sharing that use ScreenCaptureKit, which macOS 15 and later prefer, may show the windows anyway.
+- **Hiding Meerkat from screen sharing** is not offered: since macOS 15, screen sharing and recordings
+  through ScreenCaptureKit show the windows of an app even where it asks to be left out.
 - **Animations** follow *Reduce motion* under *Accessibility → Display*.
 
 ### Verifying a download

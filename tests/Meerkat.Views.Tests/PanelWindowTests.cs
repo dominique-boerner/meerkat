@@ -224,7 +224,8 @@ public class PanelWindowTests
         var viewModel = new PanelViewModel();
         viewModel.AddWidget(Entry("Docker", "containers", "6/6"));
         viewModel.AddWidget(Entry("Notes", "page of the notes"));
-        var window = new PanelWindow(system, new FakeSystemAnimations()) { DataContext = viewModel };
+        var pictures = new Pictures();
+        var window = new PanelWindow(system, new FakeSystemAnimations()) { DataContext = viewModel, NextPicture = pictures.Ask };
         var page = window.FindControl<Control>("Page")!;
         var buttons = window.FindControl<Control>("HeaderButtons")!;
         var collapsed = 0;
@@ -234,7 +235,7 @@ public class PanelWindowTests
         // On the way the buttons of the head are there before the page is.
         window.Open();
         var sawTheButtonsFirst = false;
-        Frames(() =>
+        pictures.DrawUntil(() =>
         {
             sawTheButtonsFirst |= buttons.Opacity > 0 && page.Opacity == 0;
             return system.Clickable is not null && page.Opacity == 1;
@@ -244,15 +245,15 @@ public class PanelWindowTests
 
         // Closed and opened again before it is gone: it turns round where it is and never disappears.
         window.Dismiss(animated: true);
-        Frames(() => window.Progress < 0.8);
+        pictures.DrawUntil(() => window.Progress < 0.8);
         Assert.True(window.Progress > 0);
         window.Open();
-        Frames(() => system.Clickable is not null);
+        pictures.DrawUntil(() => system.Clickable is not null);
         Assert.True(window.IsVisible);
         Assert.Equal(0, collapsed);
 
         window.Dismiss(animated: true);
-        Frames(() => !window.IsVisible);
+        pictures.DrawUntil(() => !window.IsVisible);
         Assert.Equal(1, collapsed);
         Assert.Equal(0, window.Progress);
         window.Close();
@@ -267,7 +268,8 @@ public class PanelWindowTests
         viewModel.AddWidget(Entry("Docker", "containers", "6/6"));
         viewModel.AddWidget(Entry("Git", "pull requests", "4/5"));
         viewModel.AddWidget(Entry("Notes", "page of the notes"));
-        var window = new PanelWindow(system, animations) { DataContext = viewModel };
+        var pictures = new Pictures();
+        var window = new PanelWindow(system, animations) { DataContext = viewModel, NextPicture = pictures.Ask };
         window.Place(Placement(1, 0), WorkingArea, 1);
         window.Open();
         Headless.Settle();
@@ -285,7 +287,7 @@ public class PanelWindowTests
         animations.AreEnabled = true;
         viewModel.SelectCommand.Execute(viewModel.Widgets[2]);
         var widest = 0.0;
-        Frames(() =>
+        pictures.DrawUntil(() =>
         {
             widest = Math.Max(widest, mark.Bounds.Width);
             return mark.Bounds == Chip(2);
@@ -388,7 +390,9 @@ public class PanelWindowTests
         }
 
         var animations = new FakeSystemAnimations { AreEnabled = false };
-        var window = new PanelWindow(new NoOverlayWindows(), animations) { DataContext = viewModel };
+
+        // No picture is drawn here, so the panel stays where it starts however long the machine takes.
+        var window = new PanelWindow(new NoOverlayWindows(), animations) { DataContext = viewModel, NextPicture = new Pictures().Ask };
         window.Place(placement, WorkingArea, 1);
         window.Open();
         Headless.Settle();
@@ -478,14 +482,45 @@ public class PanelWindowTests
         window.Close();
     });
 
-    // Lets pictures be drawn until something is the case; a movement takes a few hundred milliseconds.
-    private static void Frames(Func<bool> until)
+    /// <summary>
+    /// The pictures of the screen, drawn when a test says so and a sixtieth of a second apart. With the
+    /// real ones a movement takes the steps the machine has time for: a slow one draws few pictures far
+    /// apart, and a test that looks at what is on the way sees something else each time.
+    /// </summary>
+    private sealed class Pictures
     {
-        var started = System.Diagnostics.Stopwatch.StartNew();
-        while (!until())
+        private static readonly TimeSpan Apart = TimeSpan.FromSeconds(1.0 / 60);
+
+        // A movement takes a few hundred milliseconds; this is ten seconds of it.
+        private const int Most = 600;
+
+        private readonly List<Action<TimeSpan>> _asked = [];
+        private TimeSpan _time;
+
+        /// <summary>What a window asks for the next picture with.</summary>
+        public void Ask(Action<TimeSpan> callback) => _asked.Add(callback);
+
+        /// <summary>Draws pictures until something is the case.</summary>
+        public void DrawUntil(Func<bool> until)
         {
-            Assert.True(started.Elapsed < TimeSpan.FromSeconds(5), "The panel did not get there.");
-            Thread.Sleep(8);
+            for (var drawn = 0; !until(); drawn++)
+            {
+                Assert.True(drawn < Most, "The panel did not get there.");
+                Assert.True(_asked.Count > 0, "Nothing moves, so no picture would change anything.");
+                Draw();
+            }
+        }
+
+        private void Draw()
+        {
+            _time += Apart;
+            var asked = _asked.ToList();
+            _asked.Clear();
+            foreach (var callback in asked)
+            {
+                callback(_time);
+            }
+
             Headless.Settle();
         }
     }

@@ -28,6 +28,7 @@ public sealed class MacPlatformTests
         Assert.False(new NoInstallationRecord().Refresh(new SemanticVersion(2, 4, 1)));
         Assert.Null(new NoMonitorNames().NameAt(new PixelRectangle(0, 0, 100, 100)));
         Assert.False(new NoDesktopNotifications().IsSupported);
+        Assert.False(new NoScreenCaptureExclusion().IsSupported);
         await Assert.ThrowsAsync<NotSupportedException>(() => new NoDesktopNotifications().ShowAsync("Title", "Message"));
     }
 }
