@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -18,8 +19,10 @@ namespace Meerkat.App.Overlay;
 /// </summary>
 public partial class PanelWindow : Window
 {
-    // How far the pointer has to move before a press on a tab becomes a drag.
+    // How far the pointer has to move before a press on a tab becomes a drag: sideways, or up and down
+    // towards another row, which takes more so that a click does not turn into a drag.
     private const double DragThreshold = 4;
+    private const double RowDragThreshold = 12;
 
     // The line around the panel, which the bar does not have.
     private const double Edge = 1;
@@ -78,9 +81,11 @@ public partial class PanelWindow : Window
     private readonly Part _page = new(PageFrom);
     private readonly List<Part> _tabs = [];
 
-    // The left and the right edge of the mark of the selected tab, in units from the left of the head.
+    // The left and the right edge of the mark of the selected tab and its top, in units from the top left
+    // corner of the head.
     private readonly Spring _markLeft = new();
     private readonly Spring _markRight = new();
+    private readonly Spring _markTop = new();
     private WidgetEntryViewModel? _marked;
     private Rect _markTarget;
     private bool _markTravelsRight;
@@ -105,7 +110,6 @@ public partial class PanelWindow : Window
     private Size _resizeStartSize;
 
     private WidgetEntryViewModel? _dragCandidate;
-    private ItemsControl? _dragTabs;
     private Point _dragStart;
 
     public PanelWindow(IOverlayWindows overlayWindows, ISystemAnimations animations)
@@ -114,14 +118,14 @@ public partial class PanelWindow : Window
         _animations = animations;
         InitializeComponent();
 
+        // One list holds tabs of two kinds and the line between them, each with a look of its own.
+        Tabs.ItemTemplate = new FuncDataTemplate<object>((item, _) => TemplateOf(item).Build(item), supportsRecycling: false);
+
         // The buttons take the pointer events themselves, so the tabs listen before they do.
-        foreach (var tabs in new[] { StatusTabs, PlainTabs })
-        {
-            tabs.AddHandler(PointerPressedEvent, OnTabsPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
-            tabs.AddHandler(PointerMovedEvent, OnTabsPointerMoved, RoutingStrategies.Tunnel, handledEventsToo: true);
-            tabs.AddHandler(PointerReleasedEvent, OnTabsPointerReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
-            tabs.PointerCaptureLost += (_, _) => EndTabDrag();
-        }
+        Tabs.AddHandler(PointerPressedEvent, OnTabsPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        Tabs.AddHandler(PointerMovedEvent, OnTabsPointerMoved, RoutingStrategies.Tunnel, handledEventsToo: true);
+        Tabs.AddHandler(PointerReleasedEvent, OnTabsPointerReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
+        Tabs.PointerCaptureLost += (_, _) => EndTabDrag();
 
         // The thumb marks the pointer events it handles, and its own drag events do not say where the pointer is.
         ResizeThumb.AddHandler(PointerPressedEvent, OnResizePressed, RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -132,6 +136,9 @@ public partial class PanelWindow : Window
 
         // The head is measured only once the window is shown; the page takes what the head leaves.
         Header.SizeChanged += (_, _) => Apply();
+
+        // The first row of tabs ends before the buttons.
+        HeaderButtons.SizeChanged += (_, _) => Apply();
 
         // A tab may move or change its width at any time, and the mark stays with it.
         LayoutUpdated += (_, _) => PlaceMark();
@@ -311,6 +318,7 @@ public partial class PanelWindow : Window
             _isMarkMoving = false;
             _markLeft.SnapTo(target.X);
             _markRight.SnapTo(target.Right);
+            _markTop.SnapTo(target.Y);
         }
 
         _marked = selected;
@@ -334,11 +342,15 @@ public partial class PanelWindow : Window
         _lastMarkFrame = time;
         _markLeft.Advance(_markTarget.X, _markTravelsRight ? BackStiffness : FrontStiffness, EdgeDamping, seconds);
         _markRight.Advance(_markTarget.Right, _markTravelsRight ? FrontStiffness : BackStiffness, EdgeDamping, seconds);
-        if (_markLeft.IsAtRest(_markTarget.X, EdgeRestDistance, EdgeRestSpeed) && _markRight.IsAtRest(_markTarget.Right, EdgeRestDistance, EdgeRestSpeed))
+        _markTop.Advance(_markTarget.Y, FrontStiffness, EdgeDamping, seconds);
+        if (_markLeft.IsAtRest(_markTarget.X, EdgeRestDistance, EdgeRestSpeed)
+            && _markRight.IsAtRest(_markTarget.Right, EdgeRestDistance, EdgeRestSpeed)
+            && _markTop.IsAtRest(_markTarget.Y, EdgeRestDistance, EdgeRestSpeed))
         {
             _isMarkMoving = false;
             _markLeft.SnapTo(_markTarget.X);
             _markRight.SnapTo(_markTarget.Right);
+            _markTop.SnapTo(_markTarget.Y);
         }
         else
         {
@@ -350,13 +362,22 @@ public partial class PanelWindow : Window
 
     private void ShowMark()
     {
-        Selection.Margin = new Thickness(_markLeft.Position, _markTarget.Y, 0, 0);
+        Canvas.SetLeft(Selection, _markLeft.Position);
+        Canvas.SetTop(Selection, _markTop.Position);
         Selection.Width = Math.Max(0, _markRight.Position - _markLeft.Position);
         Selection.Height = _markTarget.Height;
     }
 
-    private Control? FindTab(WidgetEntryViewModel widget) =>
-        StatusTabs.ContainerFromItem(widget) ?? PlainTabs.ContainerFromItem(widget);
+    private Control? FindTab(WidgetEntryViewModel widget) => Tabs.ContainerFromItem(widget);
+
+    private TabRowsPanel? Rows => Tabs.ItemsPanelRoot as TabRowsPanel;
+
+    private IDataTemplate TemplateOf(object item) => (IDataTemplate)Resources[item switch
+    {
+        TabSeparator => "SeparatorTab",
+        WidgetEntryViewModel { HasStatus: true } => "StatusTab",
+        _ => "PlainTab",
+    }]!;
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
@@ -464,7 +485,8 @@ public partial class PanelWindow : Window
     /// <summary>What comes in piece by piece, with a part for every tab without chips there is.</summary>
     private IEnumerable<Part> Parts()
     {
-        while (_tabs.Count < PlainTabs.ItemCount)
+        var plainTabs = _viewModel?.PlainTabs.Count ?? 0;
+        while (_tabs.Count < plainTabs)
         {
             // A tab that is new in an open panel is simply there.
             var part = new Part(Math.Min(TabsFrom + (TabsApart * _tabs.Count), TabsUntil));
@@ -472,7 +494,7 @@ public partial class PanelWindow : Window
             _tabs.Add(part);
         }
 
-        return _tabs.Take(PlainTabs.ItemCount).Concat([_buttons, _pageHead, _page]);
+        return _tabs.Take(plainTabs).Concat([_buttons, _pageHead, _page]);
     }
 
     /// <summary>Gives the panel the place and the look that belong to how far it has grown.</summary>
@@ -489,8 +511,13 @@ public partial class PanelWindow : Window
         PanelRoot.Width = rectangle.Width;
         PanelRoot.Height = rectangle.Height;
 
+        ArrangeHead();
+
         // The page is laid out once, for the open panel, and shows as much of itself as the panel has grown.
-        var head = Header.Bounds.Height > 0 ? Header.Bounds.Height : _bar.Height - (2 * Edge);
+        // A head of several rows is higher than the bar the panel starts as, and must not count as that low.
+        var head = Rows is { RowCount: > 1 } rows
+            ? rows.NeededHeight + TabArea.Margin.Top + TabArea.Margin.Bottom
+            : Header.Bounds.Height > 0 ? Header.Bounds.Height : _bar.Height - (2 * Edge);
         var page = new Size(Math.Max(0, _panel.Width - (2 * Edge)), Math.Max(0, _panel.Height - (2 * Edge) - head));
         var room = new Size(Math.Max(0, rectangle.Width - (2 * Edge)), Math.Max(0, rectangle.Height - (2 * Edge) - head));
         Body.Width = page.Width;
@@ -505,12 +532,27 @@ public partial class PanelWindow : Window
 
         // The tabs and the buttons come from the side they are at, the page from the head.
         Reveal(HeaderButtons, _buttons, new Vector(HeadShift, 0));
-        Reveal(Separator, _tabs.Count > 0 ? _tabs[0] : _buttons, new Vector(-HeadShift, 0));
-        for (var index = 0; index < PlainTabs.ItemCount; index++)
+        if (Tabs.ContainerFromItem(TabSeparator.Instance) is { } separator)
         {
-            if (PlainTabs.ContainerFromIndex(index) is { } tab)
+            Reveal(separator, _tabs.Count > 0 ? _tabs[0] : _buttons, new Vector(-HeadShift, 0));
+        }
+
+        for (var index = 0; index < (_viewModel?.PlainTabs.Count ?? 0); index++)
+        {
+            if (FindTab(_viewModel!.PlainTabs[index]) is { } tab)
             {
                 Reveal(tab, _tabs[index], new Vector(-HeadShift, 0));
+                tab.IsHitTestVisible = HeaderButtons.Opacity > 0;
+            }
+        }
+
+        // A chip that has no room in the first row starts where the bar has it, and moves to its row early on.
+        var onItsWay = 1 - Math.Clamp(progress / ButtonsFrom, 0, 1);
+        foreach (var widget in _viewModel?.StatusTabs ?? [])
+        {
+            if (FindTab(widget) is { } tab)
+            {
+                Shift(tab, (Rows?.ToSingleRow(tab) ?? default) * onItsWay);
             }
         }
 
@@ -522,7 +564,6 @@ public partial class PanelWindow : Window
 
         // What cannot be seen yet must not be clicked either.
         HeaderButtons.IsHitTestVisible = HeaderButtons.Opacity > 0;
-        PlainPart.IsHitTestVisible = HeaderButtons.Opacity > 0;
         BodyHost.IsHitTestVisible = Page.Opacity > 0;
 
         PlaceMark();
@@ -532,12 +573,38 @@ public partial class PanelWindow : Window
         PanelRoot.Opacity = Mix(Math.Clamp(BarOpacity, 0, 1) * BarSurfaceOpacity, 1, Math.Clamp(progress / OpaqueFrom, 0, 1));
     }
 
+    /// <summary>Gives the tabs their width and keeps the logo and the buttons in the first of their rows.</summary>
+    private void ArrangeHead()
+    {
+        TabArea.Width = Math.Max(0, _panel.Width - (2 * Edge) - TabArea.Margin.Left - TabArea.Margin.Right);
+        if (Rows is not { } rows)
+        {
+            return;
+        }
+
+        rows.Upwards = _growsUp;
+        rows.FirstRowEnd = Math.Max(0, HeaderButtons.DesiredSize.Width - TabArea.Margin.Right);
+
+        // With a single row everything takes the height of the head, as there is nothing to keep apart.
+        var several = rows.RowCount > 1;
+        var edge = !several ? VerticalAlignment.Stretch : _growsUp ? VerticalAlignment.Bottom : VerticalAlignment.Top;
+        LogoPlace.VerticalAlignment = edge;
+        LogoPlace.Height = several ? rows.RowHeight : double.NaN;
+        HeaderButtons.VerticalAlignment = edge;
+        HeaderButtons.Height = several ? rows.RowHeight + TabArea.Margin.Top + TabArea.Margin.Bottom : double.NaN;
+    }
+
     // A part that is on its way is a little off its place, towards where it comes from.
     private static void Reveal(Control control, Part part, Vector from)
     {
         var shown = part.Spring.Position;
         control.Opacity = Math.Clamp(shown, 0, 1);
-        if (Math.Abs(1 - shown) < 0.001)
+        Shift(control, Math.Abs(1 - shown) < 0.001 ? default : from * (1 - shown));
+    }
+
+    private static void Shift(Control control, Vector by)
+    {
+        if (by == default)
         {
             control.RenderTransform = null;
             return;
@@ -548,8 +615,8 @@ public partial class PanelWindow : Window
             control.RenderTransform = shift = new TranslateTransform();
         }
 
-        shift.X = from.X * (1 - shown);
-        shift.Y = from.Y * (1 - shown);
+        shift.X = by.X;
+        shift.Y = by.Y;
     }
 
     private static double Mix(double from, double to, double progress) => from + ((to - from) * progress);
@@ -584,14 +651,13 @@ public partial class PanelWindow : Window
     // taking the pointer capture away from the button is what keeps the drag from ending in a click.
     private void OnTabsPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (sender is not ItemsControl tabs || !e.GetCurrentPoint(tabs).Properties.IsLeftButtonPressed)
+        if (!e.GetCurrentPoint(Tabs).Properties.IsLeftButtonPressed)
         {
             return;
         }
 
-        _dragTabs = tabs;
         _dragCandidate = FindTab(e.Source as StyledElement);
-        _dragStart = e.GetPosition(tabs);
+        _dragStart = e.GetPosition(Tabs);
     }
 
     // A tab with chips holds elements whose data are the chips; the tab is the nearest one that is a widget's.
@@ -611,32 +677,32 @@ public partial class PanelWindow : Window
     private void OnTabsPointerMoved(object? sender, PointerEventArgs e)
     {
         if (_dragCandidate is not { } entry
-            || _dragTabs is not { } tabs
-            || sender != tabs
-            || !e.GetCurrentPoint(tabs).Properties.IsLeftButtonPressed
+            || !e.GetCurrentPoint(Tabs).Properties.IsLeftButtonPressed
             || DataContext is not PanelViewModel viewModel)
         {
             return;
         }
 
-        var position = e.GetPosition(tabs);
+        var position = e.GetPosition(Tabs);
         if (!entry.IsDragging)
         {
-            if (Math.Abs(position.X - _dragStart.X) < DragThreshold)
+            if (Math.Abs(position.X - _dragStart.X) < DragThreshold && Math.Abs(position.Y - _dragStart.Y) < RowDragThreshold)
             {
                 return;
             }
 
-            e.Pointer.Capture(tabs);
+            e.Pointer.Capture(Tabs);
             entry.IsDragging = true;
         }
 
-        // The tab moves to the place of the one the pointer is over; the others make room right away.
-        for (var index = 0; index < tabs.ItemCount; index++)
+        // The tab moves to the place of the one the pointer is over; the others make room right away. Only
+        // tabs of its own kind have a place for it: the others stay before or after it.
+        for (var index = 0; index < Tabs.ItemCount; index++)
         {
-            if (tabs.ContainerFromIndex(index) is { DataContext: WidgetEntryViewModel target } container
-                && container.TranslatePoint(default, tabs) is { } left
-                && position.X >= left.X && position.X < left.X + container.Bounds.Width)
+            if (Tabs.ContainerFromIndex(index) is { DataContext: WidgetEntryViewModel target } container
+                && target.HasStatus == entry.HasStatus
+                && container.TranslatePoint(default, Tabs) is { } corner
+                && new Rect(corner, container.Bounds.Size).Contains(position))
             {
                 viewModel.MoveWidget(entry, target);
                 break;
@@ -654,7 +720,6 @@ public partial class PanelWindow : Window
         }
 
         _dragCandidate = null;
-        _dragTabs = null;
     }
 
     // Also reached when the drag is cut short, for example by switching to another window.
@@ -667,7 +732,6 @@ public partial class PanelWindow : Window
         }
 
         _dragCandidate = null;
-        _dragTabs = null;
     }
 
     private void OnResizePressed(object? sender, PointerPressedEventArgs e)

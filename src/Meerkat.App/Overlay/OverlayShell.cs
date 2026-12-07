@@ -222,7 +222,6 @@ public sealed class OverlayShell(
             panel.MoveWidget(activeEntries[index], index);
         }
 
-        // Only running widgets answer their hotkeys.
         ApplyShortcuts();
         RefreshStatus();
     }
@@ -1021,12 +1020,21 @@ public sealed class OverlayShell(
         Add(ToggleVisibilityShortcut, "Show or hide Meerkat", current.ToggleVisibilityHotkey, ToggleVisibility);
         Add(ActionSearchShortcut, "Search the actions", current.ActionSearchHotkey, OpenActionSearch);
 
-        // Only running widgets answer their hotkeys.
-        foreach (var hosted in _hostedWidgets.Where(hosted => hosted.IsActive))
+        // Every widget that is switched on, whether it runs yet or not. At the start the shortcuts are set
+        // before the widgets run and again afterwards, and a desktop that keeps the user's choices, such as
+        // KDE Plasma, forgets those that one call leaves out and asks about them again with the next.
+        foreach (var hosted in _hostedWidgets.Where(hosted => !current.DisabledWidgets.Contains(hosted.Entry.Id)))
         {
             foreach (var hotkey in hosted.Hotkeys)
             {
-                Add(hotkey.SettingsKey, hotkey.Definition.Title, GetGestureText(hotkey), () => InvokeWidgetHotkey(hosted, hotkey));
+                Add(hotkey.SettingsKey, hotkey.Definition.Title, GetGestureText(hotkey), () =>
+                {
+                    // Only running widgets answer their hotkeys.
+                    if (hosted.IsActive)
+                    {
+                        InvokeWidgetHotkey(hosted, hotkey);
+                    }
+                });
             }
         }
 

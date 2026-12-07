@@ -60,6 +60,16 @@ public sealed partial class WidgetEntryViewModel(string id, string title, string
     }
 }
 
+/// <summary>The line in the head between the tabs with chips and those without.</summary>
+public sealed class TabSeparator
+{
+    private TabSeparator()
+    {
+    }
+
+    public static TabSeparator Instance { get; } = new();
+}
+
 public sealed partial class PanelViewModel : ObservableObject
 {
     [ObservableProperty]
@@ -90,6 +100,12 @@ public sealed partial class PanelViewModel : ObservableObject
 
     /// <summary>The tabs of the widgets that report no status; they follow the others.</summary>
     public ObservableCollection<WidgetEntryViewModel> PlainTabs { get; } = [];
+
+    /// <summary>
+    /// What the head shows, in its order: the tabs of both kinds, with a <see cref="TabSeparator"/> between
+    /// them while there are both. It is one list, so that the tabs can go on in another row anywhere.
+    /// </summary>
+    public ObservableCollection<object> Tabs { get; } = [];
 
     public void AddWidget(WidgetEntryViewModel widget)
     {
@@ -141,8 +157,14 @@ public sealed partial class PanelViewModel : ObservableObject
 
     private void OnWidgetChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(WidgetEntryViewModel.HasStatus))
+        if (e.PropertyName == nameof(WidgetEntryViewModel.HasStatus) && sender is WidgetEntryViewModel widget)
         {
+            // A tab looks different once its widget has chips, or has none any more, so it is made anew.
+            if (widget.HasStatus != StatusTabs.Contains(widget))
+            {
+                Tabs.Remove(widget);
+            }
+
             ArrangeTabs();
         }
     }
@@ -152,12 +174,15 @@ public sealed partial class PanelViewModel : ObservableObject
         Arrange(StatusTabs, Widgets.Where(widget => widget.HasStatus));
         Arrange(PlainTabs, Widgets.Where(widget => !widget.HasStatus));
         HasBothKindsOfTabs = StatusTabs.Count > 0 && PlainTabs.Count > 0;
+        object[] separator = HasBothKindsOfTabs ? [TabSeparator.Instance] : [];
+        Arrange(Tabs, [.. StatusTabs, .. separator, .. PlainTabs]);
     }
 
     // Tabs that stay are moved, not made anew: one of them may be the one the user is dragging.
-    private static void Arrange(ObservableCollection<WidgetEntryViewModel> tabs, IEnumerable<WidgetEntryViewModel> widgets)
+    private static void Arrange<T>(ObservableCollection<T> tabs, IEnumerable<T> items)
+        where T : class
     {
-        var wanted = widgets.ToList();
+        var wanted = items.ToList();
         for (var index = tabs.Count - 1; index >= 0; index--)
         {
             if (!wanted.Contains(tabs[index]))
