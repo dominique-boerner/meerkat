@@ -89,23 +89,26 @@ public static class PluginList
 /// </summary>
 /// <param name="UsePublic">False if the list of Meerkat is left out.</param>
 /// <param name="Further">The addresses of the lists that were added, in the order they were added.</param>
-public sealed record PluginListChoice(bool UsePublic, IReadOnlyList<string> Further)
+/// <param name="Off">The ones of them that are left out for now, without being removed.</param>
+public sealed record PluginListChoice(bool UsePublic, IReadOnlyList<string> Further, IReadOnlyList<string>? Off = null)
 {
     /// <summary>The list of Meerkat and no other, which is what Meerkat starts with.</summary>
     public static PluginListChoice Default { get; } = new(true, []);
 
-    /// <summary>
-    /// The lists to read, the one of Meerkat first. What is no address of a list is left out, and so
-    /// is one that is named twice: the settings are a file anybody may have written.
-    /// </summary>
+    /// <summary>The lists to read, the one of Meerkat first: the ones that are not switched off.</summary>
     public IReadOnlyList<Uri> Addresses()
     {
-        var addresses = new List<Uri>();
-        if (UsePublic)
-        {
-            addresses.Add(PluginList.Address);
-        }
+        var off = (Off ?? []).Select(text => PluginList.TryAddress(text, out var address) ? address : null).ToList();
+        return [.. (UsePublic ? new[] { PluginList.Address } : []).Concat(Added().Where(address => !off.Contains(address)))];
+    }
 
+    /// <summary>
+    /// The lists that were added, switched off or not. What is no address of a list is left out, and
+    /// so is one that is named twice: the settings are a file anybody may have written.
+    /// </summary>
+    public IReadOnlyList<Uri> Added()
+    {
+        var addresses = new List<Uri>();
         foreach (var text in Further)
         {
             if (PluginList.TryAddress(text, out var address) && address != PluginList.Address && !addresses.Contains(address))

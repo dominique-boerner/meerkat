@@ -401,8 +401,10 @@ is removed when its repository is gone, or when the plugin does harm.
 ### A list of your own
 
 Plugins a team builds for itself, for its own servers or in its own language, do not belong in the
-registry of Meerkat. The team keeps a list of its own instead, and everybody on it adds the address
-of that list under *Lists* on the page *Plugins*. Its plugins then stand next to the ones of the
+registry of Meerkat. The team keeps a list of its own instead, and everybody on it adds that list on
+the page *Plugins*: a click on *from Meerkat plugin list* next to *Available* shows the lists, and
+*Add list* there takes the address. Meerkat asks the address for its list once nothing more is
+typed, says what it found, and adds the list only then. Its plugins stand next to the ones of the
 registry, each card says which list it is from, and they are installed and updated the same way.
 
 Such a list is built like the one of Meerkat. Take a folder that holds `Plugins.xsd` from
@@ -416,11 +418,12 @@ dotnet run --project tools/Registry -- build my-registry public
 read without signing in: Meerkat sends nothing along when it asks for a list or fetches a plugin.
 The address of the list and the `Url` of every download have to be `https`.
 
-What holds for the registry holds here: the list is read when the user presses the button and not
-before, and a zip is installed only if it is what its entry names by `Sha256`. A plugin that two
+What holds for the registry holds here: once it is added, the list is read when the user presses
+the button and not before, and a zip is installed only if it is what its entry names by `Sha256`. A plugin that two
 lists name is taken from the first of them, and the list of Meerkat is the first, so a list that
-was added does not replace a plugin of the registry. The list of Meerkat can be switched off where
-it stands; a list that was added is removed, and what was kept of it goes with it. A list is as
+was added does not replace a plugin of the registry. Every list can be switched off where it
+stands; one that was added can also be removed, and what was kept of it goes with it. A list that
+was added is marked *not reviewed*: nobody at Meerkat looked at what it offers. A list is as
 much to be trusted as whoever can write to it: add only the ones of people you would run code from.
 
 ### From the template to the list

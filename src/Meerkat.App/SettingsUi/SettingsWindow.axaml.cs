@@ -21,6 +21,16 @@ public partial class SettingsWindow : Window
         TitleBar.PointerPressed += OnTitleBarPressed;
         Closed += (_, _) => ResumeHotkeys();
 
+        // The field for the address of a list is there to be typed into, so the cursor is in it as it appears.
+        NewPluginList.AttachedToVisualTree += (_, _) => FocusNewPluginList();
+        AddPluginListRow.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty)
+            {
+                FocusNewPluginList();
+            }
+        };
+
         // Another page starts at its top, and a recording does not go on out of sight.
         DataContextChanged += (_, _) => ResumeHotkeys();
 
@@ -49,6 +59,14 @@ public partial class SettingsWindow : Window
         {
             e.Handled = true;
             Close();
+        }
+    }
+
+    private void FocusNewPluginList()
+    {
+        if (NewPluginList.IsEffectivelyVisible)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => NewPluginList.Focus());
         }
     }
 

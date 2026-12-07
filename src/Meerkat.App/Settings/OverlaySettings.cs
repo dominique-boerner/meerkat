@@ -89,6 +89,9 @@ public sealed class OverlaySettings
     /// <summary>Addresses of the lists of plugins that were added, for the plugins a team builds for itself.</summary>
     public List<string> PluginLists { get; set; } = [];
 
+    /// <summary>The ones of <see cref="PluginLists"/> that are switched off for now.</summary>
+    public List<string> PluginListsOff { get; set; } = [];
+
     /// <summary>Ids of the widgets in the order the user arranged their tabs; widgets not listed follow in their built-in order.</summary>
     public List<string> WidgetOrder { get; set; } = [];
 

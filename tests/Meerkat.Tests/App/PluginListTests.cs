@@ -118,7 +118,7 @@ public sealed class PluginListTests
         Assert.Equal(0, source.Asked);
         Assert.Empty(registry.Listed);
         Assert.Equal("Load the list", registry.ButtonText);
-        Assert.Equal("from the Meerkat plugin list · not read yet", registry.Origin);
+        Assert.Equal("from Meerkat plugin list · not read yet", registry.Origin);
         Assert.Contains("dominique-boerner.github.io", registry.Info, StringComparison.Ordinal);
 
         await registry.LoadCommand.ExecuteAsync(null);
@@ -129,7 +129,7 @@ public sealed class PluginListTests
         Assert.Null(registry.Message);
         Assert.False(registry.Failed);
         Assert.Equal("Reload", registry.ButtonText);
-        Assert.Equal("from the Meerkat plugin list · updated just now", registry.Origin);
+        Assert.Equal("from Meerkat plugin list · updated just now", registry.Origin);
     }
 
     [Fact]
@@ -259,7 +259,7 @@ public sealed class PluginListTests
         Assert.Equal(asked, source.Asked);
         Assert.True(second.IsLoaded);
         Assert.Equal("Deploys", Assert.Single(second.Listed).Name);
-        Assert.Equal("from the Meerkat plugin list · updated 2 h ago", second.Origin);
+        Assert.Equal("from Meerkat plugin list · updated 2 h ago", second.Origin);
         Assert.Equal("Reload", second.ButtonText);
         Assert.Equal("Acme", second.Find("acme.deploys")?.Author);
         Assert.Null(second.Find("Acme.Other"));

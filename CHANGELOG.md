@@ -11,10 +11,11 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ### Added
 
-- A team can read a list of plugins of its own next to the one of Meerkat: under *Lists* on the
-  page *Plugins*, add the `https` address of a `PluginList.xml`. Each card then says which list it
-  is from, the list of Meerkat can be switched off, and a plugin that two lists name is the one of
-  the list of Meerkat. The list has to be readable without signing in. How to build one is in
+- A team can read a list of plugins of its own next to the one of Meerkat: on the page
+  *Plugins*, a click on *from Meerkat plugin list* shows the lists, and *Add list* takes the `https`
+  address of a `PluginList.xml`. Meerkat says what it found there before the list is added. Each
+  card then says which list it is from, a list can be switched off, and a plugin that two lists
+  name is the one of the list of Meerkat. The list has to be readable without signing in. How to build one is in
   [Building widgets](docs/building-widgets.md#a-list-of-your-own).
 - macOS: Meerkat shows the notifications of macOS, so the status bar can be switched off on a Mac as
   well.

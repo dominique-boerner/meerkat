@@ -780,7 +780,7 @@ public sealed class OverlayShell(
             pluginListStore,
             versionOf: name => plugins.Plugins.FirstOrDefault(plugin => string.Equals(plugin.Name, name, StringComparison.OrdinalIgnoreCase))?.Version,
             installer: pluginInstaller,
-            choice: new PluginListChoice(settings.Current.UsePublicPluginList, [.. settings.Current.PluginLists]),
+            choice: new PluginListChoice(settings.Current.UsePublicPluginList, [.. settings.Current.PluginLists], [.. settings.Current.PluginListsOff]),
             choose: ChoosePluginLists);
         SettingsViewModel? viewModel = null;
         PluginViewModel Describe(PluginInfo plugin)
@@ -890,6 +890,7 @@ public sealed class OverlayShell(
     {
         settings.Current.UsePublicPluginList = choice.UsePublic;
         settings.Current.PluginLists = [.. choice.Further];
+        settings.Current.PluginListsOff = [.. choice.Off ?? []];
         try
         {
             settings.Save();

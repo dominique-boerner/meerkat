@@ -203,11 +203,15 @@ public sealed partial class ListedPluginViewModel : ObservableObject
 public sealed partial class PluginListViewModel : ObservableObject
 {
     private readonly Action<PluginListViewModel> _remove;
-    private readonly Action<bool> _use;
+    private readonly Action _use;
 
-    /// <summary>False if the list is left out. Only the list of Meerkat can be: one that was added is removed instead.</summary>
+    /// <summary>False if the list is left out for now: it is not asked and its plugins are not shown.</summary>
     [ObservableProperty]
     private bool _isUsed;
+
+    /// <summary>Where the list lies and, once it was read, how many plugins it names.</summary>
+    [ObservableProperty]
+    private string _detail = string.Empty;
 
     /// <summary>How old what is shown of the list is, or that it was not read.</summary>
     [ObservableProperty]
@@ -217,7 +221,11 @@ public sealed partial class PluginListViewModel : ObservableObject
     [ObservableProperty]
     private bool _failed;
 
-    public PluginListViewModel(Uri address, bool isUsed, Action<bool> use, Action<PluginListViewModel> remove)
+    /// <summary>True for a list that was added just now, which is marked for a moment.</summary>
+    [ObservableProperty]
+    private bool _isNew;
+
+    public PluginListViewModel(Uri address, bool isUsed, Action use, Action<PluginListViewModel> remove)
     {
         Address = address;
         _isUsed = isUsed;
@@ -229,15 +237,16 @@ public sealed partial class PluginListViewModel : ObservableObject
 
     public bool IsPublic => Address == PluginList.Address;
 
+    /// <summary>False for the list of Meerkat, which is switched off but not removed.</summary>
     public bool CanRemove => !IsPublic;
 
-    /// <summary>What the list is called on the cards of its plugins.</summary>
+    /// <summary>What the list is called, in its row and on the cards of its plugins.</summary>
     public string Name => IsPublic ? "Meerkat plugin list" : Address.Host;
 
-    /// <summary>What the row of the list says: where it lies.</summary>
-    public string Title => IsPublic ? Name : Address.Host + Address.AbsolutePath;
+    /// <summary>The address without what every one of them starts with.</summary>
+    public string Place => Address.Host + Address.AbsolutePath;
 
-    partial void OnIsUsedChanged(bool value) => _use(value);
+    partial void OnIsUsedChanged(bool value) => _use();
 
     [RelayCommand]
     private void Remove() => _remove(this);
@@ -251,6 +260,9 @@ public sealed partial class PluginListViewModel : ObservableObject
 /// </summary>
 public sealed partial class PluginRegistryViewModel : ObservableObject
 {
+    /// <summary>How long nothing has to be typed before the address is asked for a list.</summary>
+    public static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(600);
+
     private readonly IPluginListSource _source;
     private readonly IPluginListStore? _store;
     private readonly Func<DateTimeOffset> _now;
@@ -261,14 +273,17 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
     private readonly Func<string, string?>? _versionOf;
     private readonly PluginInstaller? _installer;
     private readonly Action<PluginListChoice>? _choose;
+    private readonly Func<TimeSpan, CancellationToken, Task> _wait;
     private readonly Dictionary<Uri, (IReadOnlyList<PluginDescription> Plugins, DateTimeOffset ReadAt)> _read = [];
     private PluginListChoice _choice;
     private IReadOnlyList<PluginDescription> _plugins = [];
     private List<ListedPluginViewModel> _cards = [];
     private DateTimeOffset? _readAt;
+    private CancellationTokenSource? _checking;
+    private (Uri Address, string Text, IReadOnlyList<PluginDescription> Plugins)? _found;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ButtonText), nameof(Origin))]
+    [NotifyPropertyChangedFor(nameof(ButtonText), nameof(Origin), nameof(Age))]
     private bool _isLoaded;
 
     /// <summary>Why there is no list, or that it is empty; null while there is nothing to say.</summary>
@@ -286,12 +301,37 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
     [ObservableProperty]
     private bool _nothingFound;
 
+    /// <summary>True while the lists are shown, below what says where the plugins are from.</summary>
+    [ObservableProperty]
+    private bool _showsLists;
+
+    /// <summary>True while there is a field for the address of a list to add.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsTrustNote))]
+    private bool _isAdding;
+
     /// <summary>The address of a list the user is about to add.</summary>
     [ObservableProperty]
     private string _newList = string.Empty;
 
-    /// <summary>Why what was typed was not added as a list; null if nothing stands against it.</summary>
+    /// <summary>True while the address that was typed is asked for a list.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsTrustNote))]
+    private bool _isChecking;
+
+    /// <summary>What the list at the address is called; null until one was found there.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanAdd), nameof(ShowsTrustNote))]
+    [NotifyCanExecuteChangedFor(nameof(AddListCommand))]
+    private string? _foundName;
+
+    /// <summary>What follows the name of the list that was found: how many plugins it names.</summary>
+    [ObservableProperty]
+    private string? _foundDetail;
+
+    /// <summary>Why what was typed is not added as a list; null if nothing stands against it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsTrustNote))]
     private string? _listError;
 
     /// <param name="installed">The names of the plugins that are installed.</param>
@@ -302,6 +342,7 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
     /// <param name="installer">Fetches a plugin when the user asks for it; null where the list only links.</param>
     /// <param name="choice">The lists that are read; left out, it is the one of Meerkat.</param>
     /// <param name="choose">Stores which lists are read, when the user changes them.</param>
+    /// <param name="wait">Waits, in place of the clock; left out everywhere but in tests.</param>
     public PluginRegistryViewModel(
         IPluginListSource source,
         IEnumerable<string> installed,
@@ -313,7 +354,8 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
         Func<string, string?>? versionOf = null,
         PluginInstaller? installer = null,
         PluginListChoice? choice = null,
-        Action<PluginListChoice>? choose = null)
+        Action<PluginListChoice>? choose = null,
+        Func<TimeSpan, CancellationToken, Task>? wait = null)
     {
         _source = source;
         _store = store;
@@ -326,14 +368,16 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
         _installer = installer;
         _choice = choice ?? PluginListChoice.Default;
         _choose = choose;
+        _wait = wait ?? Task.Delay;
 
-        Lists.Add(new PluginListViewModel(PluginList.Address, _choice.UsePublic, UsePublic, Remove));
-        foreach (var address in _choice.Addresses().Where(address => address != PluginList.Address))
+        var used = _choice.Addresses();
+        Lists.Add(new PluginListViewModel(PluginList.Address, _choice.UsePublic, Choose, Remove));
+        foreach (var address in _choice.Added())
         {
-            Lists.Add(new PluginListViewModel(address, true, UsePublic, Remove));
+            Lists.Add(new PluginListViewModel(address, used.Contains(address), Choose, Remove));
         }
 
-        foreach (var address in _choice.Addresses())
+        foreach (var address in used)
         {
             Recall(address);
         }
@@ -349,24 +393,21 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
 
     public string ButtonText => IsLoaded ? "Reload" : _choice.Addresses().Count > 1 ? "Load the lists" : "Load the list";
 
-    /// <summary>Where the plugins are from, and how old what is shown is.</summary>
-    public string Origin
+    /// <summary>Which lists the plugins are from. It is what opens the lists.</summary>
+    public string From => Lists.Where(list => list.IsUsed).ToList() switch
     {
-        get
-        {
-            var lists = Lists.Where(list => list.IsUsed).ToList();
-            var from = lists switch
-            {
-                [] => null,
-                [{ IsPublic: true }] => "from the Meerkat plugin list",
-                [var only] => $"from {only.Name}",
-                _ => $"from {lists.Count} lists",
-            };
-            return from is null
-                ? "no list is read"
-                : _readAt is { } readAt ? $"{from} · updated {Ago(_now() - readAt)}" : $"{from} · not read yet";
-        }
-    }
+        [] => "from no list",
+        [var only] => $"from {only.Name}",
+        var lists => $"from {lists.Count} lists",
+    };
+
+    /// <summary>How old what is shown is; null while no list is read.</summary>
+    public string? Age => _choice.Addresses().Count == 0
+        ? null
+        : _readAt is { } readAt ? $"updated {Ago(_now() - readAt)}" : "not read yet";
+
+    /// <summary>Where the plugins are from, and how old what is shown is.</summary>
+    public string Origin => Age is null ? From : $"{From} · {Age}";
 
     public string Info
     {
@@ -380,6 +421,7 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
                 _ => $"Asks {string.Join(", ", hosts.SkipLast(1))} and {hosts[^1]} for their lists of plugins when you press the button, and not before. ",
             };
             return asks +
+                "An address you type to add a list is asked for it once you stop typing. " +
                 "What was read is kept on this computer and shown again the next time. " +
                 "A plugin is fetched when you press Install, from the address its entry names, and only installed if it is the file " +
                 "the entry names by its SHA-256. That a plugin is listed does not say anybody reviewed it: read its source before you install it.";
@@ -389,13 +431,41 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
     /// <summary>True while a plugin that was fetched waits for Meerkat to start again.</summary>
     public bool NeedsRestart => _cards.Any(card => card.IsStaged);
 
+    /// <summary>True once a list was found at the address that was typed, and not before.</summary>
+    public bool CanAdd => FoundName is not null;
+
+    /// <summary>True while nothing is said about the address, so there is room to say what adding a list means.</summary>
+    public bool ShowsTrustNote => IsAdding && !IsChecking && FoundName is null && ListError is null;
+
+    /// <summary>Done once the address that was typed last was looked at. Tests wait for it.</summary>
+    public Task Checked { get; private set; } = Task.CompletedTask;
+
     /// <summary>What the lists say about a plugin, as far as they were read; null if it is on none.</summary>
     public PluginDescription? Find(string id) =>
         _plugins.FirstOrDefault(plugin => string.Equals(plugin.Id, id, StringComparison.OrdinalIgnoreCase));
 
     partial void OnQueryChanged(string value) => Filter();
 
-    partial void OnNewListChanged(string value) => ListError = null;
+    partial void OnNewListChanged(string value)
+    {
+        _checking?.Cancel();
+        _checking = new CancellationTokenSource();
+        _found = null;
+        FoundName = null;
+        FoundDetail = null;
+        ListError = null;
+        IsChecking = false;
+        Checked = string.IsNullOrWhiteSpace(value) ? Task.CompletedTask : CheckAsync(value, _checking.Token);
+    }
+
+    // The field goes with the lists: opened again, they show what is there and nothing half typed.
+    partial void OnShowsListsChanged(bool value)
+    {
+        if (!value)
+        {
+            CancelAdd();
+        }
+    }
 
     [RelayCommand]
     private async Task LoadAsync(CancellationToken cancellationToken)
@@ -404,7 +474,7 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
         Failed = false;
         if (addresses.Count == 0)
         {
-            Message = "No list is read. Switch on the list of Meerkat or add one of your own.";
+            Message = "No list is read. Switch one on or add one of your own.";
             return;
         }
 
@@ -436,29 +506,86 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
         Message = problems.Count > 0 ? string.Join(' ', problems) : _plugins.Count == 0 ? "Nothing is listed yet." : null;
     }
 
-    /// <summary>
-    /// Adds the list at the address that was typed. It is not asked for anything by that: its plugins
-    /// are there once the lists are read.
-    /// </summary>
+    /// <summary>Shows the field for the address of a list. Most never need it, so it is not there before.</summary>
     [RelayCommand]
+    private void StartAdd() => IsAdding = true;
+
+    [RelayCommand]
+    private void CancelAdd()
+    {
+        IsAdding = false;
+        NewList = string.Empty;
+    }
+
+    /// <summary>
+    /// Adds the list that was found at the address. It was read to find it, so its plugins are there at once.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanAdd))]
     private void AddList()
     {
-        if (!PluginList.TryAddress(NewList, out var address))
+        if (_found is not { } found)
         {
-            ListError = "A list is added by its whole address, which starts with https://.";
             return;
         }
 
-        if (Lists.Any(list => list.Address == address))
+        foreach (var known in Lists)
         {
-            ListError = "This list is there already.";
-            return;
+            known.IsNew = false;
         }
 
-        Lists.Add(new PluginListViewModel(address, true, UsePublic, Remove));
-        NewList = string.Empty;
-        Recall(address);
+        _read[found.Address] = (found.Plugins, _now());
+        _store?.Save(found.Address, found.Text);
+        Lists.Add(new PluginListViewModel(found.Address, true, Choose, Remove) { IsNew = true });
+        CancelAdd();
         Choose();
+    }
+
+    /// <summary>
+    /// Looks at what was typed once nothing more is typed for a moment, and asks the address for its
+    /// list. Typing on takes the question back.
+    /// </summary>
+    private async Task CheckAsync(string typed, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _wait(Pause, cancellationToken);
+            if (!PluginList.TryAddress(typed, out var address))
+            {
+                ListError = "The address of a list starts with https://.";
+                return;
+            }
+
+            if (Lists.Any(list => list.Address == address))
+            {
+                ListError = "This list is there already.";
+                return;
+            }
+
+            IsChecking = true;
+            var text = await _source.ReadAsync(address, cancellationToken);
+            var plugins = PluginList.Parse(text);
+            cancellationToken.ThrowIfCancellationRequested();
+            _found = (address, text, plugins);
+            FoundDetail = Count(plugins.Count);
+            FoundName = address.Host;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Something else was typed, or the field is gone.
+            return;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or FormatException or OperationCanceledException)
+        {
+            ListError = "No plugin list at this address · " + exception switch
+            {
+                HttpRequestException { StatusCode: { } status } => $"the server answered {(int)status} {new HttpResponseMessage(status).ReasonPhrase}".TrimEnd(),
+                FormatException => "what is there is not a list of plugins",
+                OperationCanceledException => "the server did not answer in time",
+                _ => exception.Message,
+            };
+        }
+
+        IsChecking = false;
     }
 
     private void Remove(PluginListViewModel list)
@@ -473,23 +600,20 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
         Choose();
     }
 
-    private void UsePublic(bool used)
-    {
-        if (used)
-        {
-            Recall(PluginList.Address);
-        }
-
-        Choose();
-    }
-
     // The rows are what the user sees, so what is read and what is stored follows from them.
     private void Choose()
     {
+        var added = Lists.Where(list => !list.IsPublic).ToList();
         _choice = new PluginListChoice(
             Lists.First(list => list.IsPublic).IsUsed,
-            [.. Lists.Where(list => !list.IsPublic).Select(list => list.Address.AbsoluteUri)]);
+            [.. added.Select(list => list.Address.AbsoluteUri)],
+            [.. added.Where(list => !list.IsUsed).Select(list => list.Address.AbsoluteUri)]);
         _choose?.Invoke(_choice);
+        foreach (var address in _choice.Addresses())
+        {
+            Recall(address);
+        }
+
         Failed = false;
         Message = null;
         Show();
@@ -520,15 +644,16 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
     private void Show()
     {
         var staged = new HashSet<string>(_installer?.Staged() ?? [], StringComparer.OrdinalIgnoreCase);
-        var addresses = _choice.Addresses();
+        var several = Lists.Count(list => list.IsUsed) > 1;
         var plugins = new List<PluginDescription>();
         var cards = new List<ListedPluginViewModel>();
         DateTimeOffset? oldest = null;
         foreach (var list in Lists)
         {
-            var read = addresses.Contains(list.Address) && _read.TryGetValue(list.Address, out var known) ? known : ((IReadOnlyList<PluginDescription> Plugins, DateTimeOffset ReadAt)?)null;
-            list.State = read is { } shown ? $"updated {Ago(_now() - shown.ReadAt)}" : list.IsUsed ? "not read yet" : "switched off";
-            if (read is not { } listed)
+            var read = _read.TryGetValue(list.Address, out var known) ? known : ((IReadOnlyList<PluginDescription> Plugins, DateTimeOffset ReadAt)?)null;
+            list.Detail = read is { } counted ? $"{list.Place} · {Count(counted.Plugins.Count)}" : list.Place;
+            list.State = !list.IsUsed ? "switched off" : read is { } shown ? Ago(_now() - shown.ReadAt) : "not read yet";
+            if (!list.IsUsed || read is not { } listed)
             {
                 continue;
             }
@@ -546,7 +671,7 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
                     _versionOf?.Invoke(plugin.Id),
                     _installer,
                     staged.Contains(plugin.Id),
-                    addresses.Count > 1 ? list.Name : null));
+                    several ? list.Name : null));
             }
         }
 
@@ -565,6 +690,8 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
 
         _readAt = oldest;
         IsLoaded = oldest is not null;
+        OnPropertyChanged(nameof(From));
+        OnPropertyChanged(nameof(Age));
         OnPropertyChanged(nameof(Origin));
         OnPropertyChanged(nameof(ButtonText));
         OnPropertyChanged(nameof(Info));
@@ -582,6 +709,8 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
 
         NothingFound = _cards.Count > 0 && Listed.Count == 0;
     }
+
+    private static string Count(int plugins) => plugins == 1 ? "1 plugin" : $"{plugins} plugins";
 
     private static string Ago(TimeSpan age) => age switch
     {

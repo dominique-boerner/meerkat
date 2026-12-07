@@ -106,6 +106,31 @@
             </Style>
         </ControlTheme>
 
+        <!-- Says which lists the plugins are from, and opens them. -->
+        <ControlTheme x:Key="ListsButton" TargetType="ToggleButton">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceRaised}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="9,3">
+                        <ContentPresenter Content="{TemplateBinding Content}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover">
+                <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
+            </Style>
+            <Style Selector="^:checked">
+                <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Text}" />
+            </Style>
+        </ControlTheme>
+
         <!-- On or off, as a switch: for what takes effect later, where a tick would look as if it were done. -->
         <ControlTheme x:Key="Switch" TargetType="ToggleButton">
             <Setter Property="Cursor" Value="Hand" />
@@ -226,6 +251,37 @@
         </Style>
         <Style Selector="Border.chip.state.off > TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <Style Selector="ToggleButton:checked TextBlock.chevron">
+            <Setter Property="RenderTransform" Value="rotate(180deg)" />
+        </Style>
+        <Style Selector="Border.chip.unreviewed">
+            <Setter Property="Background" Value="{DynamicResource Overlay.WarningSurface}" />
+        </Style>
+        <Style Selector="Border.chip.unreviewed > TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="TextBlock.fine.problem">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="Border.added">
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Accent}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Style.Animations>
+                <Animation Duration="0:0:3" FillMode="Forward">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="Opacity" Value="1" />
+                    </KeyFrame>
+                    <KeyFrame Cue="50%">
+                        <Setter Property="Opacity" Value="1" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="Opacity" Value="0" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
         </Style>
         <Style Selector="Button.strong">
             <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
@@ -531,7 +587,140 @@
                                             </Button>
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="AVAILABLE" />
-                                                <TextBlock Theme="{DynamicResource Overlay.Hint}" Margin="10,0,0,0" VerticalAlignment="Center" Text="{Binding Origin}" />
+                                                <!-- Which lists the plugins are from is what opens the lists: most never add one, so they take no room on the page. -->
+                                                <ToggleButton Name="PluginListsButton"
+                                                              Theme="{StaticResource ListsButton}"
+                                                              Margin="8,0,0,0"
+                                                              VerticalAlignment="Center"
+                                                              IsChecked="{Binding ShowsLists}">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding From}" VerticalAlignment="Center" />
+                                                        <TextBlock Classes="chevron" Text="&#xE70D;" FontFamily="{DynamicResource Overlay.IconFont}" FontSize="9" Margin="7,1,0,0" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </ToggleButton>
+                                                <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                                                           Margin="8,0,0,0"
+                                                           VerticalAlignment="Center"
+                                                           Text="{Binding Age, StringFormat='· {0}'}"
+                                                           IsVisible="{Binding Age, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                                <Popup Name="PluginListsPopup"
+                                                       IsOpen="{Binding ShowsLists, Mode=TwoWay}"
+                                                       IsLightDismissEnabled="True"
+                                                       PlacementTarget="{Binding #PluginListsButton}"
+                                                       Placement="BottomEdgeAlignedLeft"
+                                                       HorizontalOffset="-60"
+                                                       VerticalOffset="6">
+                                                    <Border Background="{DynamicResource Overlay.SurfaceRaised}"
+                                                            BorderBrush="{DynamicResource Overlay.Border}"
+                                                            BorderThickness="1"
+                                                            CornerRadius="8"
+                                                            Width="580">
+                                                        <StackPanel>
+                                                            <StackPanel Orientation="Horizontal" Margin="18,14,18,8">
+                                                                <TextBlock Text="Plugin lists" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                                <TextBlock Theme="{DynamicResource Overlay.Hint}" Margin="10,0,0,0" VerticalAlignment="Center" Text="where “Available” comes from" />
+                                                            </StackPanel>
+                                                            <ItemsControl Name="PluginLists" ItemsSource="{Binding Lists}" Focusable="False" Margin="8,0,8,8">
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate DataType="local:PluginListViewModel">
+                                                                        <Panel>
+                                                                            <DockPanel Margin="10,7">
+                                                                                <CheckBox DockPanel.Dock="Left"
+                                                                                          VerticalAlignment="Center"
+                                                                                          Margin="0,0,12,0"
+                                                                                          IsChecked="{Binding IsUsed}"
+                                                                                          ToolTip.Tip="Read this list" />
+                                                                                <Button DockPanel.Dock="Right"
+                                                                                        Theme="{StaticResource ActionLink}"
+                                                                                        Classes="strong"
+                                                                                        Content="Remove"
+                                                                                        Margin="16,0,0,0"
+                                                                                        VerticalAlignment="Center"
+                                                                                        Command="{Binding RemoveCommand}"
+                                                                                        IsVisible="{Binding CanRemove}" />
+                                                                                <TextBlock DockPanel.Dock="Right"
+                                                                                           Classes="fine"
+                                                                                           Classes.problem="{Binding Failed}"
+                                                                                           Margin="12,0,0,0"
+                                                                                           VerticalAlignment="Center"
+                                                                                           Text="{Binding State}" />
+                                                                                <StackPanel VerticalAlignment="Center">
+                                                                                    <StackPanel Orientation="Horizontal">
+                                                                                        <TextBlock Text="{Binding Name}" FontSize="13.5" VerticalAlignment="Center" />
+                                                                                        <!-- Nobody at Meerkat looked at what a list of one's own offers. -->
+                                                                                        <Border Classes="chip unreviewed" IsVisible="{Binding CanRemove}">
+                                                                                            <TextBlock Text="not reviewed" />
+                                                                                        </Border>
+                                                                                    </StackPanel>
+                                                                                    <TextBlock Classes="fine" Margin="0,2,0,0" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Address}" />
+                                                                                </StackPanel>
+                                                                            </DockPanel>
+                                                                            <!-- A list that was added just now is marked for a moment. -->
+                                                                            <Border Classes="added" IsVisible="{Binding IsNew}" />
+                                                                        </Panel>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                            <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0" Padding="18,12,18,14">
+                                                                <Panel>
+                                                                    <Button Name="StartAddPluginList"
+                                                                            Theme="{StaticResource ActionLink}"
+                                                                            HorizontalAlignment="Left"
+                                                                            Command="{Binding StartAddCommand}"
+                                                                            IsVisible="{Binding !IsAdding}">
+                                                                        <StackPanel Orientation="Horizontal">
+                                                                            <TextBlock Text="&#xE710;" FontFamily="{DynamicResource Overlay.IconFont}" FontSize="11" Foreground="{DynamicResource Overlay.Accent}" VerticalAlignment="Center" Margin="0,1,8,0" />
+                                                                            <TextBlock Text="Add list" FontWeight="SemiBold" Foreground="{DynamicResource Overlay.Accent}" VerticalAlignment="Center" />
+                                                                        </StackPanel>
+                                                                    </Button>
+                                                                    <StackPanel Name="AddPluginListRow" IsVisible="{Binding IsAdding}">
+                                                                        <DockPanel>
+                                                                            <Button DockPanel.Dock="Right"
+                                                                                    Theme="{StaticResource ActionLink}"
+                                                                                    Classes="strong"
+                                                                                    Content="Cancel"
+                                                                                    Margin="16,0,6,0"
+                                                                                    VerticalAlignment="Center"
+                                                                                    Command="{Binding CancelAddCommand}" />
+                                                                            <Button Name="AddPluginList"
+                                                                                    DockPanel.Dock="Right"
+                                                                                    Theme="{DynamicResource Overlay.PrimaryButton}"
+                                                                                    Margin="8,0,0,0"
+                                                                                    Content="Add"
+                                                                                    Command="{Binding AddListCommand}" />
+                                                                            <TextBox Name="NewPluginList"
+                                                                                     FontFamily="{DynamicResource Overlay.MonoFont}"
+                                                                                     PlaceholderText="https://example.com/PluginList.xml"
+                                                                                     Text="{Binding NewList}">
+                                                                                <TextBox.KeyBindings>
+                                                                                    <KeyBinding Gesture="Enter" Command="{Binding AddListCommand}" />
+                                                                                    <KeyBinding Gesture="Escape" Command="{Binding CancelAddCommand}" />
+                                                                                </TextBox.KeyBindings>
+                                                                            </TextBox>
+                                                                        </DockPanel>
+                                                                        <!-- One line below the field: what adding a list means, then what Meerkat found at the address. -->
+                                                                        <Panel Margin="2,8,0,0">
+                                                                            <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                                                                                       Text="Plugins from your own lists are not reviewed by Meerkat. Only add lists you trust."
+                                                                                       TextWrapping="Wrap"
+                                                                                       IsVisible="{Binding ShowsTrustNote}" />
+                                                                            <TextBlock Theme="{DynamicResource Overlay.Hint}" Text="Checking …" IsVisible="{Binding IsChecking}" />
+                                                                            <StackPanel Orientation="Horizontal" IsVisible="{Binding CanAdd}">
+                                                                                <TextBlock Text="&#xE73E;" FontFamily="{DynamicResource Overlay.IconFont}" FontSize="11" Foreground="{DynamicResource Overlay.Success}" VerticalAlignment="Center" Margin="0,1,8,0" />
+                                                                                <TextBlock Text="{Binding FoundName}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                                                <TextBlock Text="{Binding FoundDetail, StringFormat='· {0}'}" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                                                            </StackPanel>
+                                                                            <TextBlock Foreground="{DynamicResource Overlay.Danger}"
+                                                                                       Text="{Binding ListError}"
+                                                                                       TextWrapping="Wrap"
+                                                                                       IsVisible="{Binding ListError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                                                        </Panel>
+                                                                    </StackPanel>
+                                                                </Panel>
+                                                            </Border>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </Popup>
                                                 <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding Info}" />
                                             </StackPanel>
                                         </DockPanel>
@@ -637,58 +826,6 @@
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
-
-                                        <!-- Where the plugins above come from: the list of Meerkat, and the ones a team added for plugins of its own. -->
-                                        <StackPanel Orientation="Horizontal" Margin="0,22,0,0">
-                                            <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="LISTS" />
-                                            <TextBlock Theme="{DynamicResource Overlay.Hint}" Margin="10,0,0,0" VerticalAlignment="Center" Text="where the plugins above come from" />
-                                        </StackPanel>
-                                        <ItemsControl Name="PluginLists" ItemsSource="{Binding Lists}" Focusable="False" Margin="0,6,0,0">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate DataType="local:PluginListViewModel">
-                                                    <DockPanel Margin="0,4,0,0">
-                                                        <Button DockPanel.Dock="Right"
-                                                                Theme="{StaticResource ActionLink}"
-                                                                Content="Remove"
-                                                                Margin="12,0,0,0"
-                                                                VerticalAlignment="Center"
-                                                                Command="{Binding RemoveCommand}"
-                                                                IsVisible="{Binding CanRemove}" />
-                                                        <TextBlock DockPanel.Dock="Right"
-                                                                   Classes="fine"
-                                                                   Margin="12,0,0,0"
-                                                                   VerticalAlignment="Center"
-                                                                   Text="{Binding State}" />
-                                                        <CheckBox IsChecked="{Binding IsUsed}"
-                                                                  Content="{Binding Title}"
-                                                                  IsVisible="{Binding IsPublic}" />
-                                                        <TextBlock Text="{Binding Title}"
-                                                                   VerticalAlignment="Center"
-                                                                   TextTrimming="CharacterEllipsis"
-                                                                   ToolTip.Tip="{Binding Address}"
-                                                                   IsVisible="{Binding CanRemove}" />
-                                                    </DockPanel>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                        <DockPanel Margin="0,10,0,0">
-                                            <Button Name="AddPluginList"
-                                                    DockPanel.Dock="Right"
-                                                    Theme="{DynamicResource Overlay.Button}"
-                                                    Margin="8,0,0,0"
-                                                    Content="Add"
-                                                    Command="{Binding AddListCommand}" />
-                                            <TextBox Name="NewPluginList"
-                                                     PlaceholderText="https://… the address of a PluginList.xml of your own"
-                                                     Text="{Binding NewList}" />
-                                        </DockPanel>
-                                        <TextBlock Theme="{DynamicResource Overlay.Hint}"
-                                                   Classes="plugin problem"
-                                                   Margin="0,6,0,0"
-                                                   Text="{Binding ListError}"
-                                                   TextWrapping="Wrap"
-                                                   TextTrimming="None"
-                                                   IsVisible="{Binding ListError, Converter={x:Static ObjectConverters.IsNotNull}}" />
                                     </StackPanel>
                                 </Panel>
                             </StackPanel>
