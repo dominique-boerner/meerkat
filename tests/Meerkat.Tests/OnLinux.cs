@@ -26,3 +26,15 @@ public sealed class OnLinuxTheoryAttribute : TheoryAttribute
         }
     }
 }
+
+/// <summary>A test of what a shell of Linux and of macOS does alike; skipped on Windows.</summary>
+public sealed class OnLinuxOrMacOSFactAttribute : FactAttribute
+{
+    public OnLinuxOrMacOSFactAttribute()
+    {
+        if (!OperatingSystem.IsLinux() && !OperatingSystem.IsMacOS())
+        {
+            Skip = "Only Linux and macOS have this shell.";
+        }
+    }
+}

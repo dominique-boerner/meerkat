@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    How macOS does what Meerkat.Platform asks for. Nothing but the start of the program refers to it.
+    It calls AppKit, Carbon and the Security framework through the Objective-C runtime and plain C
+    functions, so it needs no workload of .NET for macOS and targets what the program targets.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- Carbon calls back into a plain function, which takes a pointer to a function to hand over. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Tells the compiler that calling macOS is fine here, and whoever calls in from elsewhere that it is not. -->
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>macos</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Some of what a widget may ask for, such as keeping a secret, is answered by the operating system. -->
+    <ProjectReference Include="..\Meerkat.Abstractions\Meerkat.Abstractions.csproj" />
+    <ProjectReference Include="..\Meerkat.Platform\Meerkat.Platform.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The icon in the menu bar, rendered by tools/MacIcons/generate.swift. -->
+    <EmbeddedResource Include="Assets\MenuBarIcon.png" LogicalName="MenuBarIcon.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
+  </ItemGroup>
+</Project>

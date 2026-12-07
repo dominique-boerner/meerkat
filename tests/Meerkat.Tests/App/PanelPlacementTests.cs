@@ -89,4 +89,30 @@ public class PanelPlacementTests
     }
 
     private static PanelPlacement Compute(double x, double y) => PanelPlacement.Compute(x, y, FullHd, Bar, Wanted, MinimumHeight);
+
+    [Fact]
+    public void BelowTheIconInTheMenuBar_ThePanelHangsFromTheTopAndGrowsOutOfTheIcon()
+    {
+        var icon = new Rect(1500, 0, 24, 24);
+
+        var placement = PanelPlacement.Compute(icon, FullHd, Wanted, MinimumHeight);
+
+        Assert.Equal(icon, placement.Bar);
+        Assert.False(placement.GrowsUp);
+        Assert.Equal(PanelGrowth.Left, placement.Growth);
+        Assert.Equal(icon.Right, placement.Panel.Right, precision: 6);
+        Assert.Equal(StatusBarPlacement.VerticalEdge, placement.Panel.Top, precision: 6);
+        Assert.Equal(Wanted, placement.Panel.Size);
+    }
+
+    [Fact]
+    public void BelowAnIconNearTheMiddle_ThePanelIsCentredOnIt()
+    {
+        var icon = new Rect(1000, 0, 24, 24);
+
+        var placement = PanelPlacement.Compute(icon, FullHd, Wanted, MinimumHeight);
+
+        Assert.Equal(PanelGrowth.BothSides, placement.Growth);
+        Assert.Equal(icon.Center.X, placement.Panel.Center.X, precision: 6);
+    }
 }

@@ -9,6 +9,23 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Added
+
+- Meerkat runs on macOS, on Apple silicon and on Intel. There is no download for it yet: the app is
+  built on the Mac with `./build/Publish-MacOS.sh`, see *On macOS* in the README. On a Mac it lives
+  in the menu bar instead of in a bar on the screen: a click on its icon opens the panel right below
+  it, a right click shows its menu, the icon turns red while something broke, and the cards that say
+  what broke hang below it. Shortcuts are shown as a Mac shows them, `⌃⌥M`, and need no permission;
+  secrets are kept in the keychain, deleted notes go to the trash of the Finder, and the settings are
+  a window like any other, closed with `⌘W`.
+- On macOS the list of plugins offers those that were built for Linux, and says where their author
+  did not try them on a Mac. A plugin can name `macos` among the systems it runs on.
+
+### Fixed
+
+- Windows of Meerkat are placed by the scale the desktop positions windows with, not by the one it
+  draws with. The two are the same on Windows and Linux, so nothing changes there.
+
 ## [2.4.1] - 2026-12-06
 
 ### Changed

@@ -57,7 +57,9 @@ public sealed record ContainerFailureViewModel(
                 SettingsAction: null),
             ContainerFailureKind.LocalDockerNotInstalled => new ContainerFailureViewModel(
                 "Docker not found",
-                "The docker command was not found on this computer. Install Docker Engine to see its containers here.",
+                OperatingSystem.IsMacOS()
+                    ? "The docker command was not found on this Mac. Install Docker Desktop, OrbStack or Colima to see its containers here."
+                    : "The docker command was not found on this computer. Install Docker Engine to see its containers here.",
                 failure.Command + exitCode,
                 IsWarning: true,
                 SettingsAction: null),
@@ -77,7 +79,9 @@ public sealed record ContainerFailureViewModel(
                 "SSH client not found",
                 OperatingSystem.IsWindows()
                     ? "The OpenSSH client of Windows (ssh.exe) could not be started."
-                    : "The OpenSSH client (ssh) could not be started. Install it, for example with the package openssh-client.",
+                    : OperatingSystem.IsMacOS()
+                        ? "The OpenSSH client of macOS (ssh) could not be started."
+                        : "The OpenSSH client (ssh) could not be started. Install it, for example with the package openssh-client.",
                 failure.Message,
                 IsWarning: true,
                 SettingsAction: null),

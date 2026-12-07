@@ -606,7 +606,7 @@
 
             <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0" Padding="16,6,0,0">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Right" Text="Ctrl+Enter new block · Tab next · Esc done" FontSize="10.5" Foreground="{DynamicResource Overlay.TextMuted}" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Name="EditingKeys" DockPanel.Dock="Right" Text="Ctrl+Enter new block · Tab next · Esc done" FontSize="10.5" Foreground="{DynamicResource Overlay.TextMuted}" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" />
                     <TextBlock Text="{Binding PathText}" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="10.5" Foreground="{DynamicResource Overlay.TextMuted}" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
             </Border>

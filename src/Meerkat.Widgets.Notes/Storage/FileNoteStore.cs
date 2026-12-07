@@ -50,7 +50,7 @@ public sealed class FileNoteStore : INoteStore, IDisposable
 
     private string Folder => _settings.Current.GetDirectory();
 
-    /// <summary>Where deleted notes go outside Windows; tests put it elsewhere.</summary>
+    /// <summary>Where deleted notes go on Linux, and on macOS for tests, which put it elsewhere.</summary>
     internal FreedesktopTrash? Trash { get; init; }
 
     public IReadOnlyList<NoteInfo> List()
@@ -127,6 +127,10 @@ public sealed class FileNoteStore : INoteStore, IDisposable
             {
                 FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
             }
+            else if (OperatingSystem.IsMacOS() && Trash is null)
+            {
+                MacTrash.Move(path);
+            }
             else
             {
                 // Microsoft.VisualBasic knows the recycle bin of Windows only.
@@ -198,6 +202,10 @@ public sealed class FileNoteStore : INoteStore, IDisposable
             if (OperatingSystem.IsWindows())
             {
                 FileSystem.DeleteDirectory(folder, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+            }
+            else if (OperatingSystem.IsMacOS() && Trash is null)
+            {
+                MacTrash.Move(folder);
             }
             else
             {

@@ -151,7 +151,13 @@ try {
 }
 catch {
     # What Meerkat wrote down itself says more than that it did not answer.
-    $log = Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'Meerkat/error.log'
+    # macOS keeps the logs of its apps in a folder of their own.
+    $log = if ($IsMacOS) {
+        Join-Path $HOME 'Library/Logs/Meerkat/error.log'
+    }
+    else {
+        Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'Meerkat/error.log'
+    }
     if (Test-Path $log) {
         Write-Host "--- $log"
         Get-Content $log -Tail 40 | Out-Host

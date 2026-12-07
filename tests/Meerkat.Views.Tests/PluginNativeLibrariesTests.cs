@@ -38,6 +38,23 @@ public sealed class PluginNativeLibrariesTests
             PluginLoadContext.NativeCandidates(Plugin, "sqlite3", isWindows: false, Architecture.X64));
     }
 
+    [Fact]
+    public void OnMacOS_ALibraryIsADylib_BesideThePluginOrWithTheLibrariesOfMacOS()
+    {
+        var native = Path.Combine(Plugin, "runtimes", "osx-arm64", "native");
+
+        Assert.Equal(
+            [
+                Path.Combine(Plugin, "sqlite3"),
+                Path.Combine(native, "sqlite3"),
+                Path.Combine(Plugin, "sqlite3.dylib"),
+                Path.Combine(native, "sqlite3.dylib"),
+                Path.Combine(Plugin, "libsqlite3.dylib"),
+                Path.Combine(native, "libsqlite3.dylib"),
+            ],
+            PluginLoadContext.NativeCandidates(Plugin, "sqlite3", isWindows: false, Architecture.Arm64, isMacOS: true));
+    }
+
     [Theory]
     [InlineData(true, Architecture.Arm64, "win-arm64")]
     [InlineData(false, Architecture.Arm64, "linux-arm64")]

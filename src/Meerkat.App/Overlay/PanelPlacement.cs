@@ -47,9 +47,14 @@ public sealed record PanelPlacement(Rect Bar, Rect Panel, PanelGrowth Growth, bo
     /// <param name="bar">The size of the bar.</param>
     /// <param name="wanted">The size the user gave the panel.</param>
     /// <param name="minimumHeight">Below this the pages no longer fit; the panel leaves the bar rather than be lower.</param>
-    public static PanelPlacement Compute(double x, double y, Size area, Size bar, Size wanted, double minimumHeight)
+    public static PanelPlacement Compute(double x, double y, Size area, Size bar, Size wanted, double minimumHeight) =>
+        Compute(new Rect(ScreenGeometry.BarTopLeft(x, y, area, bar), bar), area, wanted, minimumHeight);
+
+    /// <summary>The panel for a bar that is where it is, such as the icon of Meerkat in the menu bar of macOS.</summary>
+    /// <param name="barRect">Where the panel grows out of, in units relative to the working area.</param>
+    public static PanelPlacement Compute(Rect barRect, Size area, Size wanted, double minimumHeight)
     {
-        var barRect = new Rect(ScreenGeometry.BarTopLeft(x, y, area, bar), bar);
+        var bar = barRect.Size;
         var centre = barRect.Center;
 
         var width = Math.Min(Math.Max(wanted.Width, bar.Width), Math.Max(bar.Width, area.Width - (2 * StatusBarPlacement.HorizontalEdge)));

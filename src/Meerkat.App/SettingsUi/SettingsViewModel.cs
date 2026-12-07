@@ -517,7 +517,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>How the keys are changed, which differs with who decides about them.</summary>
     public string HotkeyInfo { get; }
 
-    public string MonitorInfo => "Status bar and panel appear on this monitor. To move the status bar, drag it by the handle at its end; its place is remembered relative to the screen, so it fits every monitor.";
+    public string MonitorInfo => OperatingSystem.IsMacOS()
+        ? "The panel and the cards appear below the icon of Meerkat in the menu bar. The action search and a quick note appear on the monitor the pointer is on, or else on this one."
+        : "Status bar and panel appear on this monitor. To move the status bar, drag it by the handle at its end; its place is remembered relative to the screen, so it fits every monitor.";
 
     public string AutostartInfo => "Starts Meerkat when you sign in. If you move Meerkat afterwards, switch this off and on again.";
 

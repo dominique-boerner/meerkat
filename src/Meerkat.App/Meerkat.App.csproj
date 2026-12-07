@@ -33,6 +33,7 @@
     <!-- Only the start of the program refers to it, to choose what answers the interfaces of Meerkat.Platform. -->
     <ProjectReference Include="..\Meerkat.Platform.Windows\Meerkat.Platform.Windows.csproj" />
     <ProjectReference Include="..\Meerkat.Platform.Linux\Meerkat.Platform.Linux.csproj" />
+    <ProjectReference Include="..\Meerkat.Platform.MacOS\Meerkat.Platform.MacOS.csproj" />
     <ProjectReference Include="..\Meerkat.Ssh\Meerkat.Ssh.csproj" />
     <ProjectReference Include="..\Meerkat.Widgets.Docker\Meerkat.Widgets.Docker.csproj" />
     <ProjectReference Include="..\Meerkat.Widgets.Git\Meerkat.Widgets.Git.csproj" />

@@ -69,4 +69,32 @@ public sealed class TerminalTests
         Assert.Equal("[a b][$(echo no)][; exit 9]", output);
         Assert.Equal(0, process.ExitCode);
     }
+
+    [Fact]
+    public void OnMacOS_TheScriptRemovesItselfAndRunsSsh()
+    {
+        var script = OpenSshClient.MacTerminalScript(SshArguments);
+
+        var lines = script.Split('\n');
+        Assert.Equal("#!/bin/sh", lines[0]);
+        Assert.Equal("rm -f -- \"$0\"", lines[1]);
+        Assert.StartsWith($"'{Ssh}' '-p' '2222' 'build.example.org' ||", lines[2], StringComparison.Ordinal);
+    }
+
+    [OnLinuxOrMacOSFact]
+    public async Task OnMacOS_TheShellNeverReadsAnArgumentAsPartOfTheScript()
+    {
+        string[] arguments = ["a b", "$(echo no)", "; exit 9", "it's"];
+        var quoted = string.Join(' ', arguments.Select(OpenSshClient.QuoteForShell));
+        var startInfo = new ProcessStartInfo("sh") { RedirectStandardOutput = true };
+        startInfo.ArgumentList.Add("-c");
+        startInfo.ArgumentList.Add($"printf '[%s]' {quoted}");
+
+        using var shell = Process.Start(startInfo)!;
+        var output = await shell.StandardOutput.ReadToEndAsync();
+        await shell.WaitForExitAsync();
+
+        Assert.Equal("[a b][$(echo no)][; exit 9][it's]", output);
+        Assert.Equal(0, shell.ExitCode);
+    }
 }

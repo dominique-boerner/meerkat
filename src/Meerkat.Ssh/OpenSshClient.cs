@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.CompilerServices;
+using System.Runtime.Versioning;
 using System.Text;
 using System.Threading.Channels;
 
@@ -313,6 +314,12 @@ public sealed class OpenSshClient(string? passwordHelperPath = null) : ISshClien
     {
         // An interactive session asks for the password itself, so none is handed over.
         var sshArguments = BuildArguments(target, HostKeyPolicy.Strict, command: null);
+        if (OperatingSystem.IsMacOS())
+        {
+            OpenMacTerminal(sshArguments);
+            return;
+        }
+
         OpenFirst(
             TerminalCommands(sshArguments, OperatingSystem.IsWindows()),
             (fileName, arguments) => Start(fileName, arguments, new Dictionary<string, string>(), createWindow: true));
@@ -341,6 +348,29 @@ public sealed class OpenSshClient(string? passwordHelperPath = null) : ISshClien
             ("gnome-terminal", ["--", .. session]),
             ("xterm", ["-e", .. session]),
         ];
+    }
+
+    /// <summary>
+    /// The script that runs the session on macOS. Opened, it goes to the app the user opens such scripts
+    /// with, which is Terminal unless they chose iTerm or another; telling Terminal what to run directly
+    /// would need the permission to control it. The script removes itself at once, and each argument is
+    /// quoted, so the shell never reads one as part of the script.
+    /// </summary>
+    internal static string MacTerminalScript(IReadOnlyList<string> sshArguments) =>
+        "#!/bin/sh\n"
+        + "rm -f -- \"$0\"\n"
+        + $"{string.Join(' ', new[] { SshExecutable }.Concat(sshArguments).Select(QuoteForShell))} || {{ printf '\\nPress Enter to close. '; read -r _; }}\n";
+
+    internal static string QuoteForShell(string argument) => "'" + argument.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
+
+    [SupportedOSPlatform("macos")]
+    private static void OpenMacTerminal(IReadOnlyList<string> sshArguments)
+    {
+        // In the temporary folder of the user, which only they can read.
+        var script = Path.Combine(Path.GetTempPath(), $"meerkat-ssh-{Guid.NewGuid():N}.command");
+        File.WriteAllText(script, MacTerminalScript(sshArguments));
+        File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        using var opener = Start("/usr/bin/open", [script], new Dictionary<string, string>(), createWindow: true);
     }
 
     /// <summary>Starts the first of the commands whose program is there.</summary>

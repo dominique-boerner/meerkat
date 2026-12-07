@@ -48,7 +48,8 @@ public sealed class OverlayShell(
     IPointerPosition pointer,
     ISystemAnimations animations,
     IAppPaths paths,
-    ErrorLog errorLog)
+    ErrorLog errorLog,
+    IMenuBarIcon? menuBarIcon = null)
 {
     // The shortcuts of the shell. Those of a widget are named by their key in the settings, which holds a slash.
     private const string TogglePanelShortcut = "toggle-panel";
@@ -149,7 +150,7 @@ public sealed class OverlayShell(
         shortcuts.Activated += OnShortcutActivated;
 
         ApplySettings();
-        _statusBarWindow.Reveal();
+        RevealStatusBar();
 
         // The settings file may be edited by hand; what is saved there counts as much as a change in the window.
         settings.Reloaded += async (_, _) => await OnSettingsReloadedAsync();
@@ -278,6 +279,8 @@ public sealed class OverlayShell(
         reports.Add(new WidgetSnapshot(null, [.. new[] { _shortcutAlert, _pluginAlert }.OfType<WidgetAlert>()], WidgetId: StatusBarViewModel.ShellId));
 
         statusBar.Update(reports, DateTimeOffset.Now, state.PanelHotkeyText, updateViewModel.Notice);
+        UpdateMenuBarIcon();
+        ShowCardsBelowIcon(mayShow: state.IsVisible && !state.IsPanelOpen && !_isExiting);
 
         // The chips of the bar are the tabs of the panel the bar grows into.
         foreach (var hosted in _hostedWidgets.Where(hosted => hosted.IsActive))
@@ -353,7 +356,7 @@ public sealed class OverlayShell(
                 return null;
             case RemoteCommand.Status:
                 PixelRect? bar = _statusBarWindow is { } window
-                    ? new PixelRect(window.Position, PixelSize.FromSize(window.ClientSize, window.RenderScaling))
+                    ? new PixelRect(window.Position, PixelSize.FromSize(window.ClientSize, window.DesktopScaling))
                     : null;
                 return ShellStatus.Describe(
                     state.IsVisible,
@@ -469,7 +472,7 @@ public sealed class OverlayShell(
         {
             Id = "toggle-visibility",
             Title = state.IsVisible ? "Hide status display" : "Show status display",
-            Hint = ShortcutGesture.ToDisplayText(settings.Current.ToggleVisibilityHotkey),
+            Hint = ShortcutDisplay.Format(settings.Current.ToggleVisibilityHotkey),
             Run = (_, _) =>
             {
                 ToggleVisibility();
@@ -566,12 +569,62 @@ public sealed class OverlayShell(
         }
     }
 
+    private void UpdateMenuBarIcon() => menuBarIcon?.SetState(
+        !state.IsVisible ? MenuBarIconState.Paused : statusBar.Alerts.Count > 0 ? MenuBarIconState.Error : MenuBarIconState.Normal,
+        !state.IsVisible
+            ? "Meerkat is paused"
+            : string.Join("\n", ["Meerkat", .. statusBar.Alerts.Select(alert => alert.Title)]));
+
+    /// <summary>
+    /// Shows the status bar on the screen. Where the menu bar holds the icon of Meerkat, as on macOS, the
+    /// icon is the status bar: its colour says what the cards would, and the panel opens below it.
+    /// </summary>
+    private void RevealStatusBar()
+    {
+        if (menuBarIcon is null)
+        {
+            _statusBarWindow?.Reveal();
+        }
+        else
+        {
+            ShowCardsBelowIcon(mayShow: !_isExiting);
+        }
+    }
+
+    /// <summary>
+    /// The cards of the status bar, hanging below the icon in the menu bar while there are any: what broke
+    /// and what to do about it stays one click away, as it is on the bar.
+    /// </summary>
+    private void ShowCardsBelowIcon(bool mayShow)
+    {
+        if (_statusBarWindow is null || menuBarIcon is null)
+        {
+            return;
+        }
+
+        var hasCards = statusBar.Alerts.Count > 0 || statusBar.Cards.Count > 0 || statusBar.MoreHintsCount is not null || statusBar.Notice is not null;
+        if (mayShow && hasCards && menuBarIcon.Bounds is { } icon)
+        {
+            var anchor = new PixelRect(icon.X, icon.Y, icon.Width, icon.Height);
+            _statusBarWindow.SetWorkingArea(MonitorLocator.At(GetScreens(), anchor.Center, settings.Current.Monitor).WorkingArea);
+            _statusBarWindow.SetAnchor(anchor);
+            if (!_statusBarWindow.IsVisible)
+            {
+                _statusBarWindow.Reveal();
+            }
+        }
+        else if (_statusBarWindow.IsVisible)
+        {
+            _statusBarWindow.Conceal();
+        }
+    }
+
     /// <summary>The panel has shrunk back into the bar, which takes over from it.</summary>
     private void ShowStatusBarAgain()
     {
         if (state.IsVisible && !state.IsPanelOpen && !_isExiting)
         {
-            _statusBarWindow?.Reveal();
+            RevealStatusBar();
         }
     }
 
@@ -654,6 +707,7 @@ public sealed class OverlayShell(
             state.SetVisible(false);
             SetPanelOpen(false, animated: false);
             _statusBarWindow.Conceal();
+            UpdateMenuBarIcon();
         }
         else
         {
@@ -662,8 +716,10 @@ public sealed class OverlayShell(
             // While the panel is open it stands in for the bar, which returns when the panel closes.
             if (!state.IsPanelOpen)
             {
-                _statusBarWindow.Reveal();
+                RevealStatusBar();
             }
+
+            UpdateMenuBarIcon();
         }
     }
 
@@ -707,6 +763,13 @@ public sealed class OverlayShell(
             }
         }
 
+        // Below the menu bar the panel is a menu of sorts, and gives way to the window that was asked for:
+        // the settings are not kept above other windows there, and would open behind it.
+        if (menuBarIcon is not null)
+        {
+            SetPanelOpen(false);
+        }
+
         _settingsWindow.Activate();
     }
 
@@ -720,7 +783,7 @@ public sealed class OverlayShell(
         var registry = new PluginRegistryViewModel(
             pluginList,
             pluginNames,
-            OperatingSystem.IsWindows() ? "windows" : "linux",
+            OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsMacOS() ? "macos" : "linux",
             PluginContract.Offered[PluginContract.WidgetAssemblyName].Major,
             commands.OpenUrl,
             pluginListStore,
@@ -992,11 +1055,11 @@ public sealed class OverlayShell(
         var bound = bindings.ToDictionary(binding => binding.Id, binding => binding.Gesture);
         failed.AddRange(wanted
             .Where(shortcut => bound.GetValueOrDefault(shortcut.Id) is null)
-            .Select(shortcut => shortcut.PreferredGesture.ToString()));
+            .Select(shortcut => ShortcutDisplay.Format(shortcut.PreferredGesture)));
 
         // What the system bound is what the user has to press, even where it differs from what was asked for.
         string TextOf(string id, string text) =>
-            bound.GetValueOrDefault(id)?.ToString() ?? ShortcutGesture.ToDisplayText(text);
+            bound.GetValueOrDefault(id) is { } gesture ? ShortcutDisplay.Format(gesture) : ShortcutDisplay.Format(text);
 
         state.SetHotkeyTexts(
             TextOf(TogglePanelShortcut, current.TogglePanelHotkey),
@@ -1066,6 +1129,11 @@ public sealed class OverlayShell(
         {
             PlacePanel();
         }
+        else if (menuBarIcon is not null)
+        {
+            // The icon may be on another monitor now, or at another place of the menu bar.
+            ShowCardsBelowIcon(mayShow: state.IsVisible);
+        }
     }
 
     private IReadOnlyList<ScreenInfo> GetScreens() => _statusBarWindow is { } window ? MonitorLocator.From(window.Screens, monitorNames) : [];
@@ -1080,8 +1148,22 @@ public sealed class OverlayShell(
             return;
         }
 
-        var monitor = ResolveMonitor();
         var current = settings.Current;
+        if (menuBarIcon?.Bounds is { } icon)
+        {
+            // Below the icon in the menu bar, on the monitor it is on, growing out of it.
+            var screen = MonitorLocator.At(GetScreens(), new PixelPoint(icon.X + (icon.Width / 2), icon.Y + (icon.Height / 2)), current.Monitor);
+            var area = screen.WorkingArea;
+            var fromIcon = PanelPlacement.Compute(
+                new Rect((icon.X - area.X) / screen.Scaling, 0, icon.Width / screen.Scaling, icon.Height / screen.Scaling),
+                ScreenGeometry.ToUnits(area, screen.Scaling),
+                new Size(current.EffectivePanelWidth, current.EffectivePanelHeight),
+                OverlaySettings.MinimumPanelHeight);
+            _panelWindow.Place(fromIcon, area, screen.Scaling);
+            return;
+        }
+
+        var monitor = ResolveMonitor();
 
         // A bar that was never shown has no size yet; the panel then grows out of one of the usual size.
         var bar = _statusBarWindow.BarSize is { Width: > 0 } size ? size : FallbackBarSize;

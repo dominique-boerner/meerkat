@@ -182,13 +182,13 @@ public sealed class HotkeyBox : TemplatedControl
     {
         if (!IsRecording)
         {
-            DisplayText = string.IsNullOrEmpty(Hotkey) ? EmptyText : Hotkey;
+            DisplayText = string.IsNullOrEmpty(Hotkey) ? EmptyText : ShortcutDisplay.Format(Hotkey);
         }
         else
         {
             // Echo the modifiers already held, so it is obvious that the field is listening.
-            var held = ShortcutGesture.FormatModifiers(_held);
-            DisplayText = held.Length > 0 ? $"{held}+…" : RecordingPrompt;
+            var held = ShortcutDisplay.FormatModifiers(_held);
+            DisplayText = held.Length == 0 ? RecordingPrompt : ShortcutDisplay.UsesMacSymbols ? held + "…" : $"{held}+…";
         }
     }
 }

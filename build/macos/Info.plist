@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key>
+  <string>Meerkat</string>
+  <key>CFBundleDisplayName</key>
+  <string>Meerkat</string>
+  <key>CFBundleIdentifier</key>
+  <string>io.github.dominique-boerner.meerkat</string>
+  <key>CFBundleExecutable</key>
+  <string>Meerkat</string>
+  <key>CFBundleIconFile</key>
+  <string>Meerkat</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleShortVersionString</key>
+  <string>@VERSION@</string>
+  <key>CFBundleVersion</key>
+  <string>@VERSION@</string>
+  <key>CFBundleInfoDictionaryVersion</key>
+  <string>6.0</string>
+  <!-- What the .NET runtime inside the app asks for at the least. -->
+  <key>LSMinimumSystemVersion</key>
+  <string>12.0</string>
+  <key>LSApplicationCategoryType</key>
+  <string>public.app-category.developer-tools</string>
+  <!-- Lives in the menu bar and on the screen: no icon in the Dock, no entry in the app switcher. -->
+  <key>LSUIElement</key>
+  <true/>
+  <!-- What macOS shows when it asks the user, the first time Meerkat reaches for one of these. -->
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>Meerkat keeps your notes as Markdown files in a folder of yours, by default Documents/Meerkat/Notes.</string>
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>Meerkat reads and writes the folder you chose for your notes.</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>Meerkat reads and writes the folder you chose for your notes.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Meerkat checks the servers and services you entered, also those in your local network.</string>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+  <key>NSHumanReadableCopyright</key>
+  <string>Copyright (c) Meerkat contributors. MIT License.</string>
+</dict>
+</plist>

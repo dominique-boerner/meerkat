@@ -23,8 +23,8 @@
             <SolidColorBrush x:Key="Overlay.DangerSurface" Color="#1FFF6B6B" />
 
             <!-- The Windows fonts come first, so that they are used where somebody installed them. -->
-            <FontFamily x:Key="Overlay.UiFont">Segoe UI, Selawik, Ubuntu Sans, Ubuntu, Cantarell, Noto Sans, Liberation Sans, DejaVu Sans</FontFamily>
-            <FontFamily x:Key="Overlay.MonoFont">Cascadia Mono, Consolas, Ubuntu Sans Mono, Ubuntu Mono, JetBrains Mono, DejaVu Sans Mono, Liberation Mono, Noto Sans Mono</FontFamily>
+            <FontFamily x:Key="Overlay.UiFont">Segoe UI, .AppleSystemUIFont, Helvetica Neue, Selawik, Ubuntu Sans, Ubuntu, Cantarell, Noto Sans, Liberation Sans, DejaVu Sans</FontFamily>
+            <FontFamily x:Key="Overlay.MonoFont">Cascadia Mono, Consolas, SF Mono, Menlo, Ubuntu Sans Mono, Ubuntu Mono, JetBrains Mono, DejaVu Sans Mono, Liberation Mono, Noto Sans Mono</FontFamily>
             <!-- Has an icon at every code point of "Segoe Fluent Icons" that Meerkat uses; see tools/IconFont. -->
             <FontFamily x:Key="Overlay.IconFont">avares://Meerkat.Abstractions/Assets/Fonts#Meerkat Icons</FontFamily>
 

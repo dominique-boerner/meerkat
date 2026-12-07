@@ -237,10 +237,34 @@ public sealed class PluginInstallerTests : IDisposable
         var installer = new PluginInstaller(new Downloads(zip), Waiting);
         var entry = Entry("Acme.Deploys", zip);
 
-        Assert.False(new ListedPluginViewModel(entry, false, "macos", 2, _ => { }, installer: installer).CanInstall);
+        Assert.False(new ListedPluginViewModel(entry, false, "freebsd", 2, _ => { }, installer: installer).CanInstall);
         Assert.False(new ListedPluginViewModel(entry, false, "windows", 3, _ => { }, installer: installer).CanInstall);
         Assert.False(new ListedPluginViewModel(entry with { Download = null }, false, "windows", 2, _ => { }, installer: installer).CanInstall);
         Assert.False(new ListedPluginViewModel(entry, false, "windows", 2, _ => { }).CanInstall);
+    }
+
+    [Fact]
+    public void OnMacOS_WhatWasBuiltForLinux_CanBeInstalled_AndSaysThatNobodyTriedIt()
+    {
+        var zip = Zip(("Acme.Deploys.dll", "assembly"));
+        var installer = new PluginInstaller(new Downloads(zip), Waiting);
+        var entry = Entry("Acme.Deploys", zip);
+
+        var forLinux = new ListedPluginViewModel(entry with { Platforms = ["linux"] }, false, "macos", 2, _ => { }, installer: installer);
+        Assert.True(forLinux.CanInstall);
+        Assert.Contains("not tried on macOS", forLinux.Note, StringComparison.Ordinal);
+
+        // What its author ran on a Mac needs no word; what is for Windows alone stays out.
+        var forMac = new ListedPluginViewModel(entry with { Platforms = ["linux", "macos"] }, false, "macos", 2, _ => { }, installer: installer);
+        Assert.True(forMac.CanInstall);
+        Assert.Null(forMac.Note);
+
+        var forWindows = new ListedPluginViewModel(entry with { Platforms = ["windows"] }, false, "macos", 2, _ => { }, installer: installer);
+        Assert.False(forWindows.CanInstall);
+        Assert.Equal("Runs on Windows only.", forWindows.Note);
+
+        // Linux takes nothing that was not built for it, as before.
+        Assert.False(new ListedPluginViewModel(entry with { Platforms = ["windows"] }, false, "linux", 2, _ => { }, installer: installer).CanInstall);
     }
 
     [Fact]

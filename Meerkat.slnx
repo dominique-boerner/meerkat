@@ -4,6 +4,7 @@
     <Project Path="src/Meerkat.App/Meerkat.App.csproj" />
     <Project Path="src/Meerkat.Platform/Meerkat.Platform.csproj" />
     <Project Path="src/Meerkat.Platform.Linux/Meerkat.Platform.Linux.csproj" />
+    <Project Path="src/Meerkat.Platform.MacOS/Meerkat.Platform.MacOS.csproj" />
     <Project Path="src/Meerkat.Platform.Windows/Meerkat.Platform.Windows.csproj" />
     <Project Path="src/Meerkat.Ssh/Meerkat.Ssh.csproj" />
     <Project Path="src/Meerkat.Widgets.Docker/Meerkat.Widgets.Docker.csproj" />
@@ -23,6 +24,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Meerkat.Platform.Tests/Meerkat.Platform.Tests.csproj" />
     <Project Path="tests/Meerkat.Platform.Linux.Tests/Meerkat.Platform.Linux.Tests.csproj" />
+    <Project Path="tests/Meerkat.Platform.MacOS.Tests/Meerkat.Platform.MacOS.Tests.csproj" />
     <Project Path="tests/Meerkat.Platform.Windows.Tests/Meerkat.Platform.Windows.Tests.csproj" />
     <Project Path="tests/Meerkat.Tests/Meerkat.Tests.csproj" />
     <Project Path="tests/Meerkat.Views.Tests/Meerkat.Views.Tests.csproj" />

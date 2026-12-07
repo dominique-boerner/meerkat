@@ -155,7 +155,9 @@ public sealed class NotesFolderViewTests
         var page = new Page();
 
         var folder = page.OpenMenu("Work");
-        Assert.Equal(["New note here", "New subfolder", "Rename", "Open in file manager", "Move to", "Delete …"], Headers(folder));
+        // A Mac calls its file manager by its name.
+        var fileManager = OperatingSystem.IsMacOS() ? "Show in Finder" : "Open in file manager";
+        Assert.Equal(["New note here", "New subfolder", "Rename", fileManager, "Move to", "Delete …"], Headers(folder));
         folder.Close();
 
         var note = page.OpenMenu("Ideas");

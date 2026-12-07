@@ -40,6 +40,11 @@ public partial class NotesWidgetView : UserControl
     public NotesWidgetView()
     {
         InitializeComponent();
+        if (IsMac)
+        {
+            EditingKeys.Text = "⌘↩ new block · ⇥ next · esc done";
+        }
+
 
         // Both have to come before the controls themselves react, as the preview events of Windows do.
         AddHandler(PointerPressedEvent, OnPreviewPointerPressed, RoutingStrategies.Tunnel);
@@ -334,7 +339,7 @@ public partial class NotesWidgetView : UserControl
                 viewModel.CommitEditing();
                 FocusBlock(index);
                 break;
-            case Key.Enter when modifiers == KeyModifiers.Control:
+            case Key.Enter when IsCommand(modifiers):
                 viewModel.CommitAndInsertBelow();
                 break;
             case Key.Tab when modifiers == KeyModifiers.None:
@@ -417,6 +422,12 @@ public partial class NotesWidgetView : UserControl
         }
     }
 
+    private static bool IsMac => OperatingSystem.IsMacOS();
+
+    // What Ctrl does elsewhere, the Command key does on a Mac; Ctrl goes on working there for whoever is used to it.
+    private static bool IsCommand(KeyModifiers modifiers) =>
+        modifiers == KeyModifiers.Control || (IsMac && modifiers == KeyModifiers.Meta);
+
     // The keys the menu of a folder names, while its row has the keyboard focus. A note has none: it would
     // be gone at a slip of a finger, where a folder asks first.
     private void OnFolderKeyDown(NoteListItemViewModel folder, KeyEventArgs e)
@@ -432,9 +443,10 @@ public partial class NotesWidgetView : UserControl
                 viewModel.BeginRenameFolder(folder.Name);
                 break;
             case Key.Delete:
+            case Key.Back when IsMac && e.KeyModifiers == KeyModifiers.Meta:
                 viewModel.RequestDeleteFolder(folder.Name);
                 break;
-            case Key.N when e.KeyModifiers == KeyModifiers.Control:
+            case Key.N when IsCommand(e.KeyModifiers):
                 viewModel.NewNoteIn(folder.Name);
                 break;
             default:
@@ -489,10 +501,10 @@ public partial class NotesWidgetView : UserControl
 
         if (item.IsFolder)
         {
-            menu.Items.Add(CreateMenuItem("New note here", () => viewModel.NewNoteIn(item.Name), "Ctrl+N"));
+            menu.Items.Add(CreateMenuItem("New note here", () => viewModel.NewNoteIn(item.Name), IsMac ? "⌘N" : "Ctrl+N"));
             menu.Items.Add(CreateMenuItem("New subfolder", () => viewModel.NewFolderIn(item.Name)));
             menu.Items.Add(CreateMenuItem("Rename", () => viewModel.BeginRenameFolder(item.Name), "F2"));
-            menu.Items.Add(CreateMenuItem("Open in file manager", () => viewModel.OpenFolderExternally(item.Name)));
+            menu.Items.Add(CreateMenuItem(IsMac ? "Show in Finder" : "Open in file manager", () => viewModel.OpenFolderExternally(item.Name)));
         }
 
         if (viewModel.GetMoveTargets(item) is { Count: > 0 } targets)
@@ -515,7 +527,7 @@ public partial class NotesWidgetView : UserControl
 
         menu.Items.Add(new Separator { Margin = new Thickness(6, 4) });
         menu.Items.Add(item.IsFolder
-            ? CreateMenuItem("Delete …", () => viewModel.RequestDeleteFolder(item.Name), "Del", isDestructive: true)
+            ? CreateMenuItem("Delete …", () => viewModel.RequestDeleteFolder(item.Name), IsMac ? "⌘⌫" : "Del", isDestructive: true)
             : CreateMenuItem("Move to the trash", () => viewModel.Delete(item.Name), isDestructive: true));
         return true;
     }

@@ -32,6 +32,40 @@ public partial class SettingsWindow : Window
             grip.PointerReleased += (_, _) => EndResize();
             grip.PointerCaptureLost += (_, _) => EndResize();
         }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            UseTheFrameOfMacOS();
+        }
+    }
+
+    // On a Mac the settings are a window like any other: with the three buttons of macOS in its corner,
+    // its title in the middle, resized at every edge, and not kept above the windows of other apps.
+    private void UseTheFrameOfMacOS()
+    {
+        WindowDecorations = WindowDecorations.Full;
+        ExtendClientAreaToDecorationsHint = true;
+        ExtendClientAreaTitleBarHeightHint = 36;
+        CanResize = true;
+        Topmost = false;
+        Title = "Meerkat Settings";
+
+        Frame.BorderThickness = default;
+        CloseButton.IsVisible = false;
+        TitleIcon.IsVisible = false;
+        TitleText.Text = "Meerkat Settings";
+        TitleText.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center;
+        foreach (var grip in new Control[] { ResizeRight, ResizeBottom, ResizeCorner })
+        {
+            grip.IsVisible = false;
+        }
+
+        // There is no bar on the screen there: the icon in the menu bar stands for it, and stays when Meerkat rests.
+        StatusBarHeading.Text = "PANEL AND CARDS";
+        VisibilityHotkeyLabel.Text = "Pause/resume Meerkat";
+
+        // The system resizes the window; the size it is closed with is the one to remember.
+        Closing += (_, _) => SizeCommitted?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Raised once the user let go of an edge: the size is the one to remember.</summary>
@@ -45,7 +79,8 @@ public partial class SettingsWindow : Window
         base.OnKeyDown(e);
 
         // A field that records a hotkey keeps Esc for itself; anywhere else it closes the window.
-        if (e.Key == Key.Escape && !e.Handled && _hotkeySuspension is null)
+        var closes = e.Key == Key.Escape || (OperatingSystem.IsMacOS() && e.Key == Key.W && e.KeyModifiers == KeyModifiers.Meta);
+        if (closes && !e.Handled && _hotkeySuspension is null)
         {
             e.Handled = true;
             Close();
@@ -81,8 +116,8 @@ public partial class SettingsWindow : Window
         // Measured against the screen: the edge that is dragged moves with the window.
         var moved = ScreenPoint(e) - _resizeStartCursor;
         Resize(
-            ReferenceEquals(_resizeGrip, ResizeBottom) ? _resizeStartSize.Width : _resizeStartSize.Width + (moved.X / RenderScaling),
-            ReferenceEquals(_resizeGrip, ResizeRight) ? _resizeStartSize.Height : _resizeStartSize.Height + (moved.Y / RenderScaling));
+            ReferenceEquals(_resizeGrip, ResizeBottom) ? _resizeStartSize.Width : _resizeStartSize.Width + (moved.X / DesktopScaling),
+            ReferenceEquals(_resizeGrip, ResizeRight) ? _resizeStartSize.Height : _resizeStartSize.Height + (moved.Y / DesktopScaling));
     }
 
     // Also reached when the drag is cut short, for example by switching to another window.

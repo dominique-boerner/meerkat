@@ -69,7 +69,7 @@ public sealed class PluginRegistryTests : IDisposable
 
     [Theory]
     [InlineData("", "Platforms")]
-    [InlineData("<Platform>macos</Platform>", "Platform")]
+    [InlineData("<Platform>freebsd</Platform>", "Platform")]
     [InlineData("<Platform>Linux</Platform>", "Platform")]
     [InlineData("<Platform>linux</Platform><Platform>linux</Platform>", "Platform")]
     public void Platforms_ThatSayNothingOrSomethingElse_AreRefused(string platforms, string named)

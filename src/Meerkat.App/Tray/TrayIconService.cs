@@ -5,10 +5,14 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Meerkat.App.Overlay;
 using Meerkat.App.Updates;
+using Meerkat.Platform;
 
 namespace Meerkat.App.Tray;
 
-/// <summary>The icon in the tray of the desktop with its menu.</summary>
+/// <summary>
+/// The icon in the tray of the desktop with its menu. On macOS the menu bar holds an icon of its own
+/// instead, which a click opens the panel with and which shows the same menu on a right click.
+/// </summary>
 public sealed class TrayIconService : IDisposable
 {
     // How much of the width of the icon the dot of a waiting update takes.
@@ -23,6 +27,7 @@ public sealed class TrayIconService : IDisposable
     private readonly NativeMenuItem _panelItem;
     private readonly NativeMenuItem _updateItem;
     private readonly NativeMenuItemSeparator _updateSeparator = new();
+    private readonly IMenuBarIcon? _menuBarIcon;
 
     // Named after the icon's own color: the light icon is for a dark panel and vice versa.
     private readonly WindowIcon _lightIcon = LoadIcon("meerkat-tray-light.ico");
@@ -30,10 +35,12 @@ public sealed class TrayIconService : IDisposable
     private readonly WindowIcon _lightBadgedIcon = LoadIcon("meerkat-tray-light.ico", badged: true);
     private readonly WindowIcon _darkBadgedIcon = LoadIcon("meerkat-tray-dark.ico", badged: true);
 
-    public TrayIconService(OverlayState state, UpdateViewModel update)
+    /// <param name="menuBarIcon">The icon in the menu bar of macOS, which takes the place of the tray icon; none elsewhere.</param>
+    public TrayIconService(OverlayState state, UpdateViewModel update, IMenuBarIcon? menuBarIcon = null)
     {
         _state = state;
         _update = update;
+        _menuBarIcon = menuBarIcon;
         _updateItem = CreateItem(string.Empty, _update.RunTrayAction);
         _panelItem = CreateItem(string.Empty, () => TogglePanelRequested?.Invoke(this, EventArgs.Empty));
         _visibilityItem = CreateItem(string.Empty, () => ToggleVisibilityRequested?.Invoke(this, EventArgs.Empty));
@@ -63,7 +70,15 @@ public sealed class TrayIconService : IDisposable
 
         // A single click: not every tray tells of a double one.
         _trayIcon.Clicked += (_, _) => TogglePanelRequested?.Invoke(this, EventArgs.Empty);
-        TrayIcon.SetIcons(Application.Current!, [_trayIcon]);
+        if (_menuBarIcon is not null)
+        {
+            _menuBarIcon.Clicked += (_, _) => TogglePanelRequested?.Invoke(this, EventArgs.Empty);
+            _menuBarIcon.Show();
+        }
+        else
+        {
+            TrayIcon.SetIcons(Application.Current!, [_trayIcon]);
+        }
 
         if (Application.Current!.PlatformSettings is { } platform)
         {
@@ -117,6 +132,35 @@ public sealed class TrayIconService : IDisposable
         return item;
     }
 
+    /// <summary>
+    /// The menu of the icon in the menu bar, as it is right now. It offers what the menu of the tray icon
+    /// does, in the words of a Mac: its menus name the keys beside an entry, and an app is quit, not exited.
+    /// Meerkat cannot be hidden there, as its icon stays; what the entry does is to pause it.
+    /// </summary>
+    internal IReadOnlyList<MenuBarEntry> MenuBarEntries =>
+    [
+        .. _update.TrayActionText is { } update
+            ? new[] { new MenuBarEntry(update, _update.RunTrayAction, _update.IsReady || _update.IsAvailable), MenuBarEntry.Separator }
+            : [],
+        new MenuBarEntry(
+            _state.IsPanelOpen ? "Close Panel" : "Open Panel",
+            () => TogglePanelRequested?.Invoke(this, EventArgs.Empty),
+            _state.IsVisible,
+            GestureOf(_state.PanelHotkeyText)),
+        new MenuBarEntry(
+            _state.IsVisible ? "Pause Meerkat" : "Resume Meerkat",
+            () => ToggleVisibilityRequested?.Invoke(this, EventArgs.Empty),
+            Shortcut: GestureOf(_state.VisibilityHotkeyText)),
+        MenuBarEntry.Separator,
+        new MenuBarEntry("Settings…", () => SettingsRequested?.Invoke(this, EventArgs.Empty)),
+        MenuBarEntry.Separator,
+        new MenuBarEntry("Quit Meerkat", () => ExitRequested?.Invoke(this, EventArgs.Empty)),
+    ];
+
+    private static ShortcutGesture? GestureOf(string text) => ShortcutDisplay.TryParse(text, out var gesture) ? gesture : null;
+
+    private void UpdateMenuBar() => _menuBarIcon?.SetMenu(MenuBarEntries);
+
     private static WindowIcon LoadIcon(string fileName, bool badged = false)
     {
         using var stream = AssetLoader.Open(new Uri($"avares://Meerkat/Assets/{fileName}"));
@@ -162,6 +206,7 @@ public sealed class TrayIconService : IDisposable
         _updateItem.IsEnabled = _update.IsReady || _update.IsAvailable;
         _updateSeparator.IsVisible = action is not null;
         _trayIcon.Icon = SelectIcon();
+        UpdateMenuBar();
     }
 
     private void OnStateChanged(object? sender, EventArgs e)
@@ -169,5 +214,6 @@ public sealed class TrayIconService : IDisposable
         _visibilityItem.Header = WithHotkey(_state.IsVisible ? "Hide Meerkat" : "Show Meerkat", _state.VisibilityHotkeyText);
         _panelItem.Header = WithHotkey(_state.IsPanelOpen ? "Close panel" : "Open panel", _state.PanelHotkeyText);
         _panelItem.IsEnabled = _state.IsVisible;
+        UpdateMenuBar();
     }
 }

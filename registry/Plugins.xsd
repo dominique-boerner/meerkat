@@ -61,11 +61,12 @@
       <xs:element name="Platforms">
         <xs:complexType>
           <xs:sequence>
-            <xs:element name="Platform" minOccurs="1" maxOccurs="2">
+            <xs:element name="Platform" minOccurs="1" maxOccurs="3">
               <xs:simpleType>
                 <xs:restriction base="xs:string">
                   <xs:enumeration value="windows" />
                   <xs:enumeration value="linux" />
+                  <xs:enumeration value="macos" />
                 </xs:restriction>
               </xs:simpleType>
             </xs:element>

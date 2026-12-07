@@ -36,6 +36,7 @@ public partial class StatusBarWindow : Window
     private double _positionX = StatusBarPlacement.DefaultX;
     private double _positionY = StatusBarPlacement.DefaultY;
     private PixelRect? _workingArea;
+    private PixelRect? _anchor;
     private Size _barSize;
 
     private PixelPoint? _dragStartCursor;
@@ -98,6 +99,18 @@ public partial class StatusBarWindow : Window
     {
         _positionX = x;
         _positionY = y;
+        ApplyPlacement();
+    }
+
+    /// <summary>
+    /// Hangs the cards below a place on the screen, such as the icon of Meerkat in the menu bar of macOS,
+    /// which then stands for the bar: the bar itself is not shown. Null gives the bar back.
+    /// </summary>
+    /// <param name="anchor">The place, in pixels of the screen.</param>
+    public void SetAnchor(PixelRect? anchor)
+    {
+        _anchor = anchor;
+        Bar.IsVisible = anchor is null;
         ApplyPlacement();
     }
 
@@ -184,13 +197,19 @@ public partial class StatusBarWindow : Window
 
     private void ApplyPlacement()
     {
+        if (_anchor is { } anchor)
+        {
+            PlaceBelow(anchor);
+            return;
+        }
+
         var bar = Bar.Bounds.Size;
         if (_workingArea is not { } workingArea || bar.Width <= 0 || Group.Bounds.Width <= 0)
         {
             return;
         }
 
-        var placement = StatusBarPlacement.Compute(_positionX, _positionY, ScreenGeometry.ToUnits(workingArea, RenderScaling), bar);
+        var placement = StatusBarPlacement.Compute(_positionX, _positionY, ScreenGeometry.ToUnits(workingArea, DesktopScaling), bar);
         var horizontal = placement.GrowsLeft ? HorizontalAlignment.Right : HorizontalAlignment.Left;
         Bar.HorizontalAlignment = horizontal;
         CardsPanel.HorizontalAlignment = horizontal;
@@ -201,7 +220,32 @@ public partial class StatusBarWindow : Window
         DockPanel.SetDock(CardsPanel, dock);
         CardsPanel.Margin = placement.GrowsUp ? new Thickness(0, -CardGap, 0, CardGap) : default;
 
-        var position = ScreenGeometry.PlaceStatusBar(_positionX, _positionY, workingArea, RenderScaling, Group.Bounds.Size, bar);
+        var position = ScreenGeometry.PlaceStatusBar(_positionX, _positionY, workingArea, DesktopScaling, Group.Bounds.Size, bar);
+        if (Position != position)
+        {
+            Position = position;
+        }
+    }
+
+    // The cards hang from the top of the working area, flush with the side of the anchor that is nearer to
+    // the edge of the screen, as the panel is that opens there.
+    private void PlaceBelow(PixelRect anchor)
+    {
+        if (_workingArea is not { } area || Group.Bounds.Width <= 0)
+        {
+            return;
+        }
+
+        CardsPanel.HorizontalAlignment = HorizontalAlignment.Left;
+        DockPanel.SetDock(CardsPanel, Dock.Top);
+        CardsPanel.Margin = default;
+
+        var scaling = DesktopScaling;
+        var width = (int)Math.Round(Group.Bounds.Width * scaling);
+        var edge = (int)Math.Round(StatusBarPlacement.HorizontalEdge * scaling);
+        var isRight = anchor.X + (anchor.Width / 2) > area.X + (area.Width / 2);
+        var left = Math.Max(area.X + edge, Math.Min(isRight ? anchor.Right - width : anchor.X, area.Right - edge - width));
+        var position = new PixelPoint(left, area.Y);
         if (Position != position)
         {
             Position = position;
@@ -347,7 +391,7 @@ public partial class StatusBarWindow : Window
         e.Handled = true;
         e.Pointer.Capture(Grip);
         _dragStartCursor = GetCursor(e);
-        _dragStartBar = ScreenGeometry.BarTopLeft(_positionX, _positionY, ScreenGeometry.ToUnits(workingArea, RenderScaling), Bar.Bounds.Size);
+        _dragStartBar = ScreenGeometry.BarTopLeft(_positionX, _positionY, ScreenGeometry.ToUnits(workingArea, DesktopScaling), Bar.Bounds.Size);
         _hasMoved = false;
     }
 
@@ -359,7 +403,7 @@ public partial class StatusBarWindow : Window
         }
 
         var cursor = GetCursor(e);
-        var offset = new Point((cursor.X - start.X) / RenderScaling, (cursor.Y - start.Y) / RenderScaling);
+        var offset = new Point((cursor.X - start.X) / DesktopScaling, (cursor.Y - start.Y) / DesktopScaling);
         if (offset == default && !_hasMoved)
         {
             return;
@@ -368,7 +412,7 @@ public partial class StatusBarWindow : Window
         _hasMoved = true;
         (_positionX, _positionY) = StatusBarPlacement.FromBarPosition(
             _dragStartBar + offset,
-            ScreenGeometry.ToUnits(workingArea, RenderScaling),
+            ScreenGeometry.ToUnits(workingArea, DesktopScaling),
             Bar.Bounds.Size);
         ApplyPlacement();
     }

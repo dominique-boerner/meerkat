@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Tests of what talks to macOS. What needs the real system only runs there; the rest runs wherever
+    the solution is tested, so that a mistake shows before the pull request does.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- The tests call what is marked as being for macOS, and say themselves where they do not run. -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Meerkat.Platform\Meerkat.Platform.csproj" />
+    <ProjectReference Include="..\..\src\Meerkat.Platform.MacOS\Meerkat.Platform.MacOS.csproj" />
+  </ItemGroup>
+</Project>

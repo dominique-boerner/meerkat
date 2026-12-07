@@ -62,15 +62,38 @@ public sealed partial class ListedPluginViewModel : ObservableObject
         IsInstalled = isInstalled;
         IsNewer = isInstalled && Number(plugin.Version) is { } offered && Number(installedVersion) is { } installed && offered > installed;
         _searched = string.Join('\n', plugin.Name, plugin.Author, plugin.Description, plugin.Id);
-        if (!plugin.Platforms.Contains(platform, StringComparer.Ordinal))
+        if (plugin.Contracts != contracts && RunsOn(plugin, platform) != PlatformFit.No)
         {
-            Note = $"Runs on {string.Join(" and ", plugin.Platforms.Select(Title))} only.";
-        }
-        else if (plugin.Contracts != contracts)
-        {
+            Fits = false;
             Note = $"Built for the contracts in version {plugin.Contracts}, this Meerkat brings {contracts}.";
         }
+        else if (RunsOn(plugin, platform) == PlatformFit.No)
+        {
+            Fits = false;
+            Note = $"Runs on {string.Join(" and ", plugin.Platforms.Select(Title))} only.";
+        }
+        else if (RunsOn(plugin, platform) == PlatformFit.Likely)
+        {
+            Note = $"Built for Linux and not tried on {Title(platform)} by its author. Most of it should work here; what asks Linux itself will not.";
+        }
     }
+
+    private enum PlatformFit
+    {
+        No,
+
+        /// <summary>The author did not name the system, but one whose plugins usually run on it as well.</summary>
+        Likely,
+
+        Yes,
+    }
+
+    // A plugin is .NET and runs wherever Meerkat does, unless it asks the system itself. What was written
+    // for Linux mostly asks for what every Unix has, so macOS takes it; what was written for Windows alone does not.
+    private static PlatformFit RunsOn(PluginDescription plugin, string platform) =>
+        plugin.Platforms.Contains(platform, StringComparer.Ordinal) ? PlatformFit.Yes
+        : platform == "macos" && plugin.Platforms.Contains("linux", StringComparer.Ordinal) ? PlatformFit.Likely
+        : PlatformFit.No;
 
     public string Id => _plugin.Id;
 
@@ -97,9 +120,9 @@ public sealed partial class ListedPluginViewModel : ObservableObject
     public bool IsNewer { get; }
 
     /// <summary>False if the plugin is not for this system or not for the contracts of this Meerkat.</summary>
-    public bool Fits => Note is null;
+    public bool Fits { get; } = true;
 
-    /// <summary>Why the plugin does not fit; null if it does.</summary>
+    /// <summary>Why the plugin does not fit, or what to know before installing one that may; null if there is nothing to say.</summary>
     public string? Note { get; }
 
     /// <summary>
@@ -184,6 +207,7 @@ public sealed partial class ListedPluginViewModel : ObservableObject
     {
         "windows" => "Windows",
         "linux" => "Linux",
+        "macos" => "macOS",
         _ => platform,
     };
 

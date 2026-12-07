@@ -7,7 +7,7 @@
 <p align="center">
   <strong>Stay in the code.</strong><br>
   Meerkat keeps everything around your code in view and within reach, without leaving your editor:<br>
-  a quiet status bar, an action search on a hotkey, and notes. For Windows and Linux.
+  a quiet status bar, an action search on a hotkey, and notes. For Windows, Linux and macOS.
 </p>
 
 <p align="center">
@@ -35,7 +35,7 @@
 
 These steps are for Windows 10 or 11. For the Docker widget, Docker Engine runs inside a WSL 2
 distribution; Docker Desktop is not required. On Linux, take one of the archives of the release
-instead, see [On Linux](#on-linux).
+instead, see [On Linux](#on-linux); on a Mac, build it, see [On macOS](#on-macos).
 
 1. Download `Meerkat-<version>-win-x64-setup.exe` from the
    [latest release](https://github.com/dominique-boerner/meerkat/releases/latest) and run it. It
@@ -268,6 +268,64 @@ What differs from Windows:
 - **Starting when you sign in**, a setting under *General*, writes an entry to `~/.config/autostart`.
 - **Hiding Meerkat from screen sharing** is not available: neither X11 nor Wayland lets a window
   ask to be left out of what is captured.
+
+### On macOS
+
+Meerkat runs on macOS 14 or later, which is what .NET 10 supports, on Apple silicon and on Intel,
+from the same source. There is no download for it yet: build `Meerkat.app` on the Mac with the
+[.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (`brew install dotnet`), in a clone
+of this repository:
+
+```sh
+./build/Publish-MacOS.sh
+cp -R artifacts-macos/Meerkat.app /Applications/
+open /Applications/Meerkat.app
+```
+
+`./build/Publish-MacOS.sh <version> x64` builds it for a Mac with an Intel processor from one with
+Apple silicon, and the other way round with `arm64`. The app brings the .NET runtime along and needs
+nothing installed to run. It is signed ad hoc, not notarized: a copy that was built on the Mac it
+runs on starts like any app, one that was downloaded or passed on has to be let through once, with
+`xattr -dr com.apple.quarantine /Applications/Meerkat.app` or under *System Settings → Privacy &
+Security → Open Anyway*. `artifacts-macos` also holds the app as a zip.
+
+It was tried on one Mac with Apple silicon, and the build for Intel on the same Mac under Rosetta.
+
+What differs from Windows:
+
+- **The menu bar** holds Meerkat in place of the status bar on the screen. A click on its icon opens
+  the panel right below it, as with the menus of macOS; a right click, or a click with the Control key,
+  shows its menu. The icon turns red while something broke, and the cards that tell what broke and
+  what to do about it hang below the icon until they are put away. Meerkat is in neither the Dock nor
+  the app switcher.
+- **Hiding Meerkat** is pausing it there: the icon stays, dimmed, and nothing is polled until it is
+  resumed with the same hotkey or from the menu.
+- **Shortcuts** are the same, `Ctrl+Alt+…` is Control+Option, and are shown as a Mac shows them:
+  `⌃⌥M`. They are hotkeys of the system and need no permission under *Privacy & Security*. In the
+  settings file they are written as on every system, where `Win` means the Command key.
+- **In the panel** `⌘W` closes it and `⌘,` opens the settings, which are a window like any other on
+  a Mac: with the three buttons of macOS, resized at every edge, closed with `⌘W`. In the notes,
+  `⌘N`, `⌘↩` and `⌘⌫` do what `Ctrl+N`, `Ctrl+Enter` and `Del` do elsewhere.
+- **Plugins** built for Linux can be installed from the list: a plugin is .NET and mostly asks for
+  what every Unix has. The list says so where the author did not try it on a Mac. A plugin that
+  checks for Linux itself, as *Moonlight* and *Wake-on-LAN* do, says that it needs Linux and does
+  nothing; a plugin that is for Windows alone is not offered.
+- **Docker** is the `docker` of the computer itself, from Docker Desktop, OrbStack, Colima or Rancher
+  Desktop. Meerkat also finds it, and `trivy`, in the folders of Homebrew and of these apps when it was
+  started from the Finder, which does not hand on the PATH of your shell.
+- **Secrets** such as access tokens are kept in your login keychain, as passwords of the service
+  *Meerkat*. Keychain Access shows them. A build signs Meerkat anew, so after one macOS may ask once
+  whether Meerkat may read what an earlier build stored.
+- **Settings** are in `~/Library/Application Support/Meerkat`, **plugins** in
+  `~/Library/Application Support/Meerkat/plugins`, the error log in `~/Library/Logs/Meerkat`.
+- **Notes** that are deleted go to the trash of the Finder, which can put them back.
+- **A terminal on a server** opens in Terminal, or in the app you open `.command` files with.
+- **Updates** are not installed by Meerkat itself: fetch the source again and build it.
+- **Starting when you sign in**, a setting under *General*, writes a launch agent to
+  `~/Library/LaunchAgents`; System Settings lists it under *General → Login Items*.
+- **Hiding Meerkat from screen sharing** sets the sharing type of its windows. Screen recordings and
+  sharing that use ScreenCaptureKit, which macOS 15 and later prefer, may show the windows anyway.
+- **Animations** follow *Reduce motion* under *Accessibility → Display*.
 
 ### Verifying a download
 
@@ -620,6 +678,7 @@ figure for `main`; the workflow *Pages* measures it with every change there.
 | `src/Meerkat.Platform` | What the shell needs from the operating system, as interfaces |
 | `src/Meerkat.Platform.Windows` | How Windows does what `Meerkat.Platform` asks for |
 | `src/Meerkat.Platform.Linux` | How Linux does it |
+| `src/Meerkat.Platform.MacOS` | How macOS does it, through AppKit, Carbon and the Security framework |
 | `src/Meerkat.Ssh` | SSH access through the OpenSSH client of the system, shared by the Docker and Server widgets |
 | `src/Meerkat.Widgets.Docker` | The Docker widget |
 | `src/Meerkat.Widgets.Git` | The Git widget for GitLab and GitHub |

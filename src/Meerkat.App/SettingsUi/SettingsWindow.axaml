@@ -241,25 +241,27 @@
         </Style>
     </Window.Styles>
 
-    <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1">
+    <Border Name="Frame" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1">
         <Grid RowDefinitions="36,*,Auto">
             <!-- Title bar -->
             <Border Name="TitleBar" Grid.Row="0" Background="Transparent" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1">
                 <DockPanel>
-                    <Button DockPanel.Dock="Right"
+                    <Button Name="CloseButton"
+                            DockPanel.Dock="Right"
                             Theme="{DynamicResource Overlay.IconButton}"
                             Content="&#xE8BB;"
                             Width="36"
                             ToolTip.Tip="Close"
                             Click="OnCloseClick" />
-                    <Image DockPanel.Dock="Left"
+                    <Image Name="TitleIcon"
+                           DockPanel.Dock="Left"
                            Source="/Assets/meerkat-app.ico"
                            Width="18"
                            Height="18"
                            RenderOptions.BitmapInterpolationMode="HighQuality"
                            VerticalAlignment="Center"
                            Margin="12,0,8,0" />
-                    <TextBlock Text="Meerkat – Settings" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <TextBlock Name="TitleText" Text="Meerkat – Settings" FontWeight="SemiBold" VerticalAlignment="Center" />
                 </DockPanel>
             </Border>
 
@@ -321,7 +323,7 @@
                                 </StackPanel>
 
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                    <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="STATUS BAR" />
+                                    <TextBlock Name="StatusBarHeading" Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="STATUS BAR" />
                                     <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding MonitorInfo}" />
                                 </StackPanel>
                                 <Grid ColumnDefinitions="170,190,*" RowDefinitions="Auto,Auto">
@@ -355,7 +357,7 @@
                                                      RecordingStarted="OnHotkeyRecordingStarted"
                                                      RecordingStopped="OnHotkeyRecordingStopped" />
 
-                                    <TextBlock Grid.Row="1" Grid.Column="0" Theme="{DynamicResource Overlay.FormLabel}" Text="Show/hide Meerkat" />
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Name="VisibilityHotkeyLabel" Theme="{DynamicResource Overlay.FormLabel}" Text="Show/hide Meerkat" />
                                     <local:HotkeyBox Grid.Row="1" Grid.Column="1" Margin="0,5"
                                                      Hotkey="{Binding ToggleVisibilityHotkey}"
                                                      RecordingStarted="OnHotkeyRecordingStarted"

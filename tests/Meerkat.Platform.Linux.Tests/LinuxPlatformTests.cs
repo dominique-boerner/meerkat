@@ -12,8 +12,9 @@ public sealed class LinuxPlatformTests
         var services = new ServiceCollection().AddLinuxPlatform();
         var answered = services.Select(service => service.ServiceType).ToHashSet();
 
+        // The icon in the menu bar is asked for only where there is one, as on macOS.
         var asked = typeof(IAppPaths).Assembly.GetExportedTypes()
-            .Where(type => type.IsInterface)
+            .Where(type => type.IsInterface && type != typeof(IMenuBarIcon))
             .Append(typeof(IWidgetSecretStore))
             .Append(typeof(IPowerStatus));
 

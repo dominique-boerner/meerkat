@@ -343,7 +343,7 @@ each. To have a plugin of yours on it, open a pull request that adds one file, t
 | `Name`, `Author` | What the plugin is called and who wrote it, a line of up to 60 characters each. |
 | `Description` | One or two sentences on what it is for, up to 240 characters on one line. |
 | `Repository` | Where its source and its README are, as an `https` address. |
-| `Platforms` | Where you ran it and it works: `windows`, `linux` or both. |
+| `Platforms` | Where you ran it and it works: `windows`, `linux`, `macos`, or several of them. A Mac also offers a plugin that names `linux` alone, and says that nobody tried it there. |
 | `Contracts` | The major version of the contracts it is built against. |
 | `Version` | Optional: the version that is offered, as the assembly states it, such as `1.4.0`. |
 | `Download` | Optional: what to fetch to install the plugin, see below. |

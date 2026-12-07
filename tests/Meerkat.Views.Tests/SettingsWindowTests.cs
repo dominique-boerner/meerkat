@@ -116,13 +116,14 @@ public sealed class SettingsWindowTests : IDisposable
         Assert.Equal("Press a combination …", box.DisplayText);
 
         window.KeyPress(Key.LeftCtrl, RawInputModifiers.None, PhysicalKey.ControlLeft, null);
-        Assert.Equal($"{ShortcutGesture.FormatModifiers(ShortcutModifiers.Control)}+…", box.DisplayText);
+        Assert.Equal(ShortcutDisplay.UsesMacSymbols ? "⌃…" : "Ctrl+…", box.DisplayText);
         window.KeyRelease(Key.LeftCtrl, RawInputModifiers.Control, PhysicalKey.ControlLeft, null);
 
         window.Press(Key.J, RawInputModifiers.Control | RawInputModifiers.Alt);
         Assert.False(box.IsRecording);
+        // Stored the same on every system; a Mac shows the signs on its keys.
         Assert.Equal("Ctrl+Alt+J", box.Hotkey);
-        Assert.Equal("Ctrl+Alt+J", box.DisplayText);
+        Assert.Equal(ShortcutDisplay.UsesMacSymbols ? "⌃⌥J" : "Ctrl+Alt+J", box.DisplayText);
 
         // Escape keeps what was there.
         window.Press(Key.Enter);
@@ -133,6 +134,35 @@ public sealed class SettingsWindowTests : IDisposable
         box.Hotkey = string.Empty;
         Assert.Equal("Not set", box.DisplayText);
         window.Close();
+    });
+
+    [Fact]
+    public Task OnMacOS_TheWindowHasTheFrameOfTheSystem() => Headless.Run(() =>
+    {
+        var (window, _) = Show();
+        var committed = 0;
+        window.SizeCommitted += (_, _) => committed++;
+        var ownChrome = new[] { "CloseButton", "TitleIcon", "ResizeRight", "ResizeBottom", "ResizeCorner" }
+            .Select(name => window.FindControl<Control>(name)!);
+
+        if (OperatingSystem.IsMacOS())
+        {
+            // The buttons of macOS close it and its edges resize it, so the window brings none of its own.
+            Assert.Equal(WindowDecorations.Full, window.WindowDecorations);
+            Assert.True(window.CanResize);
+            Assert.False(window.Topmost);
+            Assert.All(ownChrome, control => Assert.False(control.IsVisible));
+
+            window.Press(Key.W, RawInputModifiers.Meta);
+            Assert.False(window.IsVisible);
+            Assert.Equal(1, committed);
+        }
+        else
+        {
+            Assert.Equal(WindowDecorations.None, window.WindowDecorations);
+            Assert.All(ownChrome, control => Assert.True(control.IsVisible));
+            window.Close();
+        }
     });
 
     [Fact]
@@ -496,6 +526,13 @@ public sealed class SettingsWindowTests : IDisposable
     public Task Window_IsResizedByItsEdges_AndSaysWhenTheSizeIsToBeKept() => Headless.Run(() =>
     {
         var (window, _) = Show();
+        if (OperatingSystem.IsMacOS())
+        {
+            // There the system resizes the window, at every edge; see OnMacOS_TheWindowHasTheFrameOfTheSystem.
+            window.Close();
+            return;
+        }
+
         var committed = new List<(double, double)>();
         window.SizeCommitted += (_, _) => committed.Add((window.Width, window.Height));
         Assert.Equal((820, 560), (window.Width, window.Height));

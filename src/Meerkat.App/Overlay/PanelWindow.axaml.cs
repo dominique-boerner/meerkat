@@ -181,8 +181,8 @@ public partial class PanelWindow : Window
 
         // The size is in units of the monitor the window is on, so the window goes there first.
         Position = window.Position;
-        Width = ScreenGeometry.ExactUnits(window.Width, RenderScaling);
-        Height = ScreenGeometry.ExactUnits(window.Height, RenderScaling);
+        Width = ScreenGeometry.ExactUnits(window.Width, DesktopScaling);
+        Height = ScreenGeometry.ExactUnits(window.Height, DesktopScaling);
         Position = window.Position;
 
         _bar = placement.Bar.Translate(-(Vector)placement.Window.TopLeft);
@@ -361,12 +361,23 @@ public partial class PanelWindow : Window
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (!e.Handled && e.Key == Key.Escape)
+        var isCommand = OperatingSystem.IsMacOS() && e.KeyModifiers == KeyModifiers.Meta;
+        if (!e.Handled && (e.Key == Key.Escape || (isCommand && e.Key == Key.W)))
         {
             e.Handled = true;
             Dismissed?.Invoke(this, EventArgs.Empty);
         }
+        else if (!e.Handled && isCommand && IsComma(e) && _viewModel?.OpenSettingsCommand is { } openSettings)
+        {
+            // What opens the settings of every app on a Mac.
+            e.Handled = true;
+            openSettings.Execute(null);
+        }
     }
+
+    // By what the key types, by its name and by its place: with the Command key held, a layout tells only some of them.
+    private static bool IsComma(KeyEventArgs e) =>
+        e.Key == Key.OemComma || e.KeySymbol == "," || e.PhysicalKey == PhysicalKey.Comma;
 
     private void Collapse()
     {
@@ -692,7 +703,7 @@ public partial class PanelWindow : Window
         // The corner being dragged moves with the window, so the drag is measured against the screen
         // instead of the window; that keeps the corner under the pointer.
         var cursor = ScreenPoint(e);
-        var moved = new Vector((cursor.X - _resizeStartCursor.X) / RenderScaling, (cursor.Y - _resizeStartCursor.Y) / RenderScaling);
+        var moved = new Vector((cursor.X - _resizeStartCursor.X) / DesktopScaling, (cursor.Y - _resizeStartCursor.Y) / DesktopScaling);
         var wider = _side switch
         {
             PanelGrowth.Left => -moved.X,

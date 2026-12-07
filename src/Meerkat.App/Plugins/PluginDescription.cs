@@ -11,7 +11,7 @@ namespace Meerkat.App.Plugins;
 /// </summary>
 /// <param name="Id">The name of its assembly, and so of the folder it is installed into.</param>
 /// <param name="Repository">Where its source is; null where the author named none, or anything but a website.</param>
-/// <param name="Platforms">Where its author ran it: "windows", "linux" or both; empty where that is not said.</param>
+/// <param name="Platforms">Where its author ran it: "windows", "linux", "macos" or several; empty where that is not said.</param>
 /// <param name="Contracts">The major version of the contracts it is built against; null where that is not said.</param>
 /// <summary>What Meerkat fetches to install a plugin, and what it has to be.</summary>
 /// <param name="Url">A zip with the files of the plugin at its top.</param>
