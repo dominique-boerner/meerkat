@@ -9,6 +9,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-07
+
 ### Added
 
 - A team can read a list of plugins of its own next to the one of Meerkat: on the page
