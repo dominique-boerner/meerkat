@@ -16,6 +16,12 @@ The section of a version becomes the text of its GitHub release and is what Meer
   desktop notification instead, and the panel opens with its hotkey or from the tray icon. Hiding
   Meerkat stays what it was: everything gone and paused.
 
+### Fixed
+
+- Linux: the dialog that asks for a file or a folder no longer opens behind the windows of Meerkat. It
+  is the GTK dialog now, also on KDE; where GTK 3 is not installed, the dialog of the desktop is still
+  asked.
+
 ## [2.4.1] - 2026-12-06
 
 ### Changed
