@@ -81,6 +81,9 @@ public sealed partial class StatusBarViewModel : ObservableObject
 
     public ObservableCollection<AlertCardViewModel> Alerts { get; } = [];
 
+    /// <summary>Every alert that has a card now, or gets one once there is room for it, the gravest first.</summary>
+    public IReadOnlyList<AlertCardViewModel> DueCards { get; private set; } = [];
+
     /// <summary>What widgets keep in view on the user's request, shown below everything that reports a problem.</summary>
     public ObservableCollection<StatusCardViewModel> Cards { get; } = [];
 
@@ -134,7 +137,7 @@ public sealed partial class StatusBarViewModel : ObservableObject
             .OrderByDescending(entry => entry.Alert.Severity)
             .ThenBy(entry => entry.Alert.Since)
             .ToList();
-        Replace(Alerts, errors.Take(MaxAlertCards).Select(entry => new AlertCardViewModel(
+        DueCards = [.. errors.Select(entry => new AlertCardViewModel(
             entry.Alert.Title,
             entry.Alert.Detail,
             FormatAge(now - entry.Alert.Since),
@@ -142,7 +145,8 @@ public sealed partial class StatusBarViewModel : ObservableObject
             entry.Alert.Severity,
             GetAlertKey(entry.Report.WidgetId, entry.Alert),
             entry.Alert.Icon ?? entry.Report.Icon ?? FallbackIcon,
-            entry.Alert.Action)));
+            entry.Alert.Action))];
+        Replace(Alerts, DueCards.Take(MaxAlertCards));
 
         var hiddenErrors = errors.Count - Alerts.Count;
         var warnings = alerts.Count(entry => !IsCardWorthy(entry.Alert));

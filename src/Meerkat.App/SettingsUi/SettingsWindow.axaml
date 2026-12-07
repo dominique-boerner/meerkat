@@ -324,6 +324,11 @@
                                     <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="STATUS BAR" />
                                     <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding MonitorInfo}" />
                                 </StackPanel>
+                                <!-- Only where the system can show notifications, which stand in for the bar. -->
+                                <StackPanel Orientation="Horizontal" IsVisible="{Binding CanSwitchOffStatusBar}" Margin="0,4,0,6">
+                                    <CheckBox IsChecked="{Binding ShowStatusBar}" Content="Show the status bar" />
+                                    <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding StatusBarInfo}" />
+                                </StackPanel>
                                 <Grid ColumnDefinitions="170,190,*" RowDefinitions="Auto,Auto">
                                     <TextBlock Grid.Row="0" Grid.Column="0" Theme="{DynamicResource Overlay.FormLabel}" Text="Opacity" />
                                     <Slider Grid.Row="0" Grid.Column="1" Margin="0,8"

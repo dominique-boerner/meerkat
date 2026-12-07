@@ -60,6 +60,32 @@ public sealed class SettingsWindowTests : IDisposable
     });
 
     [Fact]
+    public Task GeneralPage_OffersToSwitchTheStatusBarOff_WhereNotificationsCanStandIn() => Headless.Run(() =>
+    {
+        const string label = "Show the status bar";
+        var (window, viewModel) = Show();
+        var applied = 0;
+        viewModel.Applied += (_, _) => applied++;
+        var box = window.Visible<CheckBox>().Single(box => box.Content as string == label);
+        Assert.True(box.IsChecked);
+
+        window.Click(box);
+
+        Assert.False(_updates.Settings.Current.ShowStatusBar);
+        Assert.Equal(1, applied);
+        window.Close();
+
+        // Without notifications nothing would tell what goes wrong, so the bar is not to be switched off.
+        (window, viewModel) = Show(canSwitchOffStatusBar: false);
+        Assert.DoesNotContain(window.Visible<CheckBox>(), box => box.Content as string == label);
+
+        // What the file says is kept for a session that has them again.
+        viewModel.Opacity = 0.5;
+        Assert.False(_updates.Settings.Current.ShowStatusBar);
+        window.Close();
+    });
+
+    [Fact]
     public Task MachinesPage_IsShownWhenItIsChosen() => Headless.Run(() =>
     {
         var (window, viewModel) = Show();
@@ -557,7 +583,8 @@ public sealed class SettingsWindowTests : IDisposable
         Action? restart = null,
         UpdateTestContext? updates = null,
         Action<Uri>? openUrl = null,
-        bool canHideFromScreenCapture = true)
+        bool canHideFromScreenCapture = true,
+        bool canSwitchOffStatusBar = true)
     {
         updates ??= _updates;
         var store = new FakeStore();
@@ -571,7 +598,8 @@ public sealed class SettingsWindowTests : IDisposable
             machines,
             [new WidgetHotkeyViewModel("notes/quick-note", "Quick note", "Notes", "Ctrl+Alt+N", "notes")],
             plugins: plugins,
-            canHideFromScreenCapture: canHideFromScreenCapture)
+            canHideFromScreenCapture: canHideFromScreenCapture,
+            canSwitchOffStatusBar: canSwitchOffStatusBar)
         {
             SuspendHotkeys = suspendHotkeys,
             Registry = registry,

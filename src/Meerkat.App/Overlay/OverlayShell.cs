@@ -47,6 +47,7 @@ public sealed class OverlayShell(
     IMonitorNames monitorNames,
     IPointerPosition pointer,
     ISystemAnimations animations,
+    IDesktopNotifications notifications,
     IAppPaths paths,
     ErrorLog errorLog)
 {
@@ -64,6 +65,7 @@ public sealed class OverlayShell(
 
     private readonly List<HostedWidget> _hostedWidgets = [];
     private readonly CancellationTokenSource _lifetime = new();
+    private readonly AlertNews _alertNews = new();
 
     private StatusBarWindow? _statusBarWindow;
     private PanelWindow? _panelWindow;
@@ -149,7 +151,10 @@ public sealed class OverlayShell(
         shortcuts.Activated += OnShortcutActivated;
 
         ApplySettings();
-        _statusBarWindow.Reveal();
+        if (ShowsStatusBar)
+        {
+            _statusBarWindow.Reveal();
+        }
 
         // The settings file may be edited by hand; what is saved there counts as much as a change in the window.
         settings.Reloaded += async (_, _) => await OnSettingsReloadedAsync();
@@ -279,6 +284,8 @@ public sealed class OverlayShell(
 
         statusBar.Update(reports, DateTimeOffset.Now, state.PanelHotkeyText, updateViewModel.Notice);
 
+        AnnounceNews();
+
         // The chips of the bar are the tabs of the panel the bar grows into.
         foreach (var hosted in _hostedWidgets.Where(hosted => hosted.IsActive))
         {
@@ -290,6 +297,45 @@ public sealed class OverlayShell(
 
         // What a widget lets others read follows its state, and so does who may read it.
         widgetReports.Refresh();
+    }
+
+    // Where the system cannot tell what is new, the bar stays: nothing must go wrong without anybody hearing of it.
+    private bool ShowsStatusBar => settings.Current.ShowStatusBar || !notifications.IsSupported;
+
+    /// <summary>Without the status bar, what it would show as a new card is told by a notification.</summary>
+    private void AnnounceNews()
+    {
+        // Hidden, the widgets rest, and what they said last is not looked at.
+        if (!state.IsVisible || _isExiting)
+        {
+            return;
+        }
+
+        // Kept up with the bar as well, so that switching it off does not tell what was seen already.
+        var news = _alertNews.Take(statusBar.DueCards, DateTimeOffset.Now);
+
+        // An open panel shows it itself.
+        if (news.Count > 0 && !ShowsStatusBar && !state.IsPanelOpen)
+        {
+            Notify(news);
+        }
+    }
+
+    private async void Notify(IReadOnlyList<AlertCardViewModel> news)
+    {
+        var (title, message) = AlertNews.Describe(news);
+        try
+        {
+            await notifications.ShowAsync(title, message, _lifetime.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Meerkat is ending.
+        }
+        catch (Exception exception)
+        {
+            errorLog.Write("Showing a notification failed", exception);
+        }
     }
 
     private WidgetSnapshot GetReport(HostedWidget hosted)
@@ -352,7 +398,7 @@ public sealed class OverlayShell(
                 Dispatcher.UIThread.Post(() => _ = ExitAsync(restart: false));
                 return null;
             case RemoteCommand.Status:
-                PixelRect? bar = _statusBarWindow is { } window
+                PixelRect? bar = _statusBarWindow is { } window && ShowsStatusBar
                     ? new PixelRect(window.Position, PixelSize.FromSize(window.ClientSize, window.RenderScaling))
                     : null;
                 return ShellStatus.Describe(
@@ -569,7 +615,7 @@ public sealed class OverlayShell(
     /// <summary>The panel has shrunk back into the bar, which takes over from it.</summary>
     private void ShowStatusBarAgain()
     {
-        if (state.IsVisible && !state.IsPanelOpen && !_isExiting)
+        if (ShowsStatusBar && state.IsVisible && !state.IsPanelOpen && !_isExiting)
         {
             _statusBarWindow?.Reveal();
         }
@@ -660,7 +706,7 @@ public sealed class OverlayShell(
             state.SetVisible(true);
 
             // While the panel is open it stands in for the bar, which returns when the panel closes.
-            if (!state.IsPanelOpen)
+            if (!state.IsPanelOpen && ShowsStatusBar)
             {
                 _statusBarWindow.Reveal();
             }
@@ -770,7 +816,8 @@ public sealed class OverlayShell(
             _hotkeyWarning,
             [.. plugins.Plugins.Select(Describe)],
             captureExclusion.IsSupported,
-            shortcuts.Assignment)
+            shortcuts.Assignment,
+            notifications.IsSupported)
         {
             SuspendHotkeys = shortcuts.Suspend,
             OpenSettingsFile = OpenSettingsFile,
@@ -926,9 +973,25 @@ public sealed class OverlayShell(
 
         _statusBarWindow.SetPosition(current.StatusBarX, current.StatusBarY);
         ApplyBounds();
+        ApplyStatusBarChoice();
 
         ApplyShortcuts();
         RefreshStatus();
+    }
+
+    // The setting may be changed while Meerkat runs. The window stays either way: it knows the monitors,
+    // and the panel grows out of the place it has.
+    private void ApplyStatusBarChoice()
+    {
+        if (!ShowsStatusBar)
+        {
+            _statusBarWindow?.Conceal();
+        }
+        else if (_statusBarWindow is { IsVisible: false } && _panelWindow is not { IsVisible: true })
+        {
+            // A panel that is still there brings the bar back itself once it has shrunk into it.
+            ShowStatusBarAgain();
+        }
     }
 
     // The system is handed all shortcuts at once and says what came of each, which may take a while

@@ -39,12 +39,14 @@ public sealed class SettingsServiceTests : IDisposable
     {
         var service = new SettingsService(FilePath);
         service.Current.Opacity = 0.5;
+        service.Current.ShowStatusBar = false;
         service.Current.Monitor = @"\\.\DISPLAY2";
         service.Save("docker", new DockerWidgetSettings { Distribution = "Ubuntu-24.04", CustomStatsIntervalSeconds = 7, MaxLogLines = 800 });
 
         var reloaded = new SettingsService(FilePath);
 
         Assert.Equal(0.5, reloaded.Current.Opacity);
+        Assert.False(reloaded.Current.ShowStatusBar);
         Assert.Equal(@"\\.\DISPLAY2", reloaded.Current.Monitor);
         var dockerSettings = reloaded.Load<DockerWidgetSettings>("docker");
         Assert.Equal("Ubuntu-24.04", dockerSettings.Distribution);
@@ -65,6 +67,7 @@ public sealed class SettingsServiceTests : IDisposable
 
         Assert.Equal(0.6, settings.Opacity);
         Assert.Equal("Ctrl+Alt+M", settings.TogglePanelHotkey);
+        Assert.True(settings.ShowStatusBar);
     }
 
     [Theory]

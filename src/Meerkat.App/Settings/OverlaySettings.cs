@@ -25,6 +25,12 @@ public sealed class OverlaySettings
     public Dictionary<string, string> WidgetHotkeys { get; set; } = [];
 
     /// <summary>
+    /// False leaves the status bar away: what it would have shown as a new card is told by a notification,
+    /// and the panel opens by its hotkey or from the tray icon.
+    /// </summary>
+    public bool ShowStatusBar { get; set; } = true;
+
+    /// <summary>
     /// Position of the status bar as fractions of the screen, from 0/0 for the top left to 1/1 for the bottom
     /// right corner; the user changes it by dragging the bar.
     /// </summary>

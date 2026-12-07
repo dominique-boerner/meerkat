@@ -9,7 +9,7 @@ namespace Meerkat.App.Overlay;
 /// </summary>
 public static class ShellStatus
 {
-    /// <param name="statusBar">Where the window of the status bar is, in pixels of the desktop; null before it exists.</param>
+    /// <param name="statusBar">Where the window of the status bar is, in pixels of the desktop; null before it exists and where it is switched off.</param>
     public static string Describe(bool isVisible, bool isPanelOpen, bool isSearchOpen, bool isSettingsOpen, PixelRect? statusBar, int widgets) =>
         string.Create(
             CultureInfo.InvariantCulture,

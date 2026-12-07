@@ -11,8 +11,10 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ### Added
 
-- The groundwork for desktop notifications on Windows and Linux: Meerkat can now have the system show
-  one. Nothing sends one yet.
+- The status bar can be switched off, under *General* with *Show the status bar*. Meerkat keeps
+  running and the widgets keep checking: what would appear as a new card below the bar is told by a
+  desktop notification instead, and the panel opens with its hotkey or from the tray icon. Hiding
+  Meerkat stays what it was: everything gone and paused.
 
 ## [2.4.1] - 2026-12-06
 
