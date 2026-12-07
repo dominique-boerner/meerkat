@@ -9,6 +9,12 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Fixed
+
+- With more widgets than fit into one row, the tabs of the panel go on in a second row, and a third if
+  need be. Until now the ones that did not fit disappeared under the buttons of the panel and could not
+  be reached.
+
 ## [2.4.1] - 2026-12-06
 
 ### Changed

@@ -94,6 +94,13 @@
             </Button>
         </DataTemplate>
 
+        <!-- The line between the two kinds of tabs. It is cut off where it would start a row. -->
+        <DataTemplate x:Key="SeparatorTab" DataType="overlay:TabSeparator">
+            <Panel ClipToBounds="True">
+                <Border Width="1" Margin="6,3" Background="{DynamicResource Overlay.Border}" />
+            </Panel>
+        </DataTemplate>
+
         <!-- The corner of the panel that faces the middle of the screen; dragging it changes the size. -->
         <ControlTheme x:Key="ResizeCorner" TargetType="Thumb">
             <Setter Property="Template">
@@ -152,56 +159,46 @@
                         <!--
                             The mark of the selected tab. There is one for all tabs, so that it can travel
                             from one to the other instead of going out here and on there; the code-behind
-                            moves it. It has the shape of a chip and lies behind the tabs.
+                            moves it. It has the shape of a chip and lies behind the tabs. The canvas keeps
+                            it from having a say in how high the head is.
                         -->
-                        <Border Name="Selection"
-                                HorizontalAlignment="Left"
-                                VerticalAlignment="Top"
-                                CornerRadius="10"
-                                BorderThickness="1"
-                                BorderBrush="{DynamicResource Overlay.Accent}"
-                                Background="{DynamicResource Overlay.Hover}"
-                                IsHitTestVisible="False"
-                                IsVisible="False" />
+                        <Canvas>
+                            <Border Name="Selection"
+                                    CornerRadius="10"
+                                    BorderThickness="1"
+                                    BorderBrush="{DynamicResource Overlay.Accent}"
+                                    Background="{DynamicResource Overlay.Hover}"
+                                    IsHitTestVisible="False"
+                                    IsVisible="False" />
+                        </Canvas>
 
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="9,4,0,4">
-                            <overlay:MeerkatLogo Name="Logo" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center" />
+                        <!--
+                            As wide as in the open panel, which the code-behind sees to, so that no tab changes
+                            its row while the panel grows around them.
+                        -->
+                        <DockPanel Name="TabArea" HorizontalAlignment="Left" Margin="9,4,5,4">
+                            <!-- As high as the first row, where the logo stays. -->
+                            <Panel Name="LogoPlace" DockPanel.Dock="Left">
+                                <overlay:MeerkatLogo Name="Logo" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            </Panel>
 
-                            <!-- The tabs can be dragged sideways to change their order. -->
-                            <ItemsControl Name="StatusTabs"
-                                          ItemsSource="{Binding StatusTabs}"
-                                          ItemTemplate="{StaticResource StatusTab}"
+                            <!--
+                                The tabs can be dragged to change their order. What the bar does not show comes
+                                in once there is room for it. The code-behind picks the template of each.
+                            -->
+                            <ItemsControl Name="Tabs"
+                                          ItemsSource="{Binding Tabs}"
                                           Background="Transparent"
                                           Focusable="False">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
-                                        <StackPanel Orientation="Horizontal" />
+                                        <overlay:TabRowsPanel />
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                             </ItemsControl>
+                        </DockPanel>
 
-                            <!-- What the bar does not show comes in once there is room for it. -->
-                            <StackPanel Name="PlainPart" Orientation="Horizontal">
-                                <Border Name="Separator"
-                                        Width="1"
-                                        Margin="6,3"
-                                        Background="{DynamicResource Overlay.Border}"
-                                        IsVisible="{Binding HasBothKindsOfTabs}" />
-                                <ItemsControl Name="PlainTabs"
-                                              ItemsSource="{Binding PlainTabs}"
-                                              ItemTemplate="{StaticResource PlainTab}"
-                                              Background="Transparent"
-                                              Focusable="False">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Orientation="Horizontal" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                </ItemsControl>
-                            </StackPanel>
-                        </StackPanel>
-
-                        <!-- Opaque, so that tabs that find no room end under the buttons instead of behind them. -->
+                        <!-- Opaque, so that tabs that are still on their way end under the buttons instead of behind them. -->
                         <Border Name="HeaderButtons"
                                 HorizontalAlignment="Right"
                                 Background="{DynamicResource Overlay.SurfaceSolid}"

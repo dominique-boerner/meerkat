@@ -327,6 +327,135 @@ public class PanelWindowTests
         window.Close();
     });
 
+    [Theory]
+    [InlineData(0, 616)]
+    [InlineData(1, 616)]
+    [InlineData(0, 520)]
+    [InlineData(1, 520)]
+    public Task TabsThatFindNoRoomInOneRow_GoOnInTheNext_AndAllCanBeChosen(double y, double width) => Headless.Run(() =>
+    {
+        var placement = PanelPlacement.Compute(1, y, ScreenGeometry.ToUnits(WorkingArea, 1), Bar, new Size(width, 640), minimumHeight: 360);
+        var (window, viewModel, _) = Open(placement, ManyEntries());
+        var root = window.FindControl<Control>("PanelRoot")!;
+        var header = window.FindControl<Control>("Header")!;
+        var buttons = window.FindControl<Control>("HeaderButtons")!;
+        var logo = window.FindControl<Control>("Logo")!;
+        var mark = window.FindControl<Control>("Selection")!;
+        var tabs = Tabs(window);
+        Rect In(Control control, Visual of) => new(control.TranslatePoint(default, of)!.Value, control.Bounds.Size);
+
+        Assert.Equal(viewModel.Widgets.Count, tabs.Count);
+        var rows = tabs.Select(tab => In(tab, root).Y).Distinct().Order().ToList();
+        Assert.True(rows.Count > 1);
+
+        // All of them are in the panel and none is under the buttons, which stay in the row the bar was.
+        var inside = new Rect(root.Bounds.Size);
+        foreach (var tab in tabs)
+        {
+            Assert.True(inside.Contains(In(tab, root)), $"{((WidgetEntryViewModel)tab.DataContext!).Title} is outside the panel.");
+            Assert.False(In(tab, root).Intersects(In(buttons, root)));
+        }
+
+        var first = In(tabs[0], root).Y;
+        Assert.Equal(y == 0 ? rows[0] : rows[^1], first);
+        Assert.InRange(In(buttons, root).Center.Y - In(tabs[0], root).Center.Y, -1, 1);
+        Assert.InRange(In(logo, root).Center.Y - In(tabs[0], root).Center.Y, -1, 1);
+
+        // The page takes what the head leaves.
+        Assert.Equal(placement.Panel.Height - 2 - header.Bounds.Height, window.FindControl<Control>("Body")!.Bounds.Height);
+
+        foreach (var tab in tabs)
+        {
+            window.Click(tab);
+            Assert.Same(tab.DataContext, viewModel.SelectedWidget);
+            Assert.Equal(In(tab, header).Deflate(new Thickness(2, 0)), mark.Bounds);
+        }
+
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public Task ChipsOfAnotherRow_StartInOneRow_AsTheBarHasThem(double y) => Headless.Run(() =>
+    {
+        var entries = Enumerable.Range(1, 9).Select(number => Entry($"Widget {number}", "page", $"{number}/9")).ToArray();
+        var placement = PanelPlacement.Compute(1, y, ScreenGeometry.ToUnits(WorkingArea, 1), Bar, new Size(520, 640), minimumHeight: 360);
+        var viewModel = new PanelViewModel();
+        foreach (var entry in entries)
+        {
+            viewModel.AddWidget(entry);
+        }
+
+        var animations = new FakeSystemAnimations { AreEnabled = false };
+        var window = new PanelWindow(new NoOverlayWindows(), animations) { DataContext = viewModel };
+        window.Place(placement, WorkingArea, 1);
+        window.Open();
+        Headless.Settle();
+        var root = window.FindControl<Control>("PanelRoot")!;
+        var tabs = Tabs(window);
+        List<Point> Corners() => tabs.Select(tab => tab.TranslatePoint(default, root)!.Value).ToList();
+        Assert.True(Corners().Select(corner => corner.Y).Distinct().Count() > 1);
+
+        // The panel as it starts: laid out, with no picture of the way drawn yet.
+        window.Dismiss(animated: false);
+        animations.AreEnabled = true;
+        window.Open();
+        Headless.Settle(window);
+        Assert.Equal(0, window.Progress);
+
+        var corners = Corners();
+        Assert.Single(corners.Select(corner => Math.Round(corner.Y)).Distinct());
+        Assert.InRange(corners[0].Y, 0, placement.Bar.Height - tabs[0].Bounds.Height);
+        for (var index = 1; index < tabs.Count; index++)
+        {
+            Assert.Equal(corners[index - 1].X + tabs[index - 1].Bounds.Width, corners[index].X, precision: 3);
+        }
+
+        window.Close();
+    });
+
+    [Fact]
+    public Task DraggingATabToAnotherRow_MovesItThere_ButNotAmongTheTabsOfTheOtherKind() => Headless.Run(() =>
+    {
+        var (window, viewModel, _) = Open(PanelPlacement.Compute(1, 0, ScreenGeometry.ToUnits(WorkingArea, 1), Bar, new Size(520, 640), minimumHeight: 360), ManyEntries());
+        var tabs = Tabs(window);
+        var from = window.Middle(tabs[^1]);
+        var firstPlain = tabs.First(tab => !((WidgetEntryViewModel)tab.DataContext!).HasStatus);
+        var to = window.Middle(firstPlain);
+        Assert.NotEqual(from.Y, to.Y);
+        var dragged = (WidgetEntryViewModel)tabs[^1].DataContext!;
+        var place = viewModel.Widgets.IndexOf((WidgetEntryViewModel)firstPlain.DataContext!);
+        var withChips = window.Middle(tabs[0]);
+
+        window.MouseMove(from, RawInputModifiers.None);
+        window.MouseDown(from, MouseButton.Left, RawInputModifiers.None);
+        window.MouseMove(withChips, RawInputModifiers.LeftMouseButton);
+        Assert.True(dragged.IsDragging);
+        Assert.Same(dragged, viewModel.Widgets[^1]);
+        window.MouseMove(to, RawInputModifiers.LeftMouseButton);
+        window.MouseUp(to, MouseButton.Left, RawInputModifiers.None);
+        Headless.Settle();
+
+        Assert.Equal(place, viewModel.Widgets.IndexOf(dragged));
+        Assert.False(dragged.IsDragging);
+        window.Close();
+    });
+
+    [Fact]
+    public Task Tab_TakesTheChipsOfItsWidget_OnceThereAreAny() => Headless.Run(() =>
+    {
+        var (window, viewModel, _) = Open(Entry("Notes", "page of the notes"), Entry("Docker", "containers"));
+        Assert.DoesNotContain("6/6", VisibleTexts(window));
+
+        viewModel.Widgets[1].SetChips([new StatusChipViewModel("Docker", "6/6", WidgetSeverity.Ok, WidgetId: "docker")]);
+        Headless.Settle();
+
+        Assert.Contains("6/6", VisibleTexts(window));
+        Assert.Equal(["Docker", "Notes"], Tabs(window).Select(tab => ((WidgetEntryViewModel)tab.DataContext!).Title));
+        window.Close();
+    });
+
     [Fact]
     public Task DraggingTheFreeCorner_AsksForTheSizeThatFollowsThePointer() => Headless.Run(() =>
     {
@@ -360,6 +489,19 @@ public class PanelWindowTests
             Headless.Settle();
         }
     }
+
+    private static List<Button> Tabs(PanelWindow window) =>
+        window.All<Button>().Where(button => button.Classes.Contains("tab")).ToList();
+
+    // More widgets than one row has room for, of both kinds.
+    private static WidgetEntryViewModel[] ManyEntries() =>
+    [
+        Entry("Docker", "containers", "6/6"), Entry("Git", "pull requests", "4/5"), Entry("Server", "machines", "3/4"),
+        Entry("Services", "checks", "8/8"), Entry("Printer", "print", "idle"), Entry("Backup", "last run", "ok"),
+        Entry("Notes", "page of the notes"), Entry("Wake on LAN", "machines to wake"), Entry("Streaming", "games"),
+        Entry("Boot entries", "boot"), Entry("Duties", "what is due"), Entry("Infrastructure", "map"),
+        Entry("Rollout", "rollout"),
+    ];
 
     private static PanelPlacement Placement(double x, double y) =>
         PanelPlacement.Compute(x, y, ScreenGeometry.ToUnits(WorkingArea, 1), Bar, Wanted, minimumHeight: 360);
