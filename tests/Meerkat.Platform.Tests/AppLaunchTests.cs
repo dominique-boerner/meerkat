@@ -62,9 +62,16 @@ public sealed class AppLaunchTests : IDisposable
         var looking = SingleInstance.TryAcquire(Socket);
         Assert.NotNull(looking);
 
+        // The place is given back by a thread of its own. A start waits a second for it at most, and
+        // on a busy machine the thread pool, which the tests next to this one keep waiting, took
+        // longer than that to come back from a delay.
+        var givesBack = new Thread(() =>
+        {
+            Thread.Sleep(TimeSpan.FromMilliseconds(200));
+            looking.Dispose();
+        });
+        givesBack.Start();
         var start = Task.Run(() => AppLaunch.Start([], Socket, _output));
-        await Task.Delay(TimeSpan.FromMilliseconds(200));
-        looking.Dispose();
 
         using var instance = (await start.WaitAsync(Patience)).Instance;
         Assert.NotNull(instance);
