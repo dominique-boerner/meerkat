@@ -26,6 +26,7 @@ public static class WindowsPlatform
         services.AddSingleton<IMonitorNames>(_ => new WindowsMonitorNames());
         services.AddSingleton<IPointerPosition>(_ => new WindowsPointerPosition());
         services.AddSingleton<ISystemAnimations>(_ => new WindowsSystemAnimations());
+        services.AddSingleton<IDesktopNotifications>(_ => new WindowsDesktopNotifications());
         return services;
     }
 

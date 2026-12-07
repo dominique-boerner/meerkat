@@ -105,7 +105,7 @@ public sealed class WindowsGlobalShortcuts : IGlobalShortcuts, IDisposable
     private bool Take(int number, ShortcutGesture gesture) =>
         RegisterHotKey(WindowHandle, number, (uint)gesture.Modifiers | ModNoRepeat, VirtualKeys.Of(gesture.Key));
 
-    private void OnMessage(uint message, IntPtr wParam)
+    private void OnMessage(uint message, IntPtr wParam, IntPtr lParam)
     {
         if (message == WmHotkey && _bound.TryGetValue(wParam.ToInt32(), out var shortcut))
         {

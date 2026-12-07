@@ -16,9 +16,9 @@ internal sealed class MessageWindow : IDisposable
 
     // Windows keeps only the address; without this field the delegate would be collected.
     private readonly WindowProcedure _procedure;
-    private readonly Action<uint, IntPtr> _onMessage;
+    private readonly Action<uint, IntPtr, IntPtr> _onMessage;
 
-    public MessageWindow(Action<uint, IntPtr> onMessage)
+    public MessageWindow(Action<uint, IntPtr, IntPtr> onMessage)
     {
         _onMessage = onMessage;
         _procedure = HandleMessage;
@@ -53,7 +53,7 @@ internal sealed class MessageWindow : IDisposable
 
     private IntPtr HandleMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam)
     {
-        _onMessage(message, wParam);
+        _onMessage(message, wParam, lParam);
         return DefWindowProc(window, message, wParam, lParam);
     }
 

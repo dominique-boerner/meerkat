@@ -1,5 +1,6 @@
 using Meerkat.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
+using Tmds.DBus.Protocol;
 
 namespace Meerkat.Platform.Linux;
 
@@ -22,6 +23,7 @@ public static class LinuxPlatform
         services.AddSingleton<IScreenCaptureExclusion>(_ => new NoScreenCaptureExclusion());
         services.AddSingleton<IMonitorNames>(_ => new NoMonitorNames());
         services.AddSingleton<ISystemAnimations>(_ => new SystemAnimationsAlwaysOn());
+        services.AddSingleton<IDesktopNotifications>(_ => new DBusDesktopNotifications(LinuxApplication.Id, DBusAddress.Session));
 
         // The portal only knows an application that has a desktop entry, so one is written first.
         services.AddSingleton<IGlobalShortcuts>(_ => new PortalGlobalShortcuts(
