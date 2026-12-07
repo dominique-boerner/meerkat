@@ -622,6 +622,12 @@ a new one right below it, `Tab` and `Shift+Tab` move to the next and the previou
 arrow keys from the last and the first line. `Esc` ends the editing and leaves the block selected:
 the arrow keys then move from block to block and `Enter` opens one again.
 
+A list can have items below its items: one that is indented further than the item above it is shown
+one level in, up to four levels, whether you indent with two spaces, four or a tab. On a list item,
+`Tab` moves it one level in and `Shift+Tab` one out, with every item of a selection; where an item is
+as far in or out as it can be, the two keys go on to the next and the previous block as elsewhere. A
+task is checked on its own, whatever is below it.
+
 The *scratchpad* is always there and cannot be deleted. It has two sections that Meerkat writes to:
 
 - `Ctrl+Alt+T` opens an input field for a task, which is appended to **Tasks**.

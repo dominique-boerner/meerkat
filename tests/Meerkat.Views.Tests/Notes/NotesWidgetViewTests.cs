@@ -243,6 +243,42 @@ public sealed class NotesWidgetViewTests
     });
 
     [Fact]
+    public Task ANestedList_ShowsEveryLevelFurtherIn() => Run(() =>
+    {
+        var page = new Page("- one\n  - [ ] two\n    - three\n- four\n");
+
+        var lines = page.View.All<Grid>().Where(grid => grid.Classes.Contains("line")).ToList();
+        var starts = lines.Select(line => line.Children.OfType<MarkdownTextBlock>().Single().TranslatePoint(default, page.View)!.Value.X).ToList();
+
+        Assert.Equal(4, lines.Count);
+        Assert.True(starts[0] < starts[1] && starts[1] < starts[2], string.Join(", ", starts));
+        Assert.Equal(starts[0], starts[3]);
+    });
+
+    [Fact]
+    public Task TabInAList_MovesTheItemOneLevelIn_AndShiftTabOut() => Run(() =>
+    {
+        var page = new Page("- one\n- two\n\nlast block\n");
+        page.Window.Click(page.Block(0));
+
+        page.Window.Press(Key.Tab);
+
+        Assert.Equal("- one\n  - two", page.Editor.Text);
+        Assert.Same(page.Editor, page.Window.Focused());
+        Assert.Equal(page.Editor.Text!.Length, page.Editor.CaretIndex);
+
+        // It is one level below the item above it, which is as far as it goes: Tab moves on.
+        page.Window.Press(Key.Tab);
+        Assert.Equal("last block", page.Editor.Text);
+        Assert.Contains("- one\n  - two", page.Saved);
+
+        page.Window.Press(Key.Tab, RawInputModifiers.Shift);
+        Assert.Equal("- one\n  - two", page.Editor.Text);
+        page.Window.Press(Key.Tab, RawInputModifiers.Shift);
+        Assert.Equal("- one\n- two", page.Editor.Text);
+    });
+
+    [Fact]
     public Task Tab_GoesToTheNextBlockAndShiftTabBack() => Run(() =>
     {
         var page = new Page();

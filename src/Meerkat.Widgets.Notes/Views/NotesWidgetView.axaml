@@ -215,28 +215,32 @@
         </DataTemplate>
 
         <DataTemplate x:Key="Line">
+            <!-- The room in front shows how deep the line is in a list. -->
             <Grid Margin="0,2"
-                  ColumnDefinitions="Auto,*"
+                  ColumnDefinitions="Auto,Auto,*"
                   Classes="line"
                   Classes.task="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static md:LineKind.Task}}"
                   Classes.bullet="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static md:LineKind.Bullet}}"
                   Classes.timed="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static md:LineKind.Timed}}"
                   Classes.done="{Binding IsDone}">
+                <Border Classes="level" Width="{Binding Indent}" />
                 <CheckBox Classes="check"
+                          Grid.Column="1"
                           IsChecked="{Binding IsDone, Mode=OneWay}"
                           Command="{Binding ToggleCommand}"
                           Margin="0,1,9,0"
                           VerticalAlignment="Top"
                           Cursor="Hand"
                           Focusable="False" />
-                <TextBlock Classes="dot" Text="•" Margin="3,0,9,0" Foreground="{DynamicResource Overlay.TextMuted}" />
+                <TextBlock Classes="dot" Grid.Column="1" Text="•" Margin="3,0,9,0" Foreground="{DynamicResource Overlay.TextMuted}" />
                 <TextBlock Classes="time"
+                           Grid.Column="1"
                            Text="{Binding Time}"
                            FontFamily="{DynamicResource Overlay.MonoFont}"
                            FontSize="11"
                            Margin="0,2,8,0"
                            Foreground="{DynamicResource Overlay.TextMuted}" />
-                <views:MarkdownTextBlock Classes="body" Grid.Column="1" Markdown="{Binding Text}" TextWrapping="Wrap" />
+                <views:MarkdownTextBlock Classes="body" Grid.Column="2" Markdown="{Binding Text}" TextWrapping="Wrap" />
             </Grid>
         </DataTemplate>
 
@@ -606,7 +610,7 @@
 
             <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0" Padding="16,6,0,0">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Right" Text="Ctrl+Enter new block · Tab next · Esc done" FontSize="10.5" Foreground="{DynamicResource Overlay.TextMuted}" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" />
+                    <TextBlock DockPanel.Dock="Right" Text="Ctrl+Enter new block · Tab next, in a list one level in · Esc done" FontSize="10.5" Foreground="{DynamicResource Overlay.TextMuted}" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" />
                     <TextBlock Text="{Binding PathText}" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="10.5" Foreground="{DynamicResource Overlay.TextMuted}" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
             </Border>

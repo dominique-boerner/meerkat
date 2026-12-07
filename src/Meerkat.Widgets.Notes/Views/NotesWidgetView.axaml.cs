@@ -10,6 +10,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Meerkat.Abstractions.Notes;
+using Meerkat.Widgets.Notes.Markdown;
 using Meerkat.Widgets.Notes.Storage;
 using Meerkat.Widgets.Notes.ViewModels;
 
@@ -337,12 +338,23 @@ public partial class NotesWidgetView : UserControl
             case Key.Enter when modifiers == KeyModifiers.Control:
                 viewModel.CommitAndInsertBelow();
                 break;
+            // In a list, Tab moves the item one level in and Shift+Tab one out. Where there is nothing to
+            // move, as in plain text or for an item that is as far in or out as it can be, they go on to
+            // the next and the previous block.
             case Key.Tab when modifiers == KeyModifiers.None:
-                _nextCaretAtStart = true;
-                viewModel.EditAdjacent(1);
+                if (!ShiftListItems(editor, outwards: false))
+                {
+                    _nextCaretAtStart = true;
+                    viewModel.EditAdjacent(1);
+                }
+
                 break;
             case Key.Tab when modifiers == KeyModifiers.Shift:
-                viewModel.EditAdjacent(-1);
+                if (!ShiftListItems(editor, outwards: true))
+                {
+                    viewModel.EditAdjacent(-1);
+                }
+
                 break;
 
             // The arrow keys leave the block only from its first and last line, like the edge of a page.
@@ -358,6 +370,22 @@ public partial class NotesWidgetView : UserControl
         }
 
         e.Handled = true;
+    }
+
+    /// <summary>Moves the list items the selection of the field touches one level in or out; false if none could be moved.</summary>
+    private static bool ShiftListItems(TextBox editor, bool outwards)
+    {
+        if (ListLevels.Shift(editor.Text ?? string.Empty, editor.SelectionStart, editor.SelectionEnd, outwards) is not { } shifted)
+        {
+            return false;
+        }
+
+        // The selection may have been drawn from its end to its start, which it keeps.
+        var isBackwards = editor.SelectionStart > editor.SelectionEnd;
+        editor.Text = shifted.Text;
+        editor.SelectionStart = isBackwards ? shifted.SelectionEnd : shifted.SelectionStart;
+        editor.SelectionEnd = isBackwards ? shifted.SelectionStart : shifted.SelectionEnd;
+        return true;
     }
 
     /// <summary>Gives the keyboard focus to a block that is shown rendered, so the keyboard can carry on from there.</summary>

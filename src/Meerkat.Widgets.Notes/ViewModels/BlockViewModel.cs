@@ -4,8 +4,17 @@ using Meerkat.Widgets.Notes.Markdown;
 
 namespace Meerkat.Widgets.Notes.ViewModels;
 
-public sealed partial class LineViewModel(int index, MarkdownLine line, Action<int> toggle)
+public sealed partial class LineViewModel(int index, MarkdownLine line, int level, Action<int> toggle)
 {
+    // How far a level of a list is set in from the one above it, in units of the screen.
+    private const double LevelIndent = 18;
+
+    /// <summary>How deep the line is in a list, 0 for what is not below another item.</summary>
+    public int Level => level;
+
+    /// <summary>The room in front of the line that shows its level.</summary>
+    public double Indent => level * LevelIndent;
+
     public LineKind Kind => line.Kind;
 
     public string Text => line.Text;
@@ -34,9 +43,7 @@ public sealed partial class BlockViewModel : ObservableObject
         HeadingText = headingOverride ?? source.HeadingText;
         IsDateLine = headingOverride is not null || isHidden;
         IsHidden = isHidden;
-        Lines = source.Kind == BlockKind.Text
-            ? [.. source.Text.Split('\n').Select((line, index) => new LineViewModel(index, MarkdownLine.Parse(line), lineIndex => toggleTask(this, lineIndex)))]
-            : [];
+        Lines = source.Kind == BlockKind.Text ? CreateLines(source.Text.Split('\n'), toggleTask) : [];
     }
 
     public MarkdownBlock Source { get; }
@@ -56,4 +63,10 @@ public sealed partial class BlockViewModel : ObservableObject
     public string CodeText => Source.CodeText;
 
     public IReadOnlyList<LineViewModel> Lines { get; }
+
+    private LineViewModel[] CreateLines(string[] lines, Action<BlockViewModel, int> toggleTask)
+    {
+        var levels = ListLevels.Of(lines);
+        return [.. lines.Select((line, index) => new LineViewModel(index, MarkdownLine.Parse(line), levels[index], lineIndex => toggleTask(this, lineIndex)))];
+    }
 }
