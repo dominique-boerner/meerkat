@@ -14,6 +14,12 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - The groundwork for desktop notifications on Windows and Linux: Meerkat can now have the system show
   one. Nothing sends one yet.
 
+### Fixed
+
+- Linux: the dialog that asks for a file or a folder no longer opens behind the windows of Meerkat. It
+  is the GTK dialog now, also on KDE; where GTK 3 is not installed, the dialog of the desktop is still
+  asked.
+
 ## [2.4.1] - 2026-12-06
 
 ### Changed
