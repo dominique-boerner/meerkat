@@ -11,6 +11,9 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ### Fixed
 
+- Linux: the dialog that asks for a file or a folder no longer opens behind the windows of Meerkat. It
+  is the GTK dialog now, also on KDE; where GTK 3 is not installed, the dialog of the desktop is still
+  asked.
 - With more widgets than fit into one row, the tabs of the panel go on in a second row, and a third if
   need be. Until now the ones that did not fit disappeared under the buttons of the panel and could not
   be reached.
