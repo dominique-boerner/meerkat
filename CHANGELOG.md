@@ -11,6 +11,9 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ### Fixed
 
+- Linux: the dialog that asks for a file or a folder no longer opens behind the windows of Meerkat. It
+  is the GTK dialog now, also on KDE; where GTK 3 is not installed, the dialog of the desktop is still
+  asked.
 - Linux: KDE Plasma no longer asks at every start to set up the keyboard shortcuts. Meerkat first
   asked for its own shortcuts only and a moment later for those of the widgets too, and Plasma
   forgot the latter in between.
