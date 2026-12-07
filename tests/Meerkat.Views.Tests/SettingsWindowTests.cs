@@ -162,6 +162,51 @@ public sealed class SettingsWindowTests : IDisposable
     });
 
     [Fact]
+    public Task PluginsPage_TakesAListOfOnesOwn_AndLetsItGoAgain() => Headless.Run(() =>
+    {
+        var chosen = new List<Meerkat.App.Plugins.PluginListChoice>();
+        var (window, viewModel) = Show(registry: new PluginRegistryViewModel(new ListSource(), [], "windows", 2, _ => { }, choose: chosen.Add));
+        viewModel.SelectPlugins();
+        Headless.Settle(window);
+
+        var texts = Texts(window);
+        Assert.Contains("LISTS", texts);
+        Assert.Contains("Meerkat plugin list", texts);
+        Assert.DoesNotContain("Remove", window.Visible<Button>().Select(button => button.Content as string));
+
+        window.FindControl<TextBox>("NewPluginList")!.Focus();
+        Headless.Settle(window);
+        window.Type("git.acme.example");
+        window.Click(window.FindControl<Button>("AddPluginList")!);
+        Assert.Contains("A list is added by its whole address, which starts with https://.", Texts(window));
+
+        window.FindControl<TextBox>("NewPluginList")!.Text = "https://git.acme.example/plugins/PluginList.xml";
+        window.Click(window.FindControl<Button>("AddPluginList")!);
+        Headless.Settle(window);
+
+        texts = Texts(window);
+        Picture(window, "lists");
+        Assert.Contains("git.acme.example/plugins/PluginList.xml", texts);
+        Assert.Contains("from 2 lists · not read yet", texts);
+        Assert.DoesNotContain("A list is added by its whole address, which starts with https://.", texts);
+        Assert.Equal(["https://git.acme.example/plugins/PluginList.xml"], Assert.Single(chosen).Further);
+
+        window.Click(window.Visible<Button>().Single(button => button.Content as string == "Remove"));
+        Headless.Settle(window);
+
+        Assert.DoesNotContain("git.acme.example/plugins/PluginList.xml", Texts(window));
+        Assert.Empty(chosen[^1].Further);
+
+        // The list of Meerkat is switched off where it stands.
+        window.Click(window.Visible<CheckBox>().Single(box => box.Content as string == "Meerkat plugin list"));
+        Headless.Settle(window);
+
+        Assert.False(chosen[^1].UsePublic);
+        Assert.Contains("no list is read", Texts(window));
+        window.Close();
+    });
+
+    [Fact]
     public Task PluginsPage_ListsWhatOthersBuilt_OnceItIsAskedFor() => Headless.Run(() =>
     {
         var source = new ListSource();
@@ -189,7 +234,8 @@ public sealed class SettingsWindowTests : IDisposable
         Assert.DoesNotContain("Deploys", texts);
         Assert.DoesNotContain("HOTKEYS", texts);
         Assert.True(window.FindControl<Button>("OpenPluginsFolder")!.IsEffectivelyVisible);
-        Assert.Empty(window.Visible<TextBox>());
+        // Nothing to type into but the address of a list of one's own.
+        Assert.Equal(["NewPluginList"], window.Visible<TextBox>().Select(box => box.Name));
 
         window.Click(window.FindControl<Button>("LoadPluginList")!);
         Headless.Settle(window);
@@ -217,7 +263,7 @@ public sealed class SettingsWindowTests : IDisposable
         Assert.Equal([new Uri("https://example.org/acme/deploys")], opened);
 
         // The search leaves the cards that have what was typed.
-        var search = window.Visible<TextBox>().Single();
+        var search = window.FindControl<TextBox>("PluginSearch")!;
         search.Focus();
         Headless.Settle(window);
         window.Type("printer");
@@ -638,7 +684,7 @@ public sealed class SettingsWindowTests : IDisposable
         /// <summary>What the first entry says on top: its version and what to fetch.</summary>
         public string Download { get; init; } = string.Empty;
 
-        public Task<string> ReadAsync(CancellationToken cancellationToken)
+        public Task<string> ReadAsync(Uri address, CancellationToken cancellationToken)
         {
             Asked++;
             return Task.FromResult(

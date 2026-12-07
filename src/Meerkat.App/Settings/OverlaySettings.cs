@@ -83,6 +83,12 @@ public sealed class OverlaySettings
     /// <summary>Names of the plugins whose folder is removed when Meerkat starts the next time.</summary>
     public List<string> PluginsToRemove { get; set; } = [];
 
+    /// <summary>False if the page of the plugins leaves out the list of Meerkat.</summary>
+    public bool UsePublicPluginList { get; set; } = true;
+
+    /// <summary>Addresses of the lists of plugins that were added, for the plugins a team builds for itself.</summary>
+    public List<string> PluginLists { get; set; } = [];
+
     /// <summary>Ids of the widgets in the order the user arranged their tabs; widgets not listed follow in their built-in order.</summary>
     public List<string> WidgetOrder { get; set; } = [];
 

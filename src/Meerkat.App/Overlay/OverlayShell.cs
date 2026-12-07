@@ -779,7 +779,9 @@ public sealed class OverlayShell(
             commands.OpenUrl,
             pluginListStore,
             versionOf: name => plugins.Plugins.FirstOrDefault(plugin => string.Equals(plugin.Name, name, StringComparison.OrdinalIgnoreCase))?.Version,
-            installer: pluginInstaller);
+            installer: pluginInstaller,
+            choice: new PluginListChoice(settings.Current.UsePublicPluginList, [.. settings.Current.PluginLists]),
+            choose: ChoosePluginLists);
         SettingsViewModel? viewModel = null;
         PluginViewModel Describe(PluginInfo plugin)
         {
@@ -884,6 +886,20 @@ public sealed class OverlayShell(
             OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
     /// <summary>Puts the name of a plugin on a list of the settings or takes it off, and stores that.</summary>
+    private void ChoosePluginLists(PluginListChoice choice)
+    {
+        settings.Current.UsePublicPluginList = choice.UsePublic;
+        settings.Current.PluginLists = [.. choice.Further];
+        try
+        {
+            settings.Save();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            errorLog.Write("Which lists of plugins are read could not be stored", exception);
+        }
+    }
+
     private void NotePlugin(List<string> names, string name, bool listed)
     {
         names.RemoveAll(known => string.Equals(known, name, StringComparison.OrdinalIgnoreCase));

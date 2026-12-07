@@ -1,6 +1,8 @@
 using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 
@@ -13,6 +15,25 @@ namespace Meerkat.App.Plugins;
 public static class PluginList
 {
     public const string Url = "https://dominique-boerner.github.io/meerkat/registry/PluginList.xml";
+
+    /// <summary>The list of Meerkat, which is read unless it is switched off.</summary>
+    public static Uri Address { get; } = new(Url);
+
+    /// <summary>
+    /// Reads what the user gave as the address of a list of their own. It has to be a whole address
+    /// over https, as a download has to be: what is installed from a list runs with the user's permissions.
+    /// </summary>
+    public static bool TryAddress(string? text, out Uri address)
+    {
+        if (Uri.TryCreate(text?.Trim(), UriKind.Absolute, out var read) && read.Scheme == Uri.UriSchemeHttps && read.Host.Length > 0)
+        {
+            address = read;
+            return true;
+        }
+
+        address = Address;
+        return false;
+    }
 
     /// <summary>More than the list will hold for a long time, and little enough to read whatever answers instead.</summary>
     public const int MaxCharacters = 2_000_000;
@@ -62,40 +83,78 @@ public static class PluginList
     }
 }
 
-/// <summary>Where the list of plugins comes from.</summary>
+/// <summary>
+/// The lists the page of the plugins reads: the one of Meerkat, unless it is switched off, and the
+/// ones a team added for plugins of its own.
+/// </summary>
+/// <param name="UsePublic">False if the list of Meerkat is left out.</param>
+/// <param name="Further">The addresses of the lists that were added, in the order they were added.</param>
+public sealed record PluginListChoice(bool UsePublic, IReadOnlyList<string> Further)
+{
+    /// <summary>The list of Meerkat and no other, which is what Meerkat starts with.</summary>
+    public static PluginListChoice Default { get; } = new(true, []);
+
+    /// <summary>
+    /// The lists to read, the one of Meerkat first. What is no address of a list is left out, and so
+    /// is one that is named twice: the settings are a file anybody may have written.
+    /// </summary>
+    public IReadOnlyList<Uri> Addresses()
+    {
+        var addresses = new List<Uri>();
+        if (UsePublic)
+        {
+            addresses.Add(PluginList.Address);
+        }
+
+        foreach (var text in Further)
+        {
+            if (PluginList.TryAddress(text, out var address) && address != PluginList.Address && !addresses.Contains(address))
+            {
+                addresses.Add(address);
+            }
+        }
+
+        return addresses;
+    }
+}
+
+/// <summary>Where a list of plugins comes from.</summary>
 public interface IPluginListSource
 {
-    /// <summary>The list as it is published right now, as text.</summary>
+    /// <summary>The list as it is published at the address right now, as text.</summary>
     /// <exception cref="HttpRequestException">The website could not be reached or did not answer with the list.</exception>
-    Task<string> ReadAsync(CancellationToken cancellationToken);
+    Task<string> ReadAsync(Uri address, CancellationToken cancellationToken);
 }
 
 /// <summary>
-/// Keeps the list as it was read last, so that it is there again without asking the website anew.
+/// Keeps each list as it was read last, so that it is there again without asking the website anew.
 /// </summary>
 public interface IPluginListStore
 {
-    /// <summary>The list as it was kept and when it was read; null if none was kept or it cannot be read.</summary>
-    (string Text, DateTimeOffset ReadAt)? Load();
+    /// <summary>The list of the address as it was kept and when it was read; null if none was kept or it cannot be read.</summary>
+    (string Text, DateTimeOffset ReadAt)? Load(Uri address);
 
     /// <summary>Keeps the list. That it could not be kept is nothing the user has to hear about.</summary>
-    void Save(string text);
+    void Save(Uri address, string text);
+
+    /// <summary>Drops what was kept of a list that is not read any more.</summary>
+    void Forget(Uri address);
 }
 
-/// <param name="filePath">The file the list is kept in.</param>
+/// <param name="filePath">The file the list of Meerkat is kept in. Every other list has a file next to it.</param>
 public sealed class FilePluginListStore(string filePath) : IPluginListStore
 {
-    public (string Text, DateTimeOffset ReadAt)? Load()
+    public (string Text, DateTimeOffset ReadAt)? Load(Uri address)
     {
         try
         {
-            var file = new FileInfo(filePath);
+            var file = new FileInfo(FileOf(address));
             if (!file.Exists || file.Length > PluginList.MaxCharacters * 4L)
             {
                 return null;
             }
 
-            return (File.ReadAllText(filePath), new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero));
+            return (File.ReadAllText(file.FullName), new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -103,17 +162,43 @@ public sealed class FilePluginListStore(string filePath) : IPluginListStore
         }
     }
 
-    public void Save(string text)
+    public void Save(Uri address, string text)
     {
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
-            File.WriteAllText(filePath, text);
+            File.WriteAllText(FileOf(address), text);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             // The list is read again the next time it is asked for.
         }
+    }
+
+    public void Forget(Uri address)
+    {
+        try
+        {
+            File.Delete(FileOf(address));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // It is left behind; nothing reads it any more.
+        }
+    }
+
+    // An address is nothing to name a file by, so a list that was added is named by what the address hashes to.
+    private string FileOf(Uri address)
+    {
+        if (address == PluginList.Address)
+        {
+            return filePath;
+        }
+
+        var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(address.AbsoluteUri)))[..16];
+        return Path.Combine(
+            Path.GetDirectoryName(filePath)!,
+            $"{Path.GetFileNameWithoutExtension(filePath)}-{hash}{Path.GetExtension(filePath)}");
     }
 }
 
@@ -122,9 +207,14 @@ public sealed class WebPluginListSource(HttpMessageHandler? handler = null) : IP
 {
     private readonly HttpClient _client = CreateClient(handler);
 
-    public async Task<string> ReadAsync(CancellationToken cancellationToken)
+    public async Task<string> ReadAsync(Uri address, CancellationToken cancellationToken)
     {
-        using var response = await _client.GetAsync(PluginList.Url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        if (address.Scheme != Uri.UriSchemeHttps)
+        {
+            throw new HttpRequestException("A list of plugins is only read over https.");
+        }
+
+        using var response = await _client.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
     }

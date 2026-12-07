@@ -398,6 +398,31 @@ Being listed does not say
 that a plugin was reviewed: what [Trust](#trust) says holds for every plugin on the list. An entry
 is removed when its repository is gone, or when the plugin does harm.
 
+### A list of your own
+
+Plugins a team builds for itself, for its own servers or in its own language, do not belong in the
+registry of Meerkat. The team keeps a list of its own instead, and everybody on it adds the address
+of that list under *Lists* on the page *Plugins*. Its plugins then stand next to the ones of the
+registry, each card says which list it is from, and they are installed and updated the same way.
+
+Such a list is built like the one of Meerkat. Take a folder that holds `Plugins.xsd` from
+`registry/` and a folder `plugins` with one entry for each plugin, and let the tool write the list:
+
+```
+dotnet run --project tools/Registry -- build my-registry public
+```
+
+`public/PluginList.xml` is the file to publish, at an `https` address everybody on the team can
+read without signing in: Meerkat sends nothing along when it asks for a list or fetches a plugin.
+The address of the list and the `Url` of every download have to be `https`.
+
+What holds for the registry holds here: the list is read when the user presses the button and not
+before, and a zip is installed only if it is what its entry names by `Sha256`. A plugin that two
+lists name is taken from the first of them, and the list of Meerkat is the first, so a list that
+was added does not replace a plugin of the registry. The list of Meerkat can be switched off where
+it stands; a list that was added is removed, and what was kept of it goes with it. A list is as
+much to be trusted as whoever can write to it: add only the ones of people you would run code from.
+
 ### From the template to the list
 
 The whole way in one place, with what the sample plugin of this repository has at each step. The

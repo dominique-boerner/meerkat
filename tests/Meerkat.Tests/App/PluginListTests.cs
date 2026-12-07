@@ -95,7 +95,7 @@ public sealed class PluginListTests
         var handler = new Answers(HttpStatusCode.OK, List(Entry("Acme.Deploys")));
         using var source = new WebPluginListSource(handler);
 
-        var text = await source.ReadAsync(CancellationToken.None);
+        var text = await source.ReadAsync(PluginList.Address, CancellationToken.None);
 
         Assert.Equal("Acme.Deploys", Assert.Single(PluginList.Parse(text)).Id);
         Assert.Equal(["GET https://dominique-boerner.github.io/meerkat/registry/PluginList.xml"], handler.Requests);
@@ -106,7 +106,7 @@ public sealed class PluginListTests
     {
         using var source = new WebPluginListSource(new Answers(HttpStatusCode.NotFound, "Not found"));
 
-        await Assert.ThrowsAsync<HttpRequestException>(() => source.ReadAsync(CancellationToken.None));
+        await Assert.ThrowsAsync<HttpRequestException>(() => source.ReadAsync(PluginList.Address, CancellationToken.None));
     }
 
     [Fact]
@@ -299,12 +299,12 @@ public sealed class PluginListTests
     {
         using var folder = new TemporaryDirectory();
         var store = new FilePluginListStore(Path.Combine(folder.Path, "kept", "plugin-list.xml"));
-        Assert.Null(store.Load());
+        Assert.Null(store.Load(PluginList.Address));
 
         var before = DateTimeOffset.UtcNow.AddSeconds(-5);
-        store.Save("<Plugins />");
+        store.Save(PluginList.Address, "<Plugins />");
 
-        var kept = store.Load();
+        var kept = store.Load(PluginList.Address);
         Assert.Equal("<Plugins />", kept?.Text);
         Assert.InRange(kept!.Value.ReadAt, before, DateTimeOffset.UtcNow.AddSeconds(5));
     }
@@ -321,13 +321,31 @@ public sealed class PluginListTests
 
         public int Saved { get; private set; }
 
-        public (string Text, DateTimeOffset ReadAt)? Load() => Text is null ? null : (Text, ReadAt);
+        /// <summary>What is kept of the lists that were added.</summary>
+        public Dictionary<Uri, (string Text, DateTimeOffset ReadAt)> Further { get; } = [];
 
-        public void Save(string text)
+        public List<Uri> Forgotten { get; } = [];
+
+        public (string Text, DateTimeOffset ReadAt)? Load(Uri address) =>
+            address != PluginList.Address ? Further.TryGetValue(address, out var kept) ? kept : null : Text is null ? null : (Text, ReadAt);
+
+        public void Save(Uri address, string text)
         {
             Saved++;
+            if (address != PluginList.Address)
+            {
+                Further[address] = (text, DateTimeOffset.UtcNow);
+                return;
+            }
+
             Text = text;
             ReadAt = DateTimeOffset.UtcNow;
+        }
+
+        public void Forget(Uri address)
+        {
+            Forgotten.Add(address);
+            Further.Remove(address);
         }
     }
 
@@ -359,9 +377,22 @@ public sealed class PluginListTests
 
         public int Asked { get; private set; }
 
-        public Task<string> ReadAsync(CancellationToken cancellationToken)
+        /// <summary>What the lists that were added answer with; one that is not named here cannot be reached.</summary>
+        public Dictionary<Uri, string> Further { get; } = [];
+
+        public List<Uri> AskedFor { get; } = [];
+
+        public Task<string> ReadAsync(Uri address, CancellationToken cancellationToken)
         {
             Asked++;
+            AskedFor.Add(address);
+            if (address != PluginList.Address)
+            {
+                return Further.TryGetValue(address, out var text)
+                    ? Task.FromResult(text)
+                    : Task.FromException<string>(new HttpRequestException("Nobody answers there."));
+            }
+
             return Failure is null ? Task.FromResult(Text) : Task.FromException<string>(Failure);
         }
     }

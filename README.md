@@ -720,7 +720,8 @@ build it as a plugin against the package
 from nuget.org, copy the result into `%LocalAppData%\Meerkat\plugins\<name>`, and Meerkat loads it at its next start. The
 *Plugins* page of the settings lists the plugins it found, switches them off, removes them, installs
 what others listed and opens
-that folder.
+that folder. A team that builds plugins for itself adds
+[a list of its own](docs/building-widgets.md#a-list-of-your-own) there.
 
 A template creates such a plugin, ready to be built and tried:
 
