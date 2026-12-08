@@ -70,7 +70,7 @@ public sealed class LinkPickerTests
 
         // Not for a title a note has, and not for one no file can have.
         Assert.DoesNotContain(LinkPicker.Suggest(Names, "Work/Roadmap", "retro"), note => note.IsNew);
-        Assert.Empty(LinkPicker.Suggest(Names, "Work/Roadmap", "a:b"));
+        Assert.Empty(LinkPicker.Suggest(Names, "Work/Roadmap", ".git"));
         Assert.DoesNotContain(LinkPicker.Suggest(Names, "Work/Roadmap", " "), note => note.IsNew);
     }
 
