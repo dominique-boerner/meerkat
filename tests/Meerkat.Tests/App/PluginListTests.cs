@@ -95,7 +95,7 @@ public sealed class PluginListTests
         var handler = new Answers(HttpStatusCode.OK, List(Entry("Acme.Deploys")));
         using var source = new WebPluginListSource(handler);
 
-        var text = await source.ReadAsync(PluginList.Address, CancellationToken.None);
+        var text = await source.ReadAsync(PluginList.Address, null, CancellationToken.None);
 
         Assert.Equal("Acme.Deploys", Assert.Single(PluginList.Parse(text)).Id);
         Assert.Equal(["GET https://dominique-boerner.github.io/meerkat/registry/PluginList.xml"], handler.Requests);
@@ -106,7 +106,7 @@ public sealed class PluginListTests
     {
         using var source = new WebPluginListSource(new Answers(HttpStatusCode.NotFound, "Not found"));
 
-        await Assert.ThrowsAsync<HttpRequestException>(() => source.ReadAsync(PluginList.Address, CancellationToken.None));
+        await Assert.ThrowsAsync<HttpRequestException>(() => source.ReadAsync(PluginList.Address, null, CancellationToken.None));
     }
 
     [Fact]
@@ -382,7 +382,7 @@ public sealed class PluginListTests
 
         public List<Uri> AskedFor { get; } = [];
 
-        public Task<string> ReadAsync(Uri address, CancellationToken cancellationToken)
+        public Task<string> ReadAsync(Uri address, string? token, CancellationToken cancellationToken)
         {
             Asked++;
             AskedFor.Add(address);

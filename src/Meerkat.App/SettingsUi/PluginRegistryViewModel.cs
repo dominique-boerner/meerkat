@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Net;
 using System.Net.Http;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -11,6 +12,7 @@ namespace Meerkat.App.SettingsUi;
 public sealed partial class ListedPluginViewModel : ObservableObject
 {
     private readonly PluginDescription _plugin;
+    private readonly Uri? _list;
     private readonly PluginInstaller? _installer;
     private readonly Action<Uri> _open;
     private readonly string _searched;
@@ -39,6 +41,7 @@ public sealed partial class ListedPluginViewModel : ObservableObject
     /// <param name="contracts">The major version of the contracts this Meerkat brings.</param>
     /// <param name="installer">Fetches the plugin; null where nothing is installed from the list.</param>
     /// <param name="source">The list the entry is from, where more than one is read; null where that says nothing.</param>
+    /// <param name="list">The address of that list, whose access token signs in where the plugin is fetched from its host.</param>
     public ListedPluginViewModel(
         PluginDescription plugin,
         bool isInstalled,
@@ -48,9 +51,11 @@ public sealed partial class ListedPluginViewModel : ObservableObject
         string? installedVersion = null,
         PluginInstaller? installer = null,
         bool isStaged = false,
-        string? source = null)
+        string? source = null,
+        Uri? list = null)
     {
         _plugin = plugin;
+        _list = list;
         _installer = installer;
         _open = open;
         _isStaged = isStaged;
@@ -154,7 +159,7 @@ public sealed partial class ListedPluginViewModel : ObservableObject
         IsInstalling = true;
         try
         {
-            await _installer.StageAsync(_plugin, cancellationToken);
+            await _installer.StageAsync(_plugin, _list, cancellationToken);
             IsStaged = true;
         }
         catch (PluginInstallException exception)
@@ -204,6 +209,8 @@ public sealed partial class PluginListViewModel : ObservableObject
 {
     private readonly Action<PluginListViewModel> _remove;
     private readonly Action _use;
+    private readonly PluginListTokens? _tokens;
+    private readonly Action? _signedIn;
 
     /// <summary>False if the list is left out for now: it is not asked and its plugins are not shown.</summary>
     [ObservableProperty]
@@ -225,17 +232,55 @@ public sealed partial class PluginListViewModel : ObservableObject
     [ObservableProperty]
     private bool _isNew;
 
-    public PluginListViewModel(Uri address, bool isUsed, Action use, Action<PluginListViewModel> remove)
+    /// <summary>True if the list is read with an access token, which the secret store of the system keeps.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TokenText), nameof(TokenHint))]
+    private bool _hasToken;
+
+    /// <summary>True while the row has a field for the access token of the list.</summary>
+    [ObservableProperty]
+    private bool _isEditingToken;
+
+    /// <summary>The token that is typed. One that is kept is never shown again.</summary>
+    [ObservableProperty]
+    private string _newToken = string.Empty;
+
+    /// <summary>Why what was typed was not kept as the token; null if nothing stands against it.</summary>
+    [ObservableProperty]
+    private string? _tokenError;
+
+    /// <param name="tokens">Keeps the access token of the list; null where a list is not signed in to.</param>
+    /// <param name="signedIn">Told that the list is read with a token now, or without one.</param>
+    public PluginListViewModel(
+        Uri address,
+        bool isUsed,
+        Action use,
+        Action<PluginListViewModel> remove,
+        PluginListTokens? tokens = null,
+        Action? signedIn = null)
     {
         Address = address;
         _isUsed = isUsed;
         _use = use;
         _remove = remove;
+        _tokens = tokens;
+        _signedIn = signedIn;
+        _hasToken = !IsPublic && tokens?.Of(address) is not null;
     }
 
     public Uri Address { get; }
 
     public bool IsPublic => Address == PluginList.Address;
+
+    /// <summary>False for the list of Meerkat, which everybody reads without signing in.</summary>
+    public bool CanSignIn => !IsPublic && _tokens is not null;
+
+    /// <summary>What opens the field for the token.</summary>
+    public string TokenText => HasToken ? "Change token" : "Add token";
+
+    public string TokenHint => HasToken
+        ? $"Sent to {Address.Host} only. Save it empty to read the list without a token."
+        : $"For a list that needs a sign-in. The token is sent to {Address.Host} only.";
 
     /// <summary>False for the list of Meerkat, which is switched off but not removed.</summary>
     public bool CanRemove => !IsPublic;
@@ -248,8 +293,64 @@ public sealed partial class PluginListViewModel : ObservableObject
 
     partial void OnIsUsedChanged(bool value) => _use();
 
+    partial void OnHasTokenChanged(bool value) => _signedIn?.Invoke();
+
     [RelayCommand]
     private void Remove() => _remove(this);
+
+    [RelayCommand]
+    private void EditToken()
+    {
+        NewToken = string.Empty;
+        TokenError = null;
+        IsEditingToken = CanSignIn;
+    }
+
+    [RelayCommand]
+    private void CancelToken()
+    {
+        IsEditingToken = false;
+        NewToken = string.Empty;
+        TokenError = null;
+    }
+
+    /// <summary>Keeps what was typed as the token of the list. Nothing typed takes the token away.</summary>
+    [RelayCommand]
+    private void SaveToken()
+    {
+        if (_tokens is null || !CanSignIn)
+        {
+            return;
+        }
+
+        var typed = NewToken.Trim();
+        if (typed.Length == 0)
+        {
+            if (!_tokens.Forget(Address))
+            {
+                TokenError = "The token could not be removed from the secret store of the system.";
+                return;
+            }
+
+            HasToken = false;
+        }
+        else if (!PluginListTokens.IsToken(typed))
+        {
+            TokenError = "This is no access token: it has a blank or another character in it that no token has.";
+            return;
+        }
+        else if (!_tokens.Keep(Address, typed))
+        {
+            TokenError = "The secret store of the system did not take the token.";
+            return;
+        }
+        else
+        {
+            HasToken = true;
+        }
+
+        CancelToken();
+    }
 }
 
 /// <summary>
@@ -274,13 +375,15 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
     private readonly PluginInstaller? _installer;
     private readonly Action<PluginListChoice>? _choose;
     private readonly Func<TimeSpan, CancellationToken, Task> _wait;
+    private readonly PluginListTokens? _tokens;
     private readonly Dictionary<Uri, (IReadOnlyList<PluginDescription> Plugins, DateTimeOffset ReadAt)> _read = [];
     private PluginListChoice _choice;
     private IReadOnlyList<PluginDescription> _plugins = [];
     private List<ListedPluginViewModel> _cards = [];
     private DateTimeOffset? _readAt;
     private CancellationTokenSource? _checking;
-    private (Uri Address, string Text, IReadOnlyList<PluginDescription> Plugins)? _found;
+    private (Uri Address, string Text, IReadOnlyList<PluginDescription> Plugins, string? Token)? _found;
+    private bool _clearingToken;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ButtonText), nameof(Origin), nameof(Age))]
@@ -334,6 +437,17 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ShowsTrustNote))]
     private string? _listError;
 
+    /// <summary>
+    /// True once the address that was typed answered as one does that wants a sign-in first: there
+    /// is a field for an access token then, and not before.
+    /// </summary>
+    [ObservableProperty]
+    private bool _asksForToken;
+
+    /// <summary>The access token for the list the user is about to add.</summary>
+    [ObservableProperty]
+    private string _newToken = string.Empty;
+
     /// <param name="installed">The names of the plugins that are installed.</param>
     /// <param name="open">Opens the repository of a plugin in the browser.</param>
     /// <param name="store">Keeps the lists between two times they are asked for; null keeps nothing.</param>
@@ -343,6 +457,7 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
     /// <param name="choice">The lists that are read; left out, it is the one of Meerkat.</param>
     /// <param name="choose">Stores which lists are read, when the user changes them.</param>
     /// <param name="wait">Waits, in place of the clock; left out everywhere but in tests.</param>
+    /// <param name="tokens">Keeps the access tokens of the lists that need a sign-in; null where no list is signed in to.</param>
     public PluginRegistryViewModel(
         IPluginListSource source,
         IEnumerable<string> installed,
@@ -355,9 +470,11 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
         PluginInstaller? installer = null,
         PluginListChoice? choice = null,
         Action<PluginListChoice>? choose = null,
-        Func<TimeSpan, CancellationToken, Task>? wait = null)
+        Func<TimeSpan, CancellationToken, Task>? wait = null,
+        PluginListTokens? tokens = null)
     {
         _source = source;
+        _tokens = tokens;
         _store = store;
         _now = now ?? (() => DateTimeOffset.UtcNow);
         _installed = new HashSet<string>(installed, StringComparer.OrdinalIgnoreCase);
@@ -374,7 +491,7 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
         Lists.Add(new PluginListViewModel(PluginList.Address, _choice.UsePublic, Choose, Remove));
         foreach (var address in _choice.Added())
         {
-            Lists.Add(new PluginListViewModel(address, used.Contains(address), Choose, Remove));
+            Lists.Add(Added(address, used.Contains(address)));
         }
 
         foreach (var address in used)
@@ -420,9 +537,13 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
                 [var host] => $"Asks {host} for the list of plugins when you press the button, and not before. ",
                 _ => $"Asks {string.Join(", ", hosts.SkipLast(1))} and {hosts[^1]} for their lists of plugins when you press the button, and not before. ",
             };
+            var signsIn = Lists.Any(list => list.HasToken)
+                ? "The access token of a list is kept by the secret store of your system and sent to the host of that list only, to read it and to fetch its plugins from there. "
+                : string.Empty;
             return asks +
                 "An address you type to add a list is asked for it once you stop typing. " +
                 "What was read is kept on this computer and shown again the next time. " +
+                signsIn +
                 "A plugin is fetched when you press Install, from the address its entry names, and only installed if it is the file " +
                 "the entry names by its SHA-256. That a plugin is listed does not say anybody reviewed it: read its source before you install it.";
         }
@@ -448,6 +569,24 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
 
     partial void OnNewListChanged(string value)
     {
+        // A token goes with the address it was typed for: another address is another host, which gets nothing of it.
+        _clearingToken = true;
+        NewToken = string.Empty;
+        _clearingToken = false;
+        AsksForToken = false;
+        Check();
+    }
+
+    partial void OnNewTokenChanged(string value)
+    {
+        if (!_clearingToken)
+        {
+            Check();
+        }
+    }
+
+    private void Check()
+    {
         _checking?.Cancel();
         _checking = new CancellationTokenSource();
         _found = null;
@@ -455,7 +594,9 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
         FoundDetail = null;
         ListError = null;
         IsChecking = false;
-        Checked = string.IsNullOrWhiteSpace(value) ? Task.CompletedTask : CheckAsync(value, _checking.Token);
+        Checked = string.IsNullOrWhiteSpace(NewList)
+            ? Task.CompletedTask
+            : CheckAsync(NewList, NewToken.Trim() is { Length: > 0 } token ? token : null, _checking.Token);
     }
 
     // The field goes with the lists: opened again, they show what is there and nothing half typed.
@@ -485,7 +626,7 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
             var list = Lists.First(known => known.Address == address);
             try
             {
-                var text = await _source.ReadAsync(address, cancellationToken);
+                var text = await _source.ReadAsync(address, _tokens?.Of(address), cancellationToken);
                 _read[address] = (PluginList.Parse(text), _now());
                 _store?.Save(address, text);
                 list.Failed = false;
@@ -494,7 +635,15 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
             {
                 // What was shown of it before stays: an old list is better than none.
                 list.Failed = true;
-                var why = exception is OperationCanceledException ? "the website did not answer in time." : exception.Message;
+                var why = exception switch
+                {
+                    OperationCanceledException => "the website did not answer in time.",
+                    HttpRequestException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden } when list.HasToken =>
+                        $"{address.Host} did not take the access token. Enter a new one at the list.",
+                    HttpRequestException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden } when list.CanSignIn =>
+                        $"{address.Host} asks for a sign-in. Enter an access token at the list.",
+                    _ => exception.Message,
+                };
                 problems.Add(addresses.Count > 1
                     ? $"The list of {list.Name} could not be read: {why}"
                     : $"The list could not be read: {why}");
@@ -533,19 +682,33 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
             known.IsNew = false;
         }
 
+        // The token first: a list that is added without it could not be read again.
+        if (found.Token is { } token && _tokens?.Keep(found.Address, token) != true)
+        {
+            ListError = "The secret store of your system did not take the access token, so the list was not added.";
+            return;
+        }
+
         _read[found.Address] = (found.Plugins, _now());
         _store?.Save(found.Address, found.Text);
-        Lists.Add(new PluginListViewModel(found.Address, true, Choose, Remove) { IsNew = true });
+        var list = Added(found.Address, isUsed: true);
+        list.IsNew = true;
+        Lists.Add(list);
         CancelAdd();
         Choose();
     }
+
+    private PluginListViewModel Added(Uri address, bool isUsed) =>
+        new(address, isUsed, Choose, Remove, _tokens, () => OnPropertyChanged(nameof(Info)));
 
     /// <summary>
     /// Looks at what was typed once nothing more is typed for a moment, and asks the address for its
     /// list. Typing on takes the question back.
     /// </summary>
-    private async Task CheckAsync(string typed, CancellationToken cancellationToken)
+    private async Task CheckAsync(string typed, string? token, CancellationToken cancellationToken)
     {
+        string? text = null;
+        Uri? asked = null;
         try
         {
             await _wait(Pause, cancellationToken);
@@ -561,11 +724,18 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
                 return;
             }
 
+            if (token is not null && !PluginListTokens.IsToken(token))
+            {
+                ListError = "This is no access token: it has a blank or another character in it that no token has.";
+                return;
+            }
+
+            asked = address;
             IsChecking = true;
-            var text = await _source.ReadAsync(address, cancellationToken);
+            text = await _source.ReadAsync(address, _tokens is null ? null : token, cancellationToken);
             var plugins = PluginList.Parse(text);
             cancellationToken.ThrowIfCancellationRequested();
-            _found = (address, text, plugins);
+            _found = (address, text, plugins, _tokens is null ? null : token);
             FoundDetail = Count(plugins.Count);
             FoundName = address.Host;
         }
@@ -574,11 +744,26 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
             // Something else was typed, or the field is gone.
             return;
         }
+        catch (HttpRequestException exception) when (_tokens is not null && asked is not null && WantsSignIn(exception.StatusCode))
+        {
+            // A server that wants a sign-in says so, or says there is nothing: it does not tell strangers what it has.
+            AsksForToken = true;
+            var answer = $"the server answered {(int)exception.StatusCode!.Value} {new HttpResponseMessage(exception.StatusCode.Value).ReasonPhrase}".TrimEnd();
+            ListError = (token, exception.StatusCode) switch
+            {
+                (null, HttpStatusCode.NotFound) => $"No plugin list at this address · {answer}. If the list needs a sign-in, enter an access token for {asked.Host}.",
+                (null, _) => $"This list needs a sign-in · {answer}. Enter an access token for {asked.Host}.",
+                (_, HttpStatusCode.NotFound) => $"No plugin list at this address that the token may read · {answer}",
+                _ => $"{asked.Host} did not take the access token · {answer}",
+            };
+        }
         catch (Exception exception) when (exception is HttpRequestException or FormatException or OperationCanceledException)
         {
             ListError = "No plugin list at this address · " + exception switch
             {
                 HttpRequestException { StatusCode: { } status } => $"the server answered {(int)status} {new HttpResponseMessage(status).ReasonPhrase}".TrimEnd(),
+                FormatException when IsPage(text) =>
+                    "what is there is a page of the website, as one to sign in is. A list behind a sign-in is read from an address that takes an access token",
                 FormatException => "what is there is not a list of plugins",
                 OperationCanceledException => "the server did not answer in time",
                 _ => exception.Message,
@@ -587,6 +772,14 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
 
         IsChecking = false;
     }
+
+    private static bool WantsSignIn(HttpStatusCode? status) =>
+        status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound;
+
+    // A website that wants a sign-in in the browser sends whoever asks to its page for that, which answers as any page does.
+    private static bool IsPage(string? text) =>
+        text?.TrimStart() is { } start
+        && (start.StartsWith("<!doctype html", StringComparison.OrdinalIgnoreCase) || start.StartsWith("<html", StringComparison.OrdinalIgnoreCase));
 
     private void Remove(PluginListViewModel list)
     {
@@ -597,6 +790,9 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
 
         _read.Remove(list.Address);
         _store?.Forget(list.Address);
+
+        // Its token goes with it. One the secret store keeps hold of is left there, where nothing reads it any more.
+        _tokens?.Forget(list.Address);
         Choose();
     }
 
@@ -671,7 +867,8 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
                     _versionOf?.Invoke(plugin.Id),
                     _installer,
                     staged.Contains(plugin.Id),
-                    several ? list.Name : null));
+                    several ? list.Name : null,
+                    list.Address));
             }
         }
 

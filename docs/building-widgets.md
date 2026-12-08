@@ -415,8 +415,39 @@ dotnet run --project tools/Registry -- build my-registry public
 ```
 
 `public/PluginList.xml` is the file to publish, at an `https` address everybody on the team can
-read without signing in: Meerkat sends nothing along when it asks for a list or fetches a plugin.
-The address of the list and the `Url` of every download have to be `https`.
+read. The address of the list and the `Url` of every download have to be `https`.
+
+#### A list behind a sign-in
+
+A list on a server of the team is often only read after a sign-in. Meerkat signs in with an access
+token: where an address answers `401`, `403` or `404` when it is added, a field for the token
+appears below it, and the list is added once the server answered with the list. Later the token is
+changed or taken away in the row of the list, with *Change token*; a list that was added without
+one gets one with *Add token*.
+
+- The token is sent as `Authorization: Bearer <token>`. An address that wants a sign-in in the
+  browser, with a page for it, is nothing Meerkat can read: use an address of the API of the
+  server, which takes a token.
+- It is sent to the host of the list and to no other. A download gets it when its `Url` lies on
+  that host, at the same port; one that lies elsewhere is fetched without it. The list of Meerkat
+  is always read without a token.
+- It is kept by the secret store of the system (the Credential Manager of Windows, the keyring on
+  Linux, the keychain of macOS) and not in the settings. Removing the list removes it.
+- Everybody enters a token of their own, and one that may only read is enough.
+
+On GitLab, for example, the list can lie in a repository and the zips in the package registry of a
+project, and a token with the scope `read_api` reads both:
+
+```
+https://gitlab.example.com/api/v4/projects/<id>/repository/files/PluginList.xml/raw?ref=main
+https://gitlab.example.com/api/v4/projects/<id>/packages/generic/<name>/<version>/<file>.zip
+```
+
+Whether a server takes the token this way is quickly tried, before anybody adds the list:
+
+```
+curl -H "Authorization: Bearer <token>" "<address of the list>"
+```
 
 What holds for the registry holds here: once it is added, the list is read when the user presses
 the button and not before, and a zip is installed only if it is what its entry names by `Sha256`. A plugin that two

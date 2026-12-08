@@ -9,6 +9,14 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Added
+
+- A list of plugins a team keeps for itself can lie behind a sign-in. Where the address of a list
+  wants one, *Add list* on the page *Plugins* shows a field for an access token, and the token of a
+  list is changed or removed in its row. Meerkat keeps it in the secret store of the system and
+  sends it to the host of that list only, to read the list and to fetch its plugins from there.
+  What an address has to take is in [Building widgets](docs/building-widgets.md#a-list-behind-a-sign-in).
+
 ### Fixed
 
 - Linux and macOS: opening a note in its editor no longer runs it when the file has the executable bit,

@@ -53,8 +53,8 @@ public sealed class PluginListsTests
         var handler = new Answers();
         using var source = new WebPluginListSource(handler);
 
-        await source.ReadAsync(Team, CancellationToken.None);
-        await Assert.ThrowsAsync<HttpRequestException>(() => source.ReadAsync(new Uri("http://git.acme.example/list.xml"), CancellationToken.None));
+        await source.ReadAsync(Team, null, CancellationToken.None);
+        await Assert.ThrowsAsync<HttpRequestException>(() => source.ReadAsync(new Uri("http://git.acme.example/list.xml"), null, CancellationToken.None));
 
         Assert.Equal(["GET https://git.acme.example/plugins/PluginList.xml"], handler.Requests);
     }
@@ -222,7 +222,8 @@ public sealed class PluginListsTests
     [InlineData("https://git.acme.example/plugins/PluginList.xml", "This list is there already.")]
     [InlineData("https://nobody.example/PluginList.xml", "No plugin list at this address · Nobody answers there.")]
     [InlineData("https://git.acme.example/missing", "No plugin list at this address · the server answered 404 Not Found")]
-    [InlineData("https://git.acme.example/page", "No plugin list at this address · what is there is not a list of plugins")]
+    [InlineData("https://git.acme.example/page", "No plugin list at this address · what is there is a page of the website, as one to sign in is. A list behind a sign-in is read from an address that takes an access token")]
+    [InlineData("https://git.acme.example/other", "No plugin list at this address · what is there is not a list of plugins")]
     [InlineData("https://git.acme.example/slow", "No plugin list at this address · the server did not answer in time")]
     public async Task WhatIsNoList_IsNotAdded_AndThePageSaysWhy(string typed, string expected)
     {
@@ -432,10 +433,11 @@ public sealed class PluginListsTests
     /// <summary>Addresses that answer with everything but a list.</summary>
     private sealed class Sites : IPluginListSource
     {
-        public Task<string> ReadAsync(Uri address, CancellationToken cancellationToken) => address.AbsolutePath switch
+        public Task<string> ReadAsync(Uri address, string? token, CancellationToken cancellationToken) => address.AbsolutePath switch
         {
             "/missing" => Task.FromException<string>(new HttpRequestException("Response status code does not indicate success: 404 (Not Found).", null, HttpStatusCode.NotFound)),
             "/page" => Task.FromResult("<html />"),
+            "/other" => Task.FromResult("<Feed />"),
             "/slow" => Task.FromException<string>(new TaskCanceledException()),
             _ => Task.FromException<string>(new HttpRequestException("Nobody answers there.")),
         };

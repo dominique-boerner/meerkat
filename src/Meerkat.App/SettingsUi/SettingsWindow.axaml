@@ -624,6 +624,7 @@
                                                                 <ItemsControl.ItemTemplate>
                                                                     <DataTemplate DataType="local:PluginListViewModel">
                                                                         <Panel>
+                                                                            <StackPanel>
                                                                             <DockPanel Margin="10,7">
                                                                                 <CheckBox DockPanel.Dock="Left"
                                                                                           VerticalAlignment="Center"
@@ -638,6 +639,14 @@
                                                                                         VerticalAlignment="Center"
                                                                                         Command="{Binding RemoveCommand}"
                                                                                         IsVisible="{Binding CanRemove}" />
+                                                                                <!-- A list on a server of one's own is often only read after a sign-in. -->
+                                                                                <Button DockPanel.Dock="Right"
+                                                                                        Theme="{StaticResource ActionLink}"
+                                                                                        Content="{Binding TokenText}"
+                                                                                        Margin="16,0,0,0"
+                                                                                        VerticalAlignment="Center"
+                                                                                        Command="{Binding EditTokenCommand}"
+                                                                                        IsVisible="{Binding CanSignIn}" />
                                                                                 <TextBlock DockPanel.Dock="Right"
                                                                                            Classes="fine"
                                                                                            Classes.problem="{Binding Failed}"
@@ -651,10 +660,49 @@
                                                                                         <Border Classes="chip unreviewed" IsVisible="{Binding CanRemove}">
                                                                                             <TextBlock Text="not reviewed" />
                                                                                         </Border>
+                                                                                        <Border Classes="chip" IsVisible="{Binding HasToken}">
+                                                                                            <TextBlock Text="signs in" />
+                                                                                        </Border>
                                                                                     </StackPanel>
                                                                                     <TextBlock Classes="fine" Margin="0,2,0,0" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Address}" />
                                                                                 </StackPanel>
                                                                             </DockPanel>
+                                                                            <!-- The token of the list: typed here, kept by the system, and never shown again. -->
+                                                                            <StackPanel Margin="44,0,10,10" IsVisible="{Binding IsEditingToken}">
+                                                                                <DockPanel>
+                                                                                    <Button DockPanel.Dock="Right"
+                                                                                            Theme="{StaticResource ActionLink}"
+                                                                                            Classes="strong"
+                                                                                            Content="Cancel"
+                                                                                            Margin="16,0,6,0"
+                                                                                            VerticalAlignment="Center"
+                                                                                            Command="{Binding CancelTokenCommand}" />
+                                                                                    <Button DockPanel.Dock="Right"
+                                                                                            Theme="{DynamicResource Overlay.PrimaryButton}"
+                                                                                            Margin="8,0,0,0"
+                                                                                            Content="Save"
+                                                                                            Command="{Binding SaveTokenCommand}" />
+                                                                                    <TextBox PasswordChar="●"
+                                                                                             PlaceholderText="Access token"
+                                                                                             Text="{Binding NewToken}">
+                                                                                        <TextBox.KeyBindings>
+                                                                                            <KeyBinding Gesture="Enter" Command="{Binding SaveTokenCommand}" />
+                                                                                            <KeyBinding Gesture="Escape" Command="{Binding CancelTokenCommand}" />
+                                                                                        </TextBox.KeyBindings>
+                                                                                    </TextBox>
+                                                                                </DockPanel>
+                                                                                <Panel Margin="2,8,0,0">
+                                                                                    <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                                                                                               Text="{Binding TokenHint}"
+                                                                                               TextWrapping="Wrap"
+                                                                                               IsVisible="{Binding TokenError, Converter={x:Static ObjectConverters.IsNull}}" />
+                                                                                    <TextBlock Foreground="{DynamicResource Overlay.Danger}"
+                                                                                               Text="{Binding TokenError}"
+                                                                                               TextWrapping="Wrap"
+                                                                                               IsVisible="{Binding TokenError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                                                                </Panel>
+                                                                            </StackPanel>
+                                                                            </StackPanel>
                                                                             <!-- A list that was added just now is marked for a moment. -->
                                                                             <Border Classes="added" IsVisible="{Binding IsNew}" />
                                                                         </Panel>
@@ -698,6 +746,18 @@
                                                                                 </TextBox.KeyBindings>
                                                                             </TextBox>
                                                                         </DockPanel>
+                                                                        <!-- Only there once the address answered as one does that wants a sign-in first. -->
+                                                                        <TextBox Name="NewPluginListToken"
+                                                                                 Margin="0,8,0,0"
+                                                                                 PasswordChar="●"
+                                                                                 PlaceholderText="Access token"
+                                                                                 Text="{Binding NewToken}"
+                                                                                 IsVisible="{Binding AsksForToken}">
+                                                                            <TextBox.KeyBindings>
+                                                                                <KeyBinding Gesture="Enter" Command="{Binding AddListCommand}" />
+                                                                                <KeyBinding Gesture="Escape" Command="{Binding CancelAddCommand}" />
+                                                                            </TextBox.KeyBindings>
+                                                                        </TextBox>
                                                                         <!-- One line below the field: what adding a list means, then what Meerkat found at the address. -->
                                                                         <Panel Margin="2,8,0,0">
                                                                             <TextBlock Theme="{DynamicResource Overlay.Hint}"

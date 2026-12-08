@@ -111,6 +111,7 @@ public sealed class OverlayShellShortcutsTests : IDisposable
             new WebPluginListSource(),
             new FilePluginListStore(Path.Combine(_directory, "plugin-list.xml")),
             new PluginInstaller(new WebPluginDownloadSource(), Path.Combine(_directory, "plugins-waiting")),
+            new PluginListTokens(store),
             new ServiceCollection().AddSingleton(apps).BuildServiceProvider(),
             new NoSystem(),
             new NoOverlayWindows(),

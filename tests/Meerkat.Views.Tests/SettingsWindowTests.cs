@@ -248,6 +248,72 @@ public sealed class SettingsWindowTests : IDisposable
     });
 
     [Fact]
+    public Task PluginsPage_AsksForAToken_WhereAListWantsASignIn() => Headless.Run(() =>
+    {
+        var source = new ListSource { Token = "glpat-of-the-team" };
+        var secrets = new Secrets();
+        var registry = new PluginRegistryViewModel(
+            source, [], "windows", 2, _ => { }, wait: (_, _) => Task.CompletedTask, tokens: new Meerkat.App.Plugins.PluginListTokens(secrets));
+        var (window, viewModel) = Show(registry: registry);
+        viewModel.SelectPlugins();
+        Headless.Settle(window);
+        window.Click(window.FindControl<Avalonia.Controls.Primitives.ToggleButton>("PluginListsButton")!);
+        var lists = window.FindControl<Avalonia.Controls.Primitives.Popup>("PluginListsPopup")!.Child!;
+        List<string?> Shown() => [.. lists.Visible<TextBlock>().Select(text => text.Text)];
+        Button Link(string content) => lists.Visible<Button>().Single(button => button.Content as string == content);
+
+        // The list of Meerkat is read by everybody, so nothing about a token stands in its row.
+        Assert.DoesNotContain("Add token", lists.Visible<Button>().Select(button => button.Content as string));
+
+        // There is one field until the address answered as one does that wants a sign-in.
+        Headless.Click(window, window.FindControl<Button>("StartAddPluginList")!);
+        Headless.Settle(window);
+        var field = Assert.Single(lists.Visible<TextBox>());
+        field.Text = "https://git.acme.example/api/v4/projects/7/repository/files/PluginList.xml/raw?ref=main";
+        Headless.Settle(window);
+
+        Picture(window, "lists-sign-in");
+        Assert.Contains(
+            "No plugin list at this address · the server answered 404 Not Found. If the list needs a sign-in, enter an access token for git.acme.example.",
+            Shown());
+        var token = window.FindControl<TextBox>("NewPluginListToken")!;
+        Assert.True(token.IsEffectivelyVisible);
+        Assert.Equal('●', token.PasswordChar);
+        Assert.False(window.FindControl<Button>("AddPluginList")!.IsEffectivelyEnabled);
+
+        token.Text = "glpat-of-the-team";
+        Headless.Settle(window);
+        Assert.Contains("· 2 plugins", Shown());
+        Headless.Click(window, window.FindControl<Button>("AddPluginList")!);
+        Headless.Settle(window);
+
+        Picture(window, "lists-signed-in");
+        var texts = Shown();
+        Assert.Contains("signs in", texts);
+        Assert.DoesNotContain("glpat-of-the-team", texts);
+        Assert.Empty(lists.Visible<TextBox>());
+        Assert.True(registry.Lists[1].HasToken);
+
+        // The token is changed where the list stands, in a field that does not show the one that is kept.
+        Headless.Click(window, Link("Change token"));
+        Headless.Settle(window);
+        Picture(window, "lists-token");
+        var change = Assert.Single(lists.Visible<TextBox>());
+        Assert.True(string.IsNullOrEmpty(change.Text));
+        Assert.Equal('●', change.PasswordChar);
+        Assert.Contains("Sent to git.acme.example only. Save it empty to read the list without a token.", Shown());
+
+        Headless.Click(window, Link("Save"));
+        Headless.Settle(window);
+
+        Assert.False(registry.Lists[1].HasToken);
+        Assert.DoesNotContain("signs in", Shown());
+        Assert.Empty(lists.Visible<TextBox>());
+        _ = Link("Add token");
+        window.Close();
+    });
+
+    [Fact]
     public Task PluginsPage_ListsWhatOthersBuilt_OnceItIsAskedFor() => Headless.Run(() =>
     {
         var source = new ListSource();
@@ -655,7 +721,7 @@ public sealed class SettingsWindowTests : IDisposable
 
     private sealed class Download(byte[] zip) : Meerkat.App.Plugins.IPluginDownloadSource
     {
-        public Task<byte[]> ReadAsync(Uri url, CancellationToken cancellationToken) => Task.FromResult(zip);
+        public Task<byte[]> ReadAsync(Uri url, string? token, CancellationToken cancellationToken) => Task.FromResult(zip);
     }
 
     private static double Top(Control control, Window window) => control.TranslatePoint(default, window)!.Value.Y;
@@ -718,6 +784,18 @@ public sealed class SettingsWindowTests : IDisposable
         public void Dispose() => resume();
     }
 
+    /// <summary>Keeps what it is given, as the secret store of a system does.</summary>
+    private sealed class Secrets : Meerkat.Abstractions.IWidgetSecretStore
+    {
+        private readonly Dictionary<string, string> _kept = [];
+
+        public string? Read(string key) => _kept.GetValueOrDefault(key);
+
+        public void Write(string key, string secret) => _kept[key] = secret;
+
+        public void Delete(string key) => _kept.Remove(key);
+    }
+
     private sealed class ListSource : Meerkat.App.Plugins.IPluginListSource
     {
         public int Asked { get; private set; }
@@ -725,9 +803,17 @@ public sealed class SettingsWindowTests : IDisposable
         /// <summary>What the first entry says on top: its version and what to fetch.</summary>
         public string Download { get; init; } = string.Empty;
 
-        public Task<string> ReadAsync(Uri address, CancellationToken cancellationToken)
+        /// <summary>The token a list that was added is read with; null where it is read by everybody.</summary>
+        public string? Token { get; init; }
+
+        public Task<string> ReadAsync(Uri address, string? token, CancellationToken cancellationToken)
         {
             Asked++;
+            if (address != Meerkat.App.Plugins.PluginList.Address && token != Token)
+            {
+                return Task.FromException<string>(new System.Net.Http.HttpRequestException("Not found.", null, System.Net.HttpStatusCode.NotFound));
+            }
+
             return Task.FromResult(
                 "<Plugins xmlns=\"https://dominique-boerner.github.io/meerkat/registry/1\">" +
                 "<Plugin><Id>Acme.Deploys</Id><Name>Deploys</Name><Author>Acme</Author><Description>Says which version runs where.</Description>" +

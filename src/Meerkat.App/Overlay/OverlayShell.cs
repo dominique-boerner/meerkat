@@ -41,6 +41,7 @@ public sealed class OverlayShell(
     IPluginListSource pluginList,
     IPluginListStore pluginListStore,
     PluginInstaller pluginInstaller,
+    PluginListTokens pluginListTokens,
     IServiceProvider services,
     IScreenCaptureExclusion captureExclusion,
     IOverlayWindows overlayWindows,
@@ -781,7 +782,8 @@ public sealed class OverlayShell(
             versionOf: name => plugins.Plugins.FirstOrDefault(plugin => string.Equals(plugin.Name, name, StringComparison.OrdinalIgnoreCase))?.Version,
             installer: pluginInstaller,
             choice: new PluginListChoice(settings.Current.UsePublicPluginList, [.. settings.Current.PluginLists], [.. settings.Current.PluginListsOff]),
-            choose: ChoosePluginLists);
+            choose: ChoosePluginLists,
+            tokens: pluginListTokens);
         SettingsViewModel? viewModel = null;
         PluginViewModel Describe(PluginInfo plugin)
         {

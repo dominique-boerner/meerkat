@@ -1,5 +1,6 @@
 using System.IO;
 using System.IO.Compression;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
@@ -13,8 +14,9 @@ public sealed class PluginInstallException(string message, Exception? inner = nu
 public interface IPluginDownloadSource
 {
     /// <summary>What lies at the address, whole.</summary>
+    /// <param name="token">The access token to sign in with; null where nothing is sent along.</param>
     /// <exception cref="HttpRequestException">It could not be fetched, or is more than a plugin is.</exception>
-    Task<byte[]> ReadAsync(Uri url, CancellationToken cancellationToken);
+    Task<byte[]> ReadAsync(Uri url, string? token, CancellationToken cancellationToken);
 }
 
 /// <param name="handler">Answers the requests in place of the network; left out everywhere but in tests.</param>
@@ -22,14 +24,15 @@ public sealed class WebPluginDownloadSource(HttpMessageHandler? handler = null) 
 {
     private readonly HttpClient _client = CreateClient(handler);
 
-    public async Task<byte[]> ReadAsync(Uri url, CancellationToken cancellationToken)
+    public async Task<byte[]> ReadAsync(Uri url, string? token, CancellationToken cancellationToken)
     {
         if (url.Scheme != Uri.UriSchemeHttps)
         {
             throw new HttpRequestException("A plugin is only fetched over https.");
         }
 
-        using var response = await _client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        using var request = PluginListTokens.Request(url, token);
+        using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -56,7 +59,8 @@ public sealed class WebPluginDownloadSource(HttpMessageHandler? handler = null) 
 /// moves them in when Meerkat starts the next time.
 /// </summary>
 /// <param name="stagingDirectory">Where a plugin waits for the next start, a folder for each.</param>
-public sealed class PluginInstaller(IPluginDownloadSource source, string stagingDirectory)
+/// <param name="tokens">The access tokens of the lists that need a sign-in; null where nothing is sent along.</param>
+public sealed class PluginInstaller(IPluginDownloadSource source, string stagingDirectory, PluginListTokens? tokens = null)
 {
     /// <summary>More than a plugin with its libraries is, and little enough to hold in memory.</summary>
     public const int MaxDownloadBytes = 100 * 1024 * 1024;
@@ -113,17 +117,36 @@ public sealed class PluginInstaller(IPluginDownloadSource source, string staging
     /// for the next start.
     /// </summary>
     /// <exception cref="PluginInstallException">It could not be fetched, is not what the list names, or is no plugin.</exception>
-    public async Task StageAsync(PluginDescription plugin, CancellationToken cancellationToken)
+    public Task StageAsync(PluginDescription plugin, CancellationToken cancellationToken) => StageAsync(plugin, null, cancellationToken);
+
+    /// <summary>
+    /// Fetches the plugin as <see cref="StageAsync(PluginDescription, CancellationToken)"/> does, and
+    /// signs in with the token of its list where what is fetched lies on the host of that list.
+    /// </summary>
+    /// <param name="list">The list the entry is from; null where that is not known, and nothing is sent along then.</param>
+    /// <exception cref="PluginInstallException">It could not be fetched, is not what the list names, or is no plugin.</exception>
+    public async Task StageAsync(PluginDescription plugin, Uri? list, CancellationToken cancellationToken)
     {
         if (plugin.Download is not { } download || !PluginChanges.IsPluginName(plugin.Id) || !IsStagedName(plugin.Id))
         {
             throw new PluginInstallException("The list names nothing to fetch for this plugin.");
         }
 
+        var token = list is null ? null : tokens?.For(list, download.Url);
         byte[] zip;
         try
         {
-            zip = await source.ReadAsync(download.Url, cancellationToken).ConfigureAwait(false);
+            zip = await source.ReadAsync(download.Url, token, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpRequestException exception) when (exception.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        {
+            throw new PluginInstallException(
+                token is not null
+                    ? $"{download.Url.Host} did not take the access token of the list. Nothing was installed."
+                    : list is not null && PluginListTokens.SameHost(list, download.Url)
+                        ? $"{download.Url.Host} asks for a sign-in. Enter an access token at the list the plugin is from."
+                        : $"{download.Url.Host} asks for a sign-in, and the access token of a list is only sent to the host of that list.",
+                exception);
         }
         catch (HttpRequestException exception)
         {

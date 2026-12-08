@@ -125,8 +125,9 @@ public sealed record PluginListChoice(bool UsePublic, IReadOnlyList<string> Furt
 public interface IPluginListSource
 {
     /// <summary>The list as it is published at the address right now, as text.</summary>
+    /// <param name="token">The access token to sign in with; null where the list is read without one.</param>
     /// <exception cref="HttpRequestException">The website could not be reached or did not answer with the list.</exception>
-    Task<string> ReadAsync(Uri address, CancellationToken cancellationToken);
+    Task<string> ReadAsync(Uri address, string? token, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -210,14 +211,15 @@ public sealed class WebPluginListSource(HttpMessageHandler? handler = null) : IP
 {
     private readonly HttpClient _client = CreateClient(handler);
 
-    public async Task<string> ReadAsync(Uri address, CancellationToken cancellationToken)
+    public async Task<string> ReadAsync(Uri address, string? token, CancellationToken cancellationToken)
     {
         if (address.Scheme != Uri.UriSchemeHttps)
         {
             throw new HttpRequestException("A list of plugins is only read over https.");
         }
 
-        using var response = await _client.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        using var request = PluginListTokens.Request(address, token);
+        using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
     }

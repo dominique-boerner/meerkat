@@ -149,8 +149,8 @@ public sealed class PluginInstallerTests : IDisposable
     {
         using var source = new WebPluginDownloadSource(new Answers("zip"u8.ToArray()));
 
-        Assert.Equal("zip"u8.ToArray(), await source.ReadAsync(new Uri("https://example.org/Acme.Deploys.zip"), CancellationToken.None));
-        await Assert.ThrowsAsync<HttpRequestException>(() => source.ReadAsync(new Uri("http://example.org/Acme.Deploys.zip"), CancellationToken.None));
+        Assert.Equal("zip"u8.ToArray(), await source.ReadAsync(new Uri("https://example.org/Acme.Deploys.zip"), null, CancellationToken.None));
+        await Assert.ThrowsAsync<HttpRequestException>(() => source.ReadAsync(new Uri("http://example.org/Acme.Deploys.zip"), null, CancellationToken.None));
     }
 
     [Fact]
@@ -308,7 +308,7 @@ public sealed class PluginInstallerTests : IDisposable
     {
         public List<Uri> Asked { get; } = [];
 
-        public Task<byte[]> ReadAsync(Uri url, CancellationToken cancellationToken)
+        public Task<byte[]> ReadAsync(Uri url, string? token, CancellationToken cancellationToken)
         {
             Asked.Add(url);
             return content is null
