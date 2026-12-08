@@ -487,12 +487,15 @@ public sealed partial class NotesWidgetViewModel : ObservableObject, INoteWriter
         Guard(() =>
         {
             CommitEditing();
+            var before = LinkedNames();
+            var was = _selectedName;
             renamed = isUsable && _store.Rename(_selectedName, name);
             if (renamed)
             {
                 _selectedName = name;
                 ShowLocation();
                 RefreshList();
+                KeepLinks(before, note => string.Equals(note, was, NotePath.Comparison) ? name : note);
             }
             else
             {
@@ -573,16 +576,18 @@ public sealed partial class NotesWidgetViewModel : ObservableObject, INoteWriter
             {
                 var newPath = NotePath.Combine(NotePath.Folder(path), name);
                 CommitEditing();
+                var before = LinkedNames();
                 renamed = !name.Contains(NotePath.Separator) && _store.RenameFolder(path, newPath);
                 if (renamed)
                 {
                     FolderMoved(path, newPath);
                     ShowSaved();
+                    RefreshList();
+                    KeepLinks(before, note => InMovedFolder(note, path, newPath));
+                    return;
                 }
-                else
-                {
-                    ShowError("This name is taken or cannot be used for a folder");
-                }
+
+                ShowError("This name is taken or cannot be used for a folder");
             }
 
             RefreshList();
@@ -823,6 +828,7 @@ public sealed partial class NotesWidgetViewModel : ObservableObject, INoteWriter
                 return;
             }
 
+            var before = LinkedNames();
             moved = isFolder ? _store.RenameFolder(path, newPath) : !IsReserved(newPath) && _store.Rename(path, newPath);
             if (!moved)
             {
@@ -843,6 +849,9 @@ public sealed partial class NotesWidgetViewModel : ObservableObject, INoteWriter
             Expand(targetFolder);
             ShowSaved();
             RefreshList();
+            KeepLinks(before, note => isFolder
+                ? InMovedFolder(note, path, newPath)
+                : string.Equals(note, path, NotePath.Comparison) ? newPath : note);
         });
         return moved;
     }
@@ -1292,6 +1301,58 @@ public sealed partial class NotesWidgetViewModel : ObservableObject, INoteWriter
             _expanded.ExceptWith(within);
             _expanded.UnionWith(within.Select(folder => NotePath.Rebase(folder, path, newPath)));
             SaveExpanded();
+        }
+    }
+
+    /// <summary>The notes a link can name or stand in, before something is renamed or moved.</summary>
+    private List<string> LinkedNames() =>
+        [.. _store.List().Select(note => note.Name).Append(ScratchpadName).Distinct(StringComparer.OrdinalIgnoreCase)];
+
+    private static string InMovedFolder(string note, string folder, string newFolder) =>
+        NotePath.IsWithin(NotePath.Folder(note), folder) ? NotePath.Rebase(note, folder, newFolder) : note;
+
+    /// <summary>
+    /// Writes the links anew that would lead nowhere or to another note after notes were renamed or
+    /// moved, in every note that has one, so that they lead where they led before. A link that names a
+    /// note by its title alone finds a moved note by itself and is left as it was written.
+    /// </summary>
+    /// <param name="before">The notes as they were named before.</param>
+    /// <param name="moved">Says how a note of before is named now.</param>
+    private void KeepLinks(IReadOnlyList<string> before, Func<string, string> moved)
+    {
+        var wrote = false;
+        var after = before.Select(moved).ToList();
+        foreach (var old in before)
+        {
+            var name = moved(old);
+            if (_store.Read(name) is not { } text || !text.Contains("[[", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var was = new NoteLinks(before, old);
+            var now = new NoteLinks(after, name);
+            var rewritten = NoteLinks.Retarget(text, target =>
+                was.Resolve(target) is { } led && !string.Equals(now.Resolve(target), moved(led), StringComparison.OrdinalIgnoreCase)
+                    ? now.Write(moved(led))
+                    : null);
+            if (rewritten == text)
+            {
+                continue;
+            }
+
+            Write(name, rewritten);
+            wrote = true;
+            if (name == _selectedName)
+            {
+                Load(rewritten);
+            }
+        }
+
+        // The notes that were written are the ones changed last now, which is the order of the list.
+        if (wrote)
+        {
+            RefreshList();
         }
     }
 

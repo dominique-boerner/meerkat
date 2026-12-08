@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Meerkat.Widgets.Notes.Storage;
 
 namespace Meerkat.Widgets.Notes.Markdown;
@@ -69,7 +70,7 @@ public sealed record NoteLink(LinkKind Kind, string Target, string? Heading = nu
 /// names a note by its title, as in other tools that keep notes in a folder; where two notes in
 /// different folders have the same title, it names the folders as well.
 /// </summary>
-public sealed class NoteLinks
+public sealed partial class NoteLinks
 {
     private readonly IReadOnlyList<string> _names;
     private readonly string _from;
@@ -97,7 +98,7 @@ public sealed class NoteLinks
             return null;
         }
 
-        if (wanted.Contains(NotePath.Separator))
+        if (IsPath(target))
         {
             return _names.FirstOrDefault(name => Same(name, wanted));
         }
@@ -112,10 +113,18 @@ public sealed class NoteLinks
 
     /// <summary>
     /// What to write between the brackets to name a note: its title, or its path where another note
-    /// has the same title and the title alone would lead there.
+    /// has the same title, unless it is the one next to the open note, which a title finds first. A
+    /// note that is in no folder is then named with the separator before its title.
     /// </summary>
-    public string Write(string name) =>
-        Resolve(NotePath.Leaf(name)) is { } found && Same(found, name) ? NotePath.Leaf(name) : name;
+    public string Write(string name)
+    {
+        var title = NotePath.Leaf(name);
+        var isHere = Same(NotePath.Combine(NotePath.Folder(_from), title), name);
+        var isOnly = _names.Count(other => Same(NotePath.Leaf(other), title)) <= 1;
+        return isHere || isOnly ? title
+            : name.Contains(NotePath.Separator) ? name
+            : NotePath.Separator + name;
+    }
 
     /// <summary>
     /// Where a note is created that a link names and that is not there yet: in the folders the link
@@ -124,10 +133,62 @@ public sealed class NoteLinks
     public string? Place(string target)
     {
         var wanted = target.Trim().Trim(NotePath.Separator);
-        var name = wanted.Contains(NotePath.Separator) ? wanted : NotePath.Combine(NotePath.Folder(_from), wanted);
+        var name = IsPath(target) ? wanted : NotePath.Combine(NotePath.Folder(_from), wanted);
         return NotePath.IsValid(name) ? name : null;
     }
 
+    /// <summary>
+    /// Writes a note anew with other names in its links to notes: for each of them
+    /// <paramref name="rename"/> is asked with what is written for the note, and answers what to write
+    /// instead, or null to leave the link as it is. A heading and the text of a link are kept, and so
+    /// is whatever stands in code, where brackets are not links.
+    /// </summary>
+    public static string Retarget(string text, Func<string, string?> rename)
+    {
+        if (!text.Contains("[[", StringComparison.Ordinal))
+        {
+            return text;
+        }
+
+        var lines = text.Split('\n');
+        var inCode = false;
+        for (var index = 0; index < lines.Length; index++)
+        {
+            if (MarkdownDocument.IsFence(lines[index]))
+            {
+                inCode = !inCode;
+            }
+            else if (!inCode)
+            {
+                lines[index] = LinkPattern().Replace(lines[index], match =>
+                {
+                    var inner = match.Groups["note"];
+                    if (!inner.Success)
+                    {
+                        return match.Value;
+                    }
+
+                    // The note is named up to the heading or the text, whichever comes first.
+                    var end = inner.Value.IndexOfAny(['#', '|']);
+                    var written = end < 0 ? inner.Value : inner.Value[..end];
+                    var target = written.Trim();
+                    return target.Length > 0 && rename(target) is { } renamed
+                        ? $"[[{written.Replace(target, renamed, StringComparison.Ordinal)}{inner.Value[written.Length..]}]]"
+                        : match.Value;
+                });
+            }
+        }
+
+        return string.Join('\n', lines);
+    }
+
+    // A path names the folders of a note, or says with a separator at its start that it is in none.
+    private static bool IsPath(string target) => target.Trim().Contains(NotePath.Separator);
+
     // Titles are told apart as files are on Windows and by the picker: whatever the letter case.
     private static bool Same(string name, string other) => string.Equals(name, other, StringComparison.OrdinalIgnoreCase);
+
+    // Inline code comes first, so that what looks like a link in it stays what was written.
+    [GeneratedRegex(@"`[^`]+`|\[\[(?<note>[^\[\]\n]+)\]\]")]
+    private static partial Regex LinkPattern();
 }

@@ -646,6 +646,10 @@ the block:
 - `[the docs](https://example.org)` and an address on its own open in your browser, and are marked
   with an arrow because they leave Meerkat. Only `http` and `https` addresses are links.
 - Select words while editing and paste an address over them to make them a link to it.
+- Rename or move a note or a folder in Meerkat, and the links to it are written anew in every note
+  where they would lead nowhere or to another note otherwise. A link that names a note by its title
+  alone finds a moved note by itself and stays as you wrote it. Files that are renamed in another
+  program are not followed.
 
 The *scratchpad* is always there and cannot be deleted. It has two sections that Meerkat writes to:
 

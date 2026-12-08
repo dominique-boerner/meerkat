@@ -209,4 +209,107 @@ public sealed class NoteLinkTests
         Assert.False(_viewModel.Follow(new NoteLink(LinkKind.Web, "javascript:alert(1)")));
         Assert.Single(_commands.OpenedUrls);
     }
+
+    [Fact]
+    public void ANoteInNoFolder_IsNamedFromTheTopWhereItsTitleLeadsElsewhere()
+    {
+        var links = new NoteLinks(["Retro", "Work/Plan", "Work/Retro"], "Work/Plan");
+
+        Assert.Equal("/Retro", links.Write("Retro"));
+        Assert.Equal("Retro", links.Resolve("/Retro"));
+        Assert.Equal("Work/Retro", links.Resolve("Retro"));
+        Assert.Equal("Budget", links.Place("/Budget"));
+        Assert.Equal("Retro", NoteLink.Title("/Retro"));
+    }
+
+    [Fact]
+    public void Retarget_KeepsTheHeadingTheTextAndWhatIsCode()
+    {
+        const string Text = "See [[Old]], [[ Old #Next|what comes next ]] and [[Other]].\r\n`[[Old]]` stays.\n```\n[[Old]]\n```\n[[Old|old]]";
+
+        var rewritten = NoteLinks.Retarget(Text, target => target == "Old" ? "Work/New" : null);
+
+        Assert.Equal(
+            "See [[Work/New]], [[ Work/New #Next|what comes next ]] and [[Other]].\r\n`[[Old]]` stays.\n```\n[[Old]]\n```\n[[Work/New|old]]",
+            rewritten);
+        Assert.Equal(Text, NoteLinks.Retarget(Text, _ => null));
+    }
+
+    [Fact]
+    public void RenamingANote_RenamesItInTheLinksToIt()
+    {
+        _store.Write("Ideas", "Look at [[Plan]] and [[Work/Plan#Goals|the goals]], not at [[Retro]].");
+        Assert.True(_viewModel.Open("Work/Plan"));
+
+        Assert.True(_viewModel.Rename("Roadmap"));
+
+        Assert.Equal("Look at [[Roadmap]] and [[Roadmap#Goals|the goals]], not at [[Retro]].", _store.Read("Ideas"));
+        Assert.False(_viewModel.HasError);
+    }
+
+    [Fact]
+    public void RenamingTheOpenNote_KeepsTheLinksInItLeadingWhereTheyLed()
+    {
+        _store.Write("Work/Plan", "See [[Plan]] and [[Retro]].");
+        Assert.True(_viewModel.Open("Work/Plan"));
+
+        Assert.True(_viewModel.Rename("Roadmap"));
+
+        Assert.Equal("See [[Roadmap]] and [[Retro]].", _store.Read("Work/Roadmap"));
+        Assert.Equal("See [[Roadmap]] and [[Retro]].", string.Concat(_viewModel.Blocks.SelectMany(block => block.Lines).Select(line => line.Text)));
+    }
+
+    [Fact]
+    public void MovingANote_LeavesALinkByTitleAndShortensOneByPath()
+    {
+        _store.Write("Ideas", "[[Plan]] and [[Work/Plan]]");
+
+        Assert.True(_viewModel.Move("Work/Plan", isFolder: false, "Private"));
+
+        Assert.Equal("[[Plan]] and [[Plan]]", _store.Read("Ideas"));
+    }
+
+    [Fact]
+    public void MovingANote_NamesTheFoldersWhereItsTitleAloneWouldLeadElsewhere()
+    {
+        // In "Work", "Retro" is the note next to the plan; once the plan is in "Private" it would be the other one.
+        Assert.True(_viewModel.Move("Work/Plan", isFolder: false, "Private"));
+
+        Assert.Equal("See [[Work/Retro]] and [[Ideas]].", _store.Read("Private/Plan"));
+    }
+
+    [Fact]
+    public void RenamingAFolder_RewritesTheLinksThatNameIt_TheShortestWayThatLeadsThere()
+    {
+        _store.Write("Ideas", "[[Work/Plan]], [[Work/Retro|retro]] and [[Plan]]");
+        _viewModel.BeginRenameFolder("Work");
+
+        Assert.True(_viewModel.RenameFolder("Work", "Job"));
+
+        Assert.Equal("[[Plan]], [[Job/Retro|retro]] and [[Plan]]", _store.Read("Ideas"));
+        Assert.Equal("See [[Retro]] and [[Ideas]].", _store.Read("Job/Plan"));
+    }
+
+    [Fact]
+    public void MovingAFolder_RewritesTheLinksThatNameIt()
+    {
+        _store.Write("Ideas", "[[Work/Plan]] and [[Work/Retro]]");
+
+        Assert.True(_viewModel.Move("Work", isFolder: true, "Private"));
+
+        Assert.Equal("[[Plan]] and [[Private/Work/Retro]]", _store.Read("Ideas"));
+    }
+
+    [Fact]
+    public void ARename_WritesOnlyTheNotesWhoseLinksChange()
+    {
+        _store.Now = new DateTime(2026, 11, 28, 9, 0, 0);
+        Assert.True(_viewModel.Open("Ideas"));
+
+        Assert.True(_viewModel.Rename("Thoughts"));
+
+        Assert.Equal("See [[Retro]] and [[Thoughts]].", _store.Read("Work/Plan"));
+        Assert.Equal(_store.Now, _store.List().Single(note => note.Name == "Work/Plan").LastModified);
+        Assert.Equal(new DateTime(2026, 11, 27, 15, 42, 0), _store.List().Single(note => note.Name == "Work/Retro").LastModified);
+    }
 }
