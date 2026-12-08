@@ -21,6 +21,12 @@ internal static class DesktopFiles
         Process.Start(StartInfo(target, OperatingSystem.IsWindows(), OperatingSystem.IsMacOS(), Environment.GetEnvironmentVariable("PATH")))
             ?.Dispose();
 
+    /// <summary>
+    /// True for a folder that macOS takes for an app by its name: one that ends in ".app", in whatever letter
+    /// case. "open" starts such a folder instead of showing it.
+    /// </summary>
+    internal static bool IsApp(string folder, bool isMacOS) => isMacOS && folder.EndsWith(".app", StringComparison.OrdinalIgnoreCase);
+
     /// <param name="searchPath">Folders separated by ":"; only those given as a full path count.</param>
     internal static ProcessStartInfo StartInfo(string target, bool isWindows, bool isMacOS, string? searchPath)
     {

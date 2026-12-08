@@ -32,6 +32,17 @@ public sealed class DesktopFilesTests : IDisposable
         Assert.Equal(["/notes/a b.md"], startInfo.ArgumentList);
     }
 
+    [Theory]
+    [InlineData("Invoices.app")]
+    [InlineData("Work/Invoices.APP")]
+    public void OnMacOS_AFolderNamedLikeAnApp_IsAnApp(string folder) => Assert.True(DesktopFiles.IsApp(folder, isMacOS: true));
+
+    [Theory]
+    [InlineData("Invoices.app", false)]
+    [InlineData("Invoices.app/Contents", true)]
+    [InlineData("Invoices", true)]
+    public void AnyOtherFolder_IsNoApp(string folder, bool isMacOS) => Assert.False(DesktopFiles.IsApp(folder, isMacOS));
+
     [OnLinuxFact]
     public void OnLinux_TheFileIsHandedToTheOpenerOfTheDesktop()
     {

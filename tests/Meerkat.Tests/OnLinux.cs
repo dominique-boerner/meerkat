@@ -38,3 +38,15 @@ public sealed class OnLinuxOrMacOSFactAttribute : FactAttribute
         }
     }
 }
+
+/// <summary>A test of what only Windows does, such as where it looks for a program; skipped elsewhere.</summary>
+public sealed class OnWindowsFactAttribute : FactAttribute
+{
+    public OnWindowsFactAttribute()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Skip = "Only Windows does this.";
+        }
+    }
+}

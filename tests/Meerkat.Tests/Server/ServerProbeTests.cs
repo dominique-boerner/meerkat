@@ -185,8 +185,9 @@ public class ServerProbeTests
         Assert.Equal(
             [
                 "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=2",
-                "-o", "StrictHostKeyChecking=yes", "-p", "2222", "-l", "deploy", "-i", @"C:\keys\id_ed25519", "-o", "IdentitiesOnly=yes",
-                "build-01.example.com", "uptime",
+                "-o", "StrictHostKeyChecking=yes", "-o", "ForwardAgent=no", "-o", "ForwardX11=no", "-o", "ClearAllForwardings=yes",
+                "-p", "2222", "-l", "deploy", "-i", @"C:\keys\id_ed25519", "-o", "IdentitiesOnly=yes",
+                "--", "build-01.example.com", "uptime",
             ],
             strict);
         Assert.Contains("StrictHostKeyChecking=accept-new", acceptNew);

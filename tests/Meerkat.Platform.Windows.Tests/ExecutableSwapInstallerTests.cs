@@ -56,40 +56,66 @@ public sealed class ExecutableSwapInstallerTests : IDisposable
             {
                 // What Windows would start with administrator rights: the installed program, told to swap itself.
                 elevatedCalls.Add((fileName, arguments));
-                return ExecutableSwapInstaller.TryRunElevatedInstall(arguments, fileName) ?? -1;
+                return ExecutableSwapInstaller.TryRunElevatedInstall(arguments, fileName, incoming => File.WriteAllText(incoming, "checked")) ?? -1;
             },
             canWrite: _ => false);
         Assert.True(installer.NeedsAdministrator);
 
         installer.Install(staged);
 
+        // It is told neither what to install nor what that has to look like: it installs what it checked itself.
         var call = Assert.Single(elevatedCalls);
         Assert.Equal(installed, call.FileName);
-        Assert.Equal([ExecutableSwapInstaller.InstallArgument, staged, Hash(staged)], call.Arguments);
-        Assert.Equal("new", File.ReadAllText(installed));
+        Assert.Equal([ExecutableSwapInstaller.InstallArgument], call.Arguments);
+        Assert.Equal("checked", File.ReadAllText(installed));
         Assert.Equal("old", File.ReadAllText(installed + ".old"));
         Assert.False(File.Exists(installed + ".new"));
     }
 
     [Fact]
-    public void ElevatedInstall_RefusesADownloadThatChangedAfterItWasVerified()
+    public void ElevatedInstall_TakesNothingFromItsCommandLine()
     {
         var installed = Path.Combine(_directory, "Meerkat.exe");
-        var staged = Path.Combine(_directory, "staged.exe");
+        var other = Path.Combine(_directory, "other.exe");
         File.WriteAllText(installed, "old");
-        File.WriteAllText(staged, "new");
-        var verified = Hash(staged);
-        File.WriteAllText(staged, "tampered");
+        File.WriteAllText(other, "something else");
+        var asked = 0;
 
-        Assert.Equal(1, ExecutableSwapInstaller.TryRunElevatedInstall([ExecutableSwapInstaller.InstallArgument, staged, verified], installed));
+        // As versions up to 2.6.0 were started: with a file to install and the hash it has.
+        Assert.Equal(1, ExecutableSwapInstaller.TryRunElevatedInstall([ExecutableSwapInstaller.InstallArgument, other, Hash(other)], installed, _ => asked++));
+        Assert.Equal(1, ExecutableSwapInstaller.TryRunElevatedInstall([ExecutableSwapInstaller.InstallArgument, other], installed, _ => asked++));
 
+        Assert.Equal(0, asked);
         Assert.Equal("old", File.ReadAllText(installed));
         Assert.False(File.Exists(installed + ".new"));
         Assert.False(File.Exists(installed + ".old"));
 
         // Started for anything else, the program is none of the installer's business.
-        Assert.Null(ExecutableSwapInstaller.TryRunElevatedInstall([], installed));
-        Assert.Null(ExecutableSwapInstaller.TryRunElevatedInstall(["--something-else", staged, verified], installed));
+        Assert.Null(ExecutableSwapInstaller.TryRunElevatedInstall([], installed, _ => asked++));
+        Assert.Null(ExecutableSwapInstaller.TryRunElevatedInstall(["--something-else"], installed, _ => asked++));
+        Assert.Equal(0, asked);
+    }
+
+    [Fact]
+    public void ElevatedInstall_LeavesTheProgramWhereTheDownloadIsRefused()
+    {
+        var installed = Path.Combine(_directory, "Meerkat.exe");
+        File.WriteAllText(installed, "old");
+
+        var exitCode = ExecutableSwapInstaller.TryRunElevatedInstall(
+            [ExecutableSwapInstaller.InstallArgument],
+            installed,
+            incoming =>
+            {
+                // Refused only after a part of it was written.
+                File.WriteAllText(incoming, "not what was published");
+                throw new InvalidDataException("The signature of the release does not match.");
+            });
+
+        Assert.Equal(1, exitCode);
+        Assert.Equal("old", File.ReadAllText(installed));
+        Assert.False(File.Exists(installed + ".new"));
+        Assert.False(File.Exists(installed + ".old"));
     }
 
     [Fact]

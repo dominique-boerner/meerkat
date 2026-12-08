@@ -122,6 +122,10 @@ public sealed class OpenSshClient(string? passwordHelperPath = null) : ISshClien
             arguments.AddRange(["-o", $"ConnectTimeout={ConnectTimeoutSeconds}"]);
             arguments.AddRange(["-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=2"]);
             arguments.AddRange(["-o", $"StrictHostKeyChecking={(policy == HostKeyPolicy.AcceptNew ? "accept-new" : "yes")}"]);
+
+            // Nobody watches these runs: what ~/.ssh/config forwards to a machine, such as the agent, is meant for
+            // a session of the user and would be handed over with every check.
+            arguments.AddRange(["-o", "ForwardAgent=no", "-o", "ForwardX11=no", "-o", "ClearAllForwardings=yes"]);
         }
 
         if (target.Port is { } port)
@@ -140,10 +144,14 @@ public sealed class OpenSshClient(string? passwordHelperPath = null) : ISshClien
             arguments.AddRange(["-i", keyFile, "-o", "IdentitiesOnly=yes"]);
         }
 
-        arguments.Add(target.Address);
-        if (command is not null)
+        if (command is null)
         {
-            arguments.Add(command);
+            arguments.Add(target.Address);
+        }
+        else
+        {
+            // ssh goes on reading options after the host, so a command that starts with a dash would be one.
+            arguments.AddRange(["--", target.Address, command]);
         }
 
         return arguments;

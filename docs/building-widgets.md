@@ -900,7 +900,8 @@ Request these through constructor injection.
 
 A widget that needs to reach other machines can reference the `Meerkat.Ssh` project and request
 `ISshClient`. It runs commands through the OpenSSH client of the system, so the user's SSH configuration,
-agent and `known_hosts` apply, and it never accepts a host key on its own. Poll with
+agent and `known_hosts` apply, and it never accepts a host key on its own. What the configuration
+forwards to a machine, such as the agent or ports, is not forwarded for a command. Poll with
 `HostKeyPolicy.Strict`; use `AcceptNew` only for something the user just asked for, as it asks them to
 confirm the fingerprint of a host that is not known yet. `ReplaceChanged`, which needs the contracts 2.3, also
 asks them about a key that differs from the one that is trusted, and puts it in its place only once they

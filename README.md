@@ -458,6 +458,8 @@ built, which the settings read from `dominique-boerner.github.io` when you ask f
 plugin you install from that list, which is fetched from the address its entry names. Updating is only available in the
 published single-file builds. Where `Meerkat.exe` lies in a folder only administrators may change,
 such as `C:\Program Files`, Windows asks for administrator rights when the update is installed.
+With those rights Meerkat checks the download once more by itself, and it looks for it in the profile
+of the account that confirmed, so that has to be the account Meerkat runs under.
 
 A Meerkat that was installed with the setup updates itself the same way, and then corrects the
 version Windows lists under *Installed apps*. A package manager that reads the version from there

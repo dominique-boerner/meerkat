@@ -34,7 +34,11 @@ public static class WindowsPlatform
     /// Does the work of a program that Windows started for one task of the platform only, such as putting
     /// an update in place with administrator rights. Call this at the very start of the program.
     /// </summary>
+    /// <param name="writeVerifiedUpdate">
+    /// Writes the executable of an update to the file it is given, or fails. It is asked with administrator
+    /// rights, so it has to find the download and judge it by itself.
+    /// </param>
     /// <returns>Null if the program was started for something else; otherwise the exit code to end with.</returns>
-    public static int? TryRunAsHelper(IReadOnlyList<string> arguments) =>
-        ExecutableSwapInstaller.TryRunElevatedInstall(arguments, Environment.ProcessPath);
+    public static int? TryRunAsHelper(IReadOnlyList<string> arguments, Action<string> writeVerifiedUpdate) =>
+        ExecutableSwapInstaller.TryRunElevatedInstall(arguments, Environment.ProcessPath, writeVerifiedUpdate);
 }

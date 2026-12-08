@@ -1,4 +1,5 @@
 using System.IO;
+using System.Runtime.Versioning;
 using Meerkat.Tests.Docker;
 using Meerkat.Widgets.Notes.Settings;
 using Meerkat.Widgets.Notes.Storage;
@@ -8,13 +9,14 @@ namespace Meerkat.Tests.Notes;
 public sealed class FileNoteStoreTests : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "Meerkat.Tests", Guid.NewGuid().ToString("N"), "Notes");
+    private readonly List<string> _opened = [];
     private readonly FileNoteStore _store;
 
     public FileNoteStoreTests()
     {
         var settings = new InMemoryWidgetSettingsStore();
         settings.Save("notes", new NotesWidgetSettings { Directory = _folder });
-        _store = new FileNoteStore(new NotesSettingsSource(settings));
+        _store = new FileNoteStore(new NotesSettingsSource(settings)) { Opener = _opened.Add };
     }
 
     public void Dispose()
@@ -154,5 +156,108 @@ public sealed class FileNoteStoreTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(_folder, "Ideas.md"), "changed elsewhere");
 
         await changed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [OnLinuxOrMacOSFact]
+    [UnsupportedOSPlatform("windows")]
+    public void ALinkInTheNotesFolder_IsNoNote()
+    {
+        _store.Write("Ideas", "text");
+        File.CreateSymbolicLink(Path.Combine(_folder, "Todo.md"), Program());
+        File.CreateSymbolicLink(Path.Combine(_folder, "Copy.md"), Path.Combine(_folder, "Ideas.md"));
+
+        Assert.Equal(["Ideas"], _store.List().Select(note => note.Name));
+        Assert.Null(_store.Read("Todo"));
+        Assert.Null(_store.Read("Copy"));
+    }
+
+    [OnLinuxOrMacOSFact]
+    [UnsupportedOSPlatform("windows")]
+    public void ALinkInTheNotesFolder_IsNotWrittenThrough()
+    {
+        var program = Program();
+        var missing = Path.Combine(Path.GetDirectoryName(_folder)!, "missing");
+        File.CreateSymbolicLink(Path.Combine(_folder, "Todo.md"), program);
+        File.CreateSymbolicLink(Path.Combine(_folder, "New.md"), missing);
+
+        Assert.Throws<IOException>(() => _store.Write("Todo", "changed"));
+        Assert.Throws<IOException>(() => _store.Write("New", "created"));
+
+        Assert.Equal("#!/bin/sh\n", File.ReadAllText(program));
+        Assert.False(File.Exists(missing));
+    }
+
+    [OnLinuxOrMacOSFact]
+    [UnsupportedOSPlatform("windows")]
+    public void ALinkToAProgram_IsNotOpened()
+    {
+        _store.Write("Ideas", "text");
+        File.CreateSymbolicLink(Path.Combine(_folder, "Todo.md"), Program());
+
+        _store.OpenInEditor("Todo");
+        _store.OpenInEditor("Ideas");
+
+        Assert.Equal([Path.Combine(_folder, "Ideas.md")], _opened);
+    }
+
+    [OnLinuxOrMacOSFact]
+    public void ANoteBehindALinkedFolder_IsNoNote()
+    {
+        var outside = Path.Combine(Path.GetDirectoryName(_folder)!, "Outside");
+        Directory.CreateDirectory(outside);
+        File.WriteAllText(Path.Combine(outside, "Plans.md"), "text");
+        Directory.CreateDirectory(_folder);
+        Directory.CreateSymbolicLink(Path.Combine(_folder, "Linked"), outside);
+
+        Assert.Empty(_store.List());
+        Assert.Empty(_store.ListFolders());
+        Assert.Null(_store.Read("Linked/Plans"));
+        Assert.Throws<IOException>(() => _store.Write("Linked/Plans", "changed"));
+        _store.OpenInEditor("Linked/Plans");
+
+        Assert.Empty(_opened);
+        Assert.Equal("text", File.ReadAllText(Path.Combine(outside, "Plans.md")));
+    }
+
+    [OnLinuxOrMacOSFact]
+    public void TheFolderOfTheNotes_MayItselfBeALink()
+    {
+        var elsewhere = Path.Combine(Path.GetDirectoryName(_folder)!, "Elsewhere");
+        Directory.CreateDirectory(elsewhere);
+        Directory.CreateSymbolicLink(_folder, elsewhere);
+
+        _store.Write("Work/Ideas", "text");
+        _store.OpenInEditor("Work/Ideas");
+        _store.OpenFolder(NotePath.Root);
+
+        Assert.Equal(["Work/Ideas"], _store.List().Select(note => note.Name));
+        Assert.Equal("text", _store.Read("Work/Ideas"));
+        Assert.Equal([Path.Combine(_folder, "Work", "Ideas.md"), _folder], _opened);
+    }
+
+    [Fact]
+    public void AnAppInTheNotesFolder_IsNoFolderOnMacOS()
+    {
+        Directory.CreateDirectory(Path.Combine(_folder, "Invoices.APP"));
+        File.WriteAllText(Path.Combine(_folder, "Invoices.APP", "Bill.md"), "text");
+
+        _store.OpenFolder("Invoices.APP");
+
+        // Elsewhere a folder of that name is one like any other.
+        var isFolder = !OperatingSystem.IsMacOS();
+        Assert.Equal(isFolder, _store.ListFolders().Contains("Invoices.APP"));
+        Assert.Equal(isFolder, _store.List().Any());
+        Assert.Equal(isFolder, _opened.Count == 1);
+    }
+
+    // A program next to the folder of the notes, which a link in it may lead to.
+    [UnsupportedOSPlatform("windows")]
+    private string Program()
+    {
+        var program = Path.Combine(Path.GetDirectoryName(_folder)!, "program");
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(program, "#!/bin/sh\n");
+        File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        return program;
     }
 }

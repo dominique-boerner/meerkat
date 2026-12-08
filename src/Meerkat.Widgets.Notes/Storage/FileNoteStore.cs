@@ -52,6 +52,9 @@ public sealed class FileNoteStore : INoteStore, IDisposable
     /// <summary>Where deleted notes go on Linux, and on macOS for tests, which put it elsewhere.</summary>
     internal FreedesktopTrash? Trash { get; init; }
 
+    /// <summary>What opens a note or a folder; tests put something in its place that opens nothing.</summary>
+    internal Action<string> Opener { get; init; } = DesktopFiles.Open;
+
     public IReadOnlyList<NoteInfo> List()
     {
         EnsureFolder();
@@ -60,6 +63,7 @@ public sealed class FileNoteStore : INoteStore, IDisposable
             .Prepend((Directory: root, Path: NotePath.Root))
             .SelectMany(folder => folder.Directory
                 .EnumerateFiles("*" + Extension, AllFiles)
+                .Where(file => !IsLink(file))
                 .Select(file => new NoteInfo(NotePath.Combine(folder.Path, Path.GetFileNameWithoutExtension(file.Name)), file.LastWriteTime)))];
     }
 
@@ -72,13 +76,18 @@ public sealed class FileNoteStore : INoteStore, IDisposable
     public string? Read(string name)
     {
         var path = GetPath(name);
-        return File.Exists(path) ? MarkdownDocument.Normalize(File.ReadAllText(path)) : null;
+        return File.Exists(path) && !LeadsThroughLink(name) ? MarkdownDocument.Normalize(File.ReadAllText(path)) : null;
     }
 
     public void Write(string name, string text)
     {
         EnsureFolder();
         var path = GetPath(name);
+        if (LeadsThroughLink(name))
+        {
+            throw new IOException($"'{path}' is a link or lies behind one. Meerkat does not write through a link.");
+        }
+
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 
         // Files keep the line breaks they came with, so a note edited elsewhere does not change as a whole.
@@ -220,9 +229,9 @@ public sealed class FileNoteStore : INoteStore, IDisposable
     public void OpenInEditor(string name)
     {
         var path = GetPath(name);
-        if (File.Exists(path))
+        if (File.Exists(path) && !LeadsThroughLink(name))
         {
-            DesktopFiles.Open(path);
+            Opener(path);
         }
     }
 
@@ -230,9 +239,9 @@ public sealed class FileNoteStore : INoteStore, IDisposable
     {
         EnsureFolder();
         var folder = path.Length == 0 ? Folder : GetFolderPath(path);
-        if ((path.Length == 0 || NotePath.IsValid(path)) && Directory.Exists(folder))
+        if ((path.Length == 0 || NotePath.IsValid(path)) && !DesktopFiles.IsApp(path, OperatingSystem.IsMacOS()) && Directory.Exists(folder))
         {
-            DesktopFiles.Open(folder);
+            Opener(folder);
         }
     }
 
@@ -243,7 +252,8 @@ public sealed class FileNoteStore : INoteStore, IDisposable
         foreach (var directory in parent.EnumerateDirectories("*", ShownFolders))
         {
             // What starts with a dot is hidden by convention and belongs to other tools, such as ".git" or ".obsidian".
-            if (directory.Name.StartsWith('.'))
+            // An app of macOS is a folder too, but one that is started when it is opened.
+            if (directory.Name.StartsWith('.') || DesktopFiles.IsApp(directory.Name, OperatingSystem.IsMacOS()))
             {
                 continue;
             }
@@ -257,11 +267,36 @@ public sealed class FileNoteStore : INoteStore, IDisposable
         }
     }
 
+    // Only a link has a target: a file that a cloud drive has not fetched yet is a reparse point as well and
+    // stays a note. The target takes a call to the system, so only a reparse point is asked for it.
+    private static bool IsLink(FileSystemInfo entry) => entry.Attributes.HasFlag(FileAttributes.ReparsePoint) && entry.LinkTarget is not null;
+
     private static string ToFileSystem(string path) => path.Replace(NotePath.Separator, Path.DirectorySeparatorChar);
 
     private string GetPath(string name) => Path.Combine(Folder, ToFileSystem(name) + Extension);
 
     private string GetFolderPath(string path) => Path.Combine(Folder, ToFileSystem(path));
+
+    // A link is no note, and what lies in a linked folder is none either. It may lead to a file outside the
+    // folder, which would be read and written in its place, or to a program, which the desktop starts when it
+    // is asked to open the link. The folder of the notes itself may be a link: the user chose it.
+    private bool LeadsThroughLink(string name)
+    {
+        if (IsLink(new FileInfo(GetPath(name))))
+        {
+            return true;
+        }
+
+        for (var folder = NotePath.Folder(name); folder.Length > 0; folder = NotePath.Folder(folder))
+        {
+            if (IsLink(new DirectoryInfo(GetFolderPath(folder))))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     // Where letter case tells files apart, "Ideas" and "ideas" could exist side by side, which Windows cannot hold.
     private bool HasNamesake(string name, string newName) => List().Any(note =>

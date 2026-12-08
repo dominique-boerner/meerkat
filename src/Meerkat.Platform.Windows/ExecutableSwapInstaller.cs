@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Security.Cryptography;
 
 namespace Meerkat.Platform.Windows;
 
@@ -45,22 +44,29 @@ public sealed class ExecutableSwapInstaller(
     /// place. Call this at the very start of the program.
     /// </summary>
     /// <param name="executablePath">The program to replace, which is the one that is running.</param>
+    /// <param name="writeVerifiedExecutable">
+    /// Writes the new executable to the file it is given, which lies next to the program, or fails. It has to
+    /// find and judge the download by itself.
+    /// </param>
     /// <returns>Null if the program was started for something else; otherwise the exit code to end with.</returns>
-    public static int? TryRunElevatedInstall(IReadOnlyList<string> arguments, string? executablePath)
+    public static int? TryRunElevatedInstall(IReadOnlyList<string> arguments, string? executablePath, Action<string> writeVerifiedExecutable)
     {
-        if (arguments.Count != 3 || arguments[0] != InstallArgument)
+        if (arguments.Count == 0 || arguments[0] != InstallArgument)
         {
             return null;
         }
 
+        // Any program of the user can start this one with administrator rights, and Windows asks for them the
+        // same way whoever started it. So what to install is nothing the command line may say: a start that
+        // names a file, as versions up to 2.6.0 did it, is refused.
+        if (arguments.Count != 1 || executablePath is null)
+        {
+            return 1;
+        }
+
         try
         {
-            if (executablePath is null)
-            {
-                return 1;
-            }
-
-            Swap(arguments[1], executablePath, expectedHash: arguments[2]);
+            Swap(executablePath, writeVerifiedExecutable);
             return 0;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
@@ -78,16 +84,16 @@ public sealed class ExecutableSwapInstaller(
 
         if (!NeedsAdministrator)
         {
-            Swap(stagedExecutablePath, executablePath, expectedHash: null);
+            Swap(executablePath, incomingPath => File.Copy(stagedExecutablePath, incomingPath, overwrite: true));
             return;
         }
 
         // The installed program does the swap, not the download: what runs with administrator rights is a
-        // file only administrators can change. It is told what the download must look like, see Swap.
+        // file only administrators can change. It is not told what to install, see TryRunElevatedInstall.
         int exitCode;
         try
         {
-            exitCode = (runElevated ?? RunElevated)(executablePath, [InstallArgument, stagedExecutablePath, ComputeHash(stagedExecutablePath)]);
+            exitCode = (runElevated ?? RunElevated)(executablePath, [InstallArgument]);
         }
         catch (Win32Exception exception) when (exception.NativeErrorCode == ElevationDeclined)
         {
@@ -118,23 +124,14 @@ public sealed class ExecutableSwapInstaller(
         }
     }
 
-    /// <param name="expectedHash">
-    /// SHA-256 the new file must have; null skips the check. With administrator rights the check matters:
-    /// the download lies where any program of the user can change it, so it is copied next to the
-    /// installed program first, where only administrators can, and judged there.
-    /// </param>
-    private static void Swap(string stagedExecutablePath, string executablePath, string? expectedHash)
+    /// <param name="writeIncoming">Writes the new executable to the file it is given, next to the installed one.</param>
+    private static void Swap(string executablePath, Action<string> writeIncoming)
     {
         var incomingPath = executablePath + IncomingSuffix;
         var backupPath = executablePath + BackupSuffix;
-        File.Copy(stagedExecutablePath, incomingPath, overwrite: true);
         try
         {
-            if (expectedHash is not null && !string.Equals(expectedHash, ComputeHash(incomingPath), StringComparison.OrdinalIgnoreCase))
-            {
-                throw new InvalidDataException("The downloaded file changed after it was verified.");
-            }
-
+            writeIncoming(incomingPath);
             File.Delete(backupPath);
             File.Move(executablePath, backupPath);
             try
@@ -166,13 +163,6 @@ public sealed class ExecutableSwapInstaller(
         using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("The program could not be started with administrator rights.");
         process.WaitForExit();
         return process.ExitCode;
-    }
-
-    // Only compared with what this class computed itself, in the program that asks and in the one that swaps.
-    private static string ComputeHash(string filePath)
-    {
-        using var stream = File.OpenRead(filePath);
-        return Convert.ToHexStringLower(SHA256.HashData(stream));
     }
 
     private static bool CanWrite(string directory)
