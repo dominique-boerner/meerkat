@@ -314,6 +314,23 @@
             <Setter Property="KeyboardNavigation.TabNavigation" Value="Continue" />
         </Style>
 
+        <!-- The notes offered while a link is typed. A row takes no focus: the keys stay with the text field. -->
+        <Style Selector="ListBox.links ListBoxItem">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Padding" Value="8,5" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="ListBox.links ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ListBox.links ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
+        </Style>
+        <Style Selector="ListBox.links ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
+        </Style>
+
         <!-- Rows of the list. -->
         <Style Selector="Button.note /template/ Border#Chrome">
             <Setter Property="Background" Value="Transparent" />
@@ -646,6 +663,67 @@
                     Padding="10,5"
                     IsVisible="False">
                 <TextBlock x:Name="DragChipText" FontWeight="SemiBold" />
+            </Border>
+        </Canvas>
+
+        <!-- The notes offered while a link is typed, below the caret. It lies on the page and takes no
+             keyboard focus, so the typing goes on in the text field. -->
+        <Canvas x:Name="LinkLayer" Grid.ColumnSpan="2" ZIndex="2">
+            <Border x:Name="LinkPickerBox"
+                    Width="290"
+                    Background="{DynamicResource Overlay.SurfaceSolid}"
+                    BorderBrush="{DynamicResource Overlay.Border}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="4"
+                    IsVisible="False">
+                <StackPanel>
+                    <ListBox x:Name="LinkList"
+                             Classes="links"
+                             Focusable="False"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             Padding="0"
+                             PointerReleased="OnLinkPicked">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left"
+                                               Text="&#xE8A5;"
+                                               FontFamily="{DynamicResource Overlay.IconFont}"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource Overlay.TextMuted}"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,8,0"
+                                               IsVisible="{Binding !IsNew}" />
+                                    <TextBlock DockPanel.Dock="Left"
+                                               Text="&#xE710;"
+                                               FontFamily="{DynamicResource Overlay.IconFont}"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource Overlay.Accent}"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,8,0"
+                                               IsVisible="{Binding IsNew}" />
+                                    <TextBlock DockPanel.Dock="Right"
+                                               Classes="folder"
+                                               Text="{Binding Folder}"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource Overlay.TextMuted}"
+                                               VerticalAlignment="Center"
+                                               Margin="10,0,0,0"
+                                               MaxWidth="110"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Classes="title" Text="{Binding Title}" IsVisible="{Binding !IsNew}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Classes="create" Text="{Binding Title, StringFormat='Create note “{0}”'}" IsVisible="{Binding IsNew}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Text="↑↓ choose · Enter insert · Esc close"
+                               FontSize="10.5"
+                               Foreground="{DynamicResource Overlay.TextMuted}"
+                               Margin="8,5,8,3" />
+                </StackPanel>
             </Border>
         </Canvas>
 

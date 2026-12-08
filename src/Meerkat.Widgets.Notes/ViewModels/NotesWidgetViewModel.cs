@@ -191,6 +191,52 @@ public sealed partial class NotesWidgetViewModel : ObservableObject, INoteWriter
         return Guard(() => Write(name, string.Empty)) && Open(name);
     }
 
+    /// <summary>
+    /// The notes to offer while a link is typed in the open note: those that fit what was typed, the
+    /// ones changed last first, and a row that creates a note where none has this title.
+    /// </summary>
+    public IReadOnlyList<LinkSuggestion> SuggestLinks(string query)
+    {
+        IReadOnlyList<LinkSuggestion> found = [];
+        Guard(() =>
+        {
+            var names = _store.List()
+                .OrderByDescending(note => note.LastModified)
+                .Select(note => note.Name)
+                .Append(ScratchpadName)
+                .Distinct(StringComparer.OrdinalIgnoreCase);
+            found =
+            [
+                .. LinkPicker.Suggest(names, _selectedName, query)
+                    .Where(note => !note.IsNew || !IsReserved(note.Name))
+
+                    // The scratchpad is offered and written with its title, as everywhere else.
+                    .Select(note => note.Name == ScratchpadName ? note with { Title = ScratchpadTitle } : note),
+            ];
+        });
+        return found;
+    }
+
+    /// <summary>
+    /// What to write between the brackets for a note that was chosen while typing a link. The row
+    /// that creates a note creates it, empty and without leaving the one that is being written.
+    /// </summary>
+    /// <returns>Null if the note could not be created.</returns>
+    public string? ChooseLink(LinkSuggestion suggestion)
+    {
+        if (suggestion.IsNew)
+        {
+            if (!Guard(() => Write(suggestion.Name, string.Empty)))
+            {
+                return null;
+            }
+
+            Guard(RefreshList);
+        }
+
+        return suggestion.Name == ScratchpadName ? ScratchpadTitle : Links.Write(suggestion.Name);
+    }
+
     /// <summary>How wide the list of the notes is, as the user left it.</summary>
     public double ListWidth => Math.Clamp(_settings.Current.ListWidth ?? DefaultListWidth, MinListWidth, MaxListWidth);
 

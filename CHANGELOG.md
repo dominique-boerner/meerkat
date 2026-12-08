@@ -17,6 +17,7 @@ The section of a version becomes the text of its GitHub release and is what Meer
   its own open in the browser. An address pasted over selected words makes them a link to it.
   When a note or a folder is renamed or moved in Meerkat, the links to it are written anew where
   they would lead elsewhere otherwise.
+While a link is typed, after `[[`, the notes that fit are offered, and one that is not there yet  can be created from there.
 
 ### Fixed
 

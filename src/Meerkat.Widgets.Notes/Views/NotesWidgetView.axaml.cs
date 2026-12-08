@@ -39,6 +39,10 @@ public partial class NotesWidgetView : UserControl
     private WindowBase? _window;
     private bool _nextCaretAtStart;
 
+    // The text field a link is being typed in while notes are on offer for it, and where its brackets open.
+    private TextBox? _linkEditor;
+    private int _linkStart;
+
     public NotesWidgetView()
     {
         InitializeComponent();
@@ -174,8 +178,10 @@ public partial class NotesWidgetView : UserControl
     private void OnPreviewPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         // What opens above the page, such as the menu of the text field, belongs to no place on it.
+        // A click on a note that is on offer for a link belongs to the text field the link is typed in.
         if (e.Source is Visual source
             && this.IsVisualAncestorOf(source)
+            && !LinkPickerBox.IsVisualAncestorOf(source)
             && source.FindAncestorOfType<TextBox>(includeSelf: true) is not { DataContext: BlockViewModel { IsEditing: true } })
         {
             // Nothing happens if no block is being edited.
@@ -314,6 +320,17 @@ public partial class NotesWidgetView : UserControl
         if (e.Property == IsVisibleProperty)
         {
             FocusEditor(sender);
+            if (sender == _linkEditor)
+            {
+                CloseLinkPicker();
+            }
+        }
+        else if (sender is TextBox editor
+            && (e.Property == TextBox.TextProperty || (e.Property == TextBox.CaretIndexProperty && editor == _linkEditor)))
+        {
+            // Typing opens the notes on offer; moving the caret only closes them, when it leaves the link.
+            var typed = e.Property == TextBox.TextProperty;
+            Dispatcher.UIThread.Post(() => UpdateLinkPicker(editor, mayOpen: typed));
         }
     }
 
@@ -346,6 +363,106 @@ public partial class NotesWidgetView : UserControl
             DispatcherPriority.Input);
     }
 
+
+    // Looked at once the field has both its new text and its new caret: a link may be typed there.
+    private void UpdateLinkPicker(TextBox editor, bool mayOpen)
+    {
+        if (ViewModel is not { } viewModel
+            || !editor.IsFocused
+            || editor.DataContext is not BlockViewModel { IsEditing: true }
+            || editor.SelectionStart != editor.SelectionEnd
+            || LinkPicker.QueryAt(editor.Text ?? string.Empty, editor.CaretIndex) is not { } typing
+            || (!mayOpen && (_linkEditor != editor || typing.Start != _linkStart))
+            || viewModel.SuggestLinks(typing.Query) is not { Count: > 0 } found)
+        {
+            if (_linkEditor == editor || _linkEditor is null)
+            {
+                CloseLinkPicker();
+            }
+
+            return;
+        }
+
+        _linkEditor = editor;
+        _linkStart = typing.Start;
+        LinkList.ItemsSource = found;
+        LinkList.SelectedIndex = 0;
+        LinkPickerBox.IsVisible = true;
+
+        // Below the caret, or above it where the page ends too soon; never over the edge of the page.
+        var presenter = editor.FindDescendantOfType<TextPresenter>();
+        var caret = presenter?.TextLayout.HitTestTextPosition(editor.CaretIndex) ?? default;
+        var below = ((Visual?)presenter ?? editor).TranslatePoint(new Point(caret.Left, caret.Bottom), LinkLayer) ?? default;
+        LinkPickerBox.Measure(Size.Infinity);
+        var size = LinkPickerBox.DesiredSize;
+        var top = below.Y + 4;
+        if (top + size.Height > LinkLayer.Bounds.Height - 4)
+        {
+            top = Math.Max(4, below.Y - caret.Height - size.Height - 4);
+        }
+
+        Canvas.SetLeft(LinkPickerBox, Math.Clamp(below.X, 4, Math.Max(4, LinkLayer.Bounds.Width - size.Width - 4)));
+        Canvas.SetTop(LinkPickerBox, top);
+    }
+
+    private void CloseLinkPicker()
+    {
+        _linkEditor = null;
+        LinkPickerBox.IsVisible = false;
+        LinkList.ItemsSource = null;
+    }
+
+    /// <summary>The keys that go to the notes on offer while they are shown; false for every other key.</summary>
+    private bool OnLinkPickerKey(TextBox editor, KeyEventArgs e)
+    {
+        var count = LinkList.ItemCount;
+        switch (e.Key)
+        {
+            case Key.Down when e.KeyModifiers == KeyModifiers.None:
+                LinkList.SelectedIndex = (LinkList.SelectedIndex + 1) % count;
+                break;
+            case Key.Up when e.KeyModifiers == KeyModifiers.None:
+                LinkList.SelectedIndex = (LinkList.SelectedIndex + count - 1) % count;
+                break;
+            case Key.Enter or Key.Tab when e.KeyModifiers == KeyModifiers.None && LinkList.SelectedItem is LinkSuggestion chosen:
+                InsertLink(editor, chosen);
+                break;
+            case Key.Escape:
+                // Closes the notes on offer only; the next Escape ends the editing.
+                CloseLinkPicker();
+                break;
+            default:
+                return false;
+        }
+
+        return true;
+    }
+
+    private void OnLinkPicked(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.InitialPressMouseButton == MouseButton.Left
+            && _linkEditor is { } editor
+            && (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true) is { DataContext: LinkSuggestion chosen })
+        {
+            e.Handled = true;
+            InsertLink(editor, chosen);
+        }
+    }
+
+    private void InsertLink(TextBox editor, LinkSuggestion chosen)
+    {
+        var start = _linkStart;
+        CloseLinkPicker();
+        if (ViewModel?.ChooseLink(chosen) is not { } target)
+        {
+            return;
+        }
+
+        var (text, caret) = LinkPicker.Insert(editor.Text ?? string.Empty, start, editor.CaretIndex, target);
+        editor.Text = text;
+        editor.SelectionStart = editor.SelectionEnd = editor.CaretIndex = caret;
+    }
+
     private void OnEditorLostFocus(object? sender, RoutedEventArgs e)
     {
         // The menu of the field takes the focus while it is open; the editing goes on behind it.
@@ -359,6 +476,13 @@ public partial class NotesWidgetView : UserControl
     {
         if (ViewModel is not { } viewModel || editor.DataContext is not BlockViewModel block)
         {
+            return;
+        }
+
+        // While notes are on offer for a link, the keys that choose one go there.
+        if (_linkEditor == editor && OnLinkPickerKey(editor, e))
+        {
+            e.Handled = true;
             return;
         }
 
