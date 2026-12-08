@@ -9,6 +9,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-08
+
 ### Changed
 
 - SSH: Meerkat is stricter with what it starts and hands over. What it runs on a machine by itself,
