@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO;
 using System.Text;
 using Meerkat.Widgets.Notes.Markdown;
@@ -223,7 +222,7 @@ public sealed class FileNoteStore : INoteStore, IDisposable
         var path = GetPath(name);
         if (File.Exists(path))
         {
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
+            DesktopFiles.Open(path);
         }
     }
 
@@ -233,7 +232,7 @@ public sealed class FileNoteStore : INoteStore, IDisposable
         var folder = path.Length == 0 ? Folder : GetFolderPath(path);
         if ((path.Length == 0 || NotePath.IsValid(path)) && Directory.Exists(folder))
         {
-            Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true })?.Dispose();
+            DesktopFiles.Open(folder);
         }
     }
 

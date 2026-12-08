@@ -9,6 +9,11 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Fixed
+
+- Linux and macOS: opening a note in its editor no longer runs it when the file has the executable bit,
+  as files on a network share or on a drive of another system often have.
+
 ## [2.5.0] - 2026-12-07
 
 ### Added
