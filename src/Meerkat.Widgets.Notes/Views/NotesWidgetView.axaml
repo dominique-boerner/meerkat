@@ -334,6 +334,14 @@
             <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
         </Style>
 
+        <!-- A note that links to the open one. -->
+        <Style Selector="Button.backlink:pointerover /template/ Border#Chrome">
+            <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceRaised}" />
+        </Style>
+        <Style Selector="Button.backlink:focus /template/ Border#Chrome">
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Accent}" />
+        </Style>
+
         <!-- Rows of the list. -->
         <Style Selector="Button.note /template/ Border#Chrome">
             <Setter Property="Background" Value="Transparent" />
@@ -661,6 +669,58 @@
                             KeyDown="OnAddAreaKeyDown">
                         <TextBlock Classes="addHint" Text="Click or press Enter to write …" Margin="0,4" VerticalAlignment="Top" TextWrapping="Wrap" />
                     </Border>
+
+                    <!-- The notes that link to this one, each with the line that does. A click opens the note. -->
+                    <StackPanel x:Name="BacklinkList" IsVisible="{Binding HasBacklinks}" Margin="0,6,0,0">
+                        <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0" Padding="0,10,0,4">
+                            <TextBlock x:Name="BacklinksTitle" Text="{Binding BacklinksTitle}" FontSize="11" Foreground="{DynamicResource Overlay.TextMuted}" />
+                        </Border>
+                        <ItemsControl ItemsSource="{Binding Backlinks}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Classes="backlink"
+                                            Command="{Binding $parent[UserControl].DataContext.OpenBacklinkCommand}"
+                                            CommandParameter="{Binding}"
+                                            Cursor="Hand"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Stretch"
+                                            FocusAdorner="{x:Null}">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border Name="Chrome" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="6" Padding="8,5" Margin="-9,1,0,1">
+                                                    <!-- One line: the note, then as much of the line with the link as there is room for. -->
+                                                    <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                                                        <TextBlock Text="&#xE8A5;"
+                                                                   FontFamily="{DynamicResource Overlay.IconFont}"
+                                                                   FontSize="12"
+                                                                   Foreground="{DynamicResource Overlay.Accent}"
+                                                                   VerticalAlignment="Center"
+                                                                   Margin="0,0,8,0" />
+                                                        <TextBlock Grid.Column="1" Classes="title" Text="{Binding Title}" FontWeight="SemiBold" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="2"
+                                                                   Classes="line"
+                                                                   FontWeight="Normal"
+                                                                   Text="{Binding Line}"
+                                                                   FontSize="11.5"
+                                                                   Foreground="{DynamicResource Overlay.TextMuted}"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   VerticalAlignment="Center"
+                                                                   Margin="10,0,0,0" />
+                                                        <TextBlock Grid.Column="3"
+                                                                   Text="{Binding Folder}"
+                                                                   FontSize="11"
+                                                                   Foreground="{DynamicResource Overlay.TextMuted}"
+                                                                   VerticalAlignment="Center"
+                                                                   Margin="10,0,0,0" />
+                                                    </Grid>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
                 </StackPanel>
             </ScrollViewer>
         </DockPanel>

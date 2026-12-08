@@ -65,6 +65,12 @@ public sealed record NoteLink(LinkKind Kind, string Target, string? Heading = nu
             : null;
 }
 
+/// <summary>How a note begins, shown before a link to it is followed.</summary>
+/// <param name="Name">The path of the note.</param>
+/// <param name="Folder">The folders the note is in; empty at the top level.</param>
+/// <param name="Text">Its first lines, without the signs of Markdown at their start; empty for a note without text.</param>
+public sealed record NotePreview(string Name, string Title, string Folder, string Text);
+
 /// <summary>
 /// The notes a link can lead to, as they are at one moment, seen from the note that is open. A link
 /// names a note by its title, as in other tools that keep notes in a folder; where two notes in
@@ -74,13 +80,20 @@ public sealed partial class NoteLinks
 {
     private readonly IReadOnlyList<string> _names;
     private readonly string _from;
+    private readonly Func<string, string?>? _read;
+
+    // How much of a note is shown before a link to it is followed.
+    private const int PreviewLines = 6;
+    private const int PreviewWidth = 90;
 
     /// <param name="names">The notes that exist, by their paths.</param>
     /// <param name="from">The note the links are in.</param>
-    public NoteLinks(IEnumerable<string> names, string from)
+    /// <param name="read">Reads the text of a note, to show how it begins; without it no note is shown.</param>
+    public NoteLinks(IEnumerable<string> names, string from, Func<string, string?>? read = null)
     {
         _names = [.. names.Order(StringComparer.OrdinalIgnoreCase)];
         _from = from;
+        _read = read;
     }
 
     /// <summary>No note at all: every link to a note leads nowhere yet.</summary>
@@ -106,6 +119,47 @@ public sealed partial class NoteLinks
         var here = NotePath.Combine(NotePath.Folder(_from), wanted);
         return _names.FirstOrDefault(name => Same(name, here))
             ?? _names.FirstOrDefault(name => Same(NotePath.Leaf(name), wanted));
+    }
+
+    /// <summary>
+    /// What a note begins with, to show before a link to it is followed: null if the link leads
+    /// nowhere yet or the note cannot be read. The text is empty for a note without any.
+    /// </summary>
+    public NotePreview? Preview(string target)
+    {
+        if (Resolve(target) is not { } name || _read is null)
+        {
+            return null;
+        }
+
+        string? text;
+        try
+        {
+            text = _read(name);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+
+        var lines = new List<string>();
+        foreach (var raw in (text ?? string.Empty).Split('\n'))
+        {
+            // What a line is, a heading or a task, is not said: it would only be signs here.
+            var line = raw.TrimEnd('\r');
+            var shown = MarkdownDocument.IsFence(line) ? string.Empty : HeadingPattern().Replace(MarkdownLine.Parse(line).Text, string.Empty).Trim();
+            if (shown.Length > 0)
+            {
+                lines.Add(shown.Length > PreviewWidth ? shown[..PreviewWidth].TrimEnd() + "…" : shown);
+            }
+
+            if (lines.Count == PreviewLines)
+            {
+                break;
+            }
+        }
+
+        return new NotePreview(name, NotePath.Leaf(name), NotePath.Folder(name), string.Join('\n', lines));
     }
 
     /// <summary>Whether the link leads to a note that exists.</summary>
@@ -182,6 +236,42 @@ public sealed partial class NoteLinks
         return string.Join('\n', lines);
     }
 
+    /// <summary>
+    /// The links to notes in a text, each with what is written for the note and the line it is in.
+    /// What stands in code is left out, as brackets are no links there.
+    /// </summary>
+    public static IEnumerable<(string Target, string Line)> Find(string text)
+    {
+        if (!text.Contains("[[", StringComparison.Ordinal))
+        {
+            yield break;
+        }
+
+        var inCode = false;
+        foreach (var raw in text.Split('\n'))
+        {
+            var line = raw.TrimEnd('\r');
+            if (MarkdownDocument.IsFence(line))
+            {
+                inCode = !inCode;
+                continue;
+            }
+
+            if (inCode)
+            {
+                continue;
+            }
+
+            foreach (Match match in LinkPattern().Matches(line))
+            {
+                if (match.Groups["note"].Success && NoteLink.ReadNote(match.Groups["note"].Value).Link is { Target.Length: > 0 } link)
+                {
+                    yield return (link.Target, line);
+                }
+            }
+        }
+    }
+
     // A path names the folders of a note, or says with a separator at its start that it is in none.
     private static bool IsPath(string target) => target.Trim().Contains(NotePath.Separator);
 
@@ -191,4 +281,7 @@ public sealed partial class NoteLinks
     // Inline code comes first, so that what looks like a link in it stays what was written.
     [GeneratedRegex(@"`[^`]+`|\[\[(?<note>[^\[\]\n]+)\]\]")]
     private static partial Regex LinkPattern();
+
+    [GeneratedRegex(@"^#{1,6}\s+")]
+    private static partial Regex HeadingPattern();
 }

@@ -58,6 +58,12 @@ public sealed record NoteMoveTarget(string Folder, string Title);
 /// <param name="Snippet">The first line the text was found in.</param>
 public sealed record NoteSearchResult(string Name, string Title, string Snippet);
 
+/// <summary>A note that links to the open one.</summary>
+/// <param name="Name">The path of the note.</param>
+/// <param name="Folder">The folders the note is in, as they are shown; empty at the top level.</param>
+/// <param name="Line">The first line of the note that has the link.</param>
+public sealed record Backlink(string Name, string Title, string Folder, string Line);
+
 public sealed partial class NotesWidgetViewModel : ObservableObject, INoteWriter
 {
     public const string ScratchpadName = "scratchpad";
@@ -98,6 +104,7 @@ public sealed partial class NotesWidgetViewModel : ObservableObject, INoteWriter
 
     // The notes and the open one as the links were built from them last, to build them anew only when these change.
     private string _linked = string.Empty;
+    private string _backlinked = string.Empty;
 
     // The text of the open note as last read or written; a different text on disk means someone else changed it.
     private string _knownText = string.Empty;
@@ -144,6 +151,15 @@ public sealed partial class NotesWidgetViewModel : ObservableObject, INoteWriter
     /// </summary>
     [ObservableProperty]
     private NoteLinks _links = NoteLinks.None;
+
+    /// <summary>The notes that link to the open one.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBacklinks))]
+    private IReadOnlyList<Backlink> _backlinks = [];
+
+    /// <summary>Says how many notes link to the open one.</summary>
+    [ObservableProperty]
+    private string _backlinksTitle = string.Empty;
 
     /// <param name="commands">Lets the page open the settings; without it that button does nothing.</param>
     public NotesWidgetViewModel(INoteStore store, NotesSettingsSource settings, TimeProvider time, IOverlayCommands? commands = null, IMeerkatApp? app = null)
@@ -927,6 +943,11 @@ public sealed partial class NotesWidgetViewModel : ObservableObject, INoteWriter
         return targets;
     }
 
+    public bool HasBacklinks => Backlinks.Count > 0;
+
+    [RelayCommand]
+    private void OpenBacklink(Backlink note) => Open(note.Name);
+
     [RelayCommand]
     private void Select(NoteListItemViewModel item)
     {
@@ -1217,7 +1238,20 @@ public sealed partial class NotesWidgetViewModel : ObservableObject, INoteWriter
         if (linked != _linked)
         {
             _linked = linked;
-            Links = new NoteLinks(names, _selectedName);
+            Links = new NoteLinks(names, _selectedName, _store.Read);
+        }
+
+        // Which notes link to the open one changes with what is written in any other note.
+        var written = string.Join('\n', notes
+            .Where(note => !IsName(note, _selectedName))
+            .Select(note => $"{note.Name}\t{note.LastModified.Ticks}")
+            .Order(StringComparer.Ordinal)
+            .Prepend(_selectedName));
+        if (written != _backlinked)
+        {
+            _backlinked = written;
+            Backlinks = FindBacklinks(notes, names);
+            BacklinksTitle = Backlinks.Count == 1 ? "Linked from 1 note" : $"Linked from {Backlinks.Count} notes";
         }
 
         // Files change often while typing; an unchanged list is left alone to avoid needless redraws.
@@ -1229,6 +1263,39 @@ public sealed partial class NotesWidgetViewModel : ObservableObject, INoteWriter
                 Notes.Add(item);
             }
         }
+    }
+
+    /// <summary>The notes with a link that leads to the open note, by title, each with the first line that has one.</summary>
+    private List<Backlink> FindBacklinks(IReadOnlyList<NoteInfo> notes, IReadOnlyList<string> names)
+    {
+        var found = new List<Backlink>();
+        foreach (var note in notes.Where(note => !IsName(note, _selectedName)))
+        {
+            if (_store.Read(note.Name) is not { } text || !text.Contains("[[", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            // Where a link leads depends on the note it is in.
+            var links = new NoteLinks(names, note.Name);
+            var line = NoteLinks.Find(text)
+                .Where(link => string.Equals(links.Resolve(link.Target), _selectedName, StringComparison.OrdinalIgnoreCase))
+                .Select(link => link.Line)
+                .FirstOrDefault();
+            if (line is not null)
+            {
+                var isScratchpad = IsName(note, ScratchpadName);
+                found.Add(new Backlink(
+                    note.Name,
+                    isScratchpad ? ScratchpadTitle : NotePath.Leaf(note.Name),
+                    FormatFolder(NotePath.Folder(note.Name)),
+
+                    // As the line reads on the page: without brackets, stars and other signs of Markdown.
+                    string.Concat(MarkdownInline.Parse(MarkdownLine.Parse(line).Text.Trim()).Select(run => run.Text))));
+            }
+        }
+
+        return [.. found.OrderBy(note => note.Title, StringComparer.OrdinalIgnoreCase).ThenBy(note => note.Name, StringComparer.OrdinalIgnoreCase)];
     }
 
     /// <summary>The scratchpad and the notes of all folders that hold what is searched for; all of them without a search.</summary>

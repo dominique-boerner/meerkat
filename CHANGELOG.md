@@ -19,6 +19,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
   they would lead elsewhere otherwise.
   While a link is typed, after `[[`, the notes that fit are offered, and one that is not there yet
   can be created from there.
+  Below a note stand the notes that link to it, and a link shows how its note begins while the
+  pointer is over it.
 - Plugins: with `HostKeyPolicy.ReplaceChanged` a widget can ask the user whether a key that differs
   from the one that is trusted may take its place. The contracts are 2.3 with it.
 - Notes: a line that starts with `>` is shown as a quote, set off by a bar and without the marker.

@@ -102,8 +102,12 @@ public sealed class NotesLinkViewTests
         Assert.Null(ToolTip.GetTip(page.Line));
         Assert.NotEqual("Hand", page.Line.Cursor?.ToString());
 
+        // A note shows how it begins: its title, its folder and its first lines.
         page.Window.MouseMove(page.At(InRetro), RawInputModifiers.None);
-        Assert.Equal("Work/Retro", ToolTip.GetTip(page.Line));
+        var preview = Assert.IsType<StackPanel>(ToolTip.GetTip(page.Line));
+        Assert.Equal(
+            ["Retro", "Work", "What went well\nthe release was on time\nask Ada about the tests", "Click to open"],
+            preview.Children.Cast<TextBlock>().Select(text => text.Text));
         Assert.Equal("Hand", page.Line.Cursor?.ToString());
 
         page.Window.MouseMove(page.At(InBudget), RawInputModifiers.None);
@@ -168,7 +172,7 @@ public sealed class NotesLinkViewTests
         public Page()
         {
             Store.Write("Work/Plan", "See [[Retro]], [[Budget]] and [the docs](https://example.org/docs).\n\nread the manual first\n");
-            Store.Write("Work/Retro", "what went well");
+            Store.Write("Work/Retro", "# What went well\n\n- the release was on time\n- [ ] ask Ada about the tests\n");
             Model = new NotesWidgetViewModel(Store, new NotesSettingsSource(new NotesSettingsStore()), new ManualTimeProvider(new DateTime(2026, 11, 27, 15, 42, 0)), Commands);
             Model.Start();
             Model.Open("Work/Plan");
