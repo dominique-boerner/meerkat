@@ -21,6 +21,10 @@ public sealed class OpenSshClient(string? passwordHelperPath = null) : ISshClien
     /// <summary>Carries the password from this process to the helper that ssh starts.</summary>
     public const string PasswordEnvironmentVariable = "MEERKAT_SSH_PASSWORD";
 
+    /// <summary>Tells the helper whose prompt the password is the answer to, as "user@host" in the words of ssh.</summary>
+    internal const string PromptEnvironmentVariable = "MEERKAT_SSH_PASSWORD_FOR";
+
+    private const int HelperRefused = 1;
     private const int DefaultPort = 22;
     private const int ConnectTimeoutSeconds = 8;
     private const int StreamBufferedLines = 1000;
@@ -50,20 +54,50 @@ public sealed class OpenSshClient(string? passwordHelperPath = null) : ISshClien
     /// its output; Meerkat uses its own executable as that helper. Call this at the very start of the program:
     /// it returns true if the process was started as helper and has done its job, so it should exit right away.
     /// </summary>
-    public static bool TryAnswerPasswordPrompt()
+    public static bool TryAnswerPasswordPrompt() =>
+        AnswerPasswordPrompt([.. Environment.GetCommandLineArgs().Skip(1)]) is not null;
+
+    /// <summary>
+    /// What <see cref="TryAnswerPasswordPrompt"/> does, for a program that hands on how it went: null if the
+    /// process was not started as helper, and otherwise the exit code to end with.
+    /// </summary>
+    /// <param name="arguments">The arguments of the program; ssh passes its prompt as the first one.</param>
+    internal static int? AnswerPasswordPrompt(IReadOnlyList<string> arguments)
     {
-        if (Environment.GetEnvironmentVariable(PasswordEnvironmentVariable) is not { } password)
+        using var output = Console.OpenStandardOutput();
+        return AnswerPasswordPrompt(arguments, Environment.GetEnvironmentVariable, output);
+    }
+
+    internal static int? AnswerPasswordPrompt(IReadOnlyList<string> arguments, Func<string, string?> environment, Stream output)
+    {
+        if (environment(PasswordEnvironmentVariable) is not { } password)
         {
-            return false;
+            return null;
+        }
+
+        // Every ssh that the one of Meerkat starts inherits the helper, such as the one a ProxyJump runs
+        // towards a host on the way. That host is not to get the password of the target, and neither is a
+        // question about a host key or a passphrase: without an answer ssh gives up on signing in that way.
+        if (!IsPromptOf(environment(PromptEnvironmentVariable), arguments.Count > 0 ? arguments[0] : string.Empty))
+        {
+            return HelperRefused;
         }
 
         // Written as UTF-8 bytes: Console.Out would use the console code page and garble anything beyond ASCII,
         // while the host compares the password byte by byte.
-        using var output = Console.OpenStandardOutput();
         output.Write(Encoding.UTF8.GetBytes(password + "\n"));
         output.Flush();
-        return true;
+        return 0;
     }
+
+    /// <summary>
+    /// Whether ssh asks on behalf of the given "user@host". It words the question for a password itself, and
+    /// puts the name in brackets before a question the host worded. A prompt without a name, as ssh before 8.5
+    /// shows the latter, could be from anybody.
+    /// </summary>
+    private static bool IsPromptOf(string? signInName, string prompt) =>
+        signInName is { Length: > 0 }
+        && (prompt.TrimEnd() == $"{signInName}'s password:" || prompt.StartsWith($"({signInName}) ", StringComparison.Ordinal));
 
     public static IReadOnlyList<string> BuildArguments(SshTarget target, HostKeyPolicy policy, string? command)
     {
@@ -142,12 +176,14 @@ public sealed class OpenSshClient(string? passwordHelperPath = null) : ISshClien
     {
         // ssh is never told to accept a key by itself: the first attempt is strict whatever the policy, and
         // reaches every known host without a question.
-        var result = await RunStrictAsync(target, command, cancellationToken).ConfigureAwait(false);
-        if (policy == HostKeyPolicy.AcceptNew
-            && IsUnknownHost(result)
-            && await TrustHostAsync(target, cancellationToken).ConfigureAwait(false))
+        var environment = await BuildSignInEnvironmentAsync(target, cancellationToken).ConfigureAwait(false);
+        var result = await RunStrictAsync(target, command, environment, cancellationToken).ConfigureAwait(false);
+        var failure = result.ExitCode == SshFailure.ConnectionFailedExitCode ? SshFailure.Classify(result.Error).Kind : (SshFailureKind?)null;
+        var isNew = failure == SshFailureKind.HostKeyUnknown && policy != HostKeyPolicy.Strict;
+        var isChanged = failure == SshFailureKind.HostKeyChanged && policy == HostKeyPolicy.ReplaceChanged;
+        if ((isNew || isChanged) && await TrustHostAsync(target, replacesTrustedKey: isChanged, cancellationToken).ConfigureAwait(false))
         {
-            result = await RunStrictAsync(target, command, cancellationToken).ConfigureAwait(false);
+            result = await RunStrictAsync(target, command, environment, cancellationToken).ConfigureAwait(false);
         }
 
         return result;
@@ -216,22 +252,42 @@ public sealed class OpenSshClient(string? passwordHelperPath = null) : ISshClien
         return arguments;
     }
 
-    private Task<SshResult> RunStrictAsync(SshTarget target, string command, CancellationToken cancellationToken) =>
-        RunProgram(
-            SshExecutable,
-            BuildArguments(target, HostKeyPolicy.Strict, command),
-            BuildEnvironment(target, passwordHelperPath ?? Environment.ProcessPath),
-            cancellationToken);
+    private Task<SshResult> RunStrictAsync(
+        SshTarget target,
+        string command,
+        IReadOnlyDictionary<string, string> environment,
+        CancellationToken cancellationToken) =>
+        RunProgram(SshExecutable, BuildArguments(target, HostKeyPolicy.Strict, command), environment, cancellationToken);
 
-    private static bool IsUnknownHost(SshResult result) =>
-        result.ExitCode == SshFailure.ConnectionFailedExitCode
-        && SshFailure.Classify(result.Error).Kind == SshFailureKind.HostKeyUnknown;
+    /// <summary>
+    /// The environment of a run. With a password it also names whose prompt the helper may answer: ssh words
+    /// its prompt with the host it makes of the target, so ssh is asked for that first.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<string, string>> BuildSignInEnvironmentAsync(SshTarget target, CancellationToken cancellationToken)
+    {
+        var environment = BuildEnvironment(target, passwordHelperPath ?? Environment.ProcessPath);
+        if (environment.Count == 0)
+        {
+            return environment;
+        }
+
+        // Asked without the password. Where ssh does not say, the helper is told no name and answers nothing.
+        var lookup = await RunProgram(SshExecutable, BuildLookupArguments(target), new Dictionary<string, string>(), cancellationToken)
+            .ConfigureAwait(false);
+        return SshDestination.Read(lookup.Output) is { } destination
+            ? new Dictionary<string, string>(environment) { [PromptEnvironmentVariable] = destination.SignInName }
+            : environment;
+    }
 
     /// <summary>
     /// Shows the user the key of a host and adds it to known_hosts once confirmed. What is added is the very
     /// key that was shown: a host that presents another one right afterwards is refused.
     /// </summary>
-    private async Task<bool> TrustHostAsync(SshTarget target, CancellationToken cancellationToken)
+    /// <param name="replacesTrustedKey">
+    /// known_hosts has another key for the host. It is taken out only after the user confirmed the new one, so
+    /// that a "no" leaves the host as protected as it was.
+    /// </param>
+    private async Task<bool> TrustHostAsync(SshTarget target, bool replacesTrustedKey, CancellationToken cancellationToken)
     {
         if (ConfirmHostKey is not { } confirm)
         {
@@ -263,9 +319,20 @@ public sealed class OpenSshClient(string? passwordHelperPath = null) : ISshClien
             folder.Delete(recursive: true);
         }
 
-        if (offer is null || !await confirm(offer, cancellationToken).ConfigureAwait(false))
+        if (offer is null || !await confirm(offer with { ReplacesTrustedKey = replacesTrustedKey }, cancellationToken).ConfigureAwait(false))
         {
             return false;
+        }
+
+        if (replacesTrustedKey)
+        {
+            // Where the old key cannot be taken out, the new one is not added: both would be trusted then.
+            var removal = await RunProgram(KeygenExecutable, ["-R", destination.KnownHostsName, "-f", KnownHostsPath], nothing, cancellationToken)
+                .ConfigureAwait(false);
+            if (removal.ExitCode != 0)
+            {
+                return false;
+            }
         }
 
         AddKnownHost(offer.Entries);
@@ -295,7 +362,7 @@ public sealed class OpenSshClient(string? passwordHelperPath = null) : ISshClien
         HostKeyPolicy policy,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        if (policy == HostKeyPolicy.AcceptNew)
+        if (policy != HostKeyPolicy.Strict)
         {
             // Whether the key is to be trusted is settled first, as for a single command.
             await RunAsync(target, "exit", policy, cancellationToken).ConfigureAwait(false);
@@ -304,7 +371,7 @@ public sealed class OpenSshClient(string? passwordHelperPath = null) : ISshClien
         using var process = Start(
             SshExecutable,
             BuildArguments(target, HostKeyPolicy.Strict, command),
-            BuildEnvironment(target, passwordHelperPath ?? Environment.ProcessPath),
+            await BuildSignInEnvironmentAsync(target, cancellationToken).ConfigureAwait(false),
             createWindow: false);
 
         // Bounded so a very chatty command is slowed down instead of growing memory without limit.

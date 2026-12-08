@@ -15,6 +15,15 @@ public sealed class HostKeyConfirmationTests : IDisposable
 
     private static readonly SshResult Unknown = new(255, string.Empty, "No ED25519 host key is known for build-01.\nHost key verification failed.", TimeSpan.Zero);
 
+    // The key the host had when it was trusted; "old" in Base64.
+    private const string OldEntry = "build-01 ssh-ed25519 b2xk";
+
+    private static readonly SshResult Changed = new(
+        255,
+        string.Empty,
+        "@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @\nThe fingerprint for the ED25519 key sent by the remote host is\nSHA256:OQ8c8uEoqRfFsq88dVrKoC9I0eSDzipM+D5umO6RqyU.\nHost key verification failed.",
+        TimeSpan.Zero);
+
     private static readonly SshResult Success = new(0, "ok", string.Empty, TimeSpan.Zero);
 
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "Meerkat.Tests", Guid.NewGuid().ToString("N"));
@@ -29,6 +38,10 @@ public sealed class HostKeyConfirmationTests : IDisposable
     private string _noted = Entry + "\n";
     private string? _folderOfTheLook;
     private UnixFileMode _modeOfThatFolder;
+
+    // What ssh-keygen was asked to take out of known_hosts, and whether it manages to.
+    private readonly List<IReadOnlyList<string>> _removals = [];
+    private bool _removalFails;
 
     private string KnownHosts => Path.Combine(_directory, ".ssh", "known_hosts");
 
@@ -87,7 +100,7 @@ public sealed class HostKeyConfirmationTests : IDisposable
         Assert.Contains("PreferredAuthentications=none", _calls[1].Arguments);
         Assert.Empty(_calls[1].Environment);
         Assert.Contains("StrictHostKeyChecking=yes", _calls[2].Arguments);
-        Assert.Empty(Assert.Single(_lookups).Environment);
+        Assert.All(_lookups, lookup => Assert.Empty(lookup.Environment));
     }
 
     [Fact]
@@ -101,6 +114,83 @@ public sealed class HostKeyConfirmationTests : IDisposable
         Assert.Single(_offers);
         Assert.False(File.Exists(KnownHosts));
         Assert.Equal(2, _calls.Count);
+    }
+
+    [Fact]
+    public async Task AKeyThatDiffersFromTheTrustedOne_IsNotOfferedWhereOnlyNewKeysAreAccepted()
+    {
+        Trusted(OldEntry);
+        var client = Client(trust: true);
+
+        var result = await client.RunAsync(Target, "uptime", HostKeyPolicy.AcceptNew, CancellationToken.None);
+
+        Assert.Equal(SshFailureKind.HostKeyChanged, SshFailure.Classify(result.Error).Kind);
+        Assert.Empty(_offers);
+        Assert.Equal($"{OldEntry}\n", File.ReadAllText(KnownHosts));
+    }
+
+    [Fact]
+    public async Task AKeyTheUserAskedToReplace_TakesThePlaceOfTheTrustedOneOnceTheyConfirmedIt()
+    {
+        Trusted("other ssh-ed25519 AAAA", OldEntry);
+        var client = Client(trust: true);
+
+        var result = await client.RunAsync(Target, "uptime", HostKeyPolicy.ReplaceChanged, CancellationToken.None);
+
+        Assert.Equal(0, result.ExitCode);
+        var offer = Assert.Single(_offers);
+        Assert.True(offer.ReplacesTrustedKey);
+        Assert.Equal("Changed host key", offer.Title);
+        Assert.Contains("build-01 presents another key than the one in your known_hosts", offer.Question);
+        Assert.Contains("ssh-ed25519 SHA256:OQ8c8uEoqRfFsq88dVrKoC9I0eSDzipM+D5umO6RqyU", offer.Question);
+        Assert.Contains("instead of the one that was trusted", offer.Question);
+
+        // The old key went in the step that added the new one, and no earlier.
+        Assert.Equal(["-R", "build-01", "-f", KnownHosts], Assert.Single(_removals));
+        Assert.Equal($"other ssh-ed25519 AAAA\n{Entry}\n", File.ReadAllText(KnownHosts));
+    }
+
+    [Fact]
+    public async Task ARefusedReplacement_LeavesTheTrustedKeyWhereItIs()
+    {
+        Trusted(OldEntry);
+        var client = Client(trust: false);
+
+        var result = await client.RunAsync(Target, "uptime", HostKeyPolicy.ReplaceChanged, CancellationToken.None);
+
+        Assert.Equal(SshFailureKind.HostKeyChanged, SshFailure.Classify(result.Error).Kind);
+        Assert.Single(_offers);
+        Assert.Empty(_removals);
+        Assert.Equal($"{OldEntry}\n", File.ReadAllText(KnownHosts));
+    }
+
+    [Fact]
+    public async Task WhereTheTrustedKeyCannotBeTakenOut_TheNewOneIsNotAddedEither()
+    {
+        Trusted(OldEntry);
+        _removalFails = true;
+        var client = Client(trust: true);
+
+        var result = await client.RunAsync(Target, "uptime", HostKeyPolicy.ReplaceChanged, CancellationToken.None);
+
+        Assert.Equal(SshFailureKind.HostKeyChanged, SshFailure.Classify(result.Error).Kind);
+        Assert.Equal($"{OldEntry}\n", File.ReadAllText(KnownHosts));
+    }
+
+    [Fact]
+    public async Task ToReplaceAKey_IsToAcceptANewOneAsWell()
+    {
+        var client = Client(trust: true);
+
+        var result = await client.RunAsync(Target, "uptime", HostKeyPolicy.ReplaceChanged, CancellationToken.None);
+
+        Assert.Equal(0, result.ExitCode);
+        var offer = Assert.Single(_offers);
+        Assert.False(offer.ReplacesTrustedKey);
+        Assert.Equal("Unknown host key", offer.Title);
+        Assert.Contains("is not in your known_hosts yet", offer.Question);
+        Assert.Empty(_removals);
+        Assert.Equal($"{Entry}\n", File.ReadAllText(KnownHosts));
     }
 
     [Fact]
@@ -236,6 +326,12 @@ public sealed class HostKeyConfirmationTests : IDisposable
         Assert.Equal(["-G", "-p", "2222", "-l", "pi", "nas"], arguments);
     }
 
+    private void Trusted(params string[] entries)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(KnownHosts)!);
+        File.WriteAllText(KnownHosts, string.Concat(entries.Select(entry => entry + "\n")));
+    }
+
     private OpenSshClient Client(bool trust, bool known = false) => new("helper")
     {
         KnownHostsPath = KnownHosts,
@@ -247,10 +343,26 @@ public sealed class HostKeyConfirmationTests : IDisposable
         },
     };
 
-    /// <summary>Behaves like ssh towards a host whose key is in known_hosts or is not.</summary>
+    /// <summary>
+    /// Behaves like ssh towards a host whose key is in known_hosts, is not, or is another one there, and
+    /// like ssh-keygen when it takes a host out of that file.
+    /// </summary>
     private Func<string, IReadOnlyList<string>, IReadOnlyDictionary<string, string>, CancellationToken, Task<SshResult>> Run(bool known) =>
-        (_, arguments, environment, _) =>
+        (program, arguments, environment, _) =>
         {
+            if (program.StartsWith("ssh-keygen", StringComparison.Ordinal))
+            {
+                _removals.Add(arguments);
+                if (_removalFails)
+                {
+                    return Task.FromResult(new SshResult(255, string.Empty, "known_hosts: Permission denied", TimeSpan.Zero));
+                }
+
+                var kept = File.ReadAllLines(arguments[3]).Where(line => !line.StartsWith(arguments[1] + " ", StringComparison.Ordinal));
+                File.WriteAllText(arguments[3], string.Concat(kept.Select(line => line + "\n")));
+                return Task.FromResult(Success);
+            }
+
             if (arguments.Contains("-G"))
             {
                 _lookups.Add((arguments, environment));
@@ -272,7 +384,12 @@ public sealed class HostKeyConfirmationTests : IDisposable
                 return Task.FromResult(new SshResult(255, string.Empty, "Permission denied.", TimeSpan.Zero));
             }
 
-            var isKnown = known || (File.Exists(KnownHosts) && File.ReadAllText(KnownHosts).Contains(Key));
-            return Task.FromResult(isKnown ? Success : Unknown);
+            var trusted = File.Exists(KnownHosts) ? File.ReadAllText(KnownHosts) : string.Empty;
+            if (known || trusted.Contains(Key))
+            {
+                return Task.FromResult(Success);
+            }
+
+            return Task.FromResult(trusted.Contains("build-01 ") ? Changed : Unknown);
         };
 }

@@ -10,7 +10,8 @@ namespace Meerkat.Ssh;
 /// </summary>
 /// <param name="KnownHostsName">The name ssh looks a key of this host up by.</param>
 /// <param name="HashesNames">Whether ssh keeps names in known_hosts hashed, as HashKnownHosts asks for.</param>
-internal sealed record SshDestination(string KnownHostsName, bool HashesNames)
+/// <param name="SignInName">"user@host" as ssh words it when it asks for the password of this host.</param>
+internal sealed record SshDestination(string KnownHostsName, bool HashesNames, string SignInName)
 {
     private const int DefaultPort = 22;
     private const int SaltBytes = 20;
@@ -36,11 +37,12 @@ internal sealed record SshDestination(string KnownHostsName, bool HashesNames)
         }
 
         // As ssh itself names a host: a HostKeyAlias stands for everything, and only a port other than the
-        // usual one is part of the name.
-        var name = options.TryGetValue("hostkeyalias", out var alias) && alias.Length > 0
-            ? alias
-            : port == DefaultPort ? host : $"[{host}]:{port}";
-        return new SshDestination(name, options.GetValueOrDefault("hashknownhosts") == "yes");
+        // usual one is part of the name. A prompt never names the port.
+        var alias = options.GetValueOrDefault("hostkeyalias") is { Length: > 0 } configured ? configured : null;
+        return new SshDestination(
+            alias ?? (port == DefaultPort ? host : $"[{host}]:{port}"),
+            options.GetValueOrDefault("hashknownhosts") == "yes",
+            $"{options.GetValueOrDefault("user")}@{alias ?? host}");
     }
 
     /// <summary>The first field of a line of known_hosts for this host, hashed anew each time where names are hashed.</summary>

@@ -2,15 +2,27 @@ using System.Security.Cryptography;
 
 namespace Meerkat.Ssh;
 
-/// <summary>The key of a host that is not in known_hosts yet, for the user to compare before it is trusted.</summary>
+/// <summary>The key a host presents and known_hosts does not have, for the user to compare before it is trusted.</summary>
 /// <param name="Host">The host as the user entered it.</param>
 /// <param name="Fingerprints">One line per key, such as "ssh-ed25519 SHA256:…", as ssh itself writes fingerprints.</param>
 /// <param name="Entries">The lines that go into known_hosts.</param>
 internal sealed record HostKeyOffer(string Host, IReadOnlyList<string> Fingerprints, IReadOnlyList<string> Entries)
 {
-    public string Question =>
-        $"{Host} is not in your known_hosts yet. It presents:\n\n{string.Join('\n', Fingerprints)}\n\n"
-        + "Compare the fingerprint with the one the machine itself reports. Trust this key and connect?";
+    /// <summary>
+    /// known_hosts has another key for this host, which the offered one is to take the place of. That is what
+    /// an attack looks like as well, so the question has to say it.
+    /// </summary>
+    public bool ReplacesTrustedKey { get; init; }
+
+    public string Title => ReplacesTrustedKey ? "Changed host key" : "Unknown host key";
+
+    public string Question => ReplacesTrustedKey
+        ? $"{Host} presents another key than the one in your known_hosts:\n\n{string.Join('\n', Fingerprints)}\n\n"
+            + "After reinstalling the machine this is normal; otherwise somebody else may be answering in its place. "
+            + "Compare the fingerprint with the one the machine itself reports. "
+            + "Trust this key instead of the one that was trusted, and connect?"
+        : $"{Host} is not in your known_hosts yet. It presents:\n\n{string.Join('\n', Fingerprints)}\n\n"
+            + "Compare the fingerprint with the one the machine itself reports. Trust this key and connect?";
 
     /// <summary>
     /// Reads the keys ssh noted for a host; null if there is none, or if a line is for anything but that
