@@ -18,6 +18,7 @@ The section of a version becomes the text of its GitHub release and is what Meer
   on the machine and no longer read by `ssh` as an option of its own. Windows: `ssh`, `wsl` and
   Windows Terminal are started from the folders of `PATH` only. Until now a file of that name in the
   folder of Meerkat or in the current folder came first.
+
 ### Added
 
 - Notes can link to each other and to websites. `[[Plan]]` leads to the note with that title,
