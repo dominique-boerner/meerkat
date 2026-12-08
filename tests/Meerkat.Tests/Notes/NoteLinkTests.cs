@@ -118,7 +118,8 @@ public sealed class NoteLinkTests
         Assert.Equal("Work/Budget", links.Place("Budget"));
         Assert.Equal("Private/Budget", links.Place("Private/Budget"));
         Assert.Equal("Budget", new NoteLinks([], "Ideas").Place("Budget"));
-        Assert.Null(links.Place("a:b"));
+        // A title that starts with a dot is one no note can have, on any system.
+        Assert.Null(links.Place(".git"));
     }
 
     [Theory]
@@ -191,7 +192,7 @@ public sealed class NoteLinkTests
         Assert.True(_viewModel.Open("Work/Plan"));
         var notes = _store.List().Count;
 
-        Assert.False(_viewModel.Follow(new NoteLink(LinkKind.Note, "a:b")));
+        Assert.False(_viewModel.Follow(new NoteLink(LinkKind.Note, ".git")));
 
         Assert.True(_viewModel.HasError);
         Assert.Equal(notes, _store.List().Count);
