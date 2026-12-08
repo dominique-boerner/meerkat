@@ -1289,7 +1289,9 @@ public sealed partial class NotesWidgetViewModel : ObservableObject, INoteWriter
                     note.Name,
                     isScratchpad ? ScratchpadTitle : NotePath.Leaf(note.Name),
                     FormatFolder(NotePath.Folder(note.Name)),
-                    MarkdownLine.Parse(line).Text.Trim()));
+
+                    // As the line reads on the page: without brackets, stars and other signs of Markdown.
+                    string.Concat(MarkdownInline.Parse(MarkdownLine.Parse(line).Text.Trim()).Select(run => run.Text))));
             }
         }
 
