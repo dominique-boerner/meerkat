@@ -9,6 +9,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-08
+
 ### Added
 
 - A list of plugins a team keeps for itself can lie behind a sign-in. Where the address of a list
