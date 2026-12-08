@@ -155,7 +155,8 @@ public sealed class OpenSshClient(string? passwordHelperPath = null) : ISshClien
 
     /// <summary>
     /// Arguments that make ssh note the key a host presents in a file of its own, without signing in.
-    /// The connection otherwise follows ~/.ssh/config, so it reaches what a real one would reach.
+    /// The connection otherwise follows ~/.ssh/config, so it reaches what a real one would reach. What ssh
+    /// notes is one line under the plain name of the host, whatever the configuration says about that.
     /// </summary>
     internal static IReadOnlyList<string> BuildKeyScanArguments(SshTarget target, string knownHostsFile)
     {
@@ -171,6 +172,8 @@ public sealed class OpenSshClient(string? passwordHelperPath = null) : ISshClien
             "-o", $"UserKnownHostsFile={file}",
             "-o", $"GlobalKnownHostsFile={file}",
             "-o", "UpdateHostKeys=no",
+            "-o", "HashKnownHosts=no",
+            "-o", "CheckHostIP=no",
             "-o", "ControlPath=none",
             "-o", "PreferredAuthentications=none",
             "-o", "PubkeyAuthentication=no",
@@ -191,6 +194,25 @@ public sealed class OpenSshClient(string? passwordHelperPath = null) : ISshClien
         }
 
         arguments.AddRange([target.Address, "exit"]);
+        return arguments;
+    }
+
+    /// <summary>Arguments that make ssh print what it would connect to for a target, without connecting.</summary>
+    internal static IReadOnlyList<string> BuildLookupArguments(SshTarget target)
+    {
+        target.Validate();
+        var arguments = new List<string> { "-G" };
+        if (target.Port is { } port)
+        {
+            arguments.AddRange(["-p", port.ToString()]);
+        }
+
+        if (target.User is { Length: > 0 } user)
+        {
+            arguments.AddRange(["-l", user]);
+        }
+
+        arguments.Add(target.Address);
         return arguments;
     }
 
@@ -216,20 +238,29 @@ public sealed class OpenSshClient(string? passwordHelperPath = null) : ISshClien
             return false;
         }
 
-        var file = Path.Combine(Path.GetTempPath(), $"meerkat-hostkey-{Guid.NewGuid():N}");
+        var nothing = new Dictionary<string, string>();
+        var lookup = await RunProgram(SshExecutable, BuildLookupArguments(target), nothing, cancellationToken).ConfigureAwait(false);
+        if (SshDestination.Read(lookup.Output) is not { } destination)
+        {
+            return false;
+        }
+
+        // A folder the system makes for this user alone. The temporary folder itself is shared by all users
+        // of a Linux computer, and there somebody else could put a file under the name before ssh does.
+        var folder = Directory.CreateTempSubdirectory("meerkat-hostkey-");
         HostKeyOffer? offer;
         try
         {
             // Signing in fails on purpose, so the exit code says nothing; the key in the file does. No
             // password is handed over, as the host is not trusted yet.
-            await RunProgram(SshExecutable, BuildKeyScanArguments(target, file), new Dictionary<string, string>(), cancellationToken)
-                .ConfigureAwait(false);
+            var file = Path.Combine(folder.FullName, "known_hosts");
+            await RunProgram(SshExecutable, BuildKeyScanArguments(target, file), nothing, cancellationToken).ConfigureAwait(false);
             var host = target.Port is { } port && port != DefaultPort ? $"{target.Address}, port {port}," : target.Address;
-            offer = File.Exists(file) ? HostKeyOffer.Read(host, File.ReadAllLines(file)) : null;
+            offer = File.Exists(file) ? HostKeyOffer.Read(host, destination, File.ReadAllLines(file)) : null;
         }
         finally
         {
-            File.Delete(file);
+            folder.Delete(recursive: true);
         }
 
         if (offer is null || !await confirm(offer, cancellationToken).ConfigureAwait(false))

@@ -10,6 +10,9 @@ public enum LineKind
 
     /// <summary>A list item that starts with a time of day, as quick notes do.</summary>
     Timed,
+
+    /// <summary>A line that starts with ">": what somebody else said or wrote.</summary>
+    Quote,
 }
 
 /// <summary>One line of a text block, split into what its marker means and the text that follows.</summary>
@@ -17,6 +20,11 @@ public sealed partial record MarkdownLine(LineKind Kind, string Text, bool IsDon
 {
     public static MarkdownLine Parse(string line)
     {
+        if (QuotePattern().Match(line) is { Success: true } quote)
+        {
+            return new MarkdownLine(LineKind.Quote, quote.Groups[1].Value.Trim());
+        }
+
         if (TaskPattern().Match(line) is { Success: true } task)
         {
             return new MarkdownLine(LineKind.Task, task.Groups[3].Value, IsDone: task.Groups[2].Value != " ");
@@ -47,6 +55,10 @@ public sealed partial record MarkdownLine(LineKind Kind, string Text, bool IsDon
 
     [GeneratedRegex(@"^\s*[-*+] (.*)$")]
     private static partial Regex BulletPattern();
+
+    // One marker, with or without a blank after it. A second one, for a quote within a quote, stays in the text as it is written.
+    [GeneratedRegex(@"^\s*> ?(.*)$")]
+    private static partial Regex QuotePattern();
 }
 
 [Flags]
