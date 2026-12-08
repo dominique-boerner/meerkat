@@ -334,14 +334,14 @@ public sealed class NoteLinkTests
         Assert.True(_viewModel.Open("Work/Retro"));
 
         Assert.Equal(
-            [new Backlink("Ideas", "Ideas", string.Empty, "read [[Work/Retro]] again"), new Backlink("Work/Plan", "Plan", "Work", "See [[Retro]] and [[Ideas]].")],
+            [new Backlink("Ideas", "Ideas", string.Empty, "read Retro again"), new Backlink("Work/Plan", "Plan", "Work", "See Retro and Ideas.")],
             _viewModel.Backlinks);
         Assert.Equal("Linked from 2 notes", _viewModel.BacklinksTitle);
         Assert.True(_viewModel.HasBacklinks);
 
         // The other note with this title is linked from the scratchpad only.
         Assert.True(_viewModel.Open("Private/Retro"));
-        Assert.Equal([new Backlink(NotesWidgetViewModel.ScratchpadName, "Scratchpad", string.Empty, "prepare [[Private/Retro]]")], _viewModel.Backlinks);
+        Assert.Equal([new Backlink(NotesWidgetViewModel.ScratchpadName, "Scratchpad", string.Empty, "prepare Retro")], _viewModel.Backlinks);
         Assert.Equal("Linked from 1 note", _viewModel.BacklinksTitle);
 
         Assert.True(_viewModel.Open("Work/Plan"));

@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Meerkat.Tests.Notes;
@@ -34,7 +35,13 @@ public sealed class NotesBacklinkViewTests
         Assert.Equal("Linked from 1 note", view.FindControl<TextBlock>("BacklinksTitle")!.Text);
         var row = Assert.Single(list.Visible<Button>());
         Assert.Equal("Plan", row.Classed<TextBlock>("title").Text);
-        Assert.Equal("read [[Retro]] before the meeting", row.Classed<TextBlock>("line").Text);
+        Assert.Equal("read Retro before the meeting", row.Classed<TextBlock>("line").Text);
+
+        // Both stand on one line, the note first.
+        var title = row.Classed<TextBlock>("title");
+        var line = row.Classed<TextBlock>("line");
+        Assert.Equal(title.TranslatePoint(default, row)!.Value.Y + (title.Bounds.Height / 2), line.TranslatePoint(default, row)!.Value.Y + (line.Bounds.Height / 2), 1.0);
+        Assert.True(line.TranslatePoint(default, row)!.Value.X > title.TranslatePoint(default, row)!.Value.X + title.Bounds.Width);
 
         window.Click(row);
 

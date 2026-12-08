@@ -676,31 +676,30 @@
                                         <Button.Template>
                                             <ControlTemplate TargetType="Button">
                                                 <Border Name="Chrome" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="6" Padding="8,5" Margin="-9,1,0,1">
-                                                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+                                                    <!-- One line: the note, then as much of the line with the link as there is room for. -->
+                                                    <Grid ColumnDefinitions="Auto,Auto,*,Auto">
                                                         <TextBlock Text="&#xE8A5;"
                                                                    FontFamily="{DynamicResource Overlay.IconFont}"
                                                                    FontSize="12"
                                                                    Foreground="{DynamicResource Overlay.Accent}"
                                                                    VerticalAlignment="Center"
                                                                    Margin="0,0,8,0" />
-                                                        <DockPanel Grid.Column="1">
-                                                            <TextBlock DockPanel.Dock="Right"
-                                                                       Text="{Binding Folder}"
-                                                                       FontSize="11"
-                                                                       Foreground="{DynamicResource Overlay.TextMuted}"
-                                                                       VerticalAlignment="Center"
-                                                                       Margin="10,0,0,0" />
-                                                            <TextBlock Classes="title" Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                                        </DockPanel>
-                                                        <TextBlock Grid.Row="1"
-                                                                   Grid.Column="1"
+                                                        <TextBlock Grid.Column="1" Classes="title" Text="{Binding Title}" FontWeight="SemiBold" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="2"
                                                                    Classes="line"
                                                                    FontWeight="Normal"
                                                                    Text="{Binding Line}"
                                                                    FontSize="11.5"
                                                                    Foreground="{DynamicResource Overlay.TextMuted}"
                                                                    TextTrimming="CharacterEllipsis"
-                                                                   Margin="0,2,0,0" />
+                                                                   VerticalAlignment="Center"
+                                                                   Margin="10,0,0,0" />
+                                                        <TextBlock Grid.Column="3"
+                                                                   Text="{Binding Folder}"
+                                                                   FontSize="11"
+                                                                   Foreground="{DynamicResource Overlay.TextMuted}"
+                                                                   VerticalAlignment="Center"
+                                                                   Margin="10,0,0,0" />
                                                     </Grid>
                                                 </Border>
                                             </ControlTemplate>
