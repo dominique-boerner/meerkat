@@ -157,9 +157,35 @@ public sealed class MarkdownTextBlock : TextBlock
         Cursor = new Cursor(StandardCursorType.Hand);
         ToolTip.SetTip(this, link.Kind == LinkKind.Web
             ? $"{link.Target}\nOpens in your browser"
-            : GetLinks(this)?.Resolve(link.Target) is { } note
-                ? note
+            : GetLinks(this) is { } links && links.Resolve(link.Target) is { } note
+                ? links.Preview(link.Target) is { } preview ? Preview(preview) : note
                 : $"{link.Target}\nNot there yet. A click creates the note.");
+    }
+
+    // How the note begins that a link leads to, so that it need not be opened to know what it is.
+    private static StackPanel Preview(NotePreview note)
+    {
+        var panel = new StackPanel { MaxWidth = 340, Spacing = 2 };
+        panel.Children.Add(new TextBlock { Text = note.Title, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        if (note.Folder.Length > 0)
+        {
+            panel.Children.Add(Muted(note.Folder.Replace(Storage.NotePath.Separator.ToString(), " › ", StringComparison.Ordinal)));
+        }
+
+        var text = note.Text.Length > 0
+            ? new TextBlock { Text = note.Text, TextWrapping = TextWrapping.Wrap }
+            : Muted("Nothing written yet");
+        text.Margin = new Thickness(0, 6, 0, 6);
+        panel.Children.Add(text);
+        panel.Children.Add(Muted("Click to open"));
+        return panel;
+    }
+
+    private static TextBlock Muted(string text)
+    {
+        var block = new TextBlock { Text = text, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis };
+        block.Bind(ForegroundProperty, new DynamicResourceExtension("Overlay.TextMuted"));
+        return block;
     }
 
     private void Render()

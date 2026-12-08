@@ -1238,7 +1238,7 @@ public sealed partial class NotesWidgetViewModel : ObservableObject, INoteWriter
         if (linked != _linked)
         {
             _linked = linked;
-            Links = new NoteLinks(names, _selectedName);
+            Links = new NoteLinks(names, _selectedName, _store.Read);
         }
 
         // Which notes link to the open one changes with what is written in any other note.

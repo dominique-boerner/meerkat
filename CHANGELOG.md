@@ -19,7 +19,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
   they would lead elsewhere otherwise.
   While a link is typed, after `[[`, the notes that fit are offered, and one that is not there yet
   can be created from there.
-  Below a note stand the notes that link to it.
+  Below a note stand the notes that link to it, and a link shows how its note begins while the
+  pointer is over it.
 
 ### Fixed
 

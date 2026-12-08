@@ -640,7 +640,8 @@ the block:
 - `[[Plan]]` leads to the note with that title, as in other tools that keep notes in a folder. The
   title is looked for next to the open note first and then in all folders, so the link keeps working
   when its note is moved; `[[Work/Plan]]` names the folders where two notes have the same title.
-  `[[Plan|the plan]]` shows other words than the title.
+  `[[Plan|the plan]]` shows other words than the title. Hold the pointer over the link to see how
+  the note begins, without opening it.
 - A link to a note that is not there yet is shown muted with a dashed line. A click creates the note,
   next to the open one, so a note can be linked before it is written.
 - `[the docs](https://example.org)` and an address on its own open in your browser, and are marked
