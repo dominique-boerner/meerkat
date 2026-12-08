@@ -220,7 +220,6 @@
             <Grid Margin="0,2"
                   ColumnDefinitions="Auto,Auto,*"
                   Classes="line"
-                  FontWeight="Normal"
                   Classes.task="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static md:LineKind.Task}}"
                   Classes.bullet="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static md:LineKind.Bullet}}"
                   Classes.timed="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static md:LineKind.Timed}}"
