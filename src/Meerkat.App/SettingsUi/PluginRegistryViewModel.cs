@@ -250,7 +250,7 @@ public sealed partial class PluginListViewModel : ObservableObject
     private string? _tokenError;
 
     /// <param name="tokens">Keeps the access token of the list; null where a list is not signed in to.</param>
-    /// <param name="signedIn">Told that the list is read with a token now, or without one.</param>
+    /// <param name="signedIn">Told that the list is read with a token now or without one, and that the field for it came or went.</param>
     public PluginListViewModel(
         Uri address,
         bool isUsed,
@@ -294,6 +294,8 @@ public sealed partial class PluginListViewModel : ObservableObject
     partial void OnIsUsedChanged(bool value) => _use();
 
     partial void OnHasTokenChanged(bool value) => _signedIn?.Invoke();
+
+    partial void OnIsEditingTokenChanged(bool value) => _signedIn?.Invoke();
 
     [RelayCommand]
     private void Remove() => _remove(this);
@@ -410,7 +412,7 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
 
     /// <summary>True while there is a field for the address of a list to add.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsTrustNote))]
+    [NotifyPropertyChangedFor(nameof(ShowsTrustNote), nameof(KeepsListsOpen))]
     private bool _isAdding;
 
     /// <summary>The address of a list the user is about to add.</summary>
@@ -558,6 +560,13 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
     /// <summary>True while nothing is said about the address, so there is room to say what adding a list means.</summary>
     public bool ShowsTrustNote => IsAdding && !IsChecking && FoundName is null && ListError is null;
 
+    /// <summary>
+    /// True while a field for an address or a token is there. The lists stay then, whatever is clicked:
+    /// what goes into such a field is copied from another window, and a click there must not take the
+    /// field away with what is in it.
+    /// </summary>
+    public bool KeepsListsOpen => IsAdding || Lists.Any(list => list.IsEditingToken);
+
     /// <summary>Done once the address that was typed last was looked at. Tests wait for it.</summary>
     public Task Checked { get; private set; } = Task.CompletedTask;
 
@@ -599,12 +608,16 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
             : CheckAsync(NewList, NewToken.Trim() is { Length: > 0 } token ? token : null, _checking.Token);
     }
 
-    // The field goes with the lists: opened again, they show what is there and nothing half typed.
+    // The fields go with the lists: opened again, they show what is there and nothing half typed.
     partial void OnShowsListsChanged(bool value)
     {
         if (!value)
         {
             CancelAdd();
+            foreach (var list in Lists)
+            {
+                list.CancelTokenCommand.Execute(null);
+            }
         }
     }
 
@@ -698,8 +711,15 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
         Choose();
     }
 
+    // A row says that something about its token changed: what the page says about tokens, or that a field for one is there.
+    private void Told()
+    {
+        OnPropertyChanged(nameof(Info));
+        OnPropertyChanged(nameof(KeepsListsOpen));
+    }
+
     private PluginListViewModel Added(Uri address, bool isUsed) =>
-        new(address, isUsed, Choose, Remove, _tokens, () => OnPropertyChanged(nameof(Info)));
+        new(address, isUsed, Choose, Remove, _tokens, Told);
 
     /// <summary>
     /// Looks at what was typed once nothing more is typed for a moment, and asks the address for its
@@ -892,6 +912,7 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
         OnPropertyChanged(nameof(Origin));
         OnPropertyChanged(nameof(ButtonText));
         OnPropertyChanged(nameof(Info));
+        OnPropertyChanged(nameof(KeepsListsOpen));
         OnPropertyChanged(nameof(NeedsRestart));
         Filter();
     }

@@ -314,6 +314,51 @@ public sealed class SettingsWindowTests : IDisposable
     });
 
     [Fact]
+    public Task PluginsPage_KeepsTheListsOpen_WhileAFieldIsThere() => Headless.Run(() =>
+    {
+        var registry = new PluginRegistryViewModel(
+            new ListSource(), [], "windows", 2, _ => { }, wait: (_, _) => Task.CompletedTask, tokens: new Meerkat.App.Plugins.PluginListTokens(new Secrets()));
+        var (window, viewModel) = Show(registry: registry);
+        viewModel.SelectPlugins();
+        Headless.Settle(window);
+        var button = window.FindControl<Avalonia.Controls.Primitives.ToggleButton>("PluginListsButton")!;
+        var popup = window.FindControl<Avalonia.Controls.Primitives.Popup>("PluginListsPopup")!;
+        var elsewhere = new Point(40, window.Bounds.Height - 60);
+
+        // With nothing to type into, a click elsewhere closes the lists.
+        window.Click(button);
+        Assert.True(popup.IsOpen);
+        Assert.True(popup.IsLightDismissEnabled);
+        window.ClickAt(elsewhere);
+        Headless.Settle(window);
+        Assert.False(registry.ShowsLists);
+
+        // An address or a token is copied from another window: a click there leaves the field and what is in it.
+        window.Click(button);
+        Headless.Click(window, window.FindControl<Button>("StartAddPluginList")!);
+        Headless.Settle(window);
+        var field = Assert.Single(popup.Child!.Visible<TextBox>());
+        field.Text = "https://git.acme.example/plugins/";
+        Assert.False(popup.IsLightDismissEnabled);
+
+        window.ClickAt(elsewhere);
+        Headless.Settle(window);
+
+        Assert.True(popup.IsOpen);
+        Assert.True(registry.IsAdding);
+        Assert.Equal("https://git.acme.example/plugins/", registry.NewList);
+
+        // Cancel takes the field away, and the lists close on a click elsewhere again.
+        registry.CancelAddCommand.Execute(null);
+        Headless.Settle(window);
+        Assert.True(popup.IsLightDismissEnabled);
+        window.ClickAt(elsewhere);
+        Headless.Settle(window);
+        Assert.False(registry.ShowsLists);
+        window.Close();
+    });
+
+    [Fact]
     public Task PluginsPage_ListsWhatOthersBuilt_OnceItIsAskedFor() => Headless.Run(() =>
     {
         var source = new ListSource();

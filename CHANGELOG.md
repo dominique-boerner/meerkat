@@ -9,6 +9,12 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Fixed
+
+- The lists of plugins stay open while a field for the address of a list or for an access token is
+  there. Until now a click anywhere else closed them and took away what was typed, also a click
+  in the window the address or the token was to be copied from.
+
 ## [2.6.0] - 2026-12-08
 
 ### Added

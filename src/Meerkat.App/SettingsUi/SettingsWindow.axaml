@@ -605,7 +605,7 @@
                                                            IsVisible="{Binding Age, Converter={x:Static ObjectConverters.IsNotNull}}" />
                                                 <Popup Name="PluginListsPopup"
                                                        IsOpen="{Binding ShowsLists, Mode=TwoWay}"
-                                                       IsLightDismissEnabled="True"
+                                                       IsLightDismissEnabled="{Binding !KeepsListsOpen}"
                                                        PlacementTarget="{Binding #PluginListsButton}"
                                                        Placement="BottomEdgeAlignedLeft"
                                                        HorizontalOffset="-60"

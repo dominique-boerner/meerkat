@@ -302,6 +302,39 @@ public sealed class PluginListSignInTests : IDisposable
     }
 
     [Fact]
+    public void TheLists_StayWhileAFieldIsThere_SoThatWhatGoesIntoItCanBeCopiedElsewhere()
+    {
+        var registry = Create(new Server(), new InMemorySecretStore(), new PluginListChoice(true, [Team.AbsoluteUri]));
+        var changes = new List<string?>();
+        registry.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
+        registry.ShowsLists = true;
+        Assert.False(registry.KeepsListsOpen);
+
+        registry.StartAddCommand.Execute(null);
+        Assert.True(registry.KeepsListsOpen);
+        Assert.Contains(nameof(PluginRegistryViewModel.KeepsListsOpen), changes);
+        registry.CancelAddCommand.Execute(null);
+        Assert.False(registry.KeepsListsOpen);
+
+        changes.Clear();
+        registry.Lists[1].EditTokenCommand.Execute(null);
+        Assert.True(registry.KeepsListsOpen);
+        Assert.Contains(nameof(PluginRegistryViewModel.KeepsListsOpen), changes);
+
+        // Closed where they are opened, the lists take the field along, and what was typed into it.
+        registry.Lists[1].NewToken = Token;
+        registry.ShowsLists = false;
+        Assert.False(registry.Lists[1].IsEditingToken);
+        Assert.Equal(string.Empty, registry.Lists[1].NewToken);
+        Assert.False(registry.KeepsListsOpen);
+
+        // A list that goes while its field is there does not keep them open either.
+        registry.Lists[1].EditTokenCommand.Execute(null);
+        registry.Lists[1].RemoveCommand.Execute(null);
+        Assert.False(registry.KeepsListsOpen);
+    }
+
+    [Fact]
     public void AListThatIsRemoved_TakesItsTokenAlong()
     {
         var secrets = new InMemorySecretStore();
