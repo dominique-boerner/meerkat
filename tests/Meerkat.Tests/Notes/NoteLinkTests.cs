@@ -380,4 +380,35 @@ public sealed class NoteLinkTests
         Assert.Equal("Plan", _viewModel.Title);
         Assert.Empty(_viewModel.Backlinks);
     }
+
+    [Fact]
+    public void APreview_ShowsHowANoteBeginsWithoutTheSignsOfMarkdown()
+    {
+        var longLine = new string('x', 120);
+        var notes = new Dictionary<string, string?>
+        {
+            ["Work/Retro"] = $"# What went well\r\n\r\n- the release was on time\n- [x] tests are green\n## Next\n```\ncode\n```\n{longLine}\nsix\nseven\neight",
+            ["Ideas"] = string.Empty,
+        };
+        var links = new NoteLinks(["Work/Retro", "Ideas", "Work/Plan", "Gone"], "Work/Plan", name => name == "Gone" ? throw new IOException("locked") : notes.GetValueOrDefault(name));
+
+        var preview = links.Preview("Retro")!;
+        Assert.Equal(("Work/Retro", "Retro", "Work"), (preview.Name, preview.Title, preview.Folder));
+        Assert.Equal(
+            $"What went well\nthe release was on time\ntests are green\nNext\ncode\n{new string('x', 90)}…",
+            preview.Text);
+
+        Assert.Equal(new NotePreview("Ideas", "Ideas", string.Empty, string.Empty), links.Preview("Ideas"));
+        Assert.Null(links.Preview("Budget"));
+        Assert.Null(links.Preview("Gone"));
+        Assert.Null(new NoteLinks(["Ideas"], "Work/Plan").Preview("Ideas"));
+    }
+
+    [Fact]
+    public void TheWidget_LetsALinkShowHowItsNoteBegins()
+    {
+        Assert.True(_viewModel.Open("Work/Plan"));
+
+        Assert.Equal("what went well", _viewModel.Links.Preview("Retro")?.Text);
+    }
 }
