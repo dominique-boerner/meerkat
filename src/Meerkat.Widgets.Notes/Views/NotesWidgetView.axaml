@@ -223,6 +223,7 @@
                   Classes.task="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static md:LineKind.Task}}"
                   Classes.bullet="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static md:LineKind.Bullet}}"
                   Classes.timed="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static md:LineKind.Timed}}"
+                  Classes.quote="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static md:LineKind.Quote}}"
                   Classes.done="{Binding IsDone}">
                 <Border Classes="level" Width="{Binding Indent}" />
                 <CheckBox Classes="check"
@@ -234,6 +235,8 @@
                           Cursor="Hand"
                           Focusable="False" />
                 <TextBlock Classes="dot" Grid.Column="1" Text="•" Margin="3,0,9,0" Foreground="{DynamicResource Overlay.TextMuted}" />
+                <!-- The bar of a quote. It reaches into the room between two lines, so the bars of lines that follow each other are one. -->
+                <Border Classes="quoteBar" Grid.Column="1" Width="3" Margin="1,-2,11,-2" Background="{DynamicResource Overlay.TextMuted}" Opacity="0.55" />
                 <TextBlock Classes="time"
                            Grid.Column="1"
                            Text="{Binding Time}"
@@ -421,6 +424,15 @@
         </Style>
         <Style Selector="Grid.line.timed > TextBlock.time">
             <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="Grid.line > Border.quoteBar">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Grid.line.quote > Border.quoteBar">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="Grid.line.quote > TextBlock.body">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
         </Style>
         <Style Selector="Grid.line.done > TextBlock.body">
             <Setter Property="TextDecorations" Value="Strikethrough" />

@@ -163,13 +163,14 @@ public class ServerProbeTests
     }
 
     [Fact]
-    public async Task TrustHostKey_ForgetsTheOldKeyBeforeAcceptingTheNewOne()
+    public async Task TrustHostKey_LeavesTheOldKeyUntilTheUserConfirmedTheNewOne()
     {
         var ssh = new FakeSshClient { Result = new SshResult(0, SampleOutput, string.Empty, TimeSpan.Zero) };
 
         await new ServerProbe(ssh, Registry()).TrustHostKeyAsync(Host, CancellationToken.None);
 
-        Assert.Equal(["forget build-01.example.com", "run build-01.example.com AcceptNew"], ssh.Calls);
+        // Forgetting the key first would leave the host without one if the user then says no.
+        Assert.Equal(["run build-01.example.com ReplaceChanged"], ssh.Calls);
     }
 
     [Fact]

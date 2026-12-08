@@ -13,6 +13,7 @@ public class HostKeyWindowTests
     {
         var (window, answer) = Ask();
 
+        Assert.Contains(window.Visible<TextBlock>(), text => text.Text == "Changed host key");
         Assert.Contains(window.Visible<SelectableTextBlock>(), text => text.Text == Question);
         Assert.Same(window.Decline, window.Focused());
         Assert.False(answer.IsCompleted);
@@ -72,7 +73,7 @@ public class HostKeyWindowTests
 
     private static (HostKeyWindow Window, Task<bool> Answer) Ask(CancellationToken cancellationToken = default)
     {
-        var window = new HostKeyWindow(Question);
+        var window = new HostKeyWindow("Changed host key", Question);
         var answer = window.AskAsync(cancellationToken);
         Headless.Settle(window);
         return (window, answer);

@@ -19,9 +19,10 @@ public static class Program
     {
         // For password sign-in, ssh starts this executable a second time to fetch the password. That instance
         // must answer and exit before anything else happens: no window, no tray icon, no single-instance check.
-        if (OpenSshClient.TryAnswerPasswordPrompt())
+        // Its exit code tells ssh whether there is an answer.
+        if (OpenSshClient.AnswerPasswordPrompt(args) is { } answered)
         {
-            return 0;
+            return answered;
         }
 
         // The one place that knows the operating system: it chooses what answers the interfaces of Meerkat.Platform.
