@@ -58,40 +58,94 @@ public enum InlineStyle
     Code = 4,
 }
 
-public sealed record InlineRun(string Text, InlineStyle Style);
+/// <param name="Link">Where the run leads when it is clicked; null for what is only text.</param>
+public sealed record InlineRun(string Text, InlineStyle Style, NoteLink? Link = null);
 
 public static partial class MarkdownInline
 {
-    /// <summary>Splits a line into runs for inline code, bold and italic text; everything else stays literal.</summary>
+    // What an address in running text does not end with, though the sentence around it may.
+    private static readonly char[] SentenceEnd = ['.', ',', ';', ':', '!', '?', '\'', '"'];
+
+    /// <summary>
+    /// Splits a line into runs for inline code, bold and italic text and for links to notes and to
+    /// websites; everything else stays literal.
+    /// </summary>
     public static IReadOnlyList<InlineRun> Parse(string text)
     {
         var runs = new List<InlineRun>();
+        Parse(text, InlineStyle.None, runs);
+        return runs;
+    }
+
+    private static void Parse(string text, InlineStyle style, List<InlineRun> runs)
+    {
         var position = 0;
         foreach (Match match in InlinePattern().Matches(text))
         {
             if (match.Index > position)
             {
-                runs.Add(new InlineRun(text[position..match.Index], InlineStyle.None));
+                runs.Add(new InlineRun(text[position..match.Index], style));
             }
 
-            runs.Add(match switch
-            {
-                _ when match.Groups["code"].Success => new InlineRun(match.Groups["code"].Value, InlineStyle.Code),
-                _ when match.Groups["bold"].Success => new InlineRun(match.Groups["bold"].Value, InlineStyle.Bold),
-                _ => new InlineRun(match.Groups["italic"].Value, InlineStyle.Italic),
-            });
             position = match.Index + match.Length;
+            if (match.Groups["code"].Success)
+            {
+                runs.Add(new InlineRun(match.Groups["code"].Value, style | InlineStyle.Code));
+            }
+            else if (match.Groups["note"].Success)
+            {
+                var (link, shown) = NoteLink.ReadNote(match.Groups["note"].Value);
+                runs.Add(link.Target.Length > 0 ? new InlineRun(shown, style, link) : new InlineRun(match.Value, style));
+            }
+            else if (match.Groups["address"].Success)
+            {
+                runs.Add(new InlineRun(match.Groups["text"].Value.Trim(), style, new NoteLink(LinkKind.Web, match.Groups["address"].Value)));
+            }
+            else if (match.Groups["bare"].Success)
+            {
+                var address = TrimSentence(match.Groups["bare"].Value);
+                runs.Add(new InlineRun(address, style, new NoteLink(LinkKind.Web, address)));
+                position = match.Index + address.Length;
+            }
+            else if (match.Groups["bold"].Success)
+            {
+                // What is bold or italic may hold a link, which is then both.
+                Parse(match.Groups["bold"].Value, style | InlineStyle.Bold, runs);
+            }
+            else
+            {
+                Parse(match.Groups["italic"].Value, style | InlineStyle.Italic, runs);
+            }
         }
 
         if (position < text.Length)
         {
-            runs.Add(new InlineRun(text[position..], InlineStyle.None));
+            runs.Add(new InlineRun(text[position..], style));
+        }
+    }
+
+    // "See https://example.org/page." ends with a full stop that is not part of the address, and
+    // "(https://example.org)" with a bracket that is not, unless the address opens one itself.
+    private static string TrimSentence(string address)
+    {
+        var end = address.Length;
+        while (end > 0 && (Array.IndexOf(SentenceEnd, address[end - 1]) >= 0
+            || (address[end - 1] == ')' && !address.AsSpan(0, end).Contains('('))))
+        {
+            end--;
         }
 
-        return runs;
+        return address[..end];
     }
 
     // Underscores are not treated as emphasis: they are far more common in identifiers than in prose here.
-    [GeneratedRegex(@"`(?<code>[^`]+)`|\*\*(?<bold>\S(?:.*?\S)?)\*\*|\*(?<italic>\S(?:.*?\S)?)\*")]
+    // Code comes first, so that what looks like a link in it stays what was written.
+    [GeneratedRegex(
+        @"`(?<code>[^`]+)`" +
+        @"|\[\[(?<note>[^\[\]\n]+)\]\]" +
+        @"|\[(?<text>[^\[\]\n]+)\]\((?<address>https?://[^\s()]+(?:\([^\s()]*\)[^\s()]*)*)\)" +
+        @"|(?<![\w/])(?<bare>https?://[^\s<>\[\]]+)" +
+        @"|\*\*(?<bold>\S(?:.*?\S)?)\*\*" +
+        @"|\*(?<italic>\S(?:.*?\S)?)\*")]
     private static partial Regex InlinePattern();
 }

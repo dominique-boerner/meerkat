@@ -190,6 +190,7 @@ The pictures show sample data.
 
 - Notes as plain Markdown files in a folder of your choice, shown rendered and edited block by block
 - Folders, as deep as you like, to sort the notes into: subfolders on disk, moved by dragging
+- Links from one note to another, written as `[[Name]]`, and to websites; a click follows them
 - A search over the titles and the text of all notes that shows the line it found, on the page and
   in the action search
 - A scratchpad that collects tasks and quick notes; a global hotkey opens a small input field above
@@ -632,6 +633,19 @@ one level in, up to four levels, whether you indent with two spaces, four or a t
 `Tab` moves it one level in and `Shift+Tab` one out, with every item of a selection; where an item is
 as far in or out as it can be, the two keys go on to the next and the previous block as elsewhere. A
 task is checked on its own, whatever is below it.
+
+A note can link to other notes and to websites, and a click on a link follows it instead of opening
+the block:
+
+- `[[Plan]]` leads to the note with that title, as in other tools that keep notes in a folder. The
+  title is looked for next to the open note first and then in all folders, so the link keeps working
+  when its note is moved; `[[Work/Plan]]` names the folders where two notes have the same title.
+  `[[Plan|the plan]]` shows other words than the title.
+- A link to a note that is not there yet is shown muted with a dashed line. A click creates the note,
+  next to the open one, so a note can be linked before it is written.
+- `[the docs](https://example.org)` and an address on its own open in your browser, and are marked
+  with an arrow because they leave Meerkat. Only `http` and `https` addresses are links.
+- Select words while editing and paste an address over them to make them a link to it.
 
 The *scratchpad* is always there and cannot be deleted. It has two sections that Meerkat writes to:
 

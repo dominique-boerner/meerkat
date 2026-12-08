@@ -96,6 +96,9 @@ public sealed partial class NotesWidgetViewModel : ObservableObject, INoteWriter
     private HashSet<string> _expanded = new(NotePath.Comparer);
     private string? _renamingFolder;
 
+    // The notes and the open one as the links were built from them last, to build them anew only when these change.
+    private string _linked = string.Empty;
+
     // The text of the open note as last read or written; a different text on disk means someone else changed it.
     private string _knownText = string.Empty;
     private bool _isWriting;
@@ -135,6 +138,13 @@ public sealed partial class NotesWidgetViewModel : ObservableObject, INoteWriter
     [ObservableProperty]
     private string _summary = string.Empty;
 
+    /// <summary>
+    /// The notes a link in the open note can lead to. It is another one whenever a note came, went or
+    /// was renamed, so that the page shows anew which links lead somewhere.
+    /// </summary>
+    [ObservableProperty]
+    private NoteLinks _links = NoteLinks.None;
+
     /// <param name="commands">Lets the page open the settings; without it that button does nothing.</param>
     public NotesWidgetViewModel(INoteStore store, NotesSettingsSource settings, TimeProvider time, IOverlayCommands? commands = null, IMeerkatApp? app = null)
     {
@@ -146,6 +156,40 @@ public sealed partial class NotesWidgetViewModel : ObservableObject, INoteWriter
     }
 
     public bool HasPendingDeletion => PendingDeletion is not null;
+
+    /// <summary>
+    /// Goes where a link leads: a website opens in the browser, a note opens here. A note that a link
+    /// names and that is not there yet is created, next to the open one unless the link names folders,
+    /// so a note can be linked before it is written.
+    /// </summary>
+    /// <returns>False if the link leads nowhere: no address a browser opens, or no title a note can have.</returns>
+    public bool Follow(NoteLink link)
+    {
+        if (link.Kind == LinkKind.Web)
+        {
+            if (link.Address is not { } address || _commands is null)
+            {
+                return false;
+            }
+
+            _commands.OpenUrl(address);
+            return true;
+        }
+
+        if (Links.Resolve(link.Target) is { } existing)
+        {
+            return Open(existing);
+        }
+
+        if (Links.Place(link.Target) is not { } name || IsReserved(name))
+        {
+            ShowError("This link names a note that cannot be created: its title cannot be used as a file name");
+            return false;
+        }
+
+        CommitEditing();
+        return Guard(() => Write(name, string.Empty)) && Open(name);
+    }
 
     /// <summary>How wide the list of the notes is, as the user left it.</summary>
     public double ListWidth => Math.Clamp(_settings.Current.ListWidth ?? DefaultListWidth, MinListWidth, MaxListWidth);
@@ -1111,6 +1155,15 @@ public sealed partial class NotesWidgetViewModel : ObservableObject, INoteWriter
 
         // What a search found is listed without the folders, which would only be in the way of the result.
         var items = search.Length > 0 ? BuildFlatList(notes, search) : BuildTree(notes);
+
+        // The scratchpad can be linked to before anything was written to it.
+        var names = notes.Select(note => note.Name).Append(ScratchpadName).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal).ToList();
+        var linked = string.Join('\n', names.Prepend(_selectedName));
+        if (linked != _linked)
+        {
+            _linked = linked;
+            Links = new NoteLinks(names, _selectedName);
+        }
 
         // Files change often while typing; an unchanged list is left alone to avoid needless redraws.
         if (!Notes.SequenceEqual(items))

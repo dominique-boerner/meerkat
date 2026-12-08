@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Presenters;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -56,6 +57,10 @@ public partial class NotesWidgetView : UserControl
         AddHandler(DragDrop.DropEvent, OnDrop);
         _expandTimer.Tick += OnExpandTimerTick;
 
+        // A line knows that it has a link, the page where it leads.
+        AddHandler(MarkdownTextBlock.LinkActivatedEvent, (_, e) => e.Handled = ViewModel?.Follow(e.Link) ?? false);
+        AddHandler(TextBox.PastingFromClipboardEvent, OnEditorPasting);
+
         // Enter and Space go to the button that has the focus, and that is the one that deletes nothing.
         Question.PropertyChanged += (_, e) =>
         {
@@ -67,6 +72,41 @@ public partial class NotesWidgetView : UserControl
     }
 
     private NotesWidgetViewModel? ViewModel => DataContext as NotesWidgetViewModel;
+
+    /// <summary>Done once what was pasted last is in its field. Tests wait for it.</summary>
+    public Task Pasted { get; private set; } = Task.CompletedTask;
+
+    // An address pasted over words makes them a link to it. The field is told that the pasting is
+    // done here, as what is pasted is only known once the clipboard answered.
+    private void OnEditorPasting(object? sender, RoutedEventArgs e)
+    {
+        if (e.Source is TextBox { DataContext: BlockViewModel { IsEditing: true } } editor
+            && editor.SelectionStart != editor.SelectionEnd
+            && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+        {
+            e.Handled = true;
+            Pasted = PasteOverAsync(editor, clipboard);
+        }
+    }
+
+    private static async Task PasteOverAsync(TextBox editor, IClipboard clipboard)
+    {
+        string? pasted;
+        try
+        {
+            pasted = await clipboard.TryGetTextAsync();
+        }
+        catch (Exception)
+        {
+            // Another program may hold the clipboard; nothing is pasted then, as with an empty one.
+            return;
+        }
+
+        if (pasted is { Length: > 0 } && editor.DataContext is BlockViewModel { IsEditing: true })
+        {
+            editor.SelectedText = NoteLink.PasteOver(editor.SelectedText, pasted);
+        }
+    }
 
     private IInputElement? FocusedElement => TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
 

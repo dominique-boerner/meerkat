@@ -5,6 +5,7 @@
              xmlns:md="using:Meerkat.Widgets.Notes.Markdown"
              Foreground="{DynamicResource Overlay.Text}"
              FontSize="12.5"
+             views:MarkdownTextBlock.Links="{Binding Links}"
              DragDrop.AllowDrop="True">
     <UserControl.Resources>
         <SolidColorBrush x:Key="CodeSurface" Color="#FF0E1014" />

@@ -9,6 +9,13 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Added
+
+- Notes can link to each other and to websites. `[[Plan]]` leads to the note with that title,
+  wherever it lies, and `[[Plan|the plan]]` shows other words; a link to a note that is not there
+  yet is shown muted and creates the note when it is clicked. `[text](https://…)` and an address on
+  its own open in the browser. An address pasted over selected words makes them a link to it.
+
 ### Fixed
 
 - The lists of plugins stay open while a field for the address of a list or for an access token is
