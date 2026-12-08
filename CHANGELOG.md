@@ -9,6 +9,11 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Added
+
+- Notes: a line that starts with `>` is shown as a quote, set off by a bar and without the marker.
+  Lines that follow each other are one quote.
+
 ### Fixed
 
 - The lists of plugins stay open while a field for the address of a list or for an access token is
