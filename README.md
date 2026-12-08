@@ -654,6 +654,8 @@ the block:
   where they would lead nowhere or to another note otherwise. A link that names a note by its title
   alone finds a moved note by itself and stays as you wrote it. Files that are renamed in another
   program are not followed.
+- Below a note stand the notes that link to it, each with the line that does; a click opens the note.
+  Links in code are not counted.
 
 The *scratchpad* is always there and cannot be deleted. It has two sections that Meerkat writes to:
 

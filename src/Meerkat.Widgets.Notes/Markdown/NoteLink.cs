@@ -182,6 +182,42 @@ public sealed partial class NoteLinks
         return string.Join('\n', lines);
     }
 
+    /// <summary>
+    /// The links to notes in a text, each with what is written for the note and the line it is in.
+    /// What stands in code is left out, as brackets are no links there.
+    /// </summary>
+    public static IEnumerable<(string Target, string Line)> Find(string text)
+    {
+        if (!text.Contains("[[", StringComparison.Ordinal))
+        {
+            yield break;
+        }
+
+        var inCode = false;
+        foreach (var raw in text.Split('\n'))
+        {
+            var line = raw.TrimEnd('\r');
+            if (MarkdownDocument.IsFence(line))
+            {
+                inCode = !inCode;
+                continue;
+            }
+
+            if (inCode)
+            {
+                continue;
+            }
+
+            foreach (Match match in LinkPattern().Matches(line))
+            {
+                if (match.Groups["note"].Success && NoteLink.ReadNote(match.Groups["note"].Value).Link is { Target.Length: > 0 } link)
+                {
+                    yield return (link.Target, line);
+                }
+            }
+        }
+    }
+
     // A path names the folders of a note, or says with a separator at its start that it is in none.
     private static bool IsPath(string target) => target.Trim().Contains(NotePath.Separator);
 

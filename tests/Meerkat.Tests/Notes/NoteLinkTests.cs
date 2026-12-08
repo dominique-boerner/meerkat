@@ -313,4 +313,71 @@ public sealed class NoteLinkTests
         Assert.Equal(_store.Now, _store.List().Single(note => note.Name == "Work/Plan").LastModified);
         Assert.Equal(new DateTime(2026, 11, 27, 15, 42, 0), _store.List().Single(note => note.Name == "Work/Retro").LastModified);
     }
+
+    [Fact]
+    public void Find_GivesTheLinksToNotesWithTheirLines()
+    {
+        const string Text = "See [[Plan]] and [[Work/Retro#Next|retro]].\r\n`[[Code]]` and [docs](https://example.org)\n```\n[[Fenced]]\n```\n- [ ] ask [[Ada]]";
+
+        Assert.Equal(
+            [("Plan", "See [[Plan]] and [[Work/Retro#Next|retro]]."), ("Work/Retro", "See [[Plan]] and [[Work/Retro#Next|retro]]."), ("Ada", "- [ ] ask [[Ada]]")],
+            NoteLinks.Find(Text));
+        Assert.Empty(NoteLinks.Find("no link [here]"));
+    }
+
+    [Fact]
+    public void TheOpenNote_KnowsTheNotesThatLinkToIt()
+    {
+        _store.Write("Ideas", "nothing yet\n- [ ] read [[Work/Retro]] again\nand [[Work/Retro]] once more");
+        _store.Write(NotesWidgetViewModel.ScratchpadName, "## Tasks\n\n- [ ] prepare [[Private/Retro]]\n");
+
+        Assert.True(_viewModel.Open("Work/Retro"));
+
+        Assert.Equal(
+            [new Backlink("Ideas", "Ideas", string.Empty, "read [[Work/Retro]] again"), new Backlink("Work/Plan", "Plan", "Work", "See [[Retro]] and [[Ideas]].")],
+            _viewModel.Backlinks);
+        Assert.Equal("Linked from 2 notes", _viewModel.BacklinksTitle);
+        Assert.True(_viewModel.HasBacklinks);
+
+        // The other note with this title is linked from the scratchpad only.
+        Assert.True(_viewModel.Open("Private/Retro"));
+        Assert.Equal([new Backlink(NotesWidgetViewModel.ScratchpadName, "Scratchpad", string.Empty, "prepare [[Private/Retro]]")], _viewModel.Backlinks);
+        Assert.Equal("Linked from 1 note", _viewModel.BacklinksTitle);
+
+        Assert.True(_viewModel.Open("Work/Plan"));
+        Assert.Empty(_viewModel.Backlinks);
+        Assert.False(_viewModel.HasBacklinks);
+    }
+
+    [Fact]
+    public void TheNotesThatLinkToTheOpenOne_FollowWhatIsWrittenElsewhere()
+    {
+        Assert.True(_viewModel.Open("Ideas"));
+        Assert.Equal(["Work/Plan"], _viewModel.Backlinks.Select(note => note.Name));
+        var before = _viewModel.Backlinks;
+
+        // Writing in the open note changes nothing about who links to it.
+        _store.Now = _store.Now.AddMinutes(1);
+        _store.ChangeExternally("Ideas", "an idea, and another");
+        Assert.Same(before, _viewModel.Backlinks);
+
+        _store.Now = _store.Now.AddMinutes(1);
+        _store.ChangeExternally("Work/Retro", "what went well, see [[Ideas]]");
+        Assert.Equal(["Work/Plan", "Work/Retro"], _viewModel.Backlinks.Select(note => note.Name));
+
+        _store.Now = _store.Now.AddMinutes(1);
+        _store.ChangeExternally("Work/Plan", "See [[Retro]].");
+        Assert.Equal(["Work/Retro"], _viewModel.Backlinks.Select(note => note.Name));
+    }
+
+    [Fact]
+    public void ANoteThatLinksToTheOpenOne_IsOpenedFromThere()
+    {
+        Assert.True(_viewModel.Open("Ideas"));
+
+        _viewModel.OpenBacklinkCommand.Execute(_viewModel.Backlinks[0]);
+
+        Assert.Equal("Plan", _viewModel.Title);
+        Assert.Empty(_viewModel.Backlinks);
+    }
 }
