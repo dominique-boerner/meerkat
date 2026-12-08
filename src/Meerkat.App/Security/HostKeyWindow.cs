@@ -14,7 +14,7 @@ public sealed class HostKeyWindow : Window
 {
     private bool _trusted;
 
-    public HostKeyWindow(string question)
+    public HostKeyWindow(string title, string question)
     {
         Title = "Meerkat";
         Width = 520;
@@ -43,7 +43,7 @@ public sealed class HostKeyWindow : Window
             Spacing = 14,
             Children =
             {
-                new TextBlock { Text = "Unknown host key", FontWeight = FontWeight.SemiBold, FontSize = 14 },
+                new TextBlock { Text = title, FontWeight = FontWeight.SemiBold, FontSize = 14 },
                 text,
                 new StackPanel
                 {

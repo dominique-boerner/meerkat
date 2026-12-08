@@ -21,12 +21,27 @@ The section of a version becomes the text of its GitHub release and is what Meer
   can be created from there.
   Below a note stand the notes that link to it, and a link shows how its note begins while the
   pointer is over it.
+- Plugins: with `HostKeyPolicy.ReplaceChanged` a widget can ask the user whether a key that differs
+  from the one that is trusted may take its place. The contracts are 2.3 with it.
+- Notes: a line that starts with `>` is shown as a quote, set off by a bar and without the marker.
+  Lines that follow each other are one quote.
 
 ### Fixed
 
 - The lists of plugins stay open while a field for the address of a list or for an access token is
   there. Until now a click anywhere else closed them and took away what was typed, also a click
   in the window the address or the token was to be copied from.
+- Linux: another user of the same computer can no longer add lines of their own to what Meerkat
+  stores in `known_hosts` when you trust the key of a machine. Meerkat keeps the key it shows you in
+  a folder only you can write to, and stores it for that machine alone.
+- Server: *Trust new key* for a machine whose key has changed no longer takes the key that was trusted
+  out of `known_hosts` before you answered. The question now says that the key takes the place of one
+  that was trusted, and the old one goes only when you confirm: with *Do not trust* everything stays
+  as it was.
+- The password of a machine is handed to that machine only. Where `~/.ssh/config` sends the
+  connection through another host, as `ProxyJump` does, that host got the password as well when it
+  asked for one. A machine that words the question for the password itself is answered only where
+  `ssh` says whom the question is from, which OpenSSH does from 8.5 on.
 
 ## [2.6.0] - 2026-12-08
 

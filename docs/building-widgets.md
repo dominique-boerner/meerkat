@@ -902,7 +902,9 @@ A widget that needs to reach other machines can reference the `Meerkat.Ssh` proj
 `ISshClient`. It runs commands through the OpenSSH client of the system, so the user's SSH configuration,
 agent and `known_hosts` apply, and it never accepts a host key on its own. Poll with
 `HostKeyPolicy.Strict`; use `AcceptNew` only for something the user just asked for, as it asks them to
-confirm the fingerprint of a host that is not known yet.
+confirm the fingerprint of a host that is not known yet. `ReplaceChanged`, which needs the contracts 2.3, also
+asks them about a key that differs from the one that is trusted, and puts it in its place only once they
+confirmed it: use it for nothing but a button that says so.
 
 ## Behaving well
 

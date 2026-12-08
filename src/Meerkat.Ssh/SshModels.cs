@@ -24,6 +24,13 @@ public enum HostKeyPolicy
     /// confirmed it. Never accepts a changed key. Where nobody can be asked, this is <see cref="Strict"/>.
     /// </summary>
     AcceptNew,
+
+    /// <summary>
+    /// As <see cref="AcceptNew"/>, and offers a key that differs from the trusted one to the user as well. It
+    /// takes the place of the old one once they confirmed it; until then the old one stays. Only for what the
+    /// user asked for themselves, never for a check that runs by itself.
+    /// </summary>
+    ReplaceChanged,
 }
 
 /// <param name="Address">A host name, an IP address or an alias from ~/.ssh/config.</param>

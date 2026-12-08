@@ -77,7 +77,7 @@ public interface IServerProbe
     /// <param name="password">Overrides the stored password, for checking a host before its password is saved.</param>
     Task<HostSnapshot> ProbeAsync(ServerHost host, HostKeyPolicy policy, CancellationToken cancellationToken, string? password = null);
 
-    /// <summary>Replaces the stored host key with the one the host presents now.</summary>
+    /// <summary>Replaces the stored host key with the one the host presents now, once the user confirmed that one.</summary>
     Task<HostSnapshot> TrustHostKeyAsync(ServerHost host, CancellationToken cancellationToken);
 
     void OpenTerminal(ServerHost host);
@@ -119,11 +119,9 @@ public sealed partial class ServerProbe(ISshClient sshClient, MachineRegistry ma
         return ParseSnapshot(result.Output, result.Duration);
     }
 
-    public async Task<HostSnapshot> TrustHostKeyAsync(ServerHost host, CancellationToken cancellationToken)
-    {
-        await sshClient.ForgetHostKeyAsync(ToTarget(host, password: null), cancellationToken).ConfigureAwait(false);
-        return await ProbeAsync(host, HostKeyPolicy.AcceptNew, cancellationToken).ConfigureAwait(false);
-    }
+    // The key that is trusted is not forgotten first: it stays until the user confirmed the new one.
+    public Task<HostSnapshot> TrustHostKeyAsync(ServerHost host, CancellationToken cancellationToken) =>
+        ProbeAsync(host, HostKeyPolicy.ReplaceChanged, cancellationToken);
 
     public void OpenTerminal(ServerHost host) => sshClient.OpenTerminal(host.ToTarget());
 
