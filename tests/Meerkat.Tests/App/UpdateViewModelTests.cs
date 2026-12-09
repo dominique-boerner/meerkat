@@ -60,7 +60,8 @@ public sealed class UpdateViewModelTests : IDisposable
         Assert.True(ViewModel.HasUpdate);
         Assert.Equal("Download update 1.1.0", ViewModel.TrayActionText);
         Assert.Equal("What's new in 1.1.0", ViewModel.ReleaseNotesTitle);
-        Assert.Equal("No release notes were provided for this version.", ViewModel.ReleaseNotes);
+        Assert.Empty(ViewModel.ReleaseNotes);
+        Assert.True(ViewModel.LacksReleaseNotes);
         Assert.Empty(ViewModel.Highlights);
         Assert.False(ViewModel.IsInstallActionVisible);
         Assert.False(ViewModel.CheckNowCommand.CanExecute(null));
@@ -86,7 +87,7 @@ public sealed class UpdateViewModelTests : IDisposable
         Assert.Equal("Installed: 1.0.0 · downloaded", ViewModel.CardSubtitle);
         Assert.False(ViewModel.HasStatus);
         Assert.True(ViewModel.IsInstallActionVisible);
-        Assert.Contains("Faster polling", ViewModel.ReleaseNotes);
+        Assert.Equal(["New", "Faster polling"], ViewModel.ReleaseNotes.Select(line => line.Text));
         Assert.InRange(ViewModel.ProgressPercent, 1, 100);
         Assert.True(ViewModel.RestartAndInstallCommand.CanExecute(null));
         Assert.False(ViewModel.DownloadCommand.CanExecute(null));

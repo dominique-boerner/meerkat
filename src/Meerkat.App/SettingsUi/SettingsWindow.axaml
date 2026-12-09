@@ -2,6 +2,7 @@
         xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="using:Meerkat.App.SettingsUi"
+        xmlns:updates="using:Meerkat.App.Updates"
         Title="Meerkat – Settings"
         Icon="/Assets/meerkat-app.ico"
         Width="820"
@@ -13,23 +14,103 @@
         Background="{DynamicResource Overlay.SurfaceSolid}">
     <Window.Resources>
         <DataTemplate x:Key="NavigationItemTemplate" DataType="local:NavigationItem">
-            <!-- A widget that is switched off stays in the list, where it can be switched on again, but steps back. -->
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Classes="navigation" Classes.off="{Binding Widget?.IsEnabled, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:False}}" Text="{Binding Title}" VerticalAlignment="Center" />
-                <!-- A dot while an update is pending, on the entry of the page that offers it. -->
+            <DockPanel>
+                <!-- At the right: a dot while an update is pending, on the entry of the page that offers it, or how many the page lists. -->
                 <Ellipse Classes="update"
+                         DockPanel.Dock="Right"
                          Width="6"
                          Height="6"
-                         Margin="8,1,0,0"
+                         Margin="8,1,2,0"
                          VerticalAlignment="Center"
                          Fill="{DynamicResource Overlay.Accent}"
                          IsVisible="{Binding Badge?.HasUpdate, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:True}}" />
-                <!-- A widget that is not part of Meerkat says where it is from. -->
-                <Border Classes="chip" Margin="8,0,0,0" Padding="5,0" IsVisible="{Binding IsFromPlugin}">
-                    <TextBlock Text="plugin" FontSize="10" FontWeight="Normal" />
-                </Border>
-            </StackPanel>
+                <TextBlock Classes="fine count"
+                           DockPanel.Dock="Right"
+                           Margin="8,0,0,0"
+                           VerticalAlignment="Center"
+                           FontWeight="Normal"
+                           Text="{Binding Count}"
+                           IsVisible="{Binding Count, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <!-- A widget says whether it is on. One that is switched off stays in the list, where it can be switched on again, but steps back. -->
+                <Ellipse Classes="widget"
+                         Classes.off="{Binding Widget?.IsEnabled, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:False}}"
+                         DockPanel.Dock="Left"
+                         Width="6"
+                         Height="6"
+                         Margin="0,1,9,0"
+                         VerticalAlignment="Center"
+                         IsVisible="{Binding IsWidget}" />
+                <TextBlock Classes="navigation" Classes.off="{Binding Widget?.IsEnabled, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:False}}" Text="{Binding Title}" VerticalAlignment="Center" />
+            </DockPanel>
         </DataTemplate>
+
+        <!-- One setting: its name, a line on what it does, and at the right what sets it. The line above it parts it from the row before. -->
+        <ControlTheme x:Key="{x:Type local:SettingRow}" TargetType="local:SettingRow">
+            <Setter Property="Template">
+                <ControlTemplate TargetType="local:SettingRow">
+                    <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0">
+                        <DockPanel Margin="0,11">
+                            <ContentPresenter Name="PART_ContentPresenter"
+                                              DockPanel.Dock="Right"
+                                              Margin="16,0,0,0"
+                                              VerticalAlignment="Center"
+                                              Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}" />
+                            <StackPanel VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <!-- Marks what differs from what Meerkat starts with. -->
+                                    <Ellipse Classes="changed"
+                                             Width="6"
+                                             Height="6"
+                                             Margin="0,1,8,0"
+                                             VerticalAlignment="Center"
+                                             Fill="{DynamicResource Overlay.Accent}"
+                                             ToolTip.Tip="Changed from the default"
+                                             IsVisible="{TemplateBinding IsChanged}" />
+                                    <TextBlock Text="{TemplateBinding Title}" FontSize="13" />
+                                </StackPanel>
+                                <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                                           Margin="0,2,0,0"
+                                           Text="{TemplateBinding Hint}"
+                                           TextWrapping="Wrap"
+                                           TextTrimming="None"
+                                           IsVisible="{TemplateBinding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
+
+        <!-- Opens and closes what is below it: for the settings few change. -->
+        <ControlTheme x:Key="Fold" TargetType="ToggleButton">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border Background="Transparent" Padding="2,6">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Name="Chevron"
+                                       Text="&#xE70D;"
+                                       FontFamily="{DynamicResource Overlay.IconFont}"
+                                       FontSize="9"
+                                       Width="10"
+                                       Margin="0,1,9,0"
+                                       VerticalAlignment="Center"
+                                       RenderTransform="rotate(-90deg)"
+                                       Foreground="{DynamicResource Overlay.TextMuted}" />
+                            <ContentPresenter Name="PART_ContentPresenter"
+                                              Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}" />
+                        </StackPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:checked /template/ TextBlock#Chevron">
+                <Setter Property="RenderTransform" Value="none" />
+            </Style>
+        </ControlTheme>
 
         <ControlTheme x:Key="{x:Type local:HotkeyBox}" TargetType="local:HotkeyBox">
             <Setter Property="Cursor" Value="Hand" />
@@ -163,12 +244,14 @@
             <Setter Property="Template">
                 <ControlTemplate TargetType="ListBoxItem">
                     <StackPanel>
-                        <!-- Sets the widgets apart from the pages of the shell. -->
-                        <Border Height="1"
-                                Margin="2,8,2,9"
-                                Background="{DynamicResource Overlay.Border}"
-                                IsVisible="{Binding StartsGroup}" />
-                        <Border Name="Chrome" Background="Transparent" CornerRadius="4" Padding="10,6" Margin="0,1">
+                        <!-- Sets the widgets apart from the pages of the shell, and those of plugins from those of Meerkat. -->
+                        <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}"
+                                   Classes="group"
+                                   Margin="10,16,0,6"
+                                   FontWeight="SemiBold"
+                                   Text="{Binding Group}"
+                                   IsVisible="{Binding StartsGroup}" />
+                        <Border Name="Chrome" Background="Transparent" CornerRadius="6" Padding="10,7" Margin="0,1">
                             <ContentPresenter Name="PART_ContentPresenter"
                                               Content="{TemplateBinding Content}"
                                               ContentTemplate="{TemplateBinding ContentTemplate}" />
@@ -196,6 +279,38 @@
             <Setter Property="FontSize" Value="10.5" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
+        <Style Selector="Ellipse.widget">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+        <Style Selector="Ellipse.widget.off">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Border}" />
+        </Style>
+        <Style Selector="Border.warning">
+            <Setter Property="Background" Value="{DynamicResource Overlay.WarningSurface}" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="12,8" />
+        </Style>
+        <Style Selector="Border.warning.error">
+            <Setter Property="Background" Value="{DynamicResource Overlay.DangerSurface}" />
+        </Style>
+        <!-- Holds a few choices side by side, of which one is taken. -->
+        <Style Selector="Border.segments">
+            <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceSolid}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="5" />
+        </Style>
+        <Style Selector="TextBlock.changed">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Accent}" />
+        </Style>
+        <Style Selector="Button.accent">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Accent}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="local|HotkeyBox.row">
+            <Setter Property="Width" Value="180" />
+        </Style>
         <Style Selector="TextBlock.state">
             <Setter Property="Text" Value="&#xE73E;" />
             <Setter Property="Foreground" Value="{DynamicResource Overlay.Success}" />
@@ -213,6 +328,21 @@
         </Style>
         <Style Selector="Border.card.problem">
             <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <!-- The card of a version that waits to be installed stands out. -->
+        <Style Selector="Border.card.pending">
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Accent}" />
+        </Style>
+        <!-- A card of settings: every row draws a line above itself, and the card cuts off the one of its first row. -->
+        <Style Selector="Border.card.settings">
+            <Setter Property="Padding" Value="16,0" />
+            <Setter Property="ClipToBounds" Value="True" />
+        </Style>
+        <Style Selector="Border.card.settings > :is(Panel)">
+            <Setter Property="Margin" Value="0,-1,0,0" />
+        </Style>
+        <Style Selector="Border.card.settings > ItemsControl">
+            <Setter Property="Margin" Value="0,-1,0,0" />
         </Style>
         <!-- Where a picture of the plugin would be: the icon of its widget, or its first letter. -->
         <Style Selector="Border.avatar">
@@ -287,6 +417,17 @@
             <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
+        <!-- What cannot simply be taken back looks like it. -->
+        <Style Selector="Button.danger">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <!-- A row of a card that is more than a setting, such as a plugin: the same line above it as a setting has. -->
+        <Style Selector="Border.row">
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
+            <Setter Property="BorderThickness" Value="0,1,0,0" />
+            <Setter Property="Padding" Value="0,11" />
+        </Style>
         <Style Selector="TextBlock.fine">
             <Setter Property="FontSize" Value="11" />
             <Setter Property="FontFamily" Value="{DynamicResource Overlay.MonoFont}" />
@@ -298,7 +439,7 @@
     </Window.Styles>
 
     <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1">
-        <Grid RowDefinitions="36,*,Auto">
+        <Grid RowDefinitions="36,*">
             <!-- Title bar -->
             <Border Name="TitleBar" Grid.Row="0" Background="Transparent" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1">
                 <DockPanel>
@@ -319,145 +460,240 @@
                 </DockPanel>
             </Border>
 
-            <Grid Grid.Row="1" ColumnDefinitions="160,*">
-                <!-- One entry for the shell, one for the machines, one for the plugins, one about Meerkat, one per widget. -->
+            <Grid Grid.Row="1" ColumnDefinitions="184,*">
+                <!-- One entry for the shell, one for the machines, the shortcuts and the plugins, one about Meerkat, one per widget. -->
                 <Border Grid.Column="0" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,1,0">
-                    <ListBox ItemsSource="{Binding NavigationItems}"
-                             SelectedItem="{Binding SelectedItem}"
-                             SelectionMode="Single,AlwaysSelected"
-                             ItemContainerTheme="{StaticResource NavigationEntry}"
-                             ItemTemplate="{StaticResource NavigationItemTemplate}"
-                             Background="Transparent"
-                             BorderThickness="0"
-                             Padding="0"
-                             Margin="10,14,8,0" />
+                    <DockPanel>
+                        <!-- Nothing has to be saved, so the foot only leads to the file behind it all. -->
+                        <Button Name="OpenSettingsFile"
+                                DockPanel.Dock="Bottom"
+                                Theme="{StaticResource ActionLink}"
+                                HorizontalAlignment="Left"
+                                Margin="20,8,8,14"
+                                FontFamily="{DynamicResource Overlay.MonoFont}"
+                                FontSize="11"
+                                Content="settings.json"
+                                ToolTip.Tip="{Binding SettingsFileInfo}"
+                                Command="{Binding OpenFileCommand}" />
+                        <ListBox ItemsSource="{Binding NavigationItems}"
+                                 SelectedItem="{Binding SelectedItem}"
+                                 SelectionMode="Single,AlwaysSelected"
+                                 ItemContainerTheme="{StaticResource NavigationEntry}"
+                                 ItemTemplate="{StaticResource NavigationItemTemplate}"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 Padding="0"
+                                 Margin="10,12,10,0" />
+                    </DockPanel>
                 </Border>
 
                 <DockPanel Grid.Column="1">
-                    <DockPanel DockPanel.Dock="Top" Margin="22,18,22,14">
+                    <DockPanel DockPanel.Dock="Top" Margin="26,20,26,16">
                         <!-- A widget is switched on and off where it is configured. -->
-                        <CheckBox DockPanel.Dock="Right"
-                                  VerticalAlignment="Center"
-                                  Content="Widget active"
-                                  IsChecked="{Binding SelectedWidget?.IsEnabled}"
-                                  IsVisible="{Binding SelectedWidget, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                        <Button Name="OpenPluginsFolder"
-                                DockPanel.Dock="Right"
-                                Theme="{DynamicResource Overlay.Button}"
-                                VerticalAlignment="Center"
-                                Command="{Binding OpenPluginsCommand}"
-                                IsVisible="{Binding IsPluginsSelected}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE8B7;" FontFamily="{DynamicResource Overlay.IconFont}" FontWeight="Normal" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                <TextBlock Text="Open plugins folder" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
+                        <ToggleButton Name="WidgetSwitch"
+                                      DockPanel.Dock="Right"
+                                      Theme="{StaticResource Switch}"
+                                      VerticalAlignment="Center"
+                                      Margin="12,0,0,0"
+                                      ToolTip.Tip="Whether the widget is on"
+                                      IsChecked="{Binding SelectedWidget?.IsEnabled}"
+                                      IsVisible="{Binding SelectedWidget, Converter={x:Static ObjectConverters.IsNotNull}}" />
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{Binding PageTitle}" FontSize="16" FontWeight="SemiBold" />
-                            <TextBlock Theme="{DynamicResource Overlay.Hint}"
-                                       Margin="0,2,0,0"
-                                       Text="{Binding PluginSubtitle}"
-                                       IsVisible="{Binding IsPluginsSelected}" />
+                            <TextBlock Text="{Binding PageTitle}" FontSize="18" FontWeight="SemiBold" />
+                            <TextBlock Name="PageSubtitle"
+                                       Margin="0,3,0,0"
+                                       Foreground="{DynamicResource Overlay.TextMuted}"
+                                       Text="{Binding PageSubtitle}"
+                                       TextWrapping="Wrap"
+                                       IsVisible="{Binding PageSubtitle, Converter={x:Static ObjectConverters.IsNotNull}}" />
                         </StackPanel>
                     </DockPanel>
 
+                    <!-- What could not be stored is said above the page it was changed on; that everything else is stored needs no saying. -->
+                    <Border Name="NotStored"
+                            DockPanel.Dock="Top"
+                            Classes="warning error"
+                            Margin="26,0,26,12"
+                            IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" Foreground="{DynamicResource Overlay.Danger}" />
+                    </Border>
+
                     <ScrollViewer Name="PageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                        <StackPanel Margin="22,0,22,18">
+                        <StackPanel Margin="26,0,26,20">
 
                             <StackPanel IsVisible="{Binding IsGeneralSelected}">
-                                <StackPanel Orientation="Horizontal" IsVisible="{Binding CanStartWithWindows}" Margin="0,0,0,16">
-                                    <CheckBox IsChecked="{Binding StartWithWindows}" Content="Start Meerkat when I sign in" />
-                                    <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding AutostartInfo}" />
-                                </StackPanel>
+                                <Border Classes="card settings">
+                                    <StackPanel>
+                                        <local:SettingRow Title="Start Meerkat when I sign in" Hint="{Binding AutostartInfo}" IsVisible="{Binding CanStartWithWindows}">
+                                            <ToggleButton Name="StartWithWindows" Theme="{StaticResource Switch}" IsChecked="{Binding StartWithWindows}" />
+                                        </local:SettingRow>
+                                        <!-- Only where the system can leave a window out of what is captured. -->
+                                        <local:SettingRow Title="Hide Meerkat from screen sharing" Hint="{Binding ScreenCaptureInfo}" IsVisible="{Binding CanHideFromScreenCapture}">
+                                            <ToggleButton Name="HideFromScreenCapture" Theme="{StaticResource Switch}" IsChecked="{Binding HideFromScreenCapture}" />
+                                        </local:SettingRow>
+                                        <local:SettingRow Title="Monitor" Hint="{Binding MonitorInfo}">
+                                            <ComboBox Width="220"
+                                                      ItemsSource="{Binding Monitors}"
+                                                      SelectedItem="{Binding SelectedMonitor}">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate DataType="local:MonitorOption">
+                                                        <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                        </local:SettingRow>
+                                    </StackPanel>
+                                </Border>
 
-                                <!-- Only where the system can leave a window out of what is captured. -->
-                                <StackPanel Orientation="Horizontal" IsVisible="{Binding CanHideFromScreenCapture}" Margin="0,0,0,16">
-                                    <CheckBox IsChecked="{Binding HideFromScreenCapture}" Content="Hide Meerkat from screen sharing and recordings" />
-                                    <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding ScreenCaptureInfo}" />
-                                </StackPanel>
+                                <!-- The shortcuts have a page of their own; here they are only named, with the way there. -->
+                                <Border Classes="card settings" Margin="0,12,0,0">
+                                    <StackPanel>
+                                        <local:SettingRow Title="Shortcuts" Hint="{Binding ShortcutSummary}">
+                                            <Button Name="ChangeShortcuts"
+                                                    Theme="{StaticResource ActionLink}"
+                                                    Classes="accent"
+                                                    Content="Change …"
+                                                    Command="{Binding ShowShortcutsCommand}" />
+                                        </local:SettingRow>
+                                    </StackPanel>
+                                </Border>
 
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                    <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="STATUS BAR" />
-                                    <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding MonitorInfo}" />
-                                </StackPanel>
-                                <!-- Only where the system can show notifications, which stand in for the bar. -->
-                                <StackPanel Orientation="Horizontal" IsVisible="{Binding CanSwitchOffStatusBar}" Margin="0,4,0,6">
-                                    <CheckBox IsChecked="{Binding ShowStatusBar}" Content="Show the status bar" />
-                                    <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding StatusBarInfo}" />
-                                </StackPanel>
-                                <Grid ColumnDefinitions="170,190,*" RowDefinitions="Auto,Auto">
-                                    <TextBlock Grid.Row="0" Grid.Column="0" Theme="{DynamicResource Overlay.FormLabel}" Text="Opacity" />
-                                    <Slider Grid.Row="0" Grid.Column="1" Margin="0,8"
-                                            Minimum="0.2" Maximum="1" LargeChange="0.1" SmallChange="0.01"
-                                            Value="{Binding Opacity}" />
-                                    <TextBlock Grid.Row="0" Grid.Column="2" Margin="10,0,0,0" VerticalAlignment="Center"
-                                               FontFamily="{DynamicResource Overlay.MonoFont}" Text="{Binding OpacityText}" />
+                                <ToggleButton Name="GeneralAdvanced" Theme="{StaticResource Fold}" Margin="0,12,0,4" IsChecked="{Binding GeneralAdvanced.IsOpen}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Advanced settings" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock Classes="fine" Margin="8,0,0,0" VerticalAlignment="Center" Text="{Binding GeneralAdvanced.CountText}" />
+                                        <!-- Said while the fold is closed as well: what is out of sight was still changed. -->
+                                        <TextBlock Classes="changed"
+                                                   Margin="8,0,0,0"
+                                                   VerticalAlignment="Center"
+                                                   Text="{Binding GeneralAdvanced.ChangedText}"
+                                                   IsVisible="{Binding GeneralAdvanced.ChangedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                    </StackPanel>
+                                </ToggleButton>
+                                <Border Classes="card settings" IsVisible="{Binding GeneralAdvanced.IsOpen}">
+                                    <StackPanel>
+                                        <local:SettingRow Title="Bar opacity" Hint="{Binding OpacityInfo}" IsChanged="{Binding IsOpacityChanged}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Slider Width="170"
+                                                        VerticalAlignment="Center"
+                                                        Minimum="0.2" Maximum="1" LargeChange="0.1" SmallChange="0.01"
+                                                        Value="{Binding Opacity}" />
+                                                <TextBlock Width="46"
+                                                           TextAlignment="Right"
+                                                           VerticalAlignment="Center"
+                                                           FontFamily="{DynamicResource Overlay.MonoFont}"
+                                                           Text="{Binding OpacityText}" />
+                                            </StackPanel>
+                                        </local:SettingRow>
+                                        <!-- Only where the system can show notifications, which stand in for the bar. -->
+                                        <local:SettingRow Title="Show the status bar"
+                                                          Hint="{Binding StatusBarInfo}"
+                                                          IsChanged="{Binding IsShowStatusBarChanged}"
+                                                          IsVisible="{Binding CanSwitchOffStatusBar}">
+                                            <ToggleButton Name="ShowStatusBar" Theme="{StaticResource Switch}" IsChecked="{Binding ShowStatusBar}" />
+                                        </local:SettingRow>
+                                        <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0">
+                                            <DockPanel Margin="0,10">
+                                                <Button Name="ResetGeneral"
+                                                        DockPanel.Dock="Right"
+                                                        Theme="{StaticResource ActionLink}"
+                                                        Content="Reset to defaults"
+                                                        Command="{Binding GeneralAdvanced.ResetCommand}" />
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Theme="{DynamicResource Overlay.Hint}" Text="More in" />
+                                                    <Button Theme="{StaticResource LinkButton}"
+                                                            Margin="6,0,0,0"
+                                                            VerticalAlignment="Center"
+                                                            FontFamily="{DynamicResource Overlay.MonoFont}"
+                                                            FontSize="11"
+                                                            Content="settings.json"
+                                                            ToolTip.Tip="{Binding SettingsFileInfo}"
+                                                            Command="{Binding OpenFileCommand}" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
 
-                                    <TextBlock Grid.Row="1" Grid.Column="0" Theme="{DynamicResource Overlay.FormLabel}" Text="Monitor" />
-                                    <ComboBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,5" Width="250" HorizontalAlignment="Left"
-                                              ItemsSource="{Binding Monitors}"
-                                              SelectedItem="{Binding SelectedMonitor}">
-                                        <ComboBox.ItemTemplate>
-                                            <DataTemplate DataType="local:MonitorOption">
-                                                <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
-                                            </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                    </ComboBox>
-                                </Grid>
+                            <!-- The shortcuts of the shell and those the widgets bring, in one place. -->
+                            <StackPanel Name="ShortcutsPage" IsVisible="{Binding IsShortcutsSelected}">
+                                <Border Name="HotkeyWarning"
+                                        Classes="warning"
+                                        Margin="0,0,0,14"
+                                        IsVisible="{Binding HotkeyWarning, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Left"
+                                                   Text="&#xE7BA;"
+                                                   FontFamily="{DynamicResource Overlay.IconFont}"
+                                                   Foreground="{DynamicResource Overlay.Warning}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,8,0" />
+                                        <TextBlock Text="{Binding HotkeyWarning}" Foreground="{DynamicResource Overlay.Warning}" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                </Border>
 
-                                <StackPanel Orientation="Horizontal" Margin="0,20,0,4">
-                                    <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="HOTKEYS" />
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="MEERKAT" />
                                     <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding HotkeyInfo}" />
                                 </StackPanel>
-                                <Grid ColumnDefinitions="170,190,*" RowDefinitions="Auto,Auto,Auto">
-                                    <TextBlock Grid.Row="0" Grid.Column="0" Theme="{DynamicResource Overlay.FormLabel}" Text="Open/close panel" />
-                                    <local:HotkeyBox Grid.Row="0" Grid.Column="1" Margin="0,5"
-                                                     Hotkey="{Binding TogglePanelHotkey}"
-                                                     RecordingStarted="OnHotkeyRecordingStarted"
-                                                     RecordingStopped="OnHotkeyRecordingStopped" />
+                                <Border Classes="card settings">
+                                    <StackPanel>
+                                        <local:SettingRow Title="Open or close the panel" Hint="The details, when something is red.">
+                                            <local:HotkeyBox Classes="row"
+                                                             Hotkey="{Binding TogglePanelHotkey}"
+                                                             RecordingStarted="OnHotkeyRecordingStarted"
+                                                             RecordingStopped="OnHotkeyRecordingStopped" />
+                                        </local:SettingRow>
+                                        <local:SettingRow Title="Find action" Hint="Search what the widgets can do, and run it.">
+                                            <local:HotkeyBox Classes="row"
+                                                             Hotkey="{Binding ActionSearchHotkey}"
+                                                             RecordingStarted="OnHotkeyRecordingStarted"
+                                                             RecordingStopped="OnHotkeyRecordingStopped" />
+                                        </local:SettingRow>
+                                        <local:SettingRow Title="Show or hide Meerkat" Hint="While it is hidden, nothing is polled.">
+                                            <local:HotkeyBox Classes="row"
+                                                             Hotkey="{Binding ToggleVisibilityHotkey}"
+                                                             RecordingStarted="OnHotkeyRecordingStarted"
+                                                             RecordingStopped="OnHotkeyRecordingStopped" />
+                                        </local:SettingRow>
+                                    </StackPanel>
+                                </Border>
 
-                                    <TextBlock Grid.Row="1" Grid.Column="0" Theme="{DynamicResource Overlay.FormLabel}" Text="Show/hide Meerkat" />
-                                    <local:HotkeyBox Grid.Row="1" Grid.Column="1" Margin="0,5"
-                                                     Hotkey="{Binding ToggleVisibilityHotkey}"
-                                                     RecordingStarted="OnHotkeyRecordingStarted"
-                                                     RecordingStopped="OnHotkeyRecordingStopped" />
-
-                                    <TextBlock Grid.Row="2" Grid.Column="0" Theme="{DynamicResource Overlay.FormLabel}" Text="Search actions" />
-                                    <local:HotkeyBox Grid.Row="2" Grid.Column="1" Margin="0,5"
-                                                     Hotkey="{Binding ActionSearchHotkey}"
-                                                     RecordingStarted="OnHotkeyRecordingStarted"
-                                                     RecordingStopped="OnHotkeyRecordingStopped" />
-                                </Grid>
-                                <ItemsControl ItemsSource="{Binding WidgetHotkeys}" Focusable="False">
+                                <!-- What plugins added is listed apart from what Meerkat brings. -->
+                                <ItemsControl ItemsSource="{Binding HotkeyGroups}" Focusable="False">
                                     <ItemsControl.ItemTemplate>
-                                        <DataTemplate DataType="local:WidgetHotkeyViewModel">
-                                            <Grid ColumnDefinitions="170,190,*" IsVisible="{Binding IsAvailable}">
-                                                <TextBlock Grid.Column="0" Theme="{DynamicResource Overlay.FormLabel}" Text="{Binding Title}" />
-                                                <local:HotkeyBox Grid.Column="1" Margin="0,5"
-                                                                 Hotkey="{Binding Gesture}"
-                                                                 RecordingStarted="OnHotkeyRecordingStarted"
-                                                                 RecordingStopped="OnHotkeyRecordingStopped" />
-                                                <StackPanel Grid.Column="2" Margin="10,0,0,0" VerticalAlignment="Center">
-                                                    <TextBlock Theme="{DynamicResource Overlay.Hint}" Text="{Binding WidgetTitle}" />
+                                        <DataTemplate DataType="local:WidgetHotkeyGroup">
+                                            <StackPanel IsVisible="{Binding HasHotkeys}">
+                                                <StackPanel Orientation="Horizontal" Margin="0,18,0,6">
+                                                    <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="{Binding Title}" />
+                                                    <TextBlock Theme="{DynamicResource Overlay.Hint}" Margin="10,0,0,0" Text="there while the widget is on" />
                                                 </StackPanel>
-                                            </Grid>
+                                                <Border Classes="card settings">
+                                                    <ItemsControl ItemsSource="{Binding Hotkeys}" Focusable="False">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate DataType="local:WidgetHotkeyViewModel">
+                                                                <local:SettingRow Title="{Binding Title}" IsVisible="{Binding IsAvailable}">
+                                                                    <StackPanel Orientation="Horizontal">
+                                                                        <TextBlock Theme="{DynamicResource Overlay.Hint}" Margin="0,0,12,0" Text="{Binding WidgetTitle}" />
+                                                                        <local:HotkeyBox Classes="row"
+                                                                                         Hotkey="{Binding Gesture}"
+                                                                                         RecordingStarted="OnHotkeyRecordingStarted"
+                                                                                         RecordingStopped="OnHotkeyRecordingStopped" />
+                                                                    </StackPanel>
+                                                                </local:SettingRow>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </Border>
+                                            </StackPanel>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <DockPanel Margin="0,8,0,0" IsVisible="{Binding HotkeyWarning, Converter={x:Static ObjectConverters.IsNotNull}}">
-                                    <TextBlock DockPanel.Dock="Left"
-                                               Text="&#xE7BA;"
-                                               FontFamily="{DynamicResource Overlay.IconFont}"
-                                               Foreground="{DynamicResource Overlay.Warning}"
-                                               VerticalAlignment="Center"
-                                               Margin="0,0,8,0" />
-                                    <TextBlock Text="{Binding HotkeyWarning}" Foreground="{DynamicResource Overlay.Warning}" TextWrapping="Wrap" />
-                                </DockPanel>
-
                             </StackPanel>
 
                             <Border IsVisible="{Binding IsMachinesSelected}">
-                                <local:MachinesView DataContext="{Binding Machines}" />
+                                <local:MachinesView Name="Machines" DataContext="{Binding Machines}" />
                             </Border>
 
                             <!-- What plugins are there, and what others built. -->
@@ -475,64 +711,73 @@
                                         <TextBlock Text="What you changed about the plugins takes effect when Meerkat restarts." TextWrapping="Wrap" VerticalAlignment="Center" />
                                     </DockPanel>
                                 </Border>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                    <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="INSTALLED" />
-                                    <TextBlock Classes="fine" Margin="8,0,0,0" VerticalAlignment="Center" Text="{Binding PluginCount}" />
-                                    <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding PluginInfo}" />
-                                </StackPanel>
+                                <DockPanel Margin="0,0,0,6">
+                                    <Button Name="OpenPluginsFolder"
+                                            DockPanel.Dock="Right"
+                                            Theme="{StaticResource ActionLink}"
+                                            VerticalAlignment="Center"
+                                            Content="Open plugins folder"
+                                            Command="{Binding OpenPluginsCommand}" />
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="INSTALLED" />
+                                        <TextBlock Classes="fine" Margin="8,0,0,0" VerticalAlignment="Center" Text="{Binding PluginCount}" />
+                                        <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding PluginInfo}" />
+                                    </StackPanel>
+                                </DockPanel>
                                 <TextBlock Theme="{DynamicResource Overlay.Hint}"
                                            Text="No plugin is installed."
                                            IsVisible="{Binding !HasPlugins}" />
-                                <ItemsControl ItemsSource="{Binding Plugins}" Focusable="False">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate DataType="local:PluginViewModel">
-                                            <Border Classes="card" Classes.problem="{Binding HasProblem}" Margin="0,0,0,8">
-                                                <StackPanel>
-                                                    <DockPanel>
-                                                        <ToggleButton DockPanel.Dock="Right"
-                                                                      Theme="{StaticResource Switch}"
-                                                                      VerticalAlignment="Top"
-                                                                      Margin="12,2,0,0"
-                                                                      IsChecked="{Binding IsEnabled}"
-                                                                      ToolTip.Tip="Whether Meerkat loads the plugin when it starts"
-                                                                      IsVisible="{Binding CanSwitch}" />
-                                                        <Border DockPanel.Dock="Left" Classes="avatar">
-                                                            <TextBlock Text="{Binding Icon}" FontFamily="{DynamicResource Overlay.IconFont}" />
-                                                        </Border>
-                                                        <StackPanel>
-                                                            <StackPanel Orientation="Horizontal">
-                                                                <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                                                <Border Classes="chip" IsVisible="{Binding Version, Converter={x:Static ObjectConverters.IsNotNull}}">
-                                                                    <TextBlock Text="{Binding Version}" />
-                                                                </Border>
-                                                                <Border Classes="chip state" Classes.problem="{Binding HasProblem}" Classes.off="{Binding IsOff}">
-                                                                    <TextBlock Text="{Binding State}" />
-                                                                </Border>
-                                                            </StackPanel>
-                                                            <TextBlock Classes="fine"
-                                                                       Margin="0,2,0,0"
-                                                                       Text="{Binding Byline}"
-                                                                       TextTrimming="CharacterEllipsis"
-                                                                       IsVisible="{Binding Byline, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                                                            <TextBlock Margin="0,4,0,0"
-                                                                       Text="{Binding Summary}"
-                                                                       TextWrapping="Wrap"
-                                                                       IsVisible="{Binding Summary, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                                                            <TextBlock Theme="{DynamicResource Overlay.Hint}"
-                                                                       Margin="0,2,0,0"
-                                                                       Text="{Binding Adds}"
-                                                                       TextWrapping="Wrap"
-                                                                       TextTrimming="None"
-                                                                       IsVisible="{Binding Adds, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                                                            <TextBlock Margin="0,2,0,0"
-                                                                       Foreground="{DynamicResource Overlay.Warning}"
-                                                                       Text="{Binding Problems}"
-                                                                       TextWrapping="Wrap"
-                                                                       IsVisible="{Binding Problems, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                                                        </StackPanel>
-                                                    </DockPanel>
-                                                    <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0" Margin="48,10,0,0" Padding="0,8,0,0">
+                                <!-- A plugin is a row: what it is, the way to its settings, and its switch. What else can be done with it is on its own page, or below the row of one that has no page. -->
+                                <Border Name="InstalledPlugins" Classes="card settings" IsVisible="{Binding HasPlugins}">
+                                    <ItemsControl ItemsSource="{Binding Plugins}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="local:PluginViewModel">
+                                                <Border Classes="row">
+                                                    <StackPanel>
                                                         <DockPanel>
+                                                            <ToggleButton DockPanel.Dock="Right"
+                                                                          Theme="{StaticResource Switch}"
+                                                                          VerticalAlignment="Center"
+                                                                          Margin="16,0,0,0"
+                                                                          IsChecked="{Binding IsEnabled}"
+                                                                          ToolTip.Tip="Whether Meerkat loads the plugin when it starts"
+                                                                          IsVisible="{Binding CanSwitch}" />
+                                                            <Button DockPanel.Dock="Right"
+                                                                    Theme="{StaticResource ActionLink}"
+                                                                    VerticalAlignment="Center"
+                                                                    Margin="12,0,0,0"
+                                                                    Content="Settings"
+                                                                    Command="{Binding SettingsCommand}"
+                                                                    IsVisible="{Binding CanShowSettings}" />
+                                                            <Border DockPanel.Dock="Left" Classes="avatar" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Icon}" FontFamily="{DynamicResource Overlay.IconFont}" />
+                                                            </Border>
+                                                            <StackPanel VerticalAlignment="Center">
+                                                                <StackPanel Orientation="Horizontal">
+                                                                    <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" ToolTip.Tip="{Binding Byline}" />
+                                                                    <TextBlock Classes="fine"
+                                                                               Margin="7,1,0,0"
+                                                                               VerticalAlignment="Center"
+                                                                               Text="{Binding Version}"
+                                                                               IsVisible="{Binding Version, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                                                    <Border Classes="chip state" Classes.problem="{Binding HasProblem}" Classes.off="{Binding IsOff}" IsVisible="{Binding ShowsState}">
+                                                                        <TextBlock Text="{Binding State}" />
+                                                                    </Border>
+                                                                </StackPanel>
+                                                                <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                                                                           Margin="0,2,0,0"
+                                                                           Text="{Binding Line}"
+                                                                           TextWrapping="Wrap"
+                                                                           TextTrimming="None"
+                                                                           IsVisible="{Binding Line, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                                                <TextBlock Margin="0,2,0,0"
+                                                                           Foreground="{DynamicResource Overlay.Warning}"
+                                                                           Text="{Binding Problems}"
+                                                                           TextWrapping="Wrap"
+                                                                           IsVisible="{Binding Problems, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                                            </StackPanel>
+                                                        </DockPanel>
+                                                        <DockPanel Margin="48,8,0,0" IsVisible="{Binding ShowsLinks}">
                                                             <Button DockPanel.Dock="Right"
                                                                     Theme="{StaticResource ActionLink}"
                                                                     Classes="strong"
@@ -540,36 +785,35 @@
                                                                     Command="{Binding RemoveCommand}"
                                                                     IsVisible="{Binding CanAskToRemove}" />
                                                             <StackPanel Orientation="Horizontal" Spacing="22">
-                                                                <Button Theme="{StaticResource ActionLink}" Content="Settings" Command="{Binding SettingsCommand}" IsVisible="{Binding CanShowSettings}" />
                                                                 <Button Theme="{StaticResource ActionLink}" Content="Open folder" Command="{Binding FolderCommand}" ToolTip.Tip="{Binding Directory}" IsVisible="{Binding CanOpenFolder}" />
                                                                 <Button Theme="{StaticResource ActionLink}" Content="Repository" Command="{Binding RepositoryCommand}" ToolTip.Tip="{Binding RepositoryTip}" IsVisible="{Binding CanOpenRepository}" />
                                                                 <Button Theme="{StaticResource ActionLink}" Content="Show log" Command="{Binding LogCommand}" IsVisible="{Binding CanShowLog}" />
                                                             </StackPanel>
                                                         </DockPanel>
-                                                    </Border>
-                                                    <!-- Removing asks first, in the card, and can be taken back until Meerkat restarts. -->
-                                                    <DockPanel Margin="48,8,0,0" IsVisible="{Binding IsConfirmingRemoval}">
-                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="12,0,0,0">
-                                                            <Button Theme="{DynamicResource Overlay.Button}" Content="Cancel" Command="{Binding CancelRemovalCommand}" />
-                                                            <Button Theme="{DynamicResource Overlay.PrimaryButton}" Content="Remove" Command="{Binding ConfirmRemovalCommand}" />
-                                                        </StackPanel>
-                                                        <TextBlock Text="{Binding RemovalQuestion}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                                                    </DockPanel>
-                                                    <DockPanel Margin="48,8,0,0" IsVisible="{Binding RestartNote, Converter={x:Static ObjectConverters.IsNotNull}}">
-                                                        <Button DockPanel.Dock="Right"
-                                                                Theme="{StaticResource ActionLink}"
-                                                                Classes="strong"
-                                                                Content="Keep it"
-                                                                Margin="12,0,0,0"
-                                                                Command="{Binding KeepPluginCommand}"
-                                                                IsVisible="{Binding IsRemovalPending}" />
-                                                        <TextBlock Foreground="{DynamicResource Overlay.Accent}" Text="{Binding RestartNote}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                                                    </DockPanel>
-                                                </StackPanel>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                                        <!-- Removing asks first, in the row, and can be taken back until Meerkat restarts. -->
+                                                        <DockPanel Margin="48,8,0,0" IsVisible="{Binding IsConfirmingRemoval}">
+                                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="12,0,0,0">
+                                                                <Button Theme="{DynamicResource Overlay.Button}" Content="Cancel" Command="{Binding CancelRemovalCommand}" />
+                                                                <Button Theme="{DynamicResource Overlay.PrimaryButton}" Content="Remove" Command="{Binding ConfirmRemovalCommand}" />
+                                                            </StackPanel>
+                                                            <TextBlock Text="{Binding RemovalQuestion}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                        </DockPanel>
+                                                        <DockPanel Margin="48,8,0,0" IsVisible="{Binding RestartNote, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                                            <Button DockPanel.Dock="Right"
+                                                                    Theme="{StaticResource ActionLink}"
+                                                                    Classes="strong"
+                                                                    Content="Keep it"
+                                                                    Margin="12,0,0,0"
+                                                                    Command="{Binding KeepPluginCommand}"
+                                                                    IsVisible="{Binding IsRemovalPending}" />
+                                                            <TextBlock Foreground="{DynamicResource Overlay.Accent}" Text="{Binding RestartNote}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                        </DockPanel>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Border>
 
                                 <!-- What others built. The website is only asked for the list when the button is pressed. -->
                                 <Panel IsVisible="{Binding Registry, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -801,98 +1045,85 @@
                                                    Margin="0,10,0,0"
                                                    Text="Nothing on the list matches."
                                                    IsVisible="{Binding NothingFound}" />
-                                        <!-- Two to a row. The margin of the cards is taken back at the sides, so that they line up with the rest. -->
-                                        <ItemsControl ItemsSource="{Binding Listed}" Focusable="False" Margin="-4,6,-4,0">
-                                            <ItemsControl.ItemsPanel>
-                                                <ItemsPanelTemplate>
-                                                    <UniformGrid Columns="2" />
-                                                </ItemsPanelTemplate>
-                                            </ItemsControl.ItemsPanel>
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate DataType="local:ListedPluginViewModel">
-                                                    <Border Classes="card" Margin="4">
-                                                        <DockPanel>
-                                                            <!-- From the bottom up: what went wrong, what waits, the question, and the row of buttons. -->
-                                                            <TextBlock DockPanel.Dock="Bottom"
-                                                                       Margin="0,8,0,0"
-                                                                       Foreground="{DynamicResource Overlay.Danger}"
-                                                                       Text="{Binding Error}"
-                                                                       TextWrapping="Wrap"
-                                                                       IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                                                            <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" IsVisible="{Binding IsStaged}">
-                                                                <Button DockPanel.Dock="Right"
-                                                                        Theme="{StaticResource ActionLink}"
-                                                                        Classes="strong"
-                                                                        Content="Undo"
-                                                                        Margin="12,0,0,0"
-                                                                        Command="{Binding DiscardCommand}" />
-                                                                <TextBlock Foreground="{DynamicResource Overlay.Accent}" Text="{Binding Waiting}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                                                            </DockPanel>
-                                                            <TextBlock DockPanel.Dock="Bottom"
-                                                                       Theme="{DynamicResource Overlay.Hint}"
-                                                                       Margin="0,8,0,0"
-                                                                       Text="Fetching and checking it …"
-                                                                       IsVisible="{Binding IsInstalling}" />
-                                                            <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0" IsVisible="{Binding IsConfirming}">
-                                                                <TextBlock Text="{Binding Question}" TextWrapping="Wrap" />
-                                                                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,8,0,0">
-                                                                    <Button Theme="{DynamicResource Overlay.Button}" Content="Cancel" Command="{Binding CancelInstallCommand}" />
-                                                                    <Button Theme="{DynamicResource Overlay.PrimaryButton}" Content="{Binding InstallText}" Command="{Binding ConfirmInstallCommand}" />
-                                                                </StackPanel>
-                                                            </StackPanel>
-                                                            <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-                                                                <Button DockPanel.Dock="Right"
-                                                                        Theme="{DynamicResource Overlay.PrimaryButton}"
-                                                                        Classes="install"
-                                                                        Margin="14,0,0,0"
-                                                                        Content="{Binding InstallText}"
-                                                                        Command="{Binding InstallCommand}"
-                                                                        IsVisible="{Binding CanInstall}" />
-                                                                <Button DockPanel.Dock="Right"
-                                                                        Theme="{StaticResource ActionLink}"
-                                                                        Content="Repository"
-                                                                        VerticalAlignment="Center"
-                                                                        ToolTip.Tip="{Binding Repository}"
-                                                                        Command="{Binding OpenCommand}" />
-                                                                <TextBlock Classes="fine" VerticalAlignment="Center" Text="{Binding Platforms}" />
-                                                            </DockPanel>
-                                                            <DockPanel DockPanel.Dock="Top">
-                                                                <Border DockPanel.Dock="Left" Classes="avatar">
-                                                                    <TextBlock Text="{Binding Initial}" FontWeight="Bold" />
-                                                                </Border>
-                                                                <StackPanel VerticalAlignment="Center">
-                                                                    <StackPanel Orientation="Horizontal">
-                                                                        <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                                                        <Border Classes="chip" IsVisible="{Binding Version, Converter={x:Static ObjectConverters.IsNotNull}}">
-                                                                            <TextBlock Text="{Binding Version}" />
-                                                                        </Border>
-                                                                        <Border Classes="chip" IsVisible="{Binding IsInstalled}">
-                                                                            <TextBlock Text="Installed" />
-                                                                        </Border>
+                                        <!-- A row each, like what is installed. Install fetches at once: nothing of a plugin runs before Meerkat restarts, and until then it can be undone. -->
+                                        <Border Name="AvailablePlugins" Classes="card settings" Margin="0,8,0,0" IsVisible="{Binding !!Listed.Count}">
+                                            <ItemsControl ItemsSource="{Binding Listed}" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="local:ListedPluginViewModel">
+                                                        <Border Classes="row">
+                                                            <StackPanel>
+                                                                <DockPanel>
+                                                                    <Button DockPanel.Dock="Right"
+                                                                            Theme="{DynamicResource Overlay.Button}"
+                                                                            Classes="install"
+                                                                            VerticalAlignment="Center"
+                                                                            Margin="14,0,0,0"
+                                                                            Content="{Binding InstallText}"
+                                                                            ToolTip.Tip="{Binding InstallTip}"
+                                                                            Command="{Binding InstallCommand}"
+                                                                            IsVisible="{Binding CanInstall}" />
+                                                                    <Button DockPanel.Dock="Right"
+                                                                            Theme="{StaticResource ActionLink}"
+                                                                            Content="Repository"
+                                                                            VerticalAlignment="Center"
+                                                                            Margin="12,0,0,0"
+                                                                            ToolTip.Tip="{Binding Repository}"
+                                                                            Command="{Binding OpenCommand}" />
+                                                                    <Border DockPanel.Dock="Left" Classes="avatar" VerticalAlignment="Center">
+                                                                        <TextBlock Text="{Binding Initial}" FontWeight="Bold" />
+                                                                    </Border>
+                                                                    <StackPanel VerticalAlignment="Center">
+                                                                        <StackPanel Orientation="Horizontal">
+                                                                            <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                                            <TextBlock Classes="fine"
+                                                                                       Margin="7,1,0,0"
+                                                                                       VerticalAlignment="Center"
+                                                                                       Text="{Binding Version}"
+                                                                                       IsVisible="{Binding Version, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                                                            <TextBlock Classes="fine" Margin="7,1,0,0" VerticalAlignment="Center" Text="{Binding Byline}" ToolTip.Tip="{Binding Platforms}" />
+                                                                            <Border Classes="chip" IsVisible="{Binding IsInstalled}">
+                                                                                <TextBlock Text="Installed" />
+                                                                            </Border>
+                                                                        </StackPanel>
+                                                                        <TextBlock Theme="{DynamicResource Overlay.Hint}" Margin="0,2,0,0" Text="{Binding Description}" TextWrapping="Wrap" TextTrimming="None" />
+                                                                        <TextBlock Margin="0,2,0,0"
+                                                                                   Foreground="{DynamicResource Overlay.Warning}"
+                                                                                   Text="{Binding Note}"
+                                                                                   TextWrapping="Wrap"
+                                                                                   IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
                                                                     </StackPanel>
-                                                                    <TextBlock Text="{Binding Byline}" FontSize="11.5" Foreground="{DynamicResource Overlay.TextMuted}" TextTrimming="CharacterEllipsis" />
-                                                                </StackPanel>
-                                                            </DockPanel>
-                                                            <StackPanel Margin="0,10,0,0">
-                                                                <TextBlock Text="{Binding Description}" TextWrapping="Wrap" />
-                                                                <TextBlock Margin="0,4,0,0"
-                                                                           Foreground="{DynamicResource Overlay.Warning}"
-                                                                           Text="{Binding Note}"
+                                                                </DockPanel>
+                                                                <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                                                                           Margin="48,8,0,0"
+                                                                           Text="Fetching and checking it …"
+                                                                           IsVisible="{Binding IsInstalling}" />
+                                                                <DockPanel Margin="48,8,0,0" IsVisible="{Binding IsStaged}">
+                                                                    <Button DockPanel.Dock="Right"
+                                                                            Theme="{StaticResource ActionLink}"
+                                                                            Classes="strong"
+                                                                            Content="Undo"
+                                                                            Margin="12,0,0,0"
+                                                                            Command="{Binding DiscardCommand}" />
+                                                                    <TextBlock Foreground="{DynamicResource Overlay.Accent}" Text="{Binding Waiting}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                                </DockPanel>
+                                                                <TextBlock Margin="48,8,0,0"
+                                                                           Foreground="{DynamicResource Overlay.Danger}"
+                                                                           Text="{Binding Error}"
                                                                            TextWrapping="Wrap"
-                                                                           IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                                                           IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
                                                             </StackPanel>
-                                                        </DockPanel>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </Border>
                                     </StackPanel>
                                 </Panel>
                             </StackPanel>
 
                             <!-- What Meerkat says about itself: its version, and the newer one once there is one. -->
-                            <Grid Name="AboutPage" ColumnDefinitions="*,Auto" IsVisible="{Binding IsAboutSelected}">
-                                <StackPanel Grid.Column="0">
+                            <StackPanel Name="AboutPage" IsVisible="{Binding IsAboutSelected}">
+                                <Border Classes="card" Classes.pending="{Binding Update.HasUpdate}" Padding="16,14">
                                     <StackPanel DataContext="{Binding Update}">
                                         <DockPanel>
                                             <Image DockPanel.Dock="Left"
@@ -900,6 +1131,7 @@
                                                    Width="36"
                                                    Height="36"
                                                    RenderOptions.BitmapInterpolationMode="HighQuality"
+                                                   VerticalAlignment="Top"
                                                    Margin="0,0,12,0" />
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding Headline}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
@@ -907,7 +1139,40 @@
                                             </StackPanel>
                                         </DockPanel>
 
-                                        <DockPanel Margin="0,12,0,0" IsVisible="{Binding HasStatus}">
+                                        <!-- What the pending version brings, above the offer to install it; without one, what the version that runs brought. -->
+                                        <StackPanel Name="ReleaseNotes" Margin="48,12,0,0" IsVisible="{Binding HasReleaseNotes}">
+                                            <TextBlock Text="{Binding ReleaseNotesTitle}" FontWeight="SemiBold" />
+                                            <ScrollViewer MaxHeight="190" Margin="0,2,0,0" VerticalScrollBarVisibility="Auto" Focusable="False">
+                                                <ItemsControl ItemsSource="{Binding ReleaseNotes}" Focusable="False" Margin="0,0,12,0">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate DataType="updates:ReleaseNoteLine">
+                                                            <Panel Margin="{Binding Indent}">
+                                                                <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}"
+                                                                           Classes="group"
+                                                                           Margin="0,10,0,2"
+                                                                           Text="{Binding Text}"
+                                                                           IsVisible="{Binding IsHeading}" />
+                                                                <!-- The dot stands in a column of its own, so that a point that wraps stays clear of it. -->
+                                                                <DockPanel Margin="0,3,0,0" IsVisible="{Binding !IsHeading}">
+                                                                    <TextBlock DockPanel.Dock="Left"
+                                                                               Width="14"
+                                                                               Text="•"
+                                                                               Foreground="{DynamicResource Overlay.TextMuted}"
+                                                                               IsVisible="{Binding IsBullet}" />
+                                                                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                                                </DockPanel>
+                                                            </Panel>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </ScrollViewer>
+                                        </StackPanel>
+                                        <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                                                   Margin="48,12,0,0"
+                                                   Text="No release notes were provided for this version."
+                                                   IsVisible="{Binding LacksReleaseNotes}" />
+
+                                        <DockPanel Margin="48,12,0,0" IsVisible="{Binding HasStatus}">
                                             <TextBlock DockPanel.Dock="Right"
                                                        Text="{Binding ProgressText}"
                                                        FontFamily="{DynamicResource Overlay.MonoFont}"
@@ -918,94 +1183,143 @@
                                         </DockPanel>
                                         <ProgressBar Theme="{DynamicResource Overlay.Meter}"
                                                      Height="4"
-                                                     Margin="0,6,0,0"
+                                                     Margin="48,6,0,0"
                                                      Maximum="100"
                                                      Value="{Binding ProgressPercent, Mode=OneWay}"
                                                      IsVisible="{Binding IsDownloading}" />
 
-                                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0" IsVisible="{Binding IsSupported}">
-                                            <Button Theme="{DynamicResource Overlay.PrimaryButton}"
-                                                    Content="Restart and install"
-                                                    Margin="0,0,8,0"
-                                                    Command="{Binding RestartAndInstallCommand}"
-                                                    IsVisible="{Binding IsInstallActionVisible}" />
-                                            <Button Theme="{DynamicResource Overlay.Button}"
-                                                    Content="Install on exit"
-                                                    Margin="0,0,8,0"
-                                                    Command="{Binding InstallOnExitCommand}"
-                                                    IsVisible="{Binding IsReady}" />
-                                            <Button Theme="{DynamicResource Overlay.Button}"
-                                                    Content="Cancel"
-                                                    Margin="0,0,8,0"
-                                                    Command="{Binding CancelDownloadCommand}"
-                                                    IsVisible="{Binding IsDownloading}" />
-                                            <Button Theme="{DynamicResource Overlay.PrimaryButton}"
-                                                    Content="Download"
-                                                    Margin="0,0,8,0"
-                                                    Command="{Binding DownloadCommand}"
-                                                    IsVisible="{Binding CanDownload}" />
-                                            <Button Theme="{DynamicResource Overlay.Button}"
-                                                    Content="Check now"
-                                                    Command="{Binding CheckNowCommand}"
-                                                    IsVisible="{Binding CanCheck}" />
-                                        </StackPanel>
+                                        <DockPanel Margin="48,12,0,0" IsVisible="{Binding IsSupported}">
+                                            <Button DockPanel.Dock="Right"
+                                                    Theme="{StaticResource LinkButton}"
+                                                    Content="Full release notes"
+                                                    VerticalAlignment="Center"
+                                                    Margin="12,0,0,0"
+                                                    Command="{Binding OpenReleaseNotesCommand}"
+                                                    IsVisible="{Binding HasUpdate}" />
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button Theme="{DynamicResource Overlay.PrimaryButton}"
+                                                        Content="Restart and install"
+                                                        Margin="0,0,8,0"
+                                                        Command="{Binding RestartAndInstallCommand}"
+                                                        IsVisible="{Binding IsInstallActionVisible}" />
+                                                <Button Theme="{DynamicResource Overlay.Button}"
+                                                        Content="Install on exit"
+                                                        Margin="0,0,8,0"
+                                                        Command="{Binding InstallOnExitCommand}"
+                                                        IsVisible="{Binding IsReady}" />
+                                                <Button Theme="{DynamicResource Overlay.Button}"
+                                                        Content="Cancel"
+                                                        Margin="0,0,8,0"
+                                                        Command="{Binding CancelDownloadCommand}"
+                                                        IsVisible="{Binding IsDownloading}" />
+                                                <Button Theme="{DynamicResource Overlay.PrimaryButton}"
+                                                        Content="Download"
+                                                        Margin="0,0,8,0"
+                                                        Command="{Binding DownloadCommand}"
+                                                        IsVisible="{Binding CanDownload}" />
+                                                <Button Theme="{DynamicResource Overlay.Button}"
+                                                        Content="Check now"
+                                                        Command="{Binding CheckNowCommand}"
+                                                        IsVisible="{Binding CanCheck}" />
+                                            </StackPanel>
+                                        </DockPanel>
                                     </StackPanel>
+                                </Border>
 
-                                    <!-- A build that cannot update itself has nothing to choose about updates. -->
-                                    <StackPanel Name="UpdateOptions" IsVisible="{Binding Update.IsSupported}">
-                                        <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="UPDATES" Margin="0,22,0,6" HorizontalAlignment="Left" />
-                                        <CheckBox Content="Check for updates automatically (at startup and every 24 h)"
-                                                  IsChecked="{Binding CheckForUpdatesAutomatically}" />
-                                        <CheckBox Margin="0,8,0,0"
-                                                  Content="Download in the background"
-                                                  IsChecked="{Binding DownloadUpdatesInBackground}" />
-                                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                                            <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="Channel" Margin="0,0,12,0" />
-                                            <ComboBox Width="130"
-                                                      ItemsSource="{Binding Channels}"
-                                                      SelectedItem="{Binding SelectedChannel}">
-                                                <ComboBox.ItemTemplate>
-                                                    <DataTemplate DataType="local:ChannelOption">
-                                                        <TextBlock Text="{Binding DisplayName}" />
-                                                    </DataTemplate>
-                                                </ComboBox.ItemTemplate>
-                                            </ComboBox>
+                                <!-- A build that cannot update itself has nothing to choose about updates. -->
+                                <StackPanel Name="UpdateOptions" IsVisible="{Binding Update.IsSupported}">
+                                    <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="UPDATES" Margin="0,20,0,6" HorizontalAlignment="Left" />
+                                    <Border Classes="card settings">
+                                        <StackPanel>
+                                            <local:SettingRow Title="Channel" Hint="Pre-release gets new things earlier, and less tried.">
+                                                <Border Classes="segments">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <RadioButton Name="StableChannel" Theme="{DynamicResource Overlay.Segment}" GroupName="UpdateChannel" Content="Stable" IsChecked="{Binding IsStableChannel}" />
+                                                        <RadioButton Name="PrereleaseChannel" Theme="{DynamicResource Overlay.Segment}" GroupName="UpdateChannel" Content="Pre-release" IsChecked="{Binding IsPrereleaseChannel}" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </local:SettingRow>
                                         </StackPanel>
-                                    </StackPanel>
-
-                                    <StackPanel IsVisible="{Binding CanOpenUrl}">
-                                        <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="MEERKAT" Margin="0,22,0,6" HorizontalAlignment="Left" />
-                                        <StackPanel Orientation="Horizontal">
-                                            <Button Theme="{StaticResource LinkButton}"
-                                                    Content="Repository on GitHub"
-                                                    Command="{Binding OpenRepositoryCommand}" />
-                                            <Button Theme="{StaticResource LinkButton}"
-                                                    Content="Changelog"
-                                                    Margin="16,0,0,0"
-                                                    Command="{Binding OpenChangelogCommand}" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </StackPanel>
-
-                                <!-- What the pending version brings, next to the offer to install it. -->
-                                <StackPanel Name="ReleaseNotes"
-                                            Grid.Column="1"
-                                            Width="250"
-                                            Margin="20,0,0,0"
-                                            DataContext="{Binding Update}"
-                                            IsVisible="{Binding HasUpdate}">
-                                    <TextBlock Text="{Binding ReleaseNotesTitle}" FontWeight="SemiBold" />
-                                    <Border Classes="card" Height="190" Margin="0,8,0,8" Padding="10,8" CornerRadius="4">
-                                        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-                                            <TextBlock Text="{Binding ReleaseNotes}" TextWrapping="Wrap" FontSize="11" />
-                                        </ScrollViewer>
                                     </Border>
-                                    <Button Theme="{StaticResource LinkButton}"
-                                            Content="Full release notes"
-                                            HorizontalAlignment="Left"
-                                            Command="{Binding OpenReleaseNotesCommand}" />
+
+                                    <ToggleButton Name="UpdateAdvanced" Theme="{StaticResource Fold}" Margin="0,12,0,4" IsChecked="{Binding UpdateAdvanced.IsOpen}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="Advanced settings" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                            <TextBlock Classes="fine" Margin="8,0,0,0" VerticalAlignment="Center" Text="{Binding UpdateAdvanced.CountText}" />
+                                            <TextBlock Classes="changed"
+                                                       Margin="8,0,0,0"
+                                                       VerticalAlignment="Center"
+                                                       Text="{Binding UpdateAdvanced.ChangedText}"
+                                                       IsVisible="{Binding UpdateAdvanced.ChangedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                        </StackPanel>
+                                    </ToggleButton>
+                                    <Border Classes="card settings" IsVisible="{Binding UpdateAdvanced.IsOpen}">
+                                        <StackPanel>
+                                            <local:SettingRow Title="Check for updates automatically"
+                                                              Hint="At start and every 24 h."
+                                                              IsChanged="{Binding IsCheckForUpdatesAutomaticallyChanged}">
+                                                <ToggleButton Name="CheckForUpdatesAutomatically" Theme="{StaticResource Switch}" IsChecked="{Binding CheckForUpdatesAutomatically}" />
+                                            </local:SettingRow>
+                                            <local:SettingRow Title="Download in the background"
+                                                              Hint="So that installing is quick."
+                                                              IsChanged="{Binding IsDownloadUpdatesInBackgroundChanged}">
+                                                <ToggleButton Name="DownloadUpdatesInBackground" Theme="{StaticResource Switch}" IsChecked="{Binding DownloadUpdatesInBackground}" />
+                                            </local:SettingRow>
+                                            <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0">
+                                                <DockPanel Margin="0,10">
+                                                    <Button Name="ResetUpdates"
+                                                            DockPanel.Dock="Right"
+                                                            Theme="{StaticResource ActionLink}"
+                                                            Content="Reset to defaults"
+                                                            Command="{Binding UpdateAdvanced.ResetCommand}" />
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Theme="{DynamicResource Overlay.Hint}" Text="More in" />
+                                                        <Button Theme="{StaticResource LinkButton}"
+                                                                Margin="6,0,0,0"
+                                                                VerticalAlignment="Center"
+                                                                FontFamily="{DynamicResource Overlay.MonoFont}"
+                                                                FontSize="11"
+                                                                Content="settings.json"
+                                                                ToolTip.Tip="{Binding SettingsFileInfo}"
+                                                                Command="{Binding OpenFileCommand}" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
                                 </StackPanel>
-                            </Grid>
+
+                                <!-- Where to read on and where to turn to, and below it what a report should name. -->
+                                <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,20,0,0">
+                                    <Button Theme="{StaticResource LinkButton}"
+                                            Content="Repository on GitHub"
+                                            Command="{Binding OpenRepositoryCommand}"
+                                            IsVisible="{Binding CanOpenUrl}" />
+                                    <Button Theme="{StaticResource LinkButton}"
+                                            Content="Changelog"
+                                            Command="{Binding OpenChangelogCommand}"
+                                            IsVisible="{Binding CanOpenUrl}" />
+                                    <Button Theme="{StaticResource LinkButton}"
+                                            Content="Report a problem"
+                                            Command="{Binding ReportProblemCommand}"
+                                            IsVisible="{Binding CanOpenUrl}" />
+                                    <Button Theme="{StaticResource ActionLink}"
+                                            Content="Open log"
+                                            ToolTip.Tip="The file Meerkat writes what went wrong into"
+                                            Command="{Binding ShowLogCommand}"
+                                            IsVisible="{Binding CanOpenLog}" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <TextBlock Name="VersionLine" Classes="fine" VerticalAlignment="Center" Text="{Binding VersionLine}" />
+                                    <Button Name="CopyVersion"
+                                            Theme="{StaticResource ActionLink}"
+                                            Margin="12,0,0,0"
+                                            VerticalAlignment="Center"
+                                            Content="Copy"
+                                            ToolTip.Tip="Copies the line, for a report of a problem"
+                                            Click="OnCopyVersionClick" />
+                                </StackPanel>
+                            </StackPanel>
 
                             <!-- The pages of the widgets; only the one that is selected shows. -->
                             <ItemsControl ItemsSource="{Binding NavigationItems}" Focusable="False">
@@ -1024,6 +1338,47 @@
                                                                IsVisible="{Binding Widget?.HasView, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:False}}"
                                                                Text="This widget has nothing to set." />
                                                 </StackPanel>
+                                                <!-- The widget of a plugin says at the foot of its page which plugin it is from, and that is where the plugin is removed. -->
+                                                <Border Name="PluginFoot"
+                                                        Margin="0,24,0,0"
+                                                        Padding="0,12,0,0"
+                                                        BorderBrush="{DynamicResource Overlay.Border}"
+                                                        BorderThickness="0,1,0,0"
+                                                        IsVisible="{Binding Widget?.Plugin, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                                    <StackPanel DataContext="{Binding Widget?.Plugin}">
+                                                        <DockPanel>
+                                                            <Button DockPanel.Dock="Right"
+                                                                    Theme="{StaticResource ActionLink}"
+                                                                    Classes="danger"
+                                                                    Content="Remove plugin …"
+                                                                    Command="{Binding RemoveCommand}"
+                                                                    IsVisible="{Binding CanAskToRemove}" />
+                                                            <StackPanel Orientation="Horizontal" Spacing="18">
+                                                                <TextBlock Classes="fine" VerticalAlignment="Center" Text="{Binding Identity}" />
+                                                                <Button Theme="{StaticResource ActionLink}" Content="Repository" Command="{Binding RepositoryCommand}" ToolTip.Tip="{Binding RepositoryTip}" IsVisible="{Binding CanOpenRepository}" />
+                                                                <Button Theme="{StaticResource ActionLink}" Content="Open folder" Command="{Binding FolderCommand}" ToolTip.Tip="{Binding Directory}" IsVisible="{Binding CanOpenFolder}" />
+                                                                <Button Theme="{StaticResource ActionLink}" Content="Show log" Command="{Binding LogCommand}" IsVisible="{Binding CanShowLog}" />
+                                                            </StackPanel>
+                                                        </DockPanel>
+                                                        <DockPanel Margin="0,10,0,0" IsVisible="{Binding IsConfirmingRemoval}">
+                                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="12,0,0,0">
+                                                                <Button Theme="{DynamicResource Overlay.Button}" Content="Cancel" Command="{Binding CancelRemovalCommand}" />
+                                                                <Button Theme="{DynamicResource Overlay.PrimaryButton}" Content="Remove" Command="{Binding ConfirmRemovalCommand}" />
+                                                            </StackPanel>
+                                                            <TextBlock Text="{Binding RemovalQuestion}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                        </DockPanel>
+                                                        <DockPanel Margin="0,10,0,0" IsVisible="{Binding RestartNote, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                                            <Button DockPanel.Dock="Right"
+                                                                    Theme="{StaticResource ActionLink}"
+                                                                    Classes="strong"
+                                                                    Content="Keep it"
+                                                                    Margin="12,0,0,0"
+                                                                    Command="{Binding KeepPluginCommand}"
+                                                                    IsVisible="{Binding IsRemovalPending}" />
+                                                            <TextBlock Foreground="{DynamicResource Overlay.Accent}" Text="{Binding RestartNote}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                        </DockPanel>
+                                                    </StackPanel>
+                                                </Border>
                                             </StackPanel>
                                         </Panel>
                                     </DataTemplate>
@@ -1034,56 +1389,23 @@
                 </DockPanel>
             </Grid>
 
-            <!-- Footer: nothing to save, so it only says so and leads to the file behind it all. -->
-            <Border Grid.Row="2" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0" Padding="16,10">
-                <DockPanel>
-                    <Button DockPanel.Dock="Right"
-                            Theme="{StaticResource LinkButton}"
-                            FontFamily="{DynamicResource Overlay.MonoFont}"
-                            FontSize="11"
-                            VerticalAlignment="Center"
-                            Content="Open settings.json"
-                            ToolTip.Tip="{Binding SettingsFileInfo}"
-                            Command="{Binding OpenFileCommand}" />
-                    <Panel VerticalAlignment="Center" Margin="0,0,12,0">
-                        <!-- What could not be stored takes the place of the reassurance that everything is. -->
-                        <StackPanel Orientation="Horizontal" IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNull}}">
-                            <!-- On the page of the plugins, what matters more than that nothing has to be saved. -->
-                            <TextBlock Text="&#xEA18;"
-                                       FontFamily="{DynamicResource Overlay.IconFont}"
-                                       Foreground="{DynamicResource Overlay.Warning}"
-                                       VerticalAlignment="Center"
-                                       Margin="0,0,8,0"
-                                       IsVisible="{Binding IsPluginsSelected}" />
-                            <TextBlock Text="{Binding FooterText}"
-                                       FontSize="11"
-                                       VerticalAlignment="Center"
-                                       Foreground="{DynamicResource Overlay.TextMuted}" />
-                        </StackPanel>
-                        <TextBlock Text="{Binding ErrorMessage}"
-                                   TextWrapping="Wrap"
-                                   Foreground="{DynamicResource Overlay.Danger}"
-                                   IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                    </Panel>
-                </DockPanel>
-            </Border>
-
             <!-- What the window is resized by. Above them is the close button, which they leave alone. -->
             <Border Name="ResizeRight"
                     Grid.Row="1"
                     Width="5"
                     HorizontalAlignment="Right"
+                    Margin="0,0,0,14"
                     Background="Transparent"
                     Cursor="SizeWestEast" />
             <Border Name="ResizeBottom"
-                    Grid.Row="2"
+                    Grid.Row="1"
                     Height="5"
                     VerticalAlignment="Bottom"
                     Margin="0,0,14,0"
                     Background="Transparent"
                     Cursor="SizeNorthSouth" />
             <Border Name="ResizeCorner"
-                    Grid.Row="2"
+                    Grid.Row="1"
                     Width="14"
                     Height="14"
                     HorizontalAlignment="Right"

@@ -169,7 +169,7 @@ public sealed class ShellSettingsTests : IDisposable
             [docker],
             _updates.ViewModel,
             new MachinesPageViewModel(registry, new FakeSshClient(), []));
-        Assert.Equal(["General", "Machines", "Plugins", "About", "Docker"], viewModel.NavigationItems.Select(item => item.Title));
+        Assert.Equal(["General", "Machines", "Shortcuts", "Plugins", "About", "Docker"], viewModel.NavigationItems.Select(item => item.Title));
         viewModel.SelectWidget("docker");
 
         // Where a widget sends the user to enter a machine first.
@@ -179,11 +179,163 @@ public sealed class ShellSettingsTests : IDisposable
         Assert.False(viewModel.IsGeneralSelected);
         Assert.Null(viewModel.SelectedWidget);
         Assert.Equal("Machines", viewModel.PageTitle);
-        Assert.Equal([false, true, false, false, false], viewModel.NavigationItems.Select(item => item.IsSelected));
+        Assert.Equal([false, true, false, false, false, false], viewModel.NavigationItems.Select(item => item.IsSelected));
 
         // An unknown widget changes nothing.
         viewModel.SelectWidget("gone");
         Assert.True(viewModel.IsMachinesSelected);
+    }
+
+    [Fact]
+    public void TheEntryOfTheMachines_SaysHowManyThereAre()
+    {
+        var registry = new MachineRegistry(new InMemoryWidgetSettingsStore(), new InMemorySecretStore());
+        var machines = new MachinesPageViewModel(registry, new FakeSshClient(), []);
+        var viewModel = new SettingsViewModel(
+            new SettingsService(FilePath), [new MonitorOption(null, "Primary monitor")], [], _updates.ViewModel, machines);
+        var entry = viewModel.NavigationItems[1];
+
+        // None is not a number worth showing.
+        Assert.Null(entry.Count);
+
+        machines.Machines.Add(new SshMachine { Name = "build", Address = "build.example" });
+
+        Assert.Equal("1", entry.Count);
+    }
+
+    [Fact]
+    public void TheShortcuts_HaveAPageOfTheirOwn_AndTheGeneralPageNamesThem()
+    {
+        var viewModel = CreateViewModel();
+        Assert.Equal("Ctrl+Alt+M  ·  Ctrl+Alt+A  ·  Ctrl+Alt+H", viewModel.ShortcutSummary);
+        var told = new List<string?>();
+        viewModel.PropertyChanged += (_, e) => told.Add(e.PropertyName);
+
+        viewModel.TogglePanelHotkey = "Ctrl+Alt+P";
+
+        Assert.Contains(nameof(SettingsViewModel.ShortcutSummary), told);
+        Assert.StartsWith("Ctrl+Alt+P", viewModel.ShortcutSummary, StringComparison.Ordinal);
+
+        viewModel.ShowShortcutsCommand.Execute(null);
+
+        Assert.True(viewModel.IsShortcutsSelected);
+        Assert.False(viewModel.IsGeneralSelected);
+        Assert.Equal("Shortcuts", viewModel.PageTitle);
+        Assert.Equal("Keys that open Meerkat from any window. Click one to change it.", viewModel.PageSubtitle);
+    }
+
+    [Fact]
+    public void WhereTheDesktopHandsOutTheShortcuts_ThePageSaysSo()
+    {
+        var viewModel = new SettingsViewModel(
+            new SettingsService(FilePath),
+            [new MonitorOption(null, "Primary monitor")],
+            [],
+            _updates.ViewModel,
+            shortcutAssignment: Meerkat.Platform.ShortcutAssignment.BySystem);
+
+        viewModel.SelectShortcuts();
+
+        Assert.Equal(
+            "Keys that open Meerkat from any window. Your desktop hands them out; its settings are where the keys are changed.",
+            viewModel.PageSubtitle);
+    }
+
+    [Fact]
+    public void TheAdvancedSettings_SayHowManyWereChanged_AndGoBackToTheirDefaults()
+    {
+        var viewModel = CreateViewModel();
+        var advanced = viewModel.GeneralAdvanced;
+        Assert.Equal("(2)", advanced.CountText);
+        Assert.Null(advanced.ChangedText);
+        Assert.False(viewModel.IsOpacityChanged);
+        var told = new List<string?>();
+        advanced.PropertyChanged += (_, e) => told.Add(e.PropertyName);
+
+        viewModel.Opacity = 0.5;
+        viewModel.ShowStatusBar = false;
+
+        Assert.True(viewModel.IsOpacityChanged);
+        Assert.True(viewModel.IsShowStatusBarChanged);
+        Assert.Equal("2 changed", advanced.ChangedText);
+        Assert.Contains(nameof(AdvancedSettingsViewModel.ChangedText), told);
+
+        advanced.ResetCommand.Execute(null);
+
+        Assert.Null(advanced.ChangedText);
+        var stored = new SettingsService(FilePath).Current;
+        Assert.Equal((0.9, true), (stored.Opacity, stored.ShowStatusBar));
+    }
+
+    [Fact]
+    public void WhatCannotBeSetOnThePage_IsNeitherCountedNorReset()
+    {
+        var settings = new SettingsService(FilePath);
+        settings.Current.ShowStatusBar = false;
+        var viewModel = new SettingsViewModel(
+            settings, [new MonitorOption(null, "Primary monitor")], [], _updates.ViewModel, canSwitchOffStatusBar: false);
+        Assert.Equal("(1)", viewModel.GeneralAdvanced.CountText);
+        Assert.Null(viewModel.GeneralAdvanced.ChangedText);
+
+        viewModel.Opacity = 0.5;
+        viewModel.GeneralAdvanced.ResetCommand.Execute(null);
+
+        // What the file says about the bar is kept for a session that can show notifications again.
+        Assert.Equal((0.9, false), (settings.Current.Opacity, settings.Current.ShowStatusBar));
+    }
+
+    [Fact]
+    public void TheAdvancedSettingsOfTheUpdates_AreCountedAndResetOnTheirOwn()
+    {
+        var viewModel = CreateViewModel();
+        var announced = 0;
+        viewModel.UpdateSettingsApplied += (_, _) => announced++;
+
+        viewModel.DownloadUpdatesInBackground = false;
+
+        Assert.Equal("1 changed", viewModel.UpdateAdvanced.ChangedText);
+        Assert.Null(viewModel.GeneralAdvanced.ChangedText);
+
+        viewModel.UpdateAdvanced.ResetCommand.Execute(null);
+
+        Assert.Null(viewModel.UpdateAdvanced.ChangedText);
+        Assert.True(new SettingsService(FilePath).Current.Updates.DownloadInBackground);
+        Assert.Equal(2, announced);
+    }
+
+    [Fact]
+    public void TheChannel_IsOneOfTwoChoices()
+    {
+        var viewModel = CreateViewModel();
+        Assert.True(viewModel.IsStableChannel);
+        Assert.False(viewModel.IsPrereleaseChannel);
+
+        // What a group of choices does: the one that is left says so first, then the one that is taken.
+        viewModel.IsStableChannel = false;
+        Assert.True(viewModel.IsStableChannel);
+        viewModel.IsPrereleaseChannel = true;
+
+        Assert.False(viewModel.IsStableChannel);
+        Assert.True(viewModel.IsPrereleaseChannel);
+        Assert.Equal(UpdateChannel.Prerelease, new SettingsService(FilePath).Current.Updates.Channel);
+    }
+
+    [Fact]
+    public void AProblemIsReported_AndTheLogOpened_FromThePageAboutMeerkat()
+    {
+        var opened = new List<object>();
+        var viewModel = new SettingsViewModel(new SettingsService(FilePath), [new MonitorOption(null, "Primary monitor")], [], _updates.ViewModel)
+        {
+            OpenUrl = opened.Add,
+            OpenLog = () => opened.Add("log"),
+        };
+
+        viewModel.ReportProblemCommand.Execute(null);
+        viewModel.ShowLogCommand.Execute(null);
+
+        Assert.Equal([new Uri("https://github.com/dominique-boerner/meerkat/issues/new/choose"), "log"], opened);
+        Assert.StartsWith("1.0.0 · ", viewModel.VersionLine, StringComparison.Ordinal);
+        Assert.Contains(" · .NET ", viewModel.VersionLine, StringComparison.Ordinal);
     }
 
     [Fact]

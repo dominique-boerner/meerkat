@@ -17,11 +17,6 @@ public sealed partial class ListedPluginViewModel : ObservableObject
     private readonly Action<Uri> _open;
     private readonly string _searched;
 
-    /// <summary>True while the card asks whether the plugin is really to be installed.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanInstall))]
-    private bool _isConfirming;
-
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanInstall))]
     private bool _isInstalling;
@@ -120,12 +115,16 @@ public sealed partial class ListedPluginViewModel : ObservableObject
     public bool CanInstall =>
         _installer is not null && _plugin.Download is not null && Fits
         && (!IsInstalled || IsNewer)
-        && !IsConfirming && !IsInstalling && !IsStaged;
+        && !IsInstalling && !IsStaged;
 
     public string InstallText => IsNewer ? "Update" : "Install";
 
-    public string Question =>
-        $"{InstallText} {Name}{(Version is null ? null : " " + Version)} from {_plugin.Download?.Url.Host}? " +
+    /// <summary>
+    /// Said at the button, which fetches at once: where it is fetched from, that it can still be taken
+    /// back, and that nobody vouches for it. Nothing of a plugin runs before Meerkat restarts.
+    /// </summary>
+    public string InstallTip =>
+        $"Fetches {Name}{(Version is null ? null : " " + Version)} from {_plugin.Download?.Url.Host}. It moves in when Meerkat restarts; until then you can undo it. " +
         "A plugin runs with your permissions, and nobody reviewed this one. Read its source first.";
 
     public string Waiting => IsNewer ? "Is updated when Meerkat restarts." : "Is installed when Meerkat restarts.";
@@ -138,20 +137,10 @@ public sealed partial class ListedPluginViewModel : ObservableObject
     private void Open() => _open(Repository);
 
     [RelayCommand]
-    private void Install()
+    private async Task InstallAsync(CancellationToken cancellationToken)
     {
         Error = null;
-        IsConfirming = CanInstall;
-    }
-
-    [RelayCommand]
-    private void CancelInstall() => IsConfirming = false;
-
-    [RelayCommand]
-    private async Task ConfirmInstallAsync(CancellationToken cancellationToken)
-    {
-        IsConfirming = false;
-        if (_installer is null || IsInstalling)
+        if (_installer is null || !CanInstall)
         {
             return;
         }

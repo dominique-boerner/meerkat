@@ -392,7 +392,7 @@ search from the first one.
   open its log, with a choice of pipeline when several failed; open a terminal on a server; check all
   servers or all services at once; and open the status page of a service.
 
-Every widget brings its own actions, plugins included. The hotkey is set on the *General* page of the
+Every widget brings its own actions, plugins included. The hotkey is set on the *Shortcuts* page of the
 settings.
 
 ### Configuration
@@ -401,10 +401,13 @@ Open the settings from the tray icon or the gear button in the panel. There is n
 every change is stored and applied the moment you make it. The window grows when you drag its right or
 lower edge, and opens at that size the next time.
 
-- *General* holds what concerns Meerkat as a whole: starting with Windows, the opacity of the status
-  bar, the monitor Meerkat appears on and all hotkeys. *Hide Meerkat from screen sharing
-  and recordings* keeps all of its windows out of what others see of your screen, in a call or a
-  recording, while you go on seeing them; your own screenshots leave Meerkat out as well then.
+- *General* holds what concerns Meerkat as a whole: starting with Windows and the monitor Meerkat
+  appears on. *Hide Meerkat from screen sharing* keeps all of its windows out of what others see of
+  your screen, in a call or a recording, while you go on seeing them; your own screenshots leave
+  Meerkat out as well then. What few change, such as the opacity of the status bar, is folded away
+  under *Advanced settings*. The fold says how many of its settings differ from what Meerkat starts
+  with, marks those, and sets them back with *Reset to defaults*.
+- *Shortcuts* holds all hotkeys: those of Meerkat and those the widgets bring.
 - *Machines* is where other machines are entered, once for all widgets: name, address, user, port
   and how to sign in. See [Other machines](#other-machines).
 - *About* says which version runs and holds everything about updates: looking for one, the release
@@ -413,11 +416,12 @@ lower edge, and opens at that size the next time.
   that is switched off offers no settings and no hotkeys until it is switched on again; what was set
   for it is kept.
 
-Everything is stored as JSON in `%AppData%\Meerkat\settings.json`, which *Open settings.json* at the
-bottom of the window opens. A few values are only found there, such as exact polling intervals
+Everything is stored as JSON in `%AppData%\Meerkat\settings.json`, which *settings.json* at the
+foot of the list of pages opens. A few values are only found there, such as exact polling intervals
 (`CustomListIntervalSeconds` and its siblings) or the number of log lines kept (`MaxLogLines`).
 Meerkat takes over what you save in the file right away. Errors are logged to
-`%AppData%\Meerkat\error.log`.
+`%AppData%\Meerkat\error.log`, which *Open log* on the *About* page opens; the line below it names
+the version, the system and the runtime, for a report of a problem.
 
 ### Other machines
 

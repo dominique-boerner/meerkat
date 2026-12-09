@@ -32,6 +32,9 @@ public partial class SettingsReachTests
         ["ServerSettingsPageViewModel.Refresh"] = "Chosen through IsFast, IsNormal and IsEconomical, which are bound.",
         ["GitSettingsPageViewModel.Provider"] = "Chosen through IsGitLab and IsGitHub, which are bound.",
         ["ServicesSettingsPageViewModel.Kind"] = "Chosen through IsStatusPage, IsHttpStatus and IsCustomJson, which are bound.",
+        ["SettingsViewModel.SelectedChannel"] = "Chosen through IsStableChannel and IsPrereleaseChannel, which are bound.",
+        ["WidgetPageViewModel.IsFromPlugin"] = "Set by the shell, not by the user; it decides under which heading the widget and its hotkeys stand.",
+        ["MachinesPageViewModel.IsFormOpen"] = "Opened and closed by the commands; where the form shows is bound through EditedMachineId, IsAdding and AddForm.",
         ["MachinesPageViewModel.Authentication"] = "Chosen through UsesAgent, UsesKeyFile and UsesPassword, which are bound.",
         ["MachinesPageViewModel.HasStoredPassword"] = "Set by the form when a machine is edited; what it means for the user is shown through ShowStoredPasswordPlaceholder.",
         ["UpdateViewModel.DismissCardCommand"] = "Belongs to the card in the status bar, not to the settings.",
@@ -42,7 +45,7 @@ public partial class SettingsReachTests
 
     private static Dictionary<string, (Type ViewModel, string[] Markup)> AllPages => new()
     {
-        ["Meerkat"] = (typeof(SettingsViewModel), ["src/Meerkat.App/SettingsUi/SettingsWindow.axaml", "src/Meerkat.App/SettingsUi/MachinesView.axaml"]),
+        ["Meerkat"] = (typeof(SettingsViewModel), ["src/Meerkat.App/SettingsUi/SettingsWindow.axaml", "src/Meerkat.App/SettingsUi/MachinesView.axaml", "src/Meerkat.App/SettingsUi/MachineFormView.axaml"]),
         ["Docker"] = (typeof(DockerSettingsPageViewModel), ["src/Meerkat.Widgets.Docker/Views/DockerSettingsView.axaml"]),
         ["Git"] = (typeof(GitSettingsPageViewModel), ["src/Meerkat.Widgets.Git/Views/GitSettingsView.axaml"]),
         ["Notes"] = (typeof(NotesSettingsPageViewModel), ["src/Meerkat.Widgets.Notes/Views/NotesSettingsView.axaml"]),
