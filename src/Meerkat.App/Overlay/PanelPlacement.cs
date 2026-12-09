@@ -32,13 +32,27 @@ public sealed record PanelPlacement(Rect Bar, Rect Panel, PanelGrowth Growth, bo
     // A bar whose middle is this close to the middle of the screen, as a part of its width, counts as centred.
     private const double CentreBand = 0.1;
 
-    /// <summary>The window that holds the panel: with room around it for the swing, and reaching to the bar.</summary>
+    /// <summary>The working area the panel was placed in; the window does not reach beyond it.</summary>
+    public Size? Area { get; init; }
+
+    /// <summary>
+    /// The window that holds the panel: with room around it for the swing, and reaching to the bar. The
+    /// room ends at the working area. A panel nearly as wide as the screen would otherwise ask for a
+    /// window wider than the screen, which Windows does not give: it makes the window as wide as it
+    /// allows, and the panel in it is cut off at that edge. What the swing loses is beyond the screen.
+    /// </summary>
     public Rect Window
     {
         get
         {
             var room = Math.Ceiling(Overshoot * Math.Max(Panel.Width - Bar.Width, Panel.Height - Bar.Height)) + 1;
-            return Panel.Inflate(Math.Max(1, room)).Union(Bar);
+            var window = Panel.Inflate(Math.Max(1, room));
+            if (Area is { } area)
+            {
+                window = window.Intersect(new Rect(area));
+            }
+
+            return window.Union(Panel).Union(Bar);
         }
     }
 
@@ -76,7 +90,7 @@ public sealed record PanelPlacement(Rect Bar, Rect Panel, PanelGrowth Growth, bo
         var height = Math.Min(Math.Min(wanted.Height, most), Math.Max(room, Math.Min(minimumHeight, most)));
         var top = Clamp(growsUp ? barRect.Bottom - height : barRect.Y, StatusBarPlacement.VerticalEdge, area.Height - StatusBarPlacement.VerticalEdge - height);
 
-        return new PanelPlacement(barRect, new Rect(left, top, width, height), growth, growsUp);
+        return new PanelPlacement(barRect, new Rect(left, top, width, height), growth, growsUp) { Area = area };
     }
 
     // The lower limit wins where the area is too small for both.

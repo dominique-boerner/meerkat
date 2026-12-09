@@ -43,6 +43,29 @@ public class PanelPlacementTests
         }
     }
 
+    // A window wider than the screen is cut down by Windows, and the panel in it with it.
+    [Theory]
+    [InlineData(0.0, 0.0)]
+    [InlineData(1.0, 1.0)]
+    [InlineData(0.5, 0.0)]
+    public void TheWindowOfAPanelAsLargeAsTheScreen_StaysWithinTheWorkingArea_AndHoldsThePanel(double x, double y)
+    {
+        var placement = PanelPlacement.Compute(x, y, FullHd, Bar, new Size(4000, 4000), MinimumHeight);
+
+        Assert.True(new Rect(FullHd).Contains(placement.Window));
+        Assert.True(placement.Window.Contains(placement.Panel));
+        Assert.True(placement.Window.Contains(placement.Bar));
+    }
+
+    [Fact]
+    public void TheWindowOfASmallPanel_KeepsTheRoomForItsSwing()
+    {
+        var placement = PanelPlacement.Compute(0.5, 0.5, FullHd, Bar, new Size(680, 400), MinimumHeight);
+
+        Assert.True(placement.Window.Width > placement.Panel.Width + 2);
+        Assert.True(placement.Window.Height > placement.Panel.Height + 2);
+    }
+
     [Fact]
     public void BarInTheOpen_GrowsToTheSideWithMoreRoom_AndStaysOnTheScreen()
     {
@@ -85,7 +108,10 @@ public class PanelPlacementTests
         var swing = PanelPlacement.Overshoot * (Wanted.Height - Bar.Height);
 
         Assert.True(placement.Window.Contains(placement.Bar));
-        Assert.True(placement.Window.Contains(placement.Panel.Inflate(swing)));
+        // The room ends at the working area: a bar in the corner has the screen on two sides.
+        Assert.True(placement.Window.Contains(placement.Panel.Inflate(swing).Intersect(new Rect(FullHd))));
+        Assert.True(placement.Window.Left <= placement.Panel.Left - swing);
+        Assert.True(placement.Window.Bottom >= placement.Panel.Bottom + swing);
     }
 
     private static PanelPlacement Compute(double x, double y) => PanelPlacement.Compute(x, y, FullHd, Bar, Wanted, MinimumHeight);
