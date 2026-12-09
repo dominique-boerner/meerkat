@@ -112,6 +112,49 @@ public sealed class UpdateComponentTests : IDisposable
         Assert.Equal("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", ChecksumFile.ComputeHash(file));
     }
 
+
+    [Fact]
+    public void ReleaseNotes_AreHeadingsAndPoints_ThatWrapWhereTheWindowEnds()
+    {
+        const string markdown =
+            "### Changed\n\n" +
+            "- The settings have a *new look*, and\n  less on each page.\n" +
+            "  - `General` is down to what most\n    people set.\n" +
+            "- See [the docs](https://example.org).\n\n" +
+            "A closing word.\n\n" +
+            "**Full Changelog**: https://github.com/x/y/compare/v1...v2\n";
+
+        var lines = ReleaseNotesFormatter.ToLines(markdown);
+
+        // A point the file breaks over two lines is one point, and one below another knows its depth.
+        Assert.Equal(
+            [
+                new ReleaseNoteLine("Changed", IsHeading: true, IsBullet: false, 0),
+                new ReleaseNoteLine("The settings have a new look, and less on each page.", IsHeading: false, IsBullet: true, 0),
+                new ReleaseNoteLine("General is down to what most people set.", IsHeading: false, IsBullet: true, 1),
+                new ReleaseNoteLine("See the docs.", IsHeading: false, IsBullet: true, 0),
+                new ReleaseNoteLine("A closing word.", IsHeading: false, IsBullet: false, 0),
+            ],
+            lines);
+        Assert.Equal(16, lines[2].Indent.Left);
+        Assert.Empty(ReleaseNotesFormatter.ToLines(string.Empty));
+    }
+
+    [Fact]
+    public void Changelog_SaysWhatAVersionBrought()
+    {
+        const string changelog =
+            "# Changelog\n\n## [Unreleased]\n\n- Not out yet.\n\n" +
+            "## [2.7.0] - 2026-12-08\n\n### Added\n\n- Reports.\r\n\n" +
+            "## [2.6.0] - 2026-12-08\n\n- Older.\n";
+
+        Assert.Equal("### Added\n\n- Reports.", Changelog.Section(changelog, "2.7.0"));
+        Assert.Equal("- Older.", Changelog.Section(changelog, "2.6.0"));
+        Assert.Equal(string.Empty, Changelog.Section(changelog, "9.9.9"));
+
+        // The changelog Meerkat is built with is the one of the repository.
+        Assert.StartsWith("### Added", Changelog.Of("1.0.0"), StringComparison.Ordinal);
+    }
     [Fact]
     public void ReleaseNotes_AreReadableWithoutMarkdownRendering()
     {

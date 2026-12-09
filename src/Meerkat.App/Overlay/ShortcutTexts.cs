@@ -15,6 +15,11 @@ public static class ShortcutTexts
         ? "Your desktop hands out the global shortcuts: it may ask you when Meerkat first wants them, and its settings are where the keys are changed. A field holds the combination Meerkat asks for. While Meerkat is hidden with its hotkey, nothing is polled."
         : "Click a field and press the new key combination. Esc keeps the current one. While Meerkat is hidden with its hotkey, nothing is polled.";
 
+    /// <summary>The same in a line, for below the title of the page of the shortcuts.</summary>
+    public static string Subtitle(ShortcutAssignment assignment) => assignment == ShortcutAssignment.BySystem
+        ? "Keys that open Meerkat from any window. Your desktop hands them out; its settings are where the keys are changed."
+        : "Keys that open Meerkat from any window. Click one to change it.";
+
     /// <summary>Null when every shortcut got its keys.</summary>
     /// <param name="failed">The combinations no shortcut got, as the user reads them.</param>
     public static string? Warning(IReadOnlyList<string> failed, ShortcutAssignment assignment) => failed.Count == 0

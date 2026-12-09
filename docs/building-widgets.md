@@ -283,8 +283,10 @@ that plays by the rules gets. It is no wall: a plugin runs with all rights of th
 for the same data on its own, which is why there is no switch that pretends otherwise.
 
 A plugin without a widget has no switch of its own. The settings list under *Plugins* what every
-plugin added. The switch on its card there keeps Meerkat from loading it, and *Remove …* deletes
+plugin added. The switch in its row there keeps Meerkat from loading it, and *Remove …* deletes
 its folder; both happen when Meerkat starts the next time, as a loaded plugin keeps its files open.
+For a plugin that added a widget, *Remove plugin …* is at the foot of the settings page of that
+widget, next to its repository and its folder.
 
 ### What a plugin says about itself
 
@@ -392,8 +394,9 @@ them. The page *Plugins* of the settings shows that list once the user asks for 
 it read for the next time, with what fits
 the system and the contracts of the Meerkat that runs, and opens the repository of a plugin in the
 browser. For an entry that names a `Download`, it offers *Install*, and *Update* once the entry
-names a later version than the one that is installed: the zip is fetched when the user confirms,
+names a later version than the one that is installed: the zip is fetched when the button is pressed,
 checked against `Sha256`, and unpacked into the plugins folder when Meerkat starts the next time.
+Until then *Undo* takes it back; nothing of a plugin runs before that start.
 Being listed does not say
 that a plugin was reviewed: what [Trust](#trust) says holds for every plugin on the list. An entry
 is removed when its repository is gone, or when the plugin does harm.

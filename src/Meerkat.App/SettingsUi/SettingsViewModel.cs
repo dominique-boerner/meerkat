@@ -35,6 +35,12 @@ public sealed partial class WidgetPageViewModel(string id, string title, bool is
 
     /// <summary>True for a widget a plugin added; the navigation says so.</summary>
     public bool IsFromPlugin { get; init; }
+
+    /// <summary>What the page is for, in a line below its title; null says nothing.</summary>
+    public string? Subtitle { get; init; }
+
+    /// <summary>The plugin that added the widget, for what the foot of its page says and offers; null for a widget of Meerkat.</summary>
+    public PluginViewModel? Plugin { get; init; }
 }
 
 /// <summary>An entry of the settings navigation and the page it opens.</summary>
@@ -50,14 +56,43 @@ public sealed partial class NavigationItem(string title, WidgetPageViewModel? wi
 
     public WidgetPageViewModel? Widget { get; } = widget;
 
+    /// <summary>How many of what the page lists there are, such as machines; null says nothing.</summary>
+    [ObservableProperty]
+    private string? _count;
+
     /// <summary>Marks the entry while an update is pending.</summary>
     public UpdateViewModel? Badge { get; } = badge;
 
-    /// <summary>True for the first widget: a line sets the widgets apart from the pages of the shell.</summary>
-    public bool StartsGroup { get; init; }
+    /// <summary>
+    /// The heading above the entry, for the first of its kind: what Meerkat brings and what plugins
+    /// added are told apart, since only the latter is someone else's code. Null for all other entries.
+    /// </summary>
+    public string? Group { get; init; }
 
-    /// <summary>True for the page of a widget a plugin added.</summary>
-    public bool IsFromPlugin => Widget?.IsFromPlugin == true;
+    public bool StartsGroup => Group is not null;
+
+    public bool IsWidget => Widget is not null;
+}
+
+/// <summary>The hotkeys of the widgets of one origin, as the page of the shortcuts lists them.</summary>
+public sealed class WidgetHotkeyGroup : ObservableObject
+{
+    public WidgetHotkeyGroup(string title, IReadOnlyList<WidgetHotkeyViewModel> hotkeys)
+    {
+        Title = title;
+        Hotkeys = hotkeys;
+        foreach (var hotkey in hotkeys)
+        {
+            hotkey.PropertyChanged += (_, _) => OnPropertyChanged(nameof(HasHotkeys));
+        }
+    }
+
+    public string Title { get; }
+
+    public IReadOnlyList<WidgetHotkeyViewModel> Hotkeys { get; }
+
+    /// <summary>False while every widget of the group is off: a heading above an empty card says nothing.</summary>
+    public bool HasHotkeys => Hotkeys.Any(hotkey => hotkey.IsAvailable);
 }
 
 /// <summary>A hotkey offered by a widget, as edited in the settings.</summary>
@@ -192,6 +227,21 @@ public sealed partial class PluginViewModel : ObservableObject
 
     public bool CanShowSettings => ShowSettings is not null;
 
+    /// <summary>What the row says below the name: what the plugin does, or else what it added.</summary>
+    public string? Line => Summary ?? Adds;
+
+    /// <summary>A plugin that simply works needs no word for how it does.</summary>
+    public bool ShowsState => IsOff || !IsLoaded || HasProblem;
+
+    /// <summary>
+    /// What else can be done with the plugin is at the foot of the page of its widget. A plugin without
+    /// such a page, or one with a problem, offers it in its row.
+    /// </summary>
+    public bool ShowsLinks => !CanShowSettings || HasProblem;
+
+    /// <summary>The name of its folder and its version, as the foot of its page names the plugin.</summary>
+    public string Identity => Version is null ? Name : $"{Name} · {Version}";
+
     public bool CanOpenFolder => OpenFolder is not null;
 
     public bool CanOpenRepository => _repository is not null && OpenUrl is not null;
@@ -269,6 +319,30 @@ public sealed partial class PluginViewModel : ObservableObject
 }
 
 /// <summary>
+/// The settings of a page that few change. They are folded away, so the fold says how many there are
+/// and how many of them differ from what Meerkat starts with: what is out of sight is not forgotten.
+/// </summary>
+/// <param name="changed">Says which of the settings differ from their default right now.</param>
+/// <param name="reset">Sets all of them back to their default.</param>
+public sealed partial class AdvancedSettingsViewModel(Func<IReadOnlyList<bool>> changed, Action reset) : ObservableObject
+{
+    [ObservableProperty]
+    private bool _isOpen;
+
+    public string CountText => $"({changed().Count.ToString(CultureInfo.CurrentCulture)})";
+
+    /// <summary>Null while every setting is at its default.</summary>
+    public string? ChangedText => changed().Count(isChanged => isChanged) is > 0 and var count
+        ? $"{count.ToString(CultureInfo.CurrentCulture)} changed"
+        : null;
+
+    public void Refresh() => OnPropertyChanged(nameof(ChangedText));
+
+    [RelayCommand]
+    private void Reset() => reset();
+}
+
+/// <summary>
 /// The settings of the shell. There is nothing to save: every change is stored and applied the moment
 /// it is made, and what cannot be stored, like two hotkeys with the same combination, is said so instead.
 /// </summary>
@@ -276,11 +350,16 @@ public sealed partial class SettingsViewModel : ObservableObject
 {
     private const string GeneralTitle = "General";
     private const string MachinesTitle = "Machines";
+    private const string ShortcutsTitle = "Shortcuts";
     private const string PluginsTitle = "Plugins";
     private const string AboutTitle = "About";
+    private const string WidgetsGroup = "WIDGETS";
+    private const string PluginsGroup = "PLUGINS";
 
     private static readonly Uri RepositoryUrl = new("https://github.com/dominique-boerner/meerkat");
     private static readonly Uri ChangelogUrl = new("https://github.com/dominique-boerner/meerkat/blob/main/CHANGELOG.md");
+    private static readonly Uri ReportUrl = new("https://github.com/dominique-boerner/meerkat/issues/new/choose");
+    private static readonly OverlaySettings Defaults = new();
 
     private readonly SettingsService _settings;
     private readonly IAutostart? _autostart;
@@ -290,23 +369,27 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly bool _isLoading = true;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsGeneralSelected), nameof(IsMachinesSelected), nameof(IsPluginsSelected), nameof(IsAboutSelected), nameof(FooterText), nameof(SelectedWidget), nameof(PageTitle))]
+    [NotifyPropertyChangedFor(nameof(IsGeneralSelected), nameof(IsMachinesSelected), nameof(IsShortcutsSelected), nameof(IsPluginsSelected), nameof(IsAboutSelected), nameof(SelectedWidget), nameof(PageTitle), nameof(PageSubtitle))]
     private NavigationItem _selectedItem;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShortcutSummary))]
     private string _togglePanelHotkey;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShortcutSummary))]
     private string _toggleVisibilityHotkey;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShortcutSummary))]
     private string _actionSearchHotkey;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsShowStatusBarChanged))]
     private bool _showStatusBar;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OpacityText))]
+    [NotifyPropertyChangedFor(nameof(OpacityText), nameof(IsOpacityChanged))]
     private double _opacity;
 
     [ObservableProperty]
@@ -319,12 +402,15 @@ public sealed partial class SettingsViewModel : ObservableObject
     private bool _hideFromScreenCapture;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCheckForUpdatesAutomaticallyChanged))]
     private bool _checkForUpdatesAutomatically;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDownloadUpdatesInBackgroundChanged))]
     private bool _downloadUpdatesInBackground;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsStableChannel), nameof(IsPrereleaseChannel))]
     private ChannelOption _selectedChannel;
 
     /// <summary>A hotkey that Windows refused, as another program holds it.</summary>
@@ -353,6 +439,26 @@ public sealed partial class SettingsViewModel : ObservableObject
         CanHideFromScreenCapture = canHideFromScreenCapture;
         CanSwitchOffStatusBar = canSwitchOffStatusBar;
         HotkeyInfo = ShortcutTexts.Info(shortcutAssignment);
+        ShortcutsSubtitle = ShortcutTexts.Subtitle(shortcutAssignment);
+        GeneralAdvanced = new AdvancedSettingsViewModel(
+            () => CanSwitchOffStatusBar ? [IsOpacityChanged, IsShowStatusBarChanged] : [IsOpacityChanged],
+            () =>
+            {
+                Opacity = Defaults.Opacity;
+
+                // What cannot be set here is not changed from here either.
+                if (CanSwitchOffStatusBar)
+                {
+                    ShowStatusBar = Defaults.ShowStatusBar;
+                }
+            });
+        UpdateAdvanced = new AdvancedSettingsViewModel(
+            () => [IsCheckForUpdatesAutomaticallyChanged, IsDownloadUpdatesInBackgroundChanged],
+            () =>
+            {
+                CheckForUpdatesAutomatically = Defaults.Updates.CheckAutomatically;
+                DownloadUpdatesInBackground = Defaults.Updates.DownloadInBackground;
+            });
         Plugins = plugins ?? [];
         foreach (var plugin in Plugins)
         {
@@ -374,20 +480,41 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         // The shell has its pages, and each widget has its own. What plugins are there and what others
         // built is not a setting of one widget, so it has a page of the shell. So has what Meerkat says
-        // about itself: its version and its updates, which is where a pending update is marked.
+        // about itself: its version and its updates, which is where a pending update is marked. The
+        // shortcuts have one as well, as they come from the shell and from the widgets alike.
         NavigationItems.Add(new NavigationItem(GeneralTitle));
         if (machines is not null)
         {
-            NavigationItems.Add(new NavigationItem(MachinesTitle));
+            var entry = new NavigationItem(MachinesTitle) { Count = CountOf(machines.Machines.Count) };
+            machines.Machines.CollectionChanged += (_, _) => entry.Count = CountOf(machines.Machines.Count);
+            NavigationItems.Add(entry);
         }
 
-        NavigationItems.Add(new NavigationItem(PluginsTitle));
+        NavigationItems.Add(new NavigationItem(ShortcutsTitle));
+        NavigationItems.Add(new NavigationItem(PluginsTitle) { Count = CountOf(Plugins.Count) });
         NavigationItems.Add(new NavigationItem(AboutTitle, badge: update));
+        var ownWidgets = widgets.Where(widget => !widget.IsFromPlugin).ToList();
+        var pluginWidgets = widgets.Where(widget => widget.IsFromPlugin).ToList();
+        foreach (var (group, members) in new[] { (WidgetsGroup, ownWidgets), (PluginsGroup, pluginWidgets) })
+        {
+            foreach (var widget in members)
+            {
+                NavigationItems.Add(new NavigationItem(widget.Title, widget) { Group = ReferenceEquals(widget, members[0]) ? group : null });
+            }
+        }
+
         foreach (var widget in widgets)
         {
-            NavigationItems.Add(new NavigationItem(widget.Title, widget) { StartsGroup = ReferenceEquals(widget, widgets[0]) });
             widget.PropertyChanged += (_, _) => Apply();
         }
+
+        var fromPlugins = pluginWidgets.Select(widget => widget.Id).ToHashSet(StringComparer.Ordinal);
+        bool IsOfPlugin(WidgetHotkeyViewModel hotkey) => hotkey.WidgetId is { } id && fromPlugins.Contains(id);
+        HotkeyGroups =
+        [
+            new WidgetHotkeyGroup("FROM WIDGETS", [.. _widgetHotkeys.Where(hotkey => !IsOfPlugin(hotkey))]),
+            new WidgetHotkeyGroup("FROM PLUGINS", [.. _widgetHotkeys.Where(IsOfPlugin)]),
+        ];
 
         foreach (var hotkey in _widgetHotkeys)
         {
@@ -439,6 +566,21 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public bool CanOpenUrl => OpenUrl is not null;
 
+    /// <summary>Opens the file Meerkat writes what went wrong into; null leaves the link to it out.</summary>
+    public Action? OpenLog { get; init; }
+
+    public bool CanOpenLog => OpenLog is not null;
+
+    /// <summary>What a report of a problem should name: the version, the system and the runtime.</summary>
+    public string VersionLine =>
+        $"{Update.InstalledVersion} · {System.Runtime.InteropServices.RuntimeInformation.OSDescription} · .NET {Environment.Version}";
+
+    /// <summary>The settings of the shell that few change: how the status bar looks, and whether it shows.</summary>
+    public AdvancedSettingsViewModel GeneralAdvanced { get; }
+
+    /// <summary>The settings of the updates that few change.</summary>
+    public AdvancedSettingsViewModel UpdateAdvanced { get; }
+
     public ObservableCollection<NavigationItem> NavigationItems { get; } = [];
 
     public IReadOnlyList<PluginViewModel> Plugins { get; }
@@ -475,12 +617,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public string PluginCount => Plugins.Count.ToString(CultureInfo.CurrentCulture);
 
-    public string PluginSubtitle => "Add new widgets or extend the built-in ones.";
-
-    public string PluginTrust => "Plugins run with your permissions. Only install plugins you trust.";
-
-    /// <summary>What the foot of the window says while nothing stands in the way of storing.</summary>
-    public string FooterText => IsPluginsSelected ? PluginTrust : "Changes are applied immediately";
+    public string PluginSubtitle => "Choose what Meerkat watches, or add more. Plugins run with your permissions.";
 
     public string PluginInfo => "Plugins add widgets that are not part of Meerkat, or extend those that are. A plugin is a folder that is copied into the plugins folder; Meerkat finds it at its next start. Plugins can do whatever you can do on this computer, so only install those you trust.";
 
@@ -512,6 +649,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public bool IsMachinesSelected => SelectedItem.Title == MachinesTitle && SelectedItem.Widget is null;
 
+    public bool IsShortcutsSelected => SelectedItem.Title == ShortcutsTitle && SelectedItem.Widget is null;
+
     public bool IsPluginsSelected => SelectedItem.Title == PluginsTitle && SelectedItem.Widget is null;
 
     public bool IsAboutSelected => SelectedItem.Title == AboutTitle && SelectedItem.Widget is null;
@@ -521,18 +660,59 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public string PageTitle => SelectedItem.Title;
 
+    /// <summary>What the page is for, in a line below its title; null for a widget that says nothing about itself.</summary>
+    public string? PageSubtitle =>
+        IsGeneralSelected ? "How Meerkat starts and stays out of your way."
+        : IsMachinesSelected ? "Servers Meerkat connects to over SSH. Docker and Server use them."
+        : IsShortcutsSelected ? ShortcutsSubtitle
+        : IsPluginsSelected ? PluginSubtitle
+        : IsAboutSelected ? "Your version, updates and where to get help."
+        : SelectedWidget?.Subtitle;
+
+    /// <summary>How the shortcuts are changed, which differs with who decides about the keys.</summary>
+    public string ShortcutsSubtitle { get; }
+
+    /// <summary>The shortcuts of the shell in a line, for the page that only leads to them.</summary>
+    public string ShortcutSummary => string.Join("  ·  ", TogglePanelHotkey, ActionSearchHotkey, ToggleVisibilityHotkey);
+
+    /// <summary>The hotkeys of the widgets, those of Meerkat apart from those plugins added.</summary>
+    public IReadOnlyList<WidgetHotkeyGroup> HotkeyGroups { get; } = [];
+
+    public bool IsOpacityChanged => Math.Abs(Opacity - Defaults.Opacity) >= 0.005;
+
+    public bool IsShowStatusBarChanged => ShowStatusBar != Defaults.ShowStatusBar;
+
+    public bool IsCheckForUpdatesAutomaticallyChanged => CheckForUpdatesAutomatically != Defaults.Updates.CheckAutomatically;
+
+    public bool IsDownloadUpdatesInBackgroundChanged => DownloadUpdatesInBackground != Defaults.Updates.DownloadInBackground;
+
+    /// <summary>The channel as the two choices the page shows side by side.</summary>
+    public bool IsStableChannel
+    {
+        get => SelectedChannel.Channel == UpdateChannel.Stable;
+        set => ChooseChannel(value, UpdateChannel.Stable);
+    }
+
+    public bool IsPrereleaseChannel
+    {
+        get => SelectedChannel.Channel == UpdateChannel.Prerelease;
+        set => ChooseChannel(value, UpdateChannel.Prerelease);
+    }
+
     public string OpacityText => $"{Math.Round(Opacity * 100).ToString(CultureInfo.CurrentCulture)} %";
 
     /// <summary>How the keys are changed, which differs with who decides about them.</summary>
     public string HotkeyInfo { get; }
 
-    public string MonitorInfo => "Status bar and panel appear on this monitor. To move the status bar, drag it by the handle at its end; its place is remembered relative to the screen, so it fits every monitor.";
+    public string MonitorInfo => "Status bar and panel appear here. To move the bar, drag it by the handle at its end.";
 
-    public string StatusBarInfo => "Without the status bar, nothing of Meerkat is in view until you ask for it: open the panel with its hotkey or from the tray icon. The widgets go on checking, and what would appear as a new card below the bar is told by a notification instead. To pause Meerkat, hide it.";
+    public string StatusBarInfo => "Off: Meerkat only appears on its shortcuts and from the tray icon, and tells problems by a notification.";
 
-    public string AutostartInfo => "Starts Meerkat when you sign in. If you move Meerkat afterwards, switch this off and on again.";
+    public string AutostartInfo => "If you move Meerkat afterwards, switch this off and on again.";
 
-    public string ScreenCaptureInfo => "Others do not see Meerkat when you share your screen or record it: not the status bar, the panel or any other of its windows. You go on seeing all of it. Your own screenshots leave Meerkat out as well while this is on.";
+    public string ScreenCaptureInfo => "You still see it. Calls, recordings and your own screenshots don't.";
+
+    public string OpacityInfo => "Lower lets what is behind the status bar shine through. The panel is always opaque.";
 
     public string SettingsFileInfo => "Opens the file all settings are kept in. A few values are only found there, such as exact intervals. Meerkat takes over what you save in it right away.";
 
@@ -554,6 +734,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    /// <summary>Shows the page of the shortcuts.</summary>
+    public void SelectShortcuts() => SelectedItem = NavigationItems.First(item => item.Title == ShortcutsTitle && item.Widget is null);
+
     /// <summary>Shows the page of the plugins.</summary>
     public void SelectPlugins() => SelectedItem = NavigationItems.First(item => item.Title == PluginsTitle && item.Widget is null);
 
@@ -565,6 +748,15 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [RelayCommand]
     private void OpenChangelog() => OpenUrl?.Invoke(ChangelogUrl);
+
+    [RelayCommand]
+    private void ReportProblem() => OpenUrl?.Invoke(ReportUrl);
+
+    [RelayCommand]
+    private void ShowLog() => OpenLog?.Invoke();
+
+    [RelayCommand]
+    private void ShowShortcuts() => SelectShortcuts();
 
     [RelayCommand]
     private void Restart() => RestartApplication?.Invoke();
@@ -607,6 +799,17 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     partial void OnSelectedChannelChanged(ChannelOption value) => Apply(updates: true);
 
+    private static string? CountOf(int count) => count > 0 ? count.ToString(CultureInfo.CurrentCulture) : null;
+
+    // The choice that is left says so too; only the one that is taken counts.
+    private void ChooseChannel(bool isChosen, UpdateChannel channel)
+    {
+        if (isChosen && SelectedChannel.Channel != channel)
+        {
+            SelectedChannel = Channels.First(option => option.Channel == channel);
+        }
+    }
+
     /// <summary>A widget that is switched off answers no hotkeys, so there is none to set for it.</summary>
     private void UpdateHotkeyAvailability()
     {
@@ -625,6 +828,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
 
         UpdateHotkeyAvailability();
+        GeneralAdvanced.Refresh();
+        UpdateAdvanced.Refresh();
         if (!ShortcutGesture.TryParse(TogglePanelHotkey, out var togglePanel)
             || !ShortcutGesture.TryParse(ToggleVisibilityHotkey, out var toggleVisibility)
             || !ShortcutGesture.TryParse(ActionSearchHotkey, out var actionSearch))

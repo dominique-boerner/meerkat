@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Meerkat.App.Settings;
 
@@ -126,6 +127,15 @@ public partial class SettingsWindow : Window
     private PixelPoint ScreenPoint(PointerEventArgs e) => this.PointToScreen(e.GetPosition(this));
 
     private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
+
+    // Copied as it stands on the page, so that a report names the version, the system and the runtime.
+    private void OnCopyVersionClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is SettingsViewModel viewModel)
+        {
+            _ = Clipboard?.SetTextAsync(viewModel.VersionLine);
+        }
+    }
 
     // Meerkat's own hotkeys must not act while the user presses a combination for one of them.
     private void OnHotkeyRecordingStarted(object? sender, EventArgs e) =>

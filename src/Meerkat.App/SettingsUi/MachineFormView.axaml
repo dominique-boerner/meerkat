@@ -1,0 +1,194 @@
+<UserControl x:Class="Meerkat.App.SettingsUi.MachineFormView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:Meerkat.App.SettingsUi">
+    <UserControl.Resources>
+        <ControlTheme x:Key="ChoiceRadio" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+            <Setter Property="Margin" Value="0,0,16,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="RadioButton">
+                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                        <Panel Width="14" Height="14" VerticalAlignment="Center">
+                            <Ellipse Name="Ring" Stroke="{DynamicResource Overlay.TextMuted}" StrokeThickness="1" Fill="Transparent" />
+                            <Ellipse Name="Dot" Width="6" Height="6" Fill="{DynamicResource Overlay.Accent}" IsVisible="False" />
+                        </Panel>
+                        <ContentPresenter Name="PART_ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Margin="7,0,0,0"
+                                          VerticalAlignment="Center" />
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:checked /template/ Ellipse#Ring">
+                <Setter Property="Stroke" Value="{DynamicResource Overlay.Accent}" />
+            </Style>
+            <Style Selector="^:checked /template/ Ellipse#Dot">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+        </ControlTheme>
+
+        <!-- An entry of a list that looks like a radio button, for one of the hosts of the SSH configuration. -->
+        <ControlTheme x:Key="ChoiceItem" TargetType="ListBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="ListBoxItem">
+                    <StackPanel Orientation="Horizontal" Background="Transparent" Margin="0,2,16,2">
+                        <Panel Width="14" Height="14" VerticalAlignment="Center">
+                            <Ellipse Name="Ring" Stroke="{DynamicResource Overlay.TextMuted}" StrokeThickness="1" Fill="Transparent" />
+                            <Ellipse Name="Dot" Width="6" Height="6" Fill="{DynamicResource Overlay.Accent}" IsVisible="False" />
+                        </Panel>
+                        <ContentPresenter Name="PART_ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Margin="7,0,0,0"
+                                          VerticalAlignment="Center" />
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:selected /template/ Ellipse#Ring">
+                <Setter Property="Stroke" Value="{DynamicResource Overlay.Accent}" />
+            </Style>
+            <Style Selector="^:selected /template/ Ellipse#Dot">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+        </ControlTheme>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <!-- What a field is, at its left: the fields of the form line up below each other. -->
+        <Style Selector="TextBlock.field">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+            <Setter Property="Width" Value="110" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="DockPanel.field">
+            <Setter Property="Margin" Value="0,8,0,0" />
+        </Style>
+        <Style Selector="TextBox.mono">
+            <Setter Property="FontFamily" Value="{DynamicResource Overlay.MonoFont}" />
+        </Style>
+        <Style Selector="TextBlock.status">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+        </Style>
+        <Style Selector="TextBlock.status.error">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <Style Selector="Button.danger">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel>
+        <DockPanel Classes="field" Margin="0" IsVisible="{Binding HasConfigHosts}">
+            <TextBlock DockPanel.Dock="Left" Classes="field" VerticalAlignment="Top" Margin="0,3,0,0" Text="From ~/.ssh/config" />
+            <ListBox ItemsSource="{Binding ConfigHosts}"
+                     SelectedItem="{Binding SelectedConfigHost}"
+                     ItemContainerTheme="{StaticResource ChoiceItem}"
+                     Background="Transparent"
+                     BorderThickness="0"
+                     Padding="0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemTemplate>
+                    <DataTemplate DataType="local:ConfigHostOption">
+                        <TextBlock Text="{Binding DisplayName}" />
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+
+        <DockPanel Classes="field">
+            <TextBlock DockPanel.Dock="Left" Classes="field" Text="Name" />
+            <TextBox Name="MachineName" Text="{Binding Name}" />
+        </DockPanel>
+        <DockPanel Classes="field">
+            <TextBlock DockPanel.Dock="Left" Classes="field" Text="Host" />
+            <TextBox Classes="mono" PlaceholderText="host name or alias" Text="{Binding Hostname}" />
+        </DockPanel>
+        <DockPanel Classes="field">
+            <TextBlock DockPanel.Dock="Left" Classes="field" Text="User" />
+            <TextBox DockPanel.Dock="Right" Classes="mono" Width="70" PlaceholderText="22" Text="{Binding Port}" />
+            <TextBlock DockPanel.Dock="Right" Foreground="{DynamicResource Overlay.TextMuted}" VerticalAlignment="Center" Margin="14,0,10,0" Text="Port" />
+            <TextBox Classes="mono" Text="{Binding User}" />
+        </DockPanel>
+
+        <DockPanel Classes="field" Margin="0,10,0,0">
+            <TextBlock DockPanel.Dock="Left" Classes="field" Text="Signs in with" />
+            <StackPanel Orientation="Horizontal">
+                <RadioButton Theme="{StaticResource ChoiceRadio}" Content="SSH agent" GroupName="MachineAuthentication" IsChecked="{Binding UsesAgent}" />
+                <RadioButton Theme="{StaticResource ChoiceRadio}" Content="Key file" GroupName="MachineAuthentication" IsChecked="{Binding UsesKeyFile}" />
+                <RadioButton Theme="{StaticResource ChoiceRadio}" Content="Password" GroupName="MachineAuthentication" IsChecked="{Binding UsesPassword}" />
+                <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding SignInInfo}" Margin="0,1,0,0" />
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Each sign-in method shows only what it needs. -->
+        <DockPanel Classes="field" IsVisible="{Binding UsesKeyFile}">
+            <TextBlock DockPanel.Dock="Left" Classes="field" Text="Private key" />
+            <Button DockPanel.Dock="Right" Content="Browse …" Margin="8,0,0,0" Click="OnBrowseKeyFile" />
+            <TextBox Classes="mono" Text="{Binding KeyFile}" />
+        </DockPanel>
+
+        <DockPanel Classes="field" IsVisible="{Binding UsesPassword}">
+            <TextBlock DockPanel.Dock="Left" Classes="field" VerticalAlignment="Top" Margin="0,6,0,0" Text="Password" />
+            <StackPanel>
+                <Panel Width="260" HorizontalAlignment="Left">
+                    <TextBox Name="PasswordInput" PasswordChar="●" />
+                    <!-- The stored password is never loaded into the page; dots show that there is one. -->
+                    <TextBlock Text="••••••••••••"
+                               Margin="8,0,0,0"
+                               VerticalAlignment="Center"
+                               IsHitTestVisible="False"
+                               Foreground="{DynamicResource Overlay.TextMuted}"
+                               IsVisible="{Binding ShowStoredPasswordPlaceholder}" />
+                </Panel>
+                <!-- Said while it is entered, not only once saving is refused for it. -->
+                <TextBlock Name="PasswordAgainHint"
+                           Theme="{DynamicResource Overlay.Hint}"
+                           Text="The stored password belongs to the previous address, port or user. Enter it again."
+                           TextWrapping="Wrap"
+                           TextTrimming="None"
+                           Margin="0,4,0,0"
+                           IsVisible="{Binding NeedsPasswordAgain}" />
+            </StackPanel>
+        </DockPanel>
+
+        <TextBlock Classes="status"
+                   Classes.error="{Binding IsFormError}"
+                   Text="{Binding FormStatus}"
+                   TextWrapping="Wrap"
+                   FontSize="11"
+                   Margin="0,10,0,0"
+                   IsVisible="{Binding FormStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+        <DockPanel Margin="0,14,0,0">
+            <Button Name="RemoveMachine"
+                    DockPanel.Dock="Right"
+                    Theme="{DynamicResource QuietLink}"
+                    Classes="danger"
+                    VerticalAlignment="Center"
+                    Content="Remove …"
+                    Command="{Binding RemoveMachineCommand}"
+                    ToolTip.Tip="Removes the machine from Meerkat, for every widget that uses it. Your ~/.ssh/config stays as it is."
+                    IsVisible="{Binding IsEditing}" />
+            <StackPanel Orientation="Horizontal">
+                <Button Theme="{DynamicResource Overlay.PrimaryButton}" Content="Connect and check" Command="{Binding ConnectAndCheckCommand}" ToolTip.Tip="{Binding CheckInfo}" />
+                <Button Content="Save without checking"
+                        Margin="8,0,0,0"
+                        Command="{Binding SaveUncheckedCommand}"
+                        IsVisible="{Binding CanSaveUnchecked}" />
+                <Button Content="Cancel" Margin="8,0,0,0" Command="{Binding CancelFormCommand}" />
+            </StackPanel>
+        </DockPanel>
+    </StackPanel>
+</UserControl>

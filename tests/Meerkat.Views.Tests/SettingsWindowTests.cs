@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Meerkat.App.Overlay;
@@ -9,6 +10,7 @@ using Meerkat.Platform;
 using Meerkat.Ssh;
 using Meerkat.Tests.App;
 using Meerkat.Tests.Server;
+using Ellipse = Avalonia.Controls.Shapes.Ellipse;
 
 namespace Meerkat.Views.Tests;
 
@@ -24,30 +26,42 @@ public sealed class SettingsWindowTests : IDisposable
         var (window, viewModel) = Show();
 
         var texts = Texts(window);
-        Assert.Contains("HOTKEYS", texts);
-        Assert.Contains("Open/close panel", texts);
+        Assert.Contains("General", texts);
+        Assert.Contains("How Meerkat starts and stays out of your way.", texts);
+        Assert.Contains("Monitor", texts);
         Assert.DoesNotContain("page of the notes", texts);
+        Assert.False(window.FindControl<ToggleButton>("WidgetSwitch")!.IsEffectivelyVisible);
 
         viewModel.SelectWidget("notes");
         Headless.Settle(window);
 
         texts = Texts(window);
         Assert.Contains("page of the notes", texts);
-        Assert.DoesNotContain("HOTKEYS", texts);
+        Assert.DoesNotContain("Monitor", texts);
+        Assert.False(window.FindControl<TextBlock>("PageSubtitle")!.IsEffectivelyVisible);
+
+        // A widget is switched on and off at the head of its page.
+        window.Click(window.FindControl<ToggleButton>("WidgetSwitch")!);
+
+        Assert.Equal(["notes"], _updates.Settings.Current.DisabledWidgets);
+        texts = Texts(window);
+        Assert.DoesNotContain("page of the notes", texts);
+        Assert.Contains("The widget is switched off. Its settings are kept and return when you switch it on.", texts);
+        Picture(window, "widget-off");
         window.Close();
     });
 
     [Fact]
     public Task GeneralPage_OffersToHideMeerkatFromScreenCapture_WhereThatCanBeDone() => Headless.Run(() =>
     {
-        const string label = "Hide Meerkat from screen sharing and recordings";
         var (window, viewModel) = Show();
         var applied = 0;
         viewModel.Applied += (_, _) => applied++;
-        var box = window.Visible<CheckBox>().Single(box => box.Content as string == label);
-        Assert.False(box.IsChecked);
+        var hide = window.FindControl<ToggleButton>("HideFromScreenCapture")!;
+        Assert.Contains("Hide Meerkat from screen sharing", Texts(window));
+        Assert.False(hide.IsChecked);
 
-        window.Click(box);
+        window.Click(hide);
 
         Assert.True(_updates.Settings.Current.HideFromScreenCapture);
         Assert.Equal(1, applied);
@@ -55,21 +69,26 @@ public sealed class SettingsWindowTests : IDisposable
 
         // A system that cannot leave a window out of what is captured is not offered the choice.
         (window, _) = Show(canHideFromScreenCapture: false);
-        Assert.DoesNotContain(window.Visible<CheckBox>(), box => box.Content as string == label);
+        Assert.False(IsShown(window, "HideFromScreenCapture"));
+        Assert.DoesNotContain("Hide Meerkat from screen sharing", Texts(window));
         window.Close();
     });
 
     [Fact]
     public Task GeneralPage_OffersToSwitchTheStatusBarOff_WhereNotificationsCanStandIn() => Headless.Run(() =>
     {
-        const string label = "Show the status bar";
         var (window, viewModel) = Show();
         var applied = 0;
         viewModel.Applied += (_, _) => applied++;
-        var box = window.Visible<CheckBox>().Single(box => box.Content as string == label);
-        Assert.True(box.IsChecked);
 
-        window.Click(box);
+        // Few change it, so it is folded away until it is asked for.
+        Assert.False(IsShown(window, "ShowStatusBar"));
+        window.Click(window.FindControl<ToggleButton>("GeneralAdvanced")!);
+        Assert.True(IsShown(window, "ShowStatusBar"));
+        var bar = window.FindControl<ToggleButton>("ShowStatusBar")!;
+        Assert.True(bar.IsChecked);
+
+        window.Click(bar);
 
         Assert.False(_updates.Settings.Current.ShowStatusBar);
         Assert.Equal(1, applied);
@@ -77,11 +96,143 @@ public sealed class SettingsWindowTests : IDisposable
 
         // Without notifications nothing would tell what goes wrong, so the bar is not to be switched off.
         (window, viewModel) = Show(canSwitchOffStatusBar: false);
-        Assert.DoesNotContain(window.Visible<CheckBox>(), box => box.Content as string == label);
+        window.Click(window.FindControl<ToggleButton>("GeneralAdvanced")!);
+        Assert.False(IsShown(window, "ShowStatusBar"));
+        Assert.Contains("Bar opacity", Texts(window));
+        Assert.Contains("(1)", Texts(window));
 
         // What the file says is kept for a session that has them again.
         viewModel.Opacity = 0.5;
         Assert.False(_updates.Settings.Current.ShowStatusBar);
+        window.Close();
+    });
+
+    [Fact]
+    public Task AdvancedSettings_AreFoldedAway_AndSayWhatWasChangedInThem() => Headless.Run(() =>
+    {
+        var (window, viewModel) = Show();
+        var fold = window.FindControl<ToggleButton>("GeneralAdvanced")!;
+
+        var texts = Texts(window);
+        Assert.Contains("Advanced settings", texts);
+        Assert.Contains("(2)", texts);
+        Assert.DoesNotContain("Bar opacity", texts);
+        Assert.DoesNotContain(texts, text => text?.EndsWith(" changed", StringComparison.Ordinal) == true);
+        Assert.DoesNotContain(window.Visible<Ellipse>(), dot => dot.Classes.Contains("changed"));
+
+        // What is out of sight was still changed, so the fold says so while it is closed.
+        viewModel.Opacity = 0.5;
+        Headless.Settle(window);
+        Assert.Contains("1 changed", Texts(window));
+
+        window.Click(fold);
+
+        texts = Texts(window);
+        Assert.Contains("Bar opacity", texts);
+        Assert.Contains("50 %", texts);
+        Assert.Contains("Show the status bar", texts);
+        Assert.Single(window.Visible<Ellipse>(), dot => dot.Classes.Contains("changed"));
+        Picture(window, "advanced");
+
+        // Opened, the page may be longer than the window; what is clicked has to be in view.
+        var reset = window.FindControl<Button>("ResetGeneral")!;
+        reset.BringIntoView();
+        Headless.Settle(window);
+        window.Click(reset);
+
+        Assert.Equal(0.9, _updates.Settings.Current.Opacity);
+        Assert.DoesNotContain("1 changed", Texts(window));
+        Assert.DoesNotContain(window.Visible<Ellipse>(), dot => dot.Classes.Contains("changed"));
+
+        window.Click(fold);
+        Assert.DoesNotContain("Bar opacity", Texts(window));
+        window.Close();
+    });
+
+    [Fact]
+    public Task ShortcutsPage_HoldsTheShortcutsOfMeerkatAndOfTheWidgets() => Headless.Run(() =>
+    {
+        var (window, viewModel) = Show();
+
+        // The page of the shell only names them, and leads to where they are changed.
+        Assert.Contains("Ctrl+Alt+M  ·  Ctrl+Alt+A  ·  Ctrl+Alt+H", Texts(window));
+        Assert.Empty(window.Visible<HotkeyBox>());
+
+        window.Click(window.FindControl<Button>("ChangeShortcuts")!);
+
+        Assert.True(viewModel.IsShortcutsSelected);
+        var texts = Texts(window);
+        Assert.Contains("Keys that open Meerkat from any window. Click one to change it.", texts);
+        Assert.Contains("MEERKAT", texts);
+        Assert.Contains("Open or close the panel", texts);
+        Assert.Contains("Find action", texts);
+        Assert.Contains("Show or hide Meerkat", texts);
+        Assert.Contains("FROM WIDGETS", texts);
+        Assert.Contains("Quick note", texts);
+        Assert.Equal(
+            ["Ctrl+Alt+M", "Ctrl+Alt+A", "Ctrl+Alt+H", "Ctrl+Alt+N"],
+            window.Visible<HotkeyBox>().Select(box => box.Hotkey));
+        Assert.False(window.FindControl<Border>("HotkeyWarning")!.IsEffectivelyVisible);
+        Assert.False(window.FindControl<Border>("NotStored")!.IsEffectivelyVisible);
+        Picture(window, "shortcuts");
+
+        // What cannot be stored is said above the page, and gone once it can.
+        viewModel.ActionSearchHotkey = "Ctrl+Alt+M";
+        Headless.Settle(window);
+        Assert.True(window.FindControl<Border>("NotStored")!.IsEffectivelyVisible);
+        Assert.Contains("Not stored: every hotkey needs its own combination.", Texts(window));
+        Picture(window, "not-stored");
+
+        viewModel.ActionSearchHotkey = "Ctrl+Alt+A";
+        Headless.Settle(window);
+        Assert.False(window.FindControl<Border>("NotStored")!.IsEffectivelyVisible);
+
+        // A widget that is switched off answers no shortcut, so there is none to set.
+        viewModel.Widgets[0].IsEnabled = false;
+        Headless.Settle(window);
+        Assert.DoesNotContain("Quick note", Texts(window));
+        Assert.Equal(3, window.Visible<HotkeyBox>().Count());
+        window.Close();
+    });
+
+    [Fact]
+    public Task ShortcutsPage_SaysWhichShortcutGotNoKeys() => Headless.Run(() =>
+    {
+        const string warning = "Ctrl+Alt+M could not be registered; another application may already be using it.";
+        var (window, viewModel) = Show(hotkeyWarning: warning);
+        Assert.DoesNotContain(warning, Texts(window));
+
+        viewModel.SelectShortcuts();
+        Headless.Settle(window);
+
+        Assert.True(window.FindControl<Border>("HotkeyWarning")!.IsEffectivelyVisible);
+        Assert.Contains(warning, Texts(window));
+        Picture(window, "shortcuts-warning");
+        window.Close();
+    });
+
+    [Fact]
+    public Task Navigation_LeadsToTheFileOfTheSettings_AndSaysHowManyMachinesThereAre() => Headless.Run(() =>
+    {
+        var opened = 0;
+        var (window, viewModel) = Show(openSettingsFile: () => opened++);
+        Assert.DoesNotContain(window.Visible<TextBlock>(), text => text.Classes.Contains("count"));
+
+        window.Click(window.FindControl<Button>("OpenSettingsFile")!);
+        Assert.Equal(1, opened);
+
+        viewModel.Machines!.Machines.Add(new SshMachine { Name = "build", Address = "build.example" });
+        Headless.Settle(window);
+
+        Assert.Equal("1", Assert.Single(window.Visible<TextBlock>(), text => text.Classes.Contains("count")).Text);
+
+        // A widget says in the list whether it is on.
+        var dot = Assert.Single(window.Visible<Ellipse>(), dot => dot.Classes.Contains("widget"));
+        Assert.DoesNotContain("off", dot.Classes);
+        viewModel.Widgets[0].IsEnabled = false;
+        Headless.Settle(window);
+        Assert.Contains("off", dot.Classes);
+        Picture(window, "navigation");
         window.Close();
     });
 
@@ -95,6 +246,46 @@ public sealed class SettingsWindowTests : IDisposable
         Headless.Settle(window);
 
         Assert.Single(window.Visible<MachinesView>());
+        var texts = Texts(window);
+        Assert.Contains("Servers Meerkat connects to over SSH. Docker and Server use them.", texts);
+        Assert.Contains("No machines yet.", texts);
+
+        // A machine is a row of the card, and the way to enter another is below the rows.
+        viewModel.Machines!.Machines.Add(new SshMachine { Name = "Production", Address = "prod.example.org", User = "deploy" });
+        Headless.Settle(window);
+
+        texts = Texts(window);
+        Assert.Contains("Production", texts);
+        Assert.NotNull(window.ButtonWith("Edit"));
+        Picture(window, "machines");
+
+        window.Click(window.FindControl<MachinesView>("Machines")!.FindControl<Button>("AddMachine")!);
+
+        Assert.True(viewModel.Machines.IsFormOpen);
+        Assert.Contains("Add machine", Texts(window));
+        Picture(window, "machines-form");
+
+        // A new machine is entered below the rows, and the way to add one makes room for it.
+        Assert.True(IsShown(window, "MachineName"));
+        Assert.False(IsShown(window, "AddMachine"));
+        Assert.False(IsShown(window, "RemoveMachine"));
+        window.Click(window.ButtonWith("Cancel"));
+        Assert.False(IsShown(window, "MachineName"));
+        Assert.True(IsShown(window, "AddMachine"));
+
+        // A machine is edited in its own row, which then offers no second way to edit it.
+        window.Click(window.ButtonWith("Edit"));
+
+        Assert.True(viewModel.Machines.IsEditing);
+        Assert.True(IsShown(window, "MachineName"));
+        Assert.True(IsShown(window, "RemoveMachine"));
+        Assert.DoesNotContain("Add machine", Texts(window));
+        Assert.DoesNotContain(window.Visible<Button>(), button => button.Content as string == "Edit");
+        Picture(window, "machines-edit");
+
+        window.Click(window.ButtonWith("Cancel"));
+        Assert.False(IsShown(window, "MachineName"));
+        Assert.NotNull(window.ButtonWith("Edit"));
         window.Close();
     });
 
@@ -102,13 +293,15 @@ public sealed class SettingsWindowTests : IDisposable
     public Task Escape_ClosesTheWindow_ButNotWhileAHotkeyIsRecorded() => Headless.Run(() =>
     {
         var suspended = 0;
-        var (window, _) = Show(() =>
+        var (window, viewModel) = Show(() =>
         {
             suspended++;
             return new Resume(() => suspended--);
         });
         var closed = false;
         window.Closed += (_, _) => closed = true;
+        viewModel.SelectShortcuts();
+        Headless.Settle(window);
         var box = window.Visible<HotkeyBox>().First();
 
         window.Click(box);
@@ -367,7 +560,6 @@ public sealed class SettingsWindowTests : IDisposable
 
         // The page of the shell says nothing about plugins any more: they have a page of their own.
         Assert.DoesNotContain("INSTALLED", Texts(window));
-        Assert.Contains("Changes are applied immediately", Texts(window));
         Assert.False(window.FindControl<Button>("OpenPluginsFolder")!.IsEffectivelyVisible);
 
         viewModel.SelectPlugins();
@@ -376,16 +568,15 @@ public sealed class SettingsWindowTests : IDisposable
         // Nobody is asked for the list by opening the page.
         Assert.Equal(0, source.Asked);
         var texts = Texts(window);
-        Assert.Contains("Add new widgets or extend the built-in ones.", texts);
+        // What matters most about plugins stands below the title of their page.
+        Assert.Contains("Choose what Meerkat watches, or add more. Plugins run with your permissions.", texts);
         Assert.Contains("INSTALLED", texts);
         Assert.Contains("No plugin is installed.", texts);
         Assert.Contains("AVAILABLE", texts);
         Assert.Contains("from Meerkat plugin list", texts);
         Assert.Contains("· not read yet", texts);
-        Assert.Contains("Plugins run with your permissions. Only install plugins you trust.", texts);
-        Assert.DoesNotContain("Changes are applied immediately", texts);
         Assert.DoesNotContain("Deploys", texts);
-        Assert.DoesNotContain("HOTKEYS", texts);
+        Assert.DoesNotContain("Monitor", texts);
         Assert.True(window.FindControl<Button>("OpenPluginsFolder")!.IsEffectivelyVisible);
         Assert.Empty(window.Visible<TextBox>());
 
@@ -400,16 +591,14 @@ public sealed class SettingsWindowTests : IDisposable
         Assert.Contains("Deploys", texts);
         Assert.Contains("by Acme", texts);
         Assert.Contains("Says which version runs where.", texts);
-        Assert.Contains("Windows · Linux", texts);
         Assert.Contains("Installed", texts);
         Assert.Contains("Printer", texts);
         Assert.Contains("Runs on Linux only.", texts);
 
-        // Two to a row.
+        // A row each, one below the other.
         var repositories = window.Visible<Button>().Where(button => button.Content as string == "Repository").ToList();
         Assert.Equal(2, repositories.Count);
-        Assert.Equal(Top(repositories[0], window), Top(repositories[1], window), 1.0);
-        Assert.True(Left(repositories[0], window) < Left(repositories[1], window));
+        Assert.True(Top(repositories[0], window) < Top(repositories[1], window));
 
         window.Click(repositories[0]);
         Assert.Equal([new Uri("https://example.org/acme/deploys")], opened);
@@ -465,7 +654,6 @@ public sealed class SettingsWindowTests : IDisposable
         // The one that says what it is, and the one that is only a folder.
         Assert.Contains("Deploys", texts);
         Picture(window, "installed");
-        Assert.Contains("Acme.Deploys · by Acme", texts);
         Assert.Contains("Says which version runs where.", texts);
         Assert.Contains("Zeta.Silent", texts);
         Assert.Equal(2, texts.Count(text => text == "Not loaded"));
@@ -480,22 +668,52 @@ public sealed class SettingsWindowTests : IDisposable
     });
 
     [Fact]
-    public Task Navigation_SetsTheWidgetsApart_AndSaysWhichIsFromAPlugin() => Headless.Run(() =>
+    public Task Navigation_SetsTheWidgetsOfMeerkatApartFromThoseOfPlugins() => Headless.Run(() =>
     {
         var (window, viewModel) = Show(fromPlugin: true);
 
-        Assert.Equal(["General", "Machines", "Plugins", "About", "Notes"], viewModel.NavigationItems.Select(item => item.Title));
-        Assert.Equal([false, false, false, false, true], viewModel.NavigationItems.Select(item => item.StartsGroup));
-        Assert.Contains("plugin", Texts(window));
+        // What Meerkat brings comes first, whatever the order they were handed over in.
+        Assert.Equal(["General", "Machines", "Shortcuts", "Plugins", "About", "Notes", "Deploys"], viewModel.NavigationItems.Select(item => item.Title));
+        Assert.Equal([null, null, null, null, null, "WIDGETS", "PLUGINS"], viewModel.NavigationItems.Select(item => item.Group));
+        var texts = Texts(window);
+        Assert.Contains("WIDGETS", texts);
+        Assert.Contains("PLUGINS", texts);
+        Picture(window, "navigation-plugins");
+
+        // Their shortcuts are told apart the same way.
+        viewModel.SelectShortcuts();
+        Headless.Settle(window);
+
+        texts = Texts(window);
+        Assert.True(texts.IndexOf("FROM WIDGETS") < texts.IndexOf("Quick note"));
+        Assert.True(texts.IndexOf("Quick note") < texts.IndexOf("FROM PLUGINS"));
+        Assert.True(texts.IndexOf("FROM PLUGINS") < texts.IndexOf("Deploy"));
+        Picture(window, "shortcuts-plugins");
+
+        // A heading with nothing below it says nothing: it goes with the last widget that is switched off.
+        viewModel.NavigationItems.Single(item => item.Title == "Deploys").Widget!.IsEnabled = false;
+        Headless.Settle(window);
+
+        texts = Texts(window);
+        Assert.Contains("FROM WIDGETS", texts);
+        Assert.DoesNotContain("FROM PLUGINS", texts);
+        Assert.DoesNotContain("Deploy", texts);
         window.Close();
     });
 
     [Fact]
-    public Task Navigation_HasNoMark_ForAWidgetOfMeerkat() => Headless.Run(() =>
+    public Task Navigation_HasNoHeadingForPlugins_WhenNoPluginAddedAWidget() => Headless.Run(() =>
     {
-        var (window, _) = Show();
+        var (window, viewModel) = Show();
 
-        Assert.DoesNotContain("plugin", Texts(window));
+        Assert.Contains("WIDGETS", Texts(window));
+        Assert.DoesNotContain("PLUGINS", Texts(window));
+
+        viewModel.SelectShortcuts();
+        Headless.Settle(window);
+
+        Assert.Contains("FROM WIDGETS", Texts(window));
+        Assert.DoesNotContain("FROM PLUGINS", Texts(window));
         window.Close();
     });
 
@@ -516,23 +734,50 @@ public sealed class SettingsWindowTests : IDisposable
         Assert.Contains("About", texts);
         Assert.Contains("Meerkat is up to date", texts);
         Assert.Contains("Installed: 1.0.0 · Channel: Stable", texts);
+        Assert.Contains("Your version, updates and where to get help.", texts);
         Assert.Contains("UPDATES", texts);
         Assert.Contains("Channel", texts);
-        Assert.DoesNotContain("HOTKEYS", texts);
-        Assert.False(window.FindControl<StackPanel>("ReleaseNotes")!.IsEffectivelyVisible);
+        Assert.DoesNotContain("Monitor", texts);
+        // Without a newer version the card says what the one that runs brought, from the changelog it was built with.
+        Assert.True(window.FindControl<StackPanel>("ReleaseNotes")!.IsEffectivelyVisible);
+        Assert.Contains("What's new in 1.0.0", texts);
         Assert.NotNull(window.ButtonWith("Check now"));
         Assert.DoesNotContain(window.Visible<Button>(), button => button.Content as string is "Download" or "Restart and install");
+        Assert.StartsWith("1.0.0 · ", window.FindControl<TextBlock>("VersionLine")!.Text, StringComparison.Ordinal);
+        Assert.NotNull(window.ButtonWith("Copy"));
         Picture(window, "about");
 
-        // What is chosen here is stored like everything else.
-        Assert.True(_updates.Settings.Current.Updates.DownloadInBackground);
-        window.Click(window.Visible<CheckBox>().Single(box => box.Content as string == "Download in the background"));
-        Assert.False(_updates.Settings.Current.Updates.DownloadInBackground);
+        // The channel is one of two choices, side by side.
+        Assert.True(window.FindControl<RadioButton>("StableChannel")!.IsChecked);
+        window.Click(window.FindControl<RadioButton>("PrereleaseChannel")!);
+        Assert.Equal(UpdateChannel.Prerelease, _updates.Settings.Current.Updates.Channel);
+        Assert.False(window.FindControl<RadioButton>("StableChannel")!.IsChecked);
 
-        window.Click(window.ButtonWith("Repository on GitHub"));
-        window.Click(window.ButtonWith("Changelog"));
+        // What few change is folded away, and stored like everything else.
+        Assert.False(IsShown(window, "DownloadUpdatesInBackground"));
+        window.Click(window.FindControl<ToggleButton>("UpdateAdvanced")!);
+        Assert.True(_updates.Settings.Current.Updates.DownloadInBackground);
+        // With the notes of the version above it the page is longer than the window; what is clicked has to be in view.
+        var background = window.FindControl<ToggleButton>("DownloadUpdatesInBackground")!;
+        background.BringIntoView();
+        Headless.Settle(window);
+        window.Click(background);
+        Assert.False(_updates.Settings.Current.Updates.DownloadInBackground);
+        Assert.Contains("1 changed", Texts(window));
+        Picture(window, "about-advanced");
+
+        ClickInView(window, window.FindControl<Button>("ResetUpdates")!);
+        Assert.True(_updates.Settings.Current.Updates.DownloadInBackground);
+
+        ClickInView(window, window.ButtonWith("Repository on GitHub"));
+        ClickInView(window, window.ButtonWith("Changelog"));
+        ClickInView(window, window.ButtonWith("Report a problem"));
         Assert.Equal(
-            [new Uri("https://github.com/dominique-boerner/meerkat"), new Uri("https://github.com/dominique-boerner/meerkat/blob/main/CHANGELOG.md")],
+            [
+                new Uri("https://github.com/dominique-boerner/meerkat"),
+                new Uri("https://github.com/dominique-boerner/meerkat/blob/main/CHANGELOG.md"),
+                new Uri("https://github.com/dominique-boerner/meerkat/issues/new/choose"),
+            ],
             opened);
         window.Close();
     });
@@ -609,6 +854,48 @@ public sealed class SettingsWindowTests : IDisposable
         Assert.True(condition());
     }
 
+
+    [Fact]
+    public Task PageOfAPluginsWidget_SaysWhichPluginItIsFrom_AndIsWhereThePluginIsRemoved() => Headless.Run(() =>
+    {
+        var root = Directory.CreateTempSubdirectory("meerkat-settings-").FullName;
+        Directory.CreateDirectory(Path.Combine(root, "Acme.Deploys"));
+        var noted = new List<string>();
+        var plugin = new PluginViewModel(Assert.Single(new Meerkat.App.Plugins.PluginCatalog([root]).Plugins))
+        {
+            OpenFolder = _ => { },
+            SetRemoval = pending => noted.Add(pending ? "remove" : "keep"),
+        };
+        var (window, viewModel) = Show(fromPlugin: true, widgetPlugin: plugin);
+        Assert.False(IsShown(window, "PluginFoot"));
+
+        viewModel.SelectWidget("deploys");
+        Headless.Settle(window);
+
+        // Below the title what the page is for, and at its foot the plugin and what can be done with it.
+        var texts = Texts(window);
+        Assert.Contains("Says which version runs where.", texts);
+        Assert.True(IsShown(window, "PluginFoot"));
+        Assert.Contains("Acme.Deploys", texts);
+        Assert.NotNull(window.ButtonWith("Open folder"));
+        Picture(window, "plugin-foot");
+
+        // Removing asks first, as it does on the page of the plugins.
+        window.Click(window.ButtonWith("Remove plugin …"));
+        Assert.Contains(plugin.RemovalQuestion, Texts(window));
+        Assert.Empty(noted);
+        window.Click(window.ButtonWith("Remove"));
+
+        Assert.Equal(["remove"], noted);
+        Assert.Contains("Is removed when Meerkat restarts.", Texts(window));
+        Assert.DoesNotContain(window.Visible<Button>(), button => button.Content as string == "Remove plugin …");
+
+        // A widget of Meerkat is of no plugin.
+        viewModel.SelectWidget("notes");
+        Headless.Settle(window);
+        Assert.False(IsShown(window, "PluginFoot"));
+        window.Close();
+    });
     [Fact]
     public Task APlugin_IsSwitchedOffAndRemoved_ForTheNextStart() => Headless.Run(() =>
     {
@@ -660,7 +947,7 @@ public sealed class SettingsWindowTests : IDisposable
     });
 
     [Fact]
-    public Task APlugin_IsInstalledFromTheList_AfterTheQuestion() => Headless.Run(() =>
+    public Task APlugin_IsInstalledFromTheList_ByOneClick() => Headless.Run(() =>
     {
         var root = Directory.CreateTempSubdirectory("meerkat-settings-").FullName;
         using var zipped = new MemoryStream();
@@ -687,15 +974,8 @@ public sealed class SettingsWindowTests : IDisposable
         Assert.Contains("1.4.0", Texts(window));
         var install = Assert.Single(window.Visible<Button>(), button => button.Content as string == "Install");
 
+        // Nothing asks first: nothing of the plugin runs before the restart, and until then it can be undone.
         window.Click(install);
-        Headless.Settle(window);
-
-        Assert.Contains(Texts(window), text => text?.StartsWith("Install Deploys 1.4.0 from example.org?", StringComparison.Ordinal) == true);
-        Assert.Empty(installer.Staged());
-        Picture(window, "install");
-
-        // The button of the question, which now is the only one that says Install.
-        window.Click(window.ButtonWith("Install"));
         Headless.Settle(window);
 
         Assert.Equal(["Acme.Deploys"], installer.Staged());
@@ -782,24 +1062,39 @@ public sealed class SettingsWindowTests : IDisposable
         UpdateTestContext? updates = null,
         Action<Uri>? openUrl = null,
         bool canHideFromScreenCapture = true,
-        bool canSwitchOffStatusBar = true)
+        bool canSwitchOffStatusBar = true,
+        string? hotkeyWarning = null,
+        Action? openSettingsFile = null,
+        PluginViewModel? widgetPlugin = null)
     {
         updates ??= _updates;
         var store = new FakeStore();
         var machines = new MachinesPageViewModel(new MachineRegistry(store, store), new FakeSshClient(), ["build"]);
-        var notes = new WidgetPageViewModel("notes", "Notes", isEnabled: true, new TextBlock { Text = "page of the notes" }) { IsFromPlugin = fromPlugin };
+        var notes = new WidgetPageViewModel("notes", "Notes", isEnabled: true, new TextBlock { Text = "page of the notes" });
+        var quickNote = new WidgetHotkeyViewModel("notes/quick-note", "Quick note", "Notes", "Ctrl+Alt+N", "notes");
+
+        // The widget of the plugin comes first, as the shell may hand them over in any order.
+        var deploys = new WidgetPageViewModel("deploys", "Deploys", isEnabled: true, new TextBlock { Text = "page of the deploys" })
+        {
+            IsFromPlugin = true,
+            Plugin = widgetPlugin,
+            Subtitle = "Says which version runs where.",
+        };
+        var deploy = new WidgetHotkeyViewModel("deploys/deploy", "Deploy", "Deploys", "Ctrl+Alt+D", "deploys");
         var viewModel = new SettingsViewModel(
             updates.Settings,
             [new MonitorOption(null, "Primary monitor")],
-            [notes],
+            fromPlugin ? [deploys, notes] : [notes],
             updates.ViewModel,
             machines,
-            [new WidgetHotkeyViewModel("notes/quick-note", "Quick note", "Notes", "Ctrl+Alt+N", "notes")],
+            fromPlugin ? [deploy, quickNote] : [quickNote],
+            hotkeyWarning: hotkeyWarning,
             plugins: plugins,
             canHideFromScreenCapture: canHideFromScreenCapture,
             canSwitchOffStatusBar: canSwitchOffStatusBar)
         {
             SuspendHotkeys = suspendHotkeys,
+            OpenSettingsFile = openSettingsFile,
             Registry = registry,
             RestartApplication = restart,
             OpenUrl = openUrl,
@@ -820,6 +1115,20 @@ public sealed class SettingsWindowTests : IDisposable
             using var file = File.Create(Path.Combine(folder, $"settings-{name}-{Guid.NewGuid().ToString("N")[..6]}.png"));
             window.CaptureRenderedFrame()?.Save(file, new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
         }
+    }
+
+    /// <summary>
+    /// Whether the user sees the control of that name. A control in a row that is not shown was never
+    /// put into the window, so asking the control itself whether it is visible would say yes.
+    /// </summary>
+    private static bool IsShown(Window window, string name) => window.Visible<Control>().Any(control => control.Name == name);
+
+    /// <summary>Clicks a control of a page that may be longer than the window, where a click only reaches what is in view.</summary>
+    private static void ClickInView(Window window, Control control)
+    {
+        control.BringIntoView();
+        Headless.Settle(window);
+        window.Click(control);
     }
 
     private static List<string?> Texts(Window window) => [.. window.Visible<TextBlock>().Select(text => text.Text)];

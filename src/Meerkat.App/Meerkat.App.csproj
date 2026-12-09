@@ -20,6 +20,8 @@
   <ItemGroup>
     <AvaloniaResource Include="Assets\*.ico" />
     <EmbeddedResource Include="Updates\update-signing-keys.pem" LogicalName="update-signing-keys.pem" />
+    <!-- What the version that runs brought is read from here, so that it needs no network. -->
+    <EmbeddedResource Include="..\..\CHANGELOG.md" LogicalName="CHANGELOG.md" Link="Updates\CHANGELOG.md" />
   </ItemGroup>
   <ItemGroup>
     <!-- Tells the updater at run time which of the two release archives this build came from. -->

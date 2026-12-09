@@ -805,17 +805,30 @@ public sealed class OverlayShell(
             };
         }
 
-        viewModel = new SettingsViewModel(
-            settings,
-            MonitorLocator.GetOptions(GetScreens()),
-            [.. _hostedWidgets.Select(hosted => new WidgetPageViewModel(
+        List<PluginViewModel> described = [.. plugins.Plugins.Select(Describe)];
+        WidgetPageViewModel Page(HostedWidget hosted)
+        {
+            var plugin = PluginOf(hosted) is { } name
+                ? described.FirstOrDefault(candidate => string.Equals(candidate.Name, name, StringComparison.OrdinalIgnoreCase))
+                : null;
+            return new WidgetPageViewModel(
                 hosted.Entry.Id,
                 hosted.Entry.Title,
                 !settings.Current.DisabledWidgets.Contains(hosted.Entry.Id),
                 CreateSettingsView(hosted))
             {
                 IsFromPlugin = PluginOf(hosted) is not null,
-            })],
+                Plugin = plugin,
+
+                // A plugin says about itself what its widget is for; for those of Meerkat the shell knows.
+                Subtitle = plugin?.Summary ?? SettingsPageTexts.Of(hosted.Entry.Id),
+            };
+        }
+
+        viewModel = new SettingsViewModel(
+            settings,
+            MonitorLocator.GetOptions(GetScreens()),
+            [.. _hostedWidgets.Select(Page)],
             updateViewModel,
             new MachinesPageViewModel(machines, ssh, SshConfigFile.ReadHostAliases(SshConfigFile.DefaultPath)),
             [.. _hostedWidgets.SelectMany(hosted => hosted.Hotkeys.Select(hotkey => new WidgetHotkeyViewModel(
@@ -826,7 +839,7 @@ public sealed class OverlayShell(
                 hosted.Entry.Id)))],
             autostart,
             _hotkeyWarning,
-            [.. plugins.Plugins.Select(Describe)],
+            described,
             captureExclusion.IsSupported,
             shortcuts.Assignment,
             notifications.IsSupported)
@@ -835,6 +848,7 @@ public sealed class OverlayShell(
             OpenSettingsFile = OpenSettingsFile,
             OpenPluginsFolder = OpenPluginsFolder,
             OpenUrl = commands.OpenUrl,
+            OpenLog = OpenErrorLog,
             Registry = registry,
             RestartApplication = () => _ = ExitAsync(restart: true),
         };

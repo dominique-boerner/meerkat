@@ -9,8 +9,37 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Changed
+
+- The settings have a new look, and less on each page. Every setting is a row with a line that says
+  what it does, where a tooltip had to be found before, and is set by a switch at its right.
+  - *General* is down to what most people set. What few change, the opacity of the status bar and
+    whether the bar shows, is folded away under *Advanced settings*. The fold says how many of its
+    settings differ from what Meerkat starts with, also while it is closed, marks them with a dot,
+    and sets them back with *Reset to defaults*.
+  - The hotkeys have a page of their own, *Shortcuts*, with those of Meerkat, those of its widgets
+    and, apart from them, those of the widgets plugins added. *General* names them and leads there.
+  - *About* shows what a newer version brings in the card that offers it, and without a newer one
+    what the version that runs brought, as headings and points. The channel is chosen
+    between two buttons, and how updates are looked for is under *Advanced settings*.
+  - The list of pages says how many machines and plugins there are and whether a widget is on, and
+    leads to `settings.json` at its foot. The widgets plugins added stand under a heading of their
+    own, *Plugins*, below those of Meerkat, where each had a mark before. A widget is switched on
+    and off by a switch at the head of its page.
+  - A machine is edited in its own row on *Machines*, and a new one is entered below the rows.
+  - *Plugins* lists what is installed and what is offered as rows. *Install* fetches a plugin at
+    once, where it asked first before: nothing of a plugin runs before Meerkat restarts, and until
+    then *Undo* takes it back. Where it is fetched from is said at the button.
+  - The settings page of a widget says below its title what it is for. The page of a widget a
+    plugin added names the plugin at its foot, with its repository and its folder, and is where the
+    plugin is removed.
+  - What could not be stored is said above the page it was changed on. The line at the bottom of
+    the window that said that nothing has to be saved is gone.
+
 ### Added
 
+- *About* leads to where a problem is reported and opens the log, and names the version, the system
+  and the runtime in a line that *Copy* puts on the clipboard.
 - macOS: a release has a download for the Mac, a disk image for Apple silicon and one for Intel, see
   *On macOS* in the README. It is signed with the Developer ID certificate of the author and
   notarized by Apple, so macOS opens it without the detour a build of your own needs. As all

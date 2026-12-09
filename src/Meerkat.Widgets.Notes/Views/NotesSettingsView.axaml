@@ -27,7 +27,7 @@
         <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
             <CheckBox IsChecked="{Binding PinTasks}" Content="Show the tasks of the scratchpad below the status bar" />
             <ContentControl Theme="{DynamicResource Overlay.Info}"
-                            ToolTip.Tip="The hotkeys for a quick note and a new task are set on the General page." />
+                            ToolTip.Tip="The hotkeys for a quick note and a new task are set on the Shortcuts page." />
         </StackPanel>
     </StackPanel>
 </UserControl>

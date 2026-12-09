@@ -368,8 +368,7 @@ public sealed class PluginListSignInTests : IDisposable
         // The card of a plugin fetches it as a plugin of its list.
         downloads.Asked.Clear();
         var card = new ListedPluginViewModel(Entry(own, zip), isInstalled: false, "windows", 2, _ => { }, installer: installer, list: Team);
-        card.InstallCommand.Execute(null);
-        await card.ConfirmInstallCommand.ExecuteAsync(null);
+        await card.InstallCommand.ExecuteAsync(null);
 
         Assert.True(card.IsStaged);
         Assert.Equal([(own, Token)], downloads.Asked);

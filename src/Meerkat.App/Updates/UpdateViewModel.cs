@@ -56,6 +56,8 @@ public sealed partial class UpdateViewModel : ObservableObject
         _ => "Meerkat is up to date",
     };
 
+    public string InstalledVersion => _service.InstalledVersion.ToString();
+
     public string Subtitle => $"Installed: {_service.InstalledVersion} · Channel: {ChannelText}";
 
     public string StatusText => _service.State switch
@@ -94,16 +96,20 @@ public sealed partial class UpdateViewModel : ObservableObject
     public IReadOnlyList<string> Highlights =>
         ReleaseNotesFormatter.GetHighlights(_service.Release?.Notes ?? string.Empty, MaxHighlights);
 
-    public string ReleaseNotesTitle => $"What's new in {VersionText}";
+    /// <summary>Names the version the notes are about: the newer one while there is one, else the one that runs.</summary>
+    public string ReleaseNotesTitle => $"What's new in {(HasUpdate ? VersionText : InstalledVersion)}";
 
-    public string ReleaseNotes
-    {
-        get
-        {
-            var notes = ReleaseNotesFormatter.ToPlainText(_service.Release?.Notes ?? string.Empty);
-            return notes.Length > 0 ? notes : "No release notes were provided for this version.";
-        }
-    }
+    /// <summary>
+    /// What the newer version brings, as its release says; without a newer one, what the version that
+    /// runs brought, as the changelog it was built with says. Empty if neither says anything.
+    /// </summary>
+    public IReadOnlyList<ReleaseNoteLine> ReleaseNotes =>
+        ReleaseNotesFormatter.ToLines(HasUpdate ? _service.Release?.Notes ?? string.Empty : Changelog.Of(InstalledVersion));
+
+    public bool HasReleaseNotes => ReleaseNotes.Count > 0;
+
+    /// <summary>Said in place of the notes of a newer version whose release has none.</summary>
+    public bool LacksReleaseNotes => HasUpdate && !HasReleaseNotes;
 
     /// <summary>Short status for places that only have room for a hint; null when there is nothing to report.</summary>
     public string? Notice => _service.State switch

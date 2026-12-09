@@ -25,11 +25,11 @@ public sealed partial class MachinesPageViewModel : ObservableObject
     private SshMachine? _edited;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FormTitle))]
+    [NotifyPropertyChangedFor(nameof(FormTitle), nameof(EditedMachineId), nameof(AddForm), nameof(IsAdding))]
     private bool _isFormOpen;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FormTitle))]
+    [NotifyPropertyChangedFor(nameof(FormTitle), nameof(EditedMachineId), nameof(AddForm), nameof(IsAdding))]
     private bool _isEditing;
 
     [ObservableProperty]
@@ -119,6 +119,18 @@ public sealed partial class MachinesPageViewModel : ObservableObject
     public bool HasConfigHosts => ConfigHosts.Count > 1;
 
     public bool HasMachines => Machines.Count > 0;
+
+    /// <summary>
+    /// The machine whose row holds the form; null while none is edited. Its Id and not the machine:
+    /// the list is read anew whenever a widget changes it, and the row of the machine is then another object.
+    /// </summary>
+    public string? EditedMachineId => IsFormOpen && IsEditing ? _edited?.Id : null;
+
+    /// <summary>True while a new machine is entered, below the rows of those that are there.</summary>
+    public bool IsAdding => IsFormOpen && !IsEditing;
+
+    /// <summary>What the form below the rows shows; null while no machine is added, so that no form is built for nothing.</summary>
+    public MachinesPageViewModel? AddForm => IsAdding ? this : null;
 
     // One property per radio button. Each only reacts to being selected; deselecting follows from the others.
     public bool UsesAgent
@@ -283,6 +295,9 @@ public sealed partial class MachinesPageViewModel : ObservableObject
         CanSaveUnchecked = false;
         IsEditing = isEditing;
         IsFormOpen = true;
+
+        // From one machine to the next the form stays open, so nothing else says that it moved.
+        OnPropertyChanged(nameof(EditedMachineId));
 
         // The form's controls may have been created while it was hidden; announce the selection once more
         // so that exactly one sign-in method shows as selected.

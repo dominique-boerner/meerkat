@@ -163,18 +163,11 @@ public sealed class PluginInstallerTests : IDisposable
         Assert.Equal("Install", card.InstallText);
         Assert.Equal("1.4.0", card.Version);
 
-        card.InstallCommand.Execute(null);
-
-        Assert.True(card.IsConfirming);
-        Assert.False(card.CanInstall);
-        Assert.StartsWith("Install Deploys 1.4.0 from example.org?", card.Question, StringComparison.Ordinal);
+        // One click fetches it: nothing of a plugin runs before the restart, and until then it can be undone.
+        Assert.StartsWith("Fetches Deploys 1.4.0 from example.org.", card.InstallTip, StringComparison.Ordinal);
         Assert.Empty(installer.Staged());
 
-        card.CancelInstallCommand.Execute(null);
-        Assert.True(card.CanInstall);
-
-        card.InstallCommand.Execute(null);
-        await card.ConfirmInstallCommand.ExecuteAsync(null);
+        await card.InstallCommand.ExecuteAsync(null);
 
         Assert.True(card.IsStaged);
         Assert.Null(card.Error);
@@ -196,16 +189,11 @@ public sealed class PluginInstallerTests : IDisposable
         var card = new ListedPluginViewModel(
             Entry("Acme.Deploys", zip), isInstalled: false, "windows", 2, _ => { }, installer: new PluginInstaller(new Downloads(Zip(("Other.dll", "x"))), Waiting));
 
-        card.InstallCommand.Execute(null);
-        await card.ConfirmInstallCommand.ExecuteAsync(null);
+        await card.InstallCommand.ExecuteAsync(null);
 
         Assert.False(card.IsStaged);
         Assert.Contains("SHA-256", card.Error, StringComparison.Ordinal);
         Assert.True(card.CanInstall);
-
-        // Asking again clears what went wrong.
-        card.InstallCommand.Execute(null);
-        Assert.Null(card.Error);
     }
 
     [Theory]
@@ -256,8 +244,7 @@ public sealed class PluginInstallerTests : IDisposable
         registry.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
 
         var card = Assert.Single(registry.Listed);
-        card.InstallCommand.Execute(null);
-        await card.ConfirmInstallCommand.ExecuteAsync(null);
+        await card.InstallCommand.ExecuteAsync(null);
 
         Assert.True(registry.NeedsRestart);
         Assert.Contains(nameof(PluginRegistryViewModel.NeedsRestart), changes);
