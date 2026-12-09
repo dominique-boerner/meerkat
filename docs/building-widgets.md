@@ -1009,8 +1009,11 @@ means. That line is where an explanation goes; there are no tooltips to find.
 - `IsAvailable` leaves an option out while it cannot be set, such as the details of something that is
   switched off. It is asked again after every change.
 - `CreateSection()` returns what a list of options cannot say, such as a list of machines or a
-  sign-in, as a control the widget draws itself. It is shown below the options and above those that
-  are advanced. Return a fresh control every time; the rules below for a page hold for it.
+  sign-in, as a control the widget draws itself. It is shown at the top of the page, above the
+  options. Return a fresh control every time; the rules below for a page hold for it. Give its
+  headings the theme `Overlay.ColumnHeader`.
+- `OptionsTitle` is a heading above the options that are in view, such as "Show", for a page whose
+  section has headings as well. Meerkat writes it in capitals.
 - Raise `Changed` on the UI thread when a value changed for another reason than the user setting an
   option on the page, such as a change the section made. Meerkat reads the options again then.
 

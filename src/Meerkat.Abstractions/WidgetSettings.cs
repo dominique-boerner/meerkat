@@ -21,8 +21,15 @@ public interface IWidgetSettings
     IReadOnlyList<WidgetOption> Options => [];
 
     /// <summary>
+    /// A heading above the options that are in view, such as "Show" or "Warn me", for a page whose
+    /// section has headings of its own. The shell writes it in capitals, as a section does with
+    /// the theme Overlay.ColumnHeader. Null for a page that needs none.
+    /// </summary>
+    string? OptionsTitle => null;
+
+    /// <summary>
     /// What a list of options cannot say, such as a list of machines or a sign-in, drawn by the widget
-    /// itself. The shell shows it below the options and above those that are advanced. Called on the UI
+    /// itself. The shell shows it at the top of the page, above the options. Called on the UI
     /// thread when the settings open; return a fresh control each time, or null for a widget that needs none.
     /// </summary>
     Control? CreateSection() => null;

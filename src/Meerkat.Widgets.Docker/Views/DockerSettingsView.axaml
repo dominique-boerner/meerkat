@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Name="Root">
     <!--
-      What the options of the Docker widget cannot say, shown below them in the settings: the machines
+      What the options of the Docker widget cannot say, shown above them in the settings: the machines
       the widget shows, the scanner of this computer and the vulnerabilities that are ignored. The
       options themselves are drawn by the shell.
     -->

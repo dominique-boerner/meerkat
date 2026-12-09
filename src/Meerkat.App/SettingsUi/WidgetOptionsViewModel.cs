@@ -195,8 +195,8 @@ public sealed partial class TextRowViewModel(WidgetTextOption option) : OptionRo
 }
 
 /// <summary>
-/// The settings page of a widget, drawn from what the widget says can be set: the options most
-/// people set, then what the widget draws by itself, then the options few change, folded away.
+/// The settings page of a widget, drawn from what the widget says can be set: what the widget draws
+/// by itself, then the options most people set, then the options few change, folded away.
 /// </summary>
 public sealed class WidgetOptionsViewModel : ObservableObject
 {
@@ -213,6 +213,7 @@ public sealed class WidgetOptionsViewModel : ObservableObject
         Options = [.. _rows.Where(row => !row.IsAdvanced)];
         AdvancedOptions = [.. _rows.Where(row => row.IsAdvanced)];
         Section = settings.CreateSection();
+        OptionsTitle = settings.OptionsTitle?.ToUpperInvariant();
         Advanced = new AdvancedSettingsViewModel(
             () => [.. AdvancedOptions.Where(row => row.IsAvailable).Select(row => row.DiffersFromDefault)],
             Reset);
@@ -237,6 +238,12 @@ public sealed class WidgetOptionsViewModel : ObservableObject
     public bool HasAdvancedOptions => AdvancedOptions.Any(row => row.IsAvailable);
 
     public bool HasSection => Section is not null;
+
+    /// <summary>The heading above the options in view, in capitals as the headings of a section are; null for none.</summary>
+    public string? OptionsTitle { get; }
+
+    /// <summary>A heading over no options would be a heading over nothing.</summary>
+    public bool HasOptionsTitle => OptionsTitle is not null && HasOptions;
 
     /// <summary>False for a widget that says it has settings and then names none.</summary>
     public bool HasContent => _rows.Count > 0 || HasSection;
@@ -275,6 +282,7 @@ public sealed class WidgetOptionsViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(HasOptions));
+        OnPropertyChanged(nameof(HasOptionsTitle));
         OnPropertyChanged(nameof(HasAdvancedOptions));
         Advanced.Refresh();
     }

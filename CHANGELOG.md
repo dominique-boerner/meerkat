@@ -37,7 +37,7 @@ The section of a version becomes the text of its GitHub release and is what Meer
     this computer is scanned are in view at once. The details of the scan, from which severity
     a vulnerability is reported, when the scan runs, and the WSL distribution, are under *Advanced
     settings* and are left out while nothing is scanned. The other machines are rows of a card
-    below the options, with *+ Add a machine …* as its last row.
+    above the options, with *+ Add a machine …* as its last row.
   - What could not be stored is said above the page it was changed on. The line at the bottom of
     the window that said that nothing has to be saved is gone.
 
@@ -51,7 +51,7 @@ The section of a version becomes the text of its GitHub release and is what Meer
   may refuse with a reason. The page then looks like the pages of Meerkat: rows with a line that
   says what an option means, and what few change folded away under *Advanced settings*, which says
   how many of those options differ from their default and sets them back. What a list of options
-  cannot say, such as a list of machines, the widget still draws itself, in a section below the
+  cannot say, such as a list of machines, the widget still draws itself, in a section above the
   options. A page a widget draws all by itself with `SettingsPage` works as before. This raises
   the contracts to 2.4; see [Settings](docs/building-widgets.md#settings).
 

@@ -15,7 +15,7 @@ namespace Meerkat.Widgets.Docker.Settings;
 /// <summary>
 /// What can be set about the Docker widget. Most of it is options the shell draws; the machines, the
 /// scanner of this computer and the vulnerabilities that are ignored are lists, which the widget draws
-/// itself in the section below the options.
+/// itself in the section above the options.
 /// </summary>
 public sealed class DockerSettingsPage : IWidgetSettings
 {
@@ -86,7 +86,7 @@ public sealed class DockerSettingsPage : IWidgetSettings
                 new WidgetToggleOption
                 {
                     Title = "Scan images for vulnerabilities",
-                    Hint = "Once a day, with Trivy, on this computer. Other machines are set one by one below.",
+                    Hint = "Once a day, with Trivy, on this computer. Other machines are set one by one above.",
                     Default = defaults.Security.ScanLocalImages,
                     Get = () => page.ScanLocalImages,
                     Set = value => page.ScanLocalImages = value,

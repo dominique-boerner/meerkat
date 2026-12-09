@@ -16,6 +16,11 @@ public sealed class WidgetOptionsTests
         Assert.Equal(["Scan images", "Refresh"], page.Options.Select(row => row.Title));
         Assert.Equal(["Warn from", "Scan at", "Only fixable"], page.AdvancedOptions.Select(row => row.Title));
         Assert.Equal("Looks for known vulnerabilities.", page.Options[0].Hint);
+
+        // The heading is in capitals, as those of a section are.
+        Assert.Equal("SCAN", page.OptionsTitle);
+        Assert.True(page.HasOptionsTitle);
+        Assert.False(new WidgetOptionsViewModel(new Scanner { OptionsTitle = null }).HasOptionsTitle);
         Assert.True(page.HasOptions);
         Assert.True(page.HasAdvancedOptions);
         Assert.False(page.HasSection);
@@ -175,6 +180,8 @@ public sealed class WidgetOptionsTests
         public int Stored { get; private set; }
 
         public string Description => "Which images are scanned.";
+
+        public string? OptionsTitle { get; init; } = "Scan";
 
         public IReadOnlyList<WidgetOption> Options =>
         [

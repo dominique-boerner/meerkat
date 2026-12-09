@@ -918,6 +918,12 @@ public sealed class SettingsWindowTests : IDisposable
         Assert.Contains("Looks for known vulnerabilities.", texts);
         Assert.Contains("Refresh", texts);
         Assert.Contains("the machines of the widget", texts);
+
+        // What the widget draws comes first, and the options have the heading the widget gave them.
+        Assert.Contains("SCAN", texts);
+        var options = window.Visible<Border>().Single(border => border.Name == "Options" && border.DataContext is WidgetOptionsViewModel);
+        var section = window.Visible<TextBlock>().Single(text => text.Text == "the machines of the widget");
+        Assert.True(window.Middle(section).Y < window.Middle(options).Y);
         Assert.Contains("Advanced settings", texts);
         Assert.Contains("(3)", texts);
         Assert.DoesNotContain("Scan at", texts);
@@ -1341,6 +1347,8 @@ public sealed class SettingsWindowTests : IDisposable
         public IWidgetSettingsPage SettingsPage => this;
 
         public string Description => "Which images are scanned.";
+
+        public string OptionsTitle => "Scan";
 
         public IReadOnlyList<WidgetOption> Options =>
         [

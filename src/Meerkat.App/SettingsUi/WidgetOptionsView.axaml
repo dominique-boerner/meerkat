@@ -73,12 +73,18 @@
     </UserControl.Styles>
 
     <StackPanel>
+        <!-- What a list of options cannot say, drawn by the widget. It comes first: it is what the page is about. -->
+        <ContentPresenter Name="Section" Margin="0,0,0,16" Content="{Binding Section}" IsVisible="{Binding HasSection}" />
+
+        <TextBlock Name="OptionsTitle"
+                   Theme="{DynamicResource Overlay.ColumnHeader}"
+                   FontSize="10.5"
+                   Margin="0,4,0,6"
+                   Text="{Binding OptionsTitle}"
+                   IsVisible="{Binding HasOptionsTitle}" />
         <Border Name="Options" Classes="card settings" IsVisible="{Binding HasOptions}">
             <ItemsControl ItemsSource="{Binding Options}" Focusable="False" />
         </Border>
-
-        <!-- What a list of options cannot say, drawn by the widget. -->
-        <ContentPresenter Name="Section" Margin="0,16,0,0" Content="{Binding Section}" IsVisible="{Binding HasSection}" />
 
         <StackPanel IsVisible="{Binding HasAdvancedOptions}">
             <ToggleButton Name="Advanced" Theme="{DynamicResource Fold}" Margin="0,12,0,4" IsChecked="{Binding Advanced.IsOpen}">
