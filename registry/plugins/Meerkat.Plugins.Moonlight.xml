@@ -7,11 +7,12 @@
   <Repository>https://github.com/nschmidt34/meerkat-plugin-moonlight</Repository>
   <Platforms>
     <Platform>linux</Platform>
+    <Platform>windows</Platform>
   </Platforms>
   <Contracts>2</Contracts>
-  <Version>1.1.0</Version>
+  <Version>1.2.0</Version>
   <Download>
-    <Url>https://github.com/nschmidt34/meerkat-plugin-moonlight/releases/download/v1.1.0/Meerkat.Plugins.Moonlight.zip</Url>
-    <Sha256>7da681735d972cfa5d4ac9ec98fd24f2441c88bcebb025d00a22ffed06d3ec49</Sha256>
+    <Url>https://github.com/nschmidt34/meerkat-plugin-moonlight/releases/download/v1.2.0/Meerkat.Plugins.Moonlight.zip</Url>
+    <Sha256>0768dfee378516d3eb46d311b80db7a5738e527d93fc11e4ff175cb3c0522b30</Sha256>
   </Download>
 </Plugin>
