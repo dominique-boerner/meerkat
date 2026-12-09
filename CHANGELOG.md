@@ -38,6 +38,9 @@ The section of a version becomes the text of its GitHub release and is what Meer
     row. Below them, under *Image scan*, whether this computer is scanned and from which severity a
     vulnerability is reported. How often Docker is asked, when the scan runs, what it leaves out
     and the WSL distribution are under *Advanced settings*, and left out while they do not apply.
+  - The settings of *Server* look the same: the machines as rows of a card, each with *Edit* for
+    what is watched on it and from which fill level a disk is a warning, and *+ Add a machine …* as
+    the last row. How often the machines are checked is under *Advanced settings*.
   - What could not be stored is said above the page it was changed on. The line at the bottom of
     the window that said that nothing has to be saved is gone.
 

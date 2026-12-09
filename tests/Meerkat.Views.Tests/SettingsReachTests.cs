@@ -28,7 +28,6 @@ public partial class SettingsReachTests
     /// </summary>
     private static readonly Dictionary<string, string> NotOnAPage = new()
     {
-        ["ServerSettingsPageViewModel.Refresh"] = "Chosen through IsFast, IsNormal and IsEconomical, which are bound.",
         ["GitSettingsPageViewModel.Provider"] = "Chosen through IsGitLab and IsGitHub, which are bound.",
         ["ServicesSettingsPageViewModel.Kind"] = "Chosen through IsStatusPage, IsHttpStatus and IsCustomJson, which are bound.",
         ["SettingsViewModel.SelectedChannel"] = "Chosen through IsStableChannel and IsPrereleaseChannel, which are bound.",
@@ -48,7 +47,7 @@ public partial class SettingsReachTests
         ["Docker"] = (typeof(DockerSettingsPageViewModel), ["src/Meerkat.Widgets.Docker/Views/DockerSettingsView.axaml", "src/Meerkat.Widgets.Docker/Settings/DockerSettingsPage.cs"]),
         ["Git"] = (typeof(GitSettingsPageViewModel), ["src/Meerkat.Widgets.Git/Views/GitSettingsView.axaml"]),
         ["Notes"] = (typeof(NotesSettingsPageViewModel), ["src/Meerkat.Widgets.Notes/Views/NotesSettingsView.axaml"]),
-        ["Server"] = (typeof(ServerSettingsPageViewModel), ["src/Meerkat.Widgets.Server/Views/ServerSettingsView.axaml"]),
+        ["Server"] = (typeof(ServerSettingsPageViewModel), ["src/Meerkat.Widgets.Server/Views/ServerSettingsView.axaml", "src/Meerkat.Widgets.Server/Settings/ServerSettingsPage.cs"]),
         ["Services"] = (typeof(ServicesSettingsPageViewModel), ["src/Meerkat.Widgets.Services/Views/ServicesSettingsView.axaml"]),
     };
 

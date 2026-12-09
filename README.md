@@ -488,7 +488,7 @@ a crash, and neither is a container that finished with exit code 0. What ended b
 started, or while Docker itself was restarted, is not reported.
 
 To see the containers of another machine, enter it under [Machines](#other-machines) and add it
-with *+ Machine* on the Docker page. Meerkat then runs the docker CLI on that machine.
+with *+ Add a machine …* on the Docker page. Meerkat then runs the docker CLI on that machine.
 Nothing is installed there unless you ask for it, and no port besides SSH is used.
 
 - The user you sign in with must be allowed to use Docker there, which usually means being in the
@@ -569,8 +569,8 @@ with `pipelines`, and a server that cannot be reached or refuses the token with
 ### Server widget
 
 Enter the machine under [Machines](#other-machines), then open the *Server* page of the settings
-and add it with *+ Machine*. If the key of a machine changes later, the machine is blocked and the
-panel shows the new fingerprint for you to verify.
+and add it with *+ Add a machine …*. If the key of a machine changes later, the machine is blocked
+and the panel shows the new fingerprint for you to verify.
 
 Each check is a single SSH call that reads `/proc`, `df` and `systemctl is-active`. Nothing is
 installed or changed on the machine. Per machine you can list the systemd services to watch and set

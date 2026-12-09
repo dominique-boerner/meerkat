@@ -1,6 +1,5 @@
 using Meerkat.Widgets.Git;
 using Meerkat.Widgets.Notes;
-using Meerkat.Widgets.Server;
 using Meerkat.Widgets.Services;
 
 namespace Meerkat.App.SettingsUi;
@@ -15,7 +14,6 @@ public static class SettingsPageTexts
     public static string? Of(string widgetId) => widgetId switch
     {
         GitWidget.WidgetId => "Which repositories show their runs, pull requests and reviews.",
-        ServerWidget.WidgetId => "When Meerkat warns you about full disks and failed services.",
         ServicesWidget.WidgetId => "Services you depend on, like GitHub or npm. A card appears when one is down.",
         NotesWidget.WidgetId => "Where your notes are stored and what happens to finished tasks.",
         _ => null,

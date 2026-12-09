@@ -130,7 +130,7 @@ public class ServerViewTests
     {
         var model = Settings(chosen: 0);
         var window = Headless.Show(new ServerSettingsView { DataContext = model }, 640, 900);
-        var add = window.All<ToggleButton>().Single(button => button.Content as string == "+ Machine");
+        var add = window.All<ToggleButton>().Single(button => button.Content as string == "+ Add a machine …");
 
         window.Click(add);
         Assert.True(model.IsPickerOpen);
@@ -147,21 +147,20 @@ public class ServerViewTests
         Assert.False(model.IsPickerOpen);
         Assert.Equal("db-01", Assert.Single(model.Machines).Name);
         Assert.True(model.Machines[0].IsOpen);
-        Assert.False(window.Classed<StackPanel>("noMachines").IsVisible);
+        Assert.False(window.All<TextBlock>().Single(text => text.Name == "NoMachines").IsVisible);
     });
 
     [Fact]
-    public Task WithoutMachines_TheDisabledButtonStillTellsWhy() => Headless.Run(() =>
+    public Task WithoutMachines_TheLastRowTellsWhereTheyComeFrom() => Headless.Run(() =>
     {
         var model = new ServerSettingsPageViewModel(new ServerWidgetSettings(), [], new FakeProbe(), () => { });
         var window = Headless.Show(new ServerSettingsView { DataContext = model }, 640, 900);
-        var add = window.All<ToggleButton>().Single(button => button.Content as string == "+ Machine");
 
-        var hit = window.InputHitTest(window.Middle(add)) as Control;
+        var hint = window.All<TextBlock>().Single(text => text.Name == "NoMachines");
 
-        Assert.False(add.IsEffectivelyEnabled);
-        Assert.NotNull(hit);
-        Assert.Equal("Enter a machine on the Machines page first.", ToolTip.GetTip(hit!));
+        Assert.False(window.All<ToggleButton>().Single(button => button.Content as string == "+ Add a machine …").IsEffectivelyVisible);
+        Assert.True(hint.IsEffectivelyVisible);
+        Assert.Equal("Enter a machine on the Machines page first.", hint.Text);
         Assert.True(window.ButtonWith("Open Machines page").IsEffectivelyVisible);
     });
 
@@ -196,19 +195,6 @@ public class ServerViewTests
         Assert.True(DataValidationErrors.GetHasErrors(warning));
     });
 
-    [Fact]
-    public Task RefreshSegments_ChooseThePace() => Headless.Run(() =>
-    {
-        var model = Settings(chosen: 1);
-        var window = Headless.Show(new ServerSettingsView { DataContext = model }, 640, 900);
-        var segments = window.All<RadioButton>().ToList();
-        Assert.True(segments[1].IsChecked);
-
-        window.Click(segments[2]);
-
-        Assert.Equal(RefreshRate.Economical, model.Refresh);
-        Assert.False(segments[1].IsChecked);
-    });
 
     private static (ServerWidgetViewModel ViewModel, Window Window) ShowWidget(bool isPaused) =>
         ShowWidget(new ServerMachineUse { MachineId = "build", IsPaused = isPaused }, new FakeProbe());

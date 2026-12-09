@@ -15,6 +15,7 @@ using Meerkat.Widgets.Docker;
 using Meerkat.Widgets.Docker.Settings;
 using Meerkat.Widgets.Docker.Views;
 using Ellipse = Avalonia.Controls.Shapes.Ellipse;
+using ServerSettings = Meerkat.Widgets.Server.Settings;
 
 namespace Meerkat.Views.Tests;
 
@@ -996,6 +997,57 @@ public sealed class SettingsWindowTests : IDisposable
         Assert.Null(description);
         Assert.Equal(1, widget.PagesAsked);
     }
+
+    [Fact]
+    public Task ThePageOfServer_IsItsMachines_WithTheRefreshRateAmongWhatFewChange() => Headless.Run(() =>
+    {
+        var store = new FakeStore();
+        var registry = new MachineRegistry(store, store);
+        registry.Save(new SshMachine { Name = "build", Address = "build.example.org" });
+        var source = new ServerSettings.ServerSettingsSource(store, registry);
+        var changes = 0;
+        source.Changed += (_, _) => changes++;
+        var server = new ServerSettings.ServerSettingsPage(source, new Server.FakeProbe(), registry);
+
+        var (window, viewModel) = Show(
+            notesPage: new WidgetOptionsView { DataContext = new WidgetOptionsViewModel(server) },
+            notesSubtitle: server.Description);
+        viewModel.SelectWidget("notes");
+        Headless.Settle(window);
+
+        // The machines, and below them only what few change: there is nothing else to set for all machines at once.
+        var texts = Texts(window);
+        Assert.Contains("When Meerkat warns you about full disks and failed services.", texts);
+        Assert.Contains("MACHINES", texts);
+        Assert.Contains("+ Add a machine …", texts);
+        Assert.Contains("Advanced settings", texts);
+        Assert.Contains("(1)", texts);
+        Assert.DoesNotContain("Refresh", texts);
+        Assert.Equal(0, changes);
+        Picture(window, "server");
+
+        // A machine is added in the section; what is watched on it is said in its row and stored.
+        var section = (ServerSettings.ServerSettingsPageViewModel)window.Visible<Meerkat.Widgets.Server.Views.ServerSettingsView>().Single().DataContext!;
+        section.AddMachineCommand.Execute(section.AvailableMachines.Single());
+        section.Machines.Single().ServicesText = "docker";
+        Headless.Settle(window);
+        Assert.Equal(["docker"], source.Current.Machines.Single().Services);
+        texts = Texts(window);
+        Assert.Contains("build.example.org", texts);
+        Assert.Contains("WARN ME", texts);
+        Assert.Contains("Disk yellow %", texts);
+        var machine = window.Visible<TextBlock>().Single(text => text.Text == "build.example.org");
+        var advanced = window.Visible<ToggleButton>().Single(toggle => toggle.Name == "Advanced" && toggle.DataContext is WidgetOptionsViewModel);
+        Assert.True(window.Middle(machine).Y < window.Middle(advanced).Y);
+
+        ClickInView(window, advanced);
+        Headless.Settle(window);
+        ClickInView(window, window.Visible<RadioButton>().Single(choice => choice.Content as string == "Fast"));
+        Assert.Equal(ServerSettings.RefreshRate.Fast, source.Current.Refresh);
+        Assert.Contains("1 changed", Texts(window));
+        Picture(window, "server-advanced");
+        window.Close();
+    });
 
     [Fact]
     public Task ThePageOfDocker_IsItsOptions_WithTheMachinesBelowThem() => Headless.Run(() =>

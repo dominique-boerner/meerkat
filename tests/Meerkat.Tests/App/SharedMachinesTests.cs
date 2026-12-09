@@ -423,10 +423,10 @@ public sealed class SharedMachinesTests : IDisposable
         var docker = new DockerSettingsPageViewModel(new DockerWidgetSettings(), _registry.Machines, openMachinesPage: commands.OpenMachines);
         var server = new ServerSettingsPageViewModel(new ServerWidgetSettings(), _registry.Machines, openMachinesPage: commands.OpenMachines);
 
-        // "+ Machine" has nothing to offer, so the text must not point at it; a link leads to where machines are entered.
+        // There is nothing to add, so the text says where machines come from, and a link leads there.
         Assert.False(docker.CanAddMachine);
         Assert.Equal("Enter a machine on the Machines page first.", docker.AddMachineHint);
-        Assert.Equal("No machines yet. Enter one on the Machines page first.", server.NoMachinesHint);
+        Assert.Equal("Enter a machine on the Machines page first.", server.AddMachineHint);
         Assert.True(docker.CanOpenMachinesPage);
         Assert.True(server.CanOpenMachinesPage);
 
@@ -434,12 +434,12 @@ public sealed class SharedMachinesTests : IDisposable
         server.OpenMachinesPageCommand.Execute(null);
         Assert.Equal(2, commands.OpenMachinesCalls);
 
-        // Once a machine is entered, "+ Machine" is the way and the link is gone.
+        // Once a machine is entered, it is offered for adding and the link is gone.
         _registry.Save(new SshMachine { Name = "build", Address = "build.example.org" });
         docker.SetMachines(_registry.Machines);
         server.SetMachines(_registry.Machines);
         Assert.Null(docker.AddMachineHint);
-        Assert.Equal("No machines. Add one with “+ Machine”.", server.NoMachinesHint);
+        Assert.Null(server.AddMachineHint);
         Assert.False(docker.CanOpenMachinesPage);
         Assert.False(server.CanOpenMachinesPage);
 
@@ -464,7 +464,7 @@ public sealed class SharedMachinesTests : IDisposable
         var option = Assert.Single(page.Machines);
         Assert.Equal("no services", option.Summary);
         option.ServicesText = "docker, nginx";
-        page.IsFast = true;
+        page.Refresh = ServerRefreshRate.Fast;
 
         Assert.True(option.IsOpen);
         var host = Assert.Single(source.Current.Hosts);
