@@ -213,7 +213,7 @@ public sealed class GitViewTests
 
         window.Click(view.FindControl<RadioButton>("GitHubChoice")!);
         Assert.Equal(GitProviderKind.GitHub, model.Provider);
-        Assert.Equal(GitWidgetSettings.DefaultGitHubUrl, view.FindControl<TextBox>("ServerUrlBox")!.Text);
+        Assert.Equal(GitWidgetSettings.DefaultGitHubUrl, model.ServerUrl);
 
         window.Click(view.FindControl<RadioButton>("GitLabChoice")!);
         Assert.Equal(GitProviderKind.GitLab, model.Provider);
@@ -236,12 +236,26 @@ public sealed class GitViewTests
         Assert.True(view.FindControl<Button>("RemoveTokenButton")!.IsVisible);
         Assert.True(view.FindControl<TextBlock>("ConnectionStatusText")!.IsVisible);
         Assert.False(view.FindControl<TextBlock>("NoProjectsHint")!.IsVisible);
+
+        // What the provider has is offered once it is asked for, and narrowed by what is typed.
+        Assert.False(view.FindControl<StackPanel>("AddProjectPanel")!.IsVisible);
+        window.Click(view.FindControl<ToggleButton>("AddProjectButton")!);
         var projects = view.FindControl<ItemsControl>("ProjectList")!;
-        Assert.Equal(2, projects.Visible<CheckBox>().Count());
+        Assert.Equal(2, projects.Visible<Button>().Count());
+        Assert.Equal("0 of 2", view.FindControl<TextBlock>("ProjectsCount")!.Text);
 
         view.FindControl<TextBox>("ProjectFilterBox")!.Focus();
         window.Type("web");
-        Assert.Single(projects.Visible<CheckBox>());
+        window.Click(Assert.Single(projects.Visible<Button>()));
+
+        // Added, it is a row of its own and no longer among those to add; removed, it is offered again.
+        Assert.Equal([new GitProject("2", "acme/web")], _store.Git.Projects);
+        Assert.Empty(projects.Visible<Button>());
+        var remove = Assert.Single(view.FindControl<ItemsControl>("SelectedList")!.Visible<Button>());
+        Assert.Equal("1 of 2", view.FindControl<TextBlock>("ProjectsCount")!.Text);
+        window.Click(remove);
+        Assert.Empty(_store.Git.Projects);
+        Assert.Single(projects.Visible<Button>());
     });
 
     [Fact]
@@ -264,10 +278,7 @@ public sealed class GitViewTests
         window.Type("secret");
 
         // Another server URL takes what was typed for the last one away.
-        var url = view.FindControl<TextBox>("ServerUrlBox")!;
-        url.Focus();
-        url.SelectAll();
-        window.Type("https://git.example.com");
+        model.ServerUrl = "https://git.example.com";
         secretBox.Focus();
         Settle();
         Assert.True(string.IsNullOrEmpty(secretBox.Text));
@@ -305,7 +316,13 @@ public sealed class GitViewTests
         _store.Git.CloudflareAccessClientId = "0123.access";
         _secrets.Write("git/cloudflare-access/git.example.com:443", "cf-secret");
 
-        var (window, view, _) = ShowSettings(token: "token");
+        var (window, view, model) = ShowSettings(token: "token");
+
+        // Signed in, the form is closed: the row says how, and "Change" opens it.
+        Assert.False(view.FindControl<StackPanel>("SignInForm")!.IsVisible);
+        Assert.Equal("Connected as dev", view.FindControl<TextBlock>("ConnectionStatusText")!.Text);
+        window.Click(view.FindControl<Button>("ChangeSignInButton")!);
+        Assert.True(model.IsSignInOpen);
 
         Assert.Equal("0123.access", view.FindControl<TextBox>("CloudflareClientIdBox")!.Text);
         Assert.True(string.IsNullOrEmpty(view.FindControl<TextBox>("CloudflareSecretBox")!.Text));
@@ -316,35 +333,10 @@ public sealed class GitViewTests
         // The page connected with what is stored, and leaving a field changes none of it.
         Assert.Equal("cf-secret", _factory.CloudflareAccesses[^1]!.ClientSecret);
         view.FindControl<TextBox>("CloudflareClientIdBox")!.Focus();
-        view.FindControl<TextBox>("ServerUrlBox")!.Focus();
         view.FindControl<TextBox>("TokenBox")!.Focus();
         Settle();
         Assert.Equal("0123.access", _store.Git.CloudflareAccessClientId);
         Assert.Equal("cf-secret", _secrets.Secrets["git/cloudflare-access/git.example.com:443"]);
-    });
-
-    [Fact]
-    public Task ServerAndInterval_AreTakenOverWhenTheirFieldIsLeft() => Run(() =>
-    {
-        var (window, view, model) = ShowSettings(token: null);
-        var url = view.FindControl<TextBox>("ServerUrlBox")!;
-        var interval = view.FindControl<TextBox>("IntervalBox")!;
-
-        url.Focus();
-        url.SelectAll();
-        window.Type("https://git.example.com");
-        Assert.Equal(GitWidgetSettings.DefaultGitLabUrl, model.ServerUrl);
-
-        interval.Focus();
-        Settle();
-        Assert.Equal("https://git.example.com", model.ServerUrl);
-
-        interval.SelectAll();
-        window.Type("90");
-        url.Focus();
-        Settle();
-        Assert.Equal(90, model.IntervalSeconds);
-        Assert.Equal(90, _store.Git.IntervalSeconds);
     });
 
     private static Border Row<T>(Control view) => view.Visible<Border>().Single(border => border.Classes.Contains("row") && border.DataContext is T);
@@ -403,8 +395,8 @@ public sealed class GitViewTests
             _secrets.Write(_store.Git.SecretKey, token);
         }
 
-        var view = (GitSettingsView)new GitSettingsPage(new GitSettingsSource(_store, _secrets), _factory).CreateView();
-        return (Show(view, 620, 400), view, (GitSettingsPageViewModel)view.DataContext!);
+        var view = (GitSettingsView)new GitSettingsPage(new GitSettingsSource(_store, _secrets), _factory).CreateSection();
+        return (Show(view, 620, 900), view, (GitSettingsPageViewModel)view.DataContext!);
     }
 
     private sealed class Hidden : IOverlayState

@@ -540,9 +540,10 @@ Open the settings, choose *Git*, pick the provider and enter a personal access t
 | GitLab | Scope `read_api` | Everything except retrying pipelines, which needs `api` |
 | GitHub | Classic token with scopes `repo` and `workflow` | Private repositories and re-running failed jobs |
 
-*Test connection* signs in and loads your projects; tick the ones to watch. For a self-managed
-GitLab or GitHub Enterprise Server, enter its address as server URL. Only `https` addresses are
-accepted, because the token is sent with every request.
+*Test connection* signs in and loads your projects; add the ones to watch with *+ Add a project …*
+(*+ Add a repository …* on GitHub). Once signed in, *Change* opens the sign-in again. For a
+self-managed GitLab or GitHub Enterprise Server, enter its address as *Server URL* under *Advanced
+settings*. Only `https` addresses are accepted, because the token is sent with every request.
 
 **Behind Cloudflare Access.** A server that sits behind Cloudflare Access also needs a service
 token, which a policy of the application has to allow (action *Service Auth*). Open *Behind

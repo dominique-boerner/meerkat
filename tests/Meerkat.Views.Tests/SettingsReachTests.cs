@@ -28,7 +28,7 @@ public partial class SettingsReachTests
     /// </summary>
     private static readonly Dictionary<string, string> NotOnAPage = new()
     {
-        ["GitSettingsPageViewModel.Provider"] = "Chosen through IsGitLab and IsGitHub, which are bound.",
+        ["ProjectOptionViewModel.IsVisible"] = "Set by the search text; what it means for the user is bound through IsOffered.",
         ["ServicesSettingsPageViewModel.Kind"] = "Chosen through IsStatusPage, IsHttpStatus and IsCustomJson, which are bound.",
         ["SettingsViewModel.SelectedChannel"] = "Chosen through IsStableChannel and IsPrereleaseChannel, which are bound.",
         ["WidgetPageViewModel.IsFromPlugin"] = "Set by the shell, not by the user; it decides under which heading the widget and its hotkeys stand.",
@@ -45,7 +45,7 @@ public partial class SettingsReachTests
     {
         ["Meerkat"] = (typeof(SettingsViewModel), ["src/Meerkat.App/SettingsUi/SettingsWindow.axaml", "src/Meerkat.App/SettingsUi/MachinesView.axaml", "src/Meerkat.App/SettingsUi/MachineFormView.axaml"]),
         ["Docker"] = (typeof(DockerSettingsPageViewModel), ["src/Meerkat.Widgets.Docker/Views/DockerSettingsView.axaml", "src/Meerkat.Widgets.Docker/Settings/DockerSettingsPage.cs"]),
-        ["Git"] = (typeof(GitSettingsPageViewModel), ["src/Meerkat.Widgets.Git/Views/GitSettingsView.axaml"]),
+        ["Git"] = (typeof(GitSettingsPageViewModel), ["src/Meerkat.Widgets.Git/Views/GitSettingsView.axaml", "src/Meerkat.Widgets.Git/Settings/GitSettingsPage.cs"]),
         ["Notes"] = (typeof(NotesSettingsPageViewModel), ["src/Meerkat.Widgets.Notes/Views/NotesSettingsView.axaml"]),
         ["Server"] = (typeof(ServerSettingsPageViewModel), ["src/Meerkat.Widgets.Server/Views/ServerSettingsView.axaml", "src/Meerkat.Widgets.Server/Settings/ServerSettingsPage.cs"]),
         ["Services"] = (typeof(ServicesSettingsPageViewModel), ["src/Meerkat.Widgets.Services/Views/ServicesSettingsView.axaml"]),

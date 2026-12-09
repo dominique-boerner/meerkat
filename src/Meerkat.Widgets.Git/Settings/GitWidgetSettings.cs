@@ -9,7 +9,7 @@ public sealed class GitWidgetSettings
     public const string DefaultGitLabUrl = "https://gitlab.com";
     public const string DefaultGitHubUrl = "https://github.com";
 
-    private const double MinimumIntervalSeconds = 15;
+    public const double MinimumIntervalSeconds = 15;
 
     public GitProviderKind Provider { get; set; } = GitProviderKind.GitLab;
 

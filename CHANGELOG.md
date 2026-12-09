@@ -41,6 +41,12 @@ The section of a version becomes the text of its GitHub release and is what Meer
   - The settings of *Server* look the same: the machines as rows of a card, each with *Edit* for
     what is watched on it and from which fill level a disk is a warning, and *+ Add a machine …* as
     the last row. How often the machines are checked is under *Advanced settings*.
+  - The settings of *Git* start with the sign-in as one row: the provider and how the connection
+    went, with *Change* for the provider, the token and what a server behind Cloudflare Access
+    needs. Below it the projects the widget shows, as rows with *Remove*, and *+ Add a project …*
+    or *+ Add a repository …* for the others, with a search. Whether only your own runs are shown
+    is under *Show*; the interval and a server of your own are under *Advanced settings*. An
+    interval below 15 seconds is refused, where it was stored before and then not kept to.
   - What could not be stored is said above the page it was changed on. The line at the bottom of
     the window that said that nothing has to be saved is gone.
 

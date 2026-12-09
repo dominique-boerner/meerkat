@@ -15,6 +15,8 @@ using Meerkat.Widgets.Docker;
 using Meerkat.Widgets.Docker.Settings;
 using Meerkat.Widgets.Docker.Views;
 using Ellipse = Avalonia.Controls.Shapes.Ellipse;
+using GitProviders = Meerkat.Widgets.Git.Providers;
+using GitSettings = Meerkat.Widgets.Git.Settings;
 using ServerSettings = Meerkat.Widgets.Server.Settings;
 
 namespace Meerkat.Views.Tests;
@@ -997,6 +999,60 @@ public sealed class SettingsWindowTests : IDisposable
         Assert.Null(description);
         Assert.Equal(1, widget.PagesAsked);
     }
+
+    [Fact]
+    public Task ThePageOfGit_IsTheSignInAndTheProjects_ThenWhatIsShown() => Headless.Run(() =>
+    {
+        var store = new Git.GitSettingsStore();
+        var secrets = new Meerkat.Tests.Git.InMemorySecretStore();
+        var factory = new Meerkat.Tests.Git.FakeGitProviderFactory();
+        var core = new GitProviders.GitProject("1", "acme/core");
+        factory.Providers[GitProviders.GitProviderKind.GitLab].Projects.AddRange([core, new GitProviders.GitProject("2", "acme/web")]);
+        store.Git.Projects = [core];
+        secrets.Write(store.Git.SecretKey, "token");
+        var source = new GitSettings.GitSettingsSource(store, secrets);
+        var git = new GitSettings.GitSettingsPage(source, factory);
+
+        var (window, viewModel) = Show(
+            notesPage: new WidgetOptionsView { DataContext = new WidgetOptionsViewModel(git) },
+            notesSubtitle: git.Description);
+        viewModel.SelectWidget("notes");
+        Headless.Settle(window);
+
+        // Signed in, the row says how; the projects the widget shows are rows, and the rest is one click away.
+        var texts = Texts(window);
+        Assert.Contains("Which repositories show their runs, pull requests and reviews.", texts);
+        Assert.Contains("SIGN-IN", texts);
+        Assert.Contains("GitLab", texts);
+        Assert.Contains("Connected as dev", texts);
+        Assert.Contains("Change", texts);
+        Assert.Contains("PROJECTS", texts);
+        Assert.Contains("1 of 2", texts);
+        Assert.Contains("acme/core", texts);
+        Assert.DoesNotContain("acme/web", texts);
+        Assert.Contains("+ Add a project …", texts);
+        Assert.Contains("SHOW", texts);
+        Assert.Contains("Only runs I triggered", texts);
+        Assert.Contains("(2)", texts);
+        Assert.DoesNotContain("Server URL", texts);
+        Assert.DoesNotContain("Test connection", texts);
+        var project = window.Visible<TextBlock>().Single(text => text.Text == "acme/core");
+        var show = window.Visible<TextBlock>().Single(text => text.Text == "Only runs I triggered");
+        Assert.True(window.Middle(project).Y < window.Middle(show).Y);
+        Picture(window, "git");
+
+        ClickInView(window, window.Visible<ToggleButton>().Single(toggle => toggle.DataContext is ToggleRowViewModel { Title: "Only runs I triggered" }));
+        Headless.Settle(window);
+        Assert.False(store.Git.OnlyMyBranches);
+
+        ClickInView(window, window.Visible<ToggleButton>().Single(toggle => toggle.Name == "Advanced" && toggle.DataContext is WidgetOptionsViewModel));
+        Headless.Settle(window);
+        texts = Texts(window);
+        Assert.Contains("Interval", texts);
+        Assert.Contains("Server URL", texts);
+        Picture(window, "git-advanced");
+        window.Close();
+    });
 
     [Fact]
     public Task ThePageOfServer_IsItsMachines_WithTheRefreshRateAmongWhatFewChange() => Headless.Run(() =>

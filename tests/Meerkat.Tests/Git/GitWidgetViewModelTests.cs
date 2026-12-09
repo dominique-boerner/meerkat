@@ -417,12 +417,76 @@ public class GitWidgetViewModelTests
         source.Update(page.ToSettings(), page.Token);
 
         Assert.Equal(GitConnectionState.Connected, page.ConnectionState);
-        Assert.Equal("Projects · 1 of 2 selected", page.ProjectsSummary);
+        Assert.Equal("1 of 2", page.ProjectsCount);
         Assert.StartsWith("Connected as dev", page.ConnectionStatus);
         Assert.Equal(["shop/shop-core", "shop/shop-portal"], page.Projects.Select(option => option.Project.Name));
         Assert.Equal([new GitProject("2", "shop/shop-portal")], source.Current.Projects);
         Assert.Equal("new-token", _secrets.Secrets["git/gitlab/gitlab.com"]);
         Assert.Equal("new-token", source.ReadToken(source.Current));
+    }
+
+    [Fact]
+    public void SettingsPage_OffersWhatIsNoListAsOptions()
+    {
+        var source = new GitSettingsSource(_settingsStore, _secrets);
+        var page = new GitSettingsPage(source, _factory);
+        var told = 0;
+        page.Changed += (_, _) => told++;
+        var options = page.Options;
+
+        Assert.Equal(("Which repositories show their runs, pull requests and reviews.", "Show"), (page.Description, page.OptionsTitle));
+        Assert.Equal(["Only runs I triggered", "Interval", "Server URL"], options.Select(option => option.Title));
+        Assert.Equal([false, true, true], options.Select(option => option.IsAdvanced));
+
+        var mine = Assert.IsType<WidgetToggleOption>(options[0]);
+        mine.Set(!mine.Get());
+        Assert.Equal(mine.Get(), source.Current.OnlyMyBranches);
+
+        // An interval is a number, and not one the widget would not keep to.
+        var interval = Assert.IsType<WidgetTextOption>(options[1]);
+        Assert.Equal(("60", "60"), (interval.Get(), interval.Default));
+        Assert.Equal("Enter a number of seconds.", interval.Set("often"));
+        Assert.Equal("At least 15 seconds.", interval.Set("5"));
+        Assert.Equal(60, source.Current.IntervalSeconds);
+        Assert.Null(interval.Set(" 90 "));
+        Assert.Equal(90, source.Current.IntervalSeconds);
+
+        // The server of the provider itself reads as nothing entered, so only a server of one's own counts as changed.
+        var server = Assert.IsType<WidgetTextOption>(options[2]);
+        Assert.Equal((string.Empty, string.Empty), (server.Get(), server.Default));
+        Assert.Null(server.Set(" https://git.example.com "));
+        Assert.Equal("https://git.example.com", source.Current.ServerUrl);
+        Assert.Equal("https://git.example.com", server.Get());
+        Assert.Null(server.Set(string.Empty));
+        Assert.Equal(GitWidgetSettings.DefaultGitLabUrl, source.Current.ServerUrl);
+        Assert.Equal(4, told);
+    }
+
+    [Fact]
+    public void SettingsPage_AProjectIsAddedFromThoseOfferedAndRemovedAgain()
+    {
+        var page = new GitSettingsPageViewModel(new GitSettingsSource(_settingsStore, _secrets), _factory);
+        var changes = 0;
+        page.Changed += (_, _) => changes++;
+        page.Projects.Add(new ProjectOptionViewModel(Core, isSelected: false));
+        var core = page.Projects[0];
+        Assert.True(core.IsOffered);
+
+        // Without a token the form to enter one is open.
+        Assert.True(page.IsSignInOpen);
+        page.ToggleSignInCommand.Execute(null);
+        Assert.False(page.IsSignInOpen);
+
+        core.AddCommand.Execute(null);
+        Assert.True(core.IsSelected);
+        Assert.False(core.IsOffered);
+
+        core.RemoveCommand.Execute(null);
+        Assert.False(core.IsSelected);
+
+        // Hidden by the search, it is not offered either.
+        page.ProjectFilter = "nothing like it";
+        Assert.False(core.IsOffered);
     }
 
     [Fact]
@@ -458,7 +522,7 @@ public class GitWidgetViewModelTests
         Assert.True(page.ShowStoredTokenPlaceholder);
         Assert.Equal(["shop/shop-core", "shop/shop-portal", "docs/handbook"], page.Projects.Select(option => option.Project.Name));
         Assert.Equal([true, false, false], page.Projects.Select(option => option.IsSelected));
-        Assert.Equal("Projects · 1 of 3 selected", page.ProjectsSummary);
+        Assert.Equal("1 of 3", page.ProjectsCount);
 
         // The stored token itself never appears in the page.
         Assert.Equal(string.Empty, page.Token);
@@ -468,7 +532,7 @@ public class GitWidgetViewModelTests
         Assert.Equal([true, true, false], page.Projects.Select(option => option.IsVisible));
 
         page.Projects[1].IsSelected = true;
-        Assert.Equal("Projects · 2 of 3 selected", page.ProjectsSummary);
+        Assert.Equal("2 of 3", page.ProjectsCount);
 
         page.Token = "replacement";
         Assert.False(page.ShowStoredTokenPlaceholder);

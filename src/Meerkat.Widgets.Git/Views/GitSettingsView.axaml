@@ -2,17 +2,56 @@
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:settings="using:Meerkat.Widgets.Git.Settings">
+    <!--
+      What the options of the Git widget cannot say, shown above them in the settings: where the widget
+      signs in and which projects it shows. The options themselves are drawn by the shell.
+    -->
     <UserControl.Resources>
         <ControlTheme x:Key="LinkButton" TargetType="Button">
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="{DynamicResource Overlay.Accent}" />
             <Setter Property="Template">
                 <ControlTemplate TargetType="Button">
-                    <TextBlock Background="Transparent" Text="{TemplateBinding Content}" TextDecorations="Underline" FontSize="11" />
+                    <TextBlock Background="{TemplateBinding Background}"
+                               Foreground="{TemplateBinding Foreground}"
+                               Text="{TemplateBinding Content}" />
                 </ControlTemplate>
             </Setter>
         </ControlTheme>
-        <!-- The heading of a section that is closed until somebody needs it. -->
+        <!-- The last row of the projects: it opens what there is to add and closes it again. -->
+        <ControlTheme x:Key="LinkToggle" TargetType="ToggleButton">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Accent}" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="ToggleButton">
+                    <TextBlock Background="{TemplateBinding Background}"
+                               Foreground="{TemplateBinding Foreground}"
+                               Text="{TemplateBinding Content}" />
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
+        <!-- A project offered for adding. -->
+        <ControlTheme x:Key="ProjectChoice" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="Button">
+                    <Border Name="Chrome" Background="{TemplateBinding Background}" CornerRadius="4" Padding="8,5">
+                        <TextBlock Text="{TemplateBinding Content}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Overlay.Text}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#Chrome">
+                <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
+            </Style>
+            <Style Selector="^:focus-visible /template/ Border#Chrome">
+                <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
+            </Style>
+        </ControlTheme>
+        <!-- The heading of a part of the sign-in that is closed until somebody needs it. -->
         <ControlTheme x:Key="SectionToggle" TargetType="ToggleButton">
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
@@ -38,7 +77,7 @@
         </ControlTheme>
     </UserControl.Resources>
     <UserControl.Styles>
-        <!-- Tab goes through all projects, as on Windows; an Avalonia list takes one stop only. -->
+        <!-- Tab goes through all projects; a list takes one stop only otherwise. -->
         <Style Selector="ItemsControl">
             <Setter Property="KeyboardNavigation.TabNavigation" Value="Continue" />
         </Style>
@@ -52,162 +91,240 @@
             <Setter Property="Fill" Value="{DynamicResource Overlay.Danger}" />
         </Style>
         <Style Selector="TextBlock.connectionStatus">
-            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
         </Style>
         <Style Selector="TextBlock.connectionStatus.failed">
             <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
         </Style>
-        <!-- An interval that is not a number is outlined, as Windows does. -->
-        <Style Selector="TextBox:error /template/ Border#Chrome">
-            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Danger}" />
+        <!-- A card as the options below are in, so that the section reads as part of the same page. -->
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceRaised}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="16,0" />
+            <Setter Property="ClipToBounds" Value="True" />
+        </Style>
+        <!-- Every row draws a line above itself, and the card cuts off the one of its first row. -->
+        <Style Selector="Border.card > :is(Panel)">
+            <Setter Property="Margin" Value="0,-1,0,0" />
+        </Style>
+        <Style Selector="Border.row">
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
+            <Setter Property="BorderThickness" Value="0,1,0,0" />
+            <Setter Property="Padding" Value="0,11" />
+        </Style>
+        <Style Selector="TextBlock.heading">
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
     </UserControl.Styles>
 
-    <Grid ColumnDefinitions="*,24,*">
-        <StackPanel Grid.Column="0">
-            <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="Provider" />
-            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                <RadioButton x:Name="GitLabChoice" Theme="{DynamicResource Overlay.Chip}" Content="GitLab" GroupName="GitProvider" IsChecked="{Binding IsGitLab}" />
-                <RadioButton x:Name="GitHubChoice" Theme="{DynamicResource Overlay.Chip}" Content="GitHub" GroupName="GitProvider" IsChecked="{Binding IsGitHub}" Margin="4,0,0,0" />
+    <StackPanel>
+        <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="heading" Text="SIGN-IN" Margin="0,4,0,6" HorizontalAlignment="Left" />
+        <Border Classes="card">
+            <StackPanel>
+                <Border Classes="row">
+                    <StackPanel>
+                        <!-- Where the widget signs in and what came of it; the form below is for changing that. -->
+                        <DockPanel>
+                            <Button x:Name="ChangeSignInButton"
+                                    DockPanel.Dock="Right"
+                                    Theme="{StaticResource LinkButton}"
+                                    Content="Change"
+                                    VerticalAlignment="Center"
+                                    Margin="12,0,0,0"
+                                    Command="{Binding ToggleSignInCommand}" />
+                            <StackPanel Margin="0,0,10,0">
+                                <TextBlock Text="{Binding ProviderName}" FontSize="13" Foreground="{DynamicResource Overlay.Text}" />
+                                <DockPanel Margin="0,2,0,0">
+                                    <Ellipse DockPanel.Dock="Left"
+                                             Width="7"
+                                             Height="7"
+                                             Margin="0,4,7,0"
+                                             VerticalAlignment="Top"
+                                             Classes="connection"
+                                             Classes.connected="{Binding ConnectionState, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static settings:GitConnectionState.Connected}}"
+                                             Classes.failed="{Binding ConnectionState, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static settings:GitConnectionState.Failed}}"
+                                             IsVisible="{Binding ConnectionStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                    <Panel>
+                                        <TextBlock x:Name="ConnectionStatusText"
+                                                   TextWrapping="Wrap"
+                                                   FontSize="11"
+                                                   Text="{Binding ConnectionStatus}"
+                                                   Classes="connectionStatus"
+                                                   Classes.failed="{Binding ConnectionState, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static settings:GitConnectionState.Failed}}"
+                                                   IsVisible="{Binding ConnectionStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                        <TextBlock x:Name="NotConnectedText"
+                                                   FontSize="11"
+                                                   Foreground="{DynamicResource Overlay.TextMuted}"
+                                                   Text="Not connected"
+                                                   IsVisible="{Binding ConnectionStatus, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                                    </Panel>
+                                </DockPanel>
+                            </StackPanel>
+                        </DockPanel>
+
+                        <StackPanel x:Name="SignInForm" Margin="0,14,0,2" IsVisible="{Binding IsSignInOpen}">
+                            <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="Provider" />
+                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                <RadioButton x:Name="GitLabChoice" Theme="{DynamicResource Overlay.Chip}" Content="GitLab" GroupName="GitProvider" IsChecked="{Binding IsGitLab}" />
+                                <RadioButton x:Name="GitHubChoice" Theme="{DynamicResource Overlay.Chip}" Content="GitHub" GroupName="GitProvider" IsChecked="{Binding IsGitHub}" Margin="4,0,0,0" />
+                            </StackPanel>
+
+                            <DockPanel Margin="0,14,0,0">
+                                <ContentControl DockPanel.Dock="Right" Theme="{DynamicResource Overlay.Info}" VerticalAlignment="Top" Margin="6,2,0,0"
+                                                ToolTip.Tip="The token is stored in the keyring of your system, not in the settings file, as soon as a connection proved that it works. Type a new token and test the connection to replace the stored one." />
+                                <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="{Binding TokenLabel}" TextWrapping="Wrap" />
+                            </DockPanel>
+                            <DockPanel Margin="0,6,0,0">
+                                <Button x:Name="TestButton" DockPanel.Dock="Right" Content="Test connection" Margin="8,0,0,0" Command="{Binding TestConnectionCommand}" />
+                                <Grid>
+                                    <TextBox x:Name="TokenBox" PasswordChar="●" TextChanged="OnTokenChanged" />
+                                    <!-- The stored token is never loaded into the page; dots show that there is one. -->
+                                    <TextBlock x:Name="StoredTokenPlaceholder"
+                                               Text="••••••••••••••••••••"
+                                               Margin="8,0,0,0"
+                                               VerticalAlignment="Center"
+                                               IsHitTestVisible="False"
+                                               Foreground="{DynamicResource Overlay.TextMuted}"
+                                               IsVisible="{Binding ShowStoredTokenPlaceholder}" />
+                                </Grid>
+                            </DockPanel>
+
+                            <Button x:Name="RemoveTokenButton"
+                                    Theme="{StaticResource LinkButton}"
+                                    Content="Remove stored token"
+                                    FontSize="11"
+                                    HorizontalAlignment="Left"
+                                    Margin="0,8,0,0"
+                                    Command="{Binding RemoveTokenCommand}"
+                                    IsVisible="{Binding HasStoredToken}" />
+
+                            <StackPanel x:Name="CloudflareSection" Margin="0,14,0,0" IsVisible="{Binding CanUseCloudflareAccess}">
+                                <ToggleButton x:Name="CloudflareToggle"
+                                              Theme="{StaticResource SectionToggle}"
+                                              Content="Behind Cloudflare Access"
+                                              HorizontalAlignment="Left" />
+                                <StackPanel x:Name="CloudflareFields" IsVisible="{Binding #CloudflareToggle.IsChecked}">
+                                    <DockPanel Margin="0,8,0,0">
+                                        <ContentControl DockPanel.Dock="Right" Theme="{DynamicResource Overlay.Info}" VerticalAlignment="Top" Margin="6,2,0,0"
+                                                        ToolTip.Tip="Only for a server behind Cloudflare Access: the service token that its policy allows. The secret is stored in the keyring of your system as soon as a connection proved that it works, for this server only. Test the connection after entering it." />
+                                        <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="Service token client ID" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                    <TextBox x:Name="CloudflareClientIdBox" Margin="0,6,0,0" Text="{Binding CloudflareClientId, UpdateSourceTrigger=LostFocus}" />
+
+                                    <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="Service token client secret" TextWrapping="Wrap" Margin="0,10,0,0" />
+                                    <Grid Margin="0,6,0,0">
+                                        <TextBox x:Name="CloudflareSecretBox" PasswordChar="●" TextChanged="OnCloudflareSecretChanged" />
+                                        <TextBlock x:Name="StoredCloudflareSecretPlaceholder"
+                                                   Text="••••••••••••••••••••"
+                                                   Margin="8,0,0,0"
+                                                   VerticalAlignment="Center"
+                                                   IsHitTestVisible="False"
+                                                   Foreground="{DynamicResource Overlay.TextMuted}"
+                                                   IsVisible="{Binding ShowStoredCloudflareSecretPlaceholder}" />
+                                    </Grid>
+                                    <TextBlock x:Name="CloudflareServerHintText"
+                                               Theme="{DynamicResource Overlay.Hint}"
+                                               TextWrapping="Wrap"
+                                               TextTrimming="None"
+                                               Margin="0,6,0,0"
+                                               Text="{Binding CloudflareServerHint}" />
+                                    <Button x:Name="RemoveCloudflareSecretButton"
+                                            Theme="{StaticResource LinkButton}"
+                                            Content="Remove stored secret"
+                                            FontSize="11"
+                                            HorizontalAlignment="Left"
+                                            Margin="0,4,0,0"
+                                            Command="{Binding RemoveCloudflareSecretCommand}"
+                                            IsVisible="{Binding HasStoredCloudflareSecret}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
             </StackPanel>
+        </Border>
 
-            <DockPanel Margin="0,14,0,0">
-                <ContentControl DockPanel.Dock="Right" Theme="{DynamicResource Overlay.Info}" VerticalAlignment="Top" Margin="6,2,0,0"
-                                ToolTip.Tip="The token is stored in the keyring of your system, not in the settings file, as soon as a connection proved that it works. Type a new token and test the connection to replace the stored one." />
-                <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="{Binding TokenLabel}" TextWrapping="Wrap" />
-            </DockPanel>
-            <DockPanel Margin="0,6,0,0">
-                <Button x:Name="TestButton" DockPanel.Dock="Right" Content="Test connection" Margin="8,0,0,0" Command="{Binding TestConnectionCommand}" />
-                <Grid>
-                    <TextBox x:Name="TokenBox" PasswordChar="●" TextChanged="OnTokenChanged" />
-                    <!-- The stored token is never loaded into the page; dots show that there is one. -->
-                    <TextBlock x:Name="StoredTokenPlaceholder"
-                               Text="••••••••••••••••••••"
-                               Margin="8,0,0,0"
-                               VerticalAlignment="Center"
-                               IsHitTestVisible="False"
-                               Foreground="{DynamicResource Overlay.TextMuted}"
-                               IsVisible="{Binding ShowStoredTokenPlaceholder}" />
-                </Grid>
-            </DockPanel>
-
-            <DockPanel Margin="0,8,0,0">
-                <Ellipse DockPanel.Dock="Left"
-                         Width="7"
-                         Height="7"
-                         Margin="0,4,7,0"
-                         VerticalAlignment="Top"
-                         Classes="connection"
-                         Classes.connected="{Binding ConnectionState, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static settings:GitConnectionState.Connected}}"
-                         Classes.failed="{Binding ConnectionState, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static settings:GitConnectionState.Failed}}"
-                         IsVisible="{Binding ConnectionStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                <TextBlock x:Name="ConnectionStatusText"
-                           TextWrapping="Wrap"
-                           FontSize="11"
-                           Text="{Binding ConnectionStatus}"
-                           Classes="connectionStatus"
-                           Classes.failed="{Binding ConnectionState, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static settings:GitConnectionState.Failed}}"
-                           IsVisible="{Binding ConnectionStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-            </DockPanel>
-
-            <Button x:Name="RemoveTokenButton"
-                    Theme="{StaticResource LinkButton}"
-                    Content="Remove stored token"
-                    HorizontalAlignment="Left"
-                    Margin="0,4,0,0"
-                    Command="{Binding RemoveTokenCommand}"
-                    IsVisible="{Binding HasStoredToken}" />
-
-            <CheckBox Margin="0,14,0,0" Content="{Binding OnlyMineLabel}" IsChecked="{Binding OnlyMyBranches}" />
-
-            <StackPanel x:Name="CloudflareSection" Margin="0,14,0,0" IsVisible="{Binding CanUseCloudflareAccess}">
-                <ToggleButton x:Name="CloudflareToggle"
-                              Theme="{StaticResource SectionToggle}"
-                              Content="Behind Cloudflare Access"
-                              HorizontalAlignment="Left" />
-                <StackPanel x:Name="CloudflareFields" IsVisible="{Binding #CloudflareToggle.IsChecked}">
-                    <DockPanel Margin="0,8,0,0">
-                        <ContentControl DockPanel.Dock="Right" Theme="{DynamicResource Overlay.Info}" VerticalAlignment="Top" Margin="6,2,0,0"
-                                        ToolTip.Tip="Only for a server behind Cloudflare Access: the service token that its policy allows. The secret is stored in the keyring of your system as soon as a connection proved that it works, for this server only. Test the connection after entering it." />
-                        <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="Service token client ID" TextWrapping="Wrap" />
-                    </DockPanel>
-                    <TextBox x:Name="CloudflareClientIdBox" Margin="0,6,0,0" Text="{Binding CloudflareClientId, UpdateSourceTrigger=LostFocus}" />
-
-                    <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="Service token client secret" TextWrapping="Wrap" Margin="0,10,0,0" />
-                    <Grid Margin="0,6,0,0">
-                        <TextBox x:Name="CloudflareSecretBox" PasswordChar="●" TextChanged="OnCloudflareSecretChanged" />
-                        <TextBlock x:Name="StoredCloudflareSecretPlaceholder"
-                                   Text="••••••••••••••••••••"
-                                   Margin="8,0,0,0"
-                                   VerticalAlignment="Center"
-                                   IsHitTestVisible="False"
-                                   Foreground="{DynamicResource Overlay.TextMuted}"
-                                   IsVisible="{Binding ShowStoredCloudflareSecretPlaceholder}" />
-                    </Grid>
-                    <TextBlock x:Name="CloudflareServerHintText"
-                               Theme="{DynamicResource Overlay.Hint}"
-                               TextWrapping="Wrap"
-                               TextTrimming="None"
-                               Margin="0,6,0,0"
-                               Text="{Binding CloudflareServerHint}" />
-                    <Button x:Name="RemoveCloudflareSecretButton"
-                            Theme="{StaticResource LinkButton}"
-                            Content="Remove stored secret"
-                            HorizontalAlignment="Left"
-                            Margin="0,4,0,0"
-                            Command="{Binding RemoveCloudflareSecretCommand}"
-                            IsVisible="{Binding HasStoredCloudflareSecret}" />
-                </StackPanel>
-            </StackPanel>
+        <!-- The projects the widget shows, and as the last row what else the provider has. -->
+        <StackPanel Orientation="Horizontal" Margin="0,20,0,6">
+            <TextBlock x:Name="ProjectsHeading" Theme="{DynamicResource Overlay.ColumnHeader}" Classes="heading" Text="{Binding ProjectsHeading}" />
+            <TextBlock x:Name="ProjectsCount"
+                       Theme="{DynamicResource Overlay.Hint}"
+                       Margin="10,0,0,0"
+                       VerticalAlignment="Center"
+                       Text="{Binding ProjectsCount}"
+                       IsVisible="{Binding !!Projects.Count}" />
         </StackPanel>
+        <Border Classes="card">
+            <StackPanel>
+                <ItemsControl x:Name="SelectedList" ItemsSource="{Binding Projects}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Classes="row" IsVisible="{Binding IsSelected}">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right"
+                                            Theme="{StaticResource LinkButton}"
+                                            Content="Remove"
+                                            VerticalAlignment="Center"
+                                            Margin="12,0,0,0"
+                                            Foreground="{DynamicResource Overlay.Danger}"
+                                            Command="{Binding RemoveCommand}" />
+                                    <TextBlock Text="{Binding Project.Name}"
+                                               FontSize="13"
+                                               FontFamily="{DynamicResource Overlay.MonoFont}"
+                                               VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource Overlay.Text}" />
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
 
-        <StackPanel Grid.Column="2">
-            <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="Server URL" />
-            <TextBox x:Name="ServerUrlBox" Margin="0,6,0,0" Text="{Binding ServerUrl, UpdateSourceTrigger=LostFocus}" />
+                <Border Classes="row">
+                    <StackPanel>
+                        <ToggleButton x:Name="AddProjectButton"
+                                      Theme="{StaticResource LinkToggle}"
+                                      HorizontalAlignment="Left"
+                                      Content="{Binding AddProjectLabel}"
+                                      IsChecked="{Binding IsAdding}"
+                                      IsVisible="{Binding !!Projects.Count}" />
+                        <!-- Without a connection the provider was not asked, and there is nothing to add from. -->
+                        <TextBlock x:Name="NoProjectsHint"
+                                   Theme="{DynamicResource Overlay.Hint}"
+                                   TextWrapping="Wrap"
+                                   TextTrimming="None"
+                                   Text="Enter a token and test the connection to load the list."
+                                   IsVisible="{Binding !Projects.Count}" />
 
-            <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="{Binding ProjectsSummary}" Margin="0,14,0,0" />
-            <Grid Margin="0,6,0,0">
-                <TextBox x:Name="ProjectFilterBox" Text="{Binding ProjectFilter}" Padding="6,3" />
-                <TextBlock Theme="{DynamicResource Overlay.Hint}"
-                           Text="Search …"
-                           Margin="9,0,0,0"
-                           IsHitTestVisible="False"
-                           IsVisible="{Binding ProjectFilter, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
-            </Grid>
-            <Border Height="104"
-                    Margin="0,4,0,0"
-                    Padding="8,4"
-                    CornerRadius="4"
-                    BorderThickness="1"
-                    BorderBrush="{DynamicResource Overlay.Border}">
-                <Grid>
-                    <ScrollViewer Focusable="False">
-                        <ItemsControl x:Name="ProjectList" ItemsSource="{Binding Projects}" Focusable="False">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <CheckBox Margin="0,4"
-                                              Content="{Binding Project.Name}"
-                                              IsChecked="{Binding IsSelected}"
-                                              IsVisible="{Binding IsVisible}" />
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
-                    <TextBlock x:Name="NoProjectsHint"
-                               Theme="{DynamicResource Overlay.Hint}"
-                               TextWrapping="Wrap"
-                               TextTrimming="None"
-                               VerticalAlignment="Center"
-                               Text="Enter a token and test the connection to load the list."
-                               IsVisible="{Binding !Projects.Count}" />
-                </Grid>
-            </Border>
-
-            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="Interval" Margin="0,0,12,0" />
-                <TextBox x:Name="IntervalBox" Width="70" FontFamily="{DynamicResource Overlay.MonoFont}" Text="{Binding IntervalSeconds, UpdateSourceTrigger=LostFocus}" />
-                <TextBlock Theme="{DynamicResource Overlay.Hint}" Text="seconds" Margin="8,0,0,0" />
+                        <StackPanel x:Name="AddProjectPanel" Margin="0,10,0,0" IsVisible="{Binding IsAdding}">
+                            <Grid>
+                                <TextBox x:Name="ProjectFilterBox" Text="{Binding ProjectFilter}" Padding="6,3" />
+                                <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                                           Text="Search …"
+                                           Margin="9,0,0,0"
+                                           VerticalAlignment="Center"
+                                           IsHitTestVisible="False"
+                                           IsVisible="{Binding ProjectFilter, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                            </Grid>
+                            <ScrollViewer MaxHeight="168" Margin="0,6,0,0" Focusable="False">
+                                <ItemsControl x:Name="ProjectList" ItemsSource="{Binding Projects}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Theme="{StaticResource ProjectChoice}"
+                                                    Content="{Binding Project.Name}"
+                                                    Command="{Binding AddCommand}"
+                                                    IsVisible="{Binding IsOffered}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
             </StackPanel>
-        </StackPanel>
-    </Grid>
+        </Border>
+    </StackPanel>
 </UserControl>
