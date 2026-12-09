@@ -25,10 +25,6 @@ on:
         required: true
       MACOS_NOTARY_ISSUER_ID:
         required: true
-  # Only until this is on main: a workflow that is not there cannot be started by hand. Taken out
-  # again before the pull request is merged.
-  push:
-    branches: [macos-signed-dmg]
   workflow_dispatch:
     inputs:
       version:
