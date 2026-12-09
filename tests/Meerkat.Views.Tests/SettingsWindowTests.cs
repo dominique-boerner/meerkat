@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Meerkat.Abstractions;
 using Meerkat.App.Overlay;
 using Meerkat.App.Settings;
 using Meerkat.App.SettingsUi;
@@ -896,6 +897,97 @@ public sealed class SettingsWindowTests : IDisposable
         Assert.False(IsShown(window, "PluginFoot"));
         window.Close();
     });
+
+    [Fact]
+    public Task PageOfAWidget_IsDrawnFromTheOptionsTheWidgetDescribes() => Headless.Run(() =>
+    {
+        var widget = new DescribedWidget();
+        var (page, description) = WidgetSettingsPages.Create(widget);
+        var (window, viewModel) = Show(notesPage: page, notesSubtitle: description);
+
+        viewModel.SelectWidget("notes");
+        Headless.Settle(window);
+
+        // What most set is in view, with what the widget draws by itself below, and the rest is folded away.
+        var texts = Texts(window);
+        Assert.Contains("Which images are scanned.", texts);
+        Assert.Contains("Scan images", texts);
+        Assert.Contains("Looks for known vulnerabilities.", texts);
+        Assert.Contains("Refresh", texts);
+        Assert.Contains("the machines of the widget", texts);
+        Assert.Contains("Advanced settings", texts);
+        Assert.Contains("(3)", texts);
+        Assert.DoesNotContain("Scan at", texts);
+        Assert.DoesNotContain("the page the widget drew before", texts);
+        Assert.Equal(0, widget.PagesAsked);
+        Picture(window, "options");
+
+        // Few answers are buttons side by side, and a click stores at once.
+        window.Click(window.Visible<RadioButton>().Single(choice => choice.Content as string == "Fast"));
+        Assert.Equal("fast", widget.Refresh);
+
+        ClickInView(window, window.Visible<ToggleButton>().Single(toggle => toggle.Name == "Advanced" && toggle.DataContext is WidgetOptionsViewModel));
+        Headless.Settle(window);
+        Assert.Contains("Scan at", Texts(window));
+        Assert.Contains("Warn from", Texts(window));
+
+        // What is typed is handed over with Enter; what the widget refuses stays, with the reason below.
+        var time = window.Visible<TextBox>().Single(box => box.DataContext is TextRowViewModel);
+        time.BringIntoView();
+        Headless.Settle(window);
+        time.Focus();
+        time.SelectAll();
+        window.Type("soon");
+        window.Press(Key.Enter);
+        Headless.Settle(window);
+        Assert.Equal("03:00", widget.Time);
+        Assert.Contains("Enter the time as hh:mm.", Texts(window));
+
+        time.SelectAll();
+        window.Type("04:30");
+        window.Press(Key.Enter);
+        Headless.Settle(window);
+        Assert.Equal("04:30", widget.Time);
+        Assert.DoesNotContain("Enter the time as hh:mm.", Texts(window));
+        Assert.Contains("1 changed", Texts(window));
+        Picture(window, "options-advanced");
+
+        // Leaving the field hands over as well, as there is no button to save.
+        time.SelectAll();
+        window.Type("05:00");
+        window.Visible<ComboBox>().Single(box => box.DataContext is ChoiceRowViewModel).Focus();
+        Headless.Settle(window);
+        Assert.Equal("05:00", widget.Time);
+
+        var reset = window.Visible<Button>().Single(button => button.Name == "Reset" && button.DataContext is WidgetOptionsViewModel);
+        ClickInView(window, reset);
+        Headless.Settle(window);
+        Assert.Equal("03:00", widget.Time);
+        Assert.Equal("03:00", time.Text);
+        Assert.DoesNotContain("1 changed", Texts(window));
+
+        // Switching the scan off takes its details away, and with them the fold.
+        var scan = window.Visible<ToggleButton>().Single(toggle => toggle.DataContext is ToggleRowViewModel { Title: "Scan images" });
+        ClickInView(window, scan);
+        Headless.Settle(window);
+        Assert.False(widget.Scan);
+        Assert.DoesNotContain("Advanced settings", Texts(window));
+        Assert.DoesNotContain("Scan at", Texts(window));
+        window.Close();
+    });
+
+    [Fact]
+    public void AWidgetThatDescribesNoOptions_KeepsThePageItDraws()
+    {
+        var widget = new DescribedWidget { Describes = false };
+
+        var (page, description) = WidgetSettingsPages.Create(widget);
+
+        Assert.Equal("the page the widget drew before", Assert.IsType<TextBlock>(page).Text);
+        Assert.Null(description);
+        Assert.Equal(1, widget.PagesAsked);
+    }
+
     [Fact]
     public Task APlugin_IsSwitchedOffAndRemoved_ForTheNextStart() => Headless.Run(() =>
     {
@@ -1065,12 +1157,14 @@ public sealed class SettingsWindowTests : IDisposable
         bool canSwitchOffStatusBar = true,
         string? hotkeyWarning = null,
         Action? openSettingsFile = null,
-        PluginViewModel? widgetPlugin = null)
+        PluginViewModel? widgetPlugin = null,
+        Control? notesPage = null,
+        string? notesSubtitle = null)
     {
         updates ??= _updates;
         var store = new FakeStore();
         var machines = new MachinesPageViewModel(new MachineRegistry(store, store), new FakeSshClient(), ["build"]);
-        var notes = new WidgetPageViewModel("notes", "Notes", isEnabled: true, new TextBlock { Text = "page of the notes" });
+        var notes = new WidgetPageViewModel("notes", "Notes", isEnabled: true, notesPage ?? new TextBlock { Text = "page of the notes" }) { Subtitle = notesSubtitle };
         var quickNote = new WidgetHotkeyViewModel("notes/quick-note", "Quick note", "Notes", "Ctrl+Alt+N", "notes");
 
         // The widget of the plugin comes first, as the shell may hand them over in any order.
@@ -1136,6 +1230,110 @@ public sealed class SettingsWindowTests : IDisposable
     private sealed class Resume(Action resume) : IDisposable
     {
         public void Dispose() => resume();
+    }
+
+    /// <summary>A widget that says what can be set about it, and still has the page it drew before.</summary>
+    private sealed class DescribedWidget : IOverlayWidget, IWidgetSettings, IWidgetSettingsPage
+    {
+        /// <summary>False for a widget built before options could be described.</summary>
+        public bool Describes { get; init; } = true;
+
+        public bool Scan { get; private set; } = true;
+
+        public string Refresh { get; private set; } = "normal";
+
+        public string Threshold { get; private set; } = "high";
+
+        public string Time { get; private set; } = "03:00";
+
+        public bool OnlyFixable { get; private set; }
+
+        public int PagesAsked { get; private set; }
+
+        public string Id => "notes";
+
+        public string Title => "Notes";
+
+        public Control View { get; } = new TextBlock();
+
+        public IWidgetSettings? Settings => Describes ? this : null;
+
+        public IWidgetSettingsPage SettingsPage => this;
+
+        public string Description => "Which images are scanned.";
+
+        public IReadOnlyList<WidgetOption> Options =>
+        [
+            new WidgetToggleOption
+            {
+                Title = "Scan images",
+                Hint = "Looks for known vulnerabilities.",
+                Default = true,
+                Get = () => Scan,
+                Set = value => Scan = value,
+            },
+            new WidgetChoiceOption
+            {
+                Title = "Refresh",
+                Hint = "How often the containers are read.",
+                Choices = [new("fast", "Fast"), new("normal", "Normal"), new("economical", "Economical")],
+                Default = "normal",
+                Get = () => Refresh,
+                Set = value => Refresh = value,
+            },
+            new WidgetChoiceOption
+            {
+                Title = "Warn from",
+                Hint = "The severity from which an image is reported.",
+                IsAdvanced = true,
+                IsAvailable = () => Scan,
+                Choices = [new("low", "Low"), new("medium", "Medium"), new("high", "High"), new("critical", "Critical")],
+                Default = "high",
+                Get = () => Threshold,
+                Set = value => Threshold = value,
+            },
+            new WidgetTextOption
+            {
+                Title = "Scan at",
+                Hint = "The time of the daily scan.",
+                IsAdvanced = true,
+                IsAvailable = () => Scan,
+                Placeholder = "hh:mm",
+                IsCode = true,
+                Default = "03:00",
+                Get = () => Time,
+                Set = value =>
+                {
+                    if (!TimeOnly.TryParseExact(value, "HH:mm", out _))
+                    {
+                        return "Enter the time as hh:mm.";
+                    }
+
+                    Time = value;
+                    return null;
+                },
+            },
+            new WidgetToggleOption
+            {
+                Title = "Only fixable",
+                IsAdvanced = true,
+                IsAvailable = () => Scan,
+                Get = () => OnlyFixable,
+                Set = value => OnlyFixable = value,
+            },
+        ];
+
+        public Control CreateSection() => new TextBlock { Text = "the machines of the widget" };
+
+        public Control CreateView()
+        {
+            PagesAsked++;
+            return new TextBlock { Text = "the page the widget drew before" };
+        }
+
+        public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     /// <summary>Keeps what it is given, as the secret store of a system does.</summary>

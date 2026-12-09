@@ -17,6 +17,17 @@ public interface IOverlayWidget
     /// <summary>Optional content shown above the view, for example a summary and buttons.</summary>
     Control? HeaderView => null;
 
+    /// <summary>
+    /// What can be set about the widget, as options the shell draws; null for a widget that has nothing
+    /// to set. Read once when the settings open. This is the way to a settings page: it looks like every
+    /// other, and what a list of options cannot say goes into <see cref="IWidgetSettings.CreateSection"/>.
+    /// </summary>
+    IWidgetSettings? Settings => null;
+
+    /// <summary>
+    /// A settings page the widget draws all by itself. Kept for the widgets that were built with it;
+    /// a widget that has <see cref="Settings"/> is shown with those, and this is not asked for.
+    /// </summary>
     IWidgetSettingsPage? SettingsPage => null;
 
     /// <summary>The widget's entry in the status bar, or null if it has nothing to report yet.</summary>

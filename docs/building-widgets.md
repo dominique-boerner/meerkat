@@ -130,7 +130,8 @@ public sealed class DiskWidget(IOverlayState overlayState) : IOverlayWidget
 | `GetMachineActions` | Obsolete: add a `MachineAction` through `IMeerkatApp` instead, see [Actions for a machine](#actions-for-a-machine). |
 | `ReportsDescription`, `Reports` | Optional: what the widget lets plugins read and act on, see [Reports](#reports). |
 | `StatusChanged` | Raise it whenever `Status`, `AdditionalStatuses`, `Alerts`, `StatusCard` or what `GetMachineActions` answers changed. It may be raised from any thread. |
-| `SettingsPage` | Optional settings editor, see [Settings](#settings). |
+| `Settings` | Optional: what can be set about the widget, as options Meerkat draws the page from, see [Settings](#settings). |
+| `SettingsPage` | Optional settings page the widget draws all by itself; not asked for where `Settings` is there. |
 | `StartAsync` / `StopAsync` | Called when the widget is enabled, disabled or restarted, and on shutdown. Both run on the UI thread. |
 
 ## 3. Register the widget
@@ -264,8 +265,8 @@ does. Meerkat loads a plugin built against the same major version and a minor ve
 
 | Built against | Meerkat brings | |
 |---|---|---|
-| 2.0 | 2.3 | Loaded: a minor version only adds |
-| 2.4 | 2.3 | Refused: the plugin may use what this Meerkat lacks; update Meerkat |
+| 2.0 | 2.4 | Loaded: a minor version only adds |
+| 2.5 | 2.4 | Refused: the plugin may use what this Meerkat lacks; update Meerkat |
 | 1.x | 2.0 | Refused: something a plugin may use changed; rebuild the plugin against 2.0, see [Moving a plugin to 2.0](moving-plugins-to-2.md) |
 
 ### Trust
@@ -936,12 +937,95 @@ var settings = settingsStore.Load<DiskSettings>("disk");
 settingsStore.Save("disk", settings);
 ```
 
-To let users edit them, return an `IWidgetSettingsPage` from `SettingsPage`. The shell embeds the
-view returned by `CreateView()` as the widget's page of the settings window, next to the switch that
-turns the widget on and off. `CreateView()` is called every time the settings window opens and must
-return a fresh view that reflects the stored values.
+To let users edit them, say what can be set and let Meerkat draw the page: return an
+`IWidgetSettings` from `Settings`. The page then looks like every other page of the settings, and a
+switch or a choice needs no view. This needs the contracts 2.4.
 
-The settings window has no save button, so a page stores every change itself:
+```csharp
+public sealed class DiskWidgetSettings(IWidgetSettingsStore store) : IWidgetSettings
+{
+    private DiskSettings _settings = store.Load<DiskSettings>("disk");
+
+    public string Description => "Which drive Meerkat watches and when it warns you.";
+
+    public IReadOnlyList<WidgetOption> Options =>
+    [
+        new WidgetToggleOption
+        {
+            Title = "Warn when the drive is nearly full",
+            Hint = "An error in the status bar once less than a tenth is free.",
+            Default = true,
+            Get = () => _settings.Warn,
+            Set = value => Store(() => _settings.Warn = value),
+        },
+        new WidgetChoiceOption
+        {
+            Title = "Refresh",
+            Choices = [new("fast", "Fast"), new("normal", "Normal"), new("economical", "Economical")],
+            Default = "normal",
+            Get = () => _settings.Refresh,
+            Set = value => Store(() => _settings.Refresh = value),
+        },
+        new WidgetTextOption
+        {
+            Title = "Drive",
+            IsAdvanced = true,
+            Default = "C",
+            Get = () => _settings.Drive,
+            Set = value =>
+            {
+                if (!Directory.Exists($"{value}:\\"))
+                {
+                    return $"There is no drive {value}.";
+                }
+
+                Store(() => _settings.Drive = value);
+                return null;
+            },
+        },
+    ];
+
+    private void Store(Action change)
+    {
+        change();
+        store.Save("disk", _settings);
+    }
+}
+```
+
+| Option | Drawn as | |
+|---|---|---|
+| `WidgetToggleOption` | A switch | Something that is on or off. |
+| `WidgetChoiceOption` | Up to three answers as buttons side by side, more as a list | `Get` and `Set` speak of the `Id` of a `WidgetChoice`; the user reads its `Title`. |
+| `WidgetTextOption` | A field | Handed over when the user leaves the field or presses Enter. `Set` returns null once the value is stored, or what is wrong with it in a sentence, which is shown below the field; a value that was refused is not stored. `IsCode` is for what is read letter by letter, such as a path. |
+
+Every option has a `Title` and may have a `Hint`, a line below the title that says what the option
+means. That line is where an explanation goes; there are no tooltips to find.
+
+- `Description` is the line below the title of the page.
+- `IsAdvanced` is for what few change. Meerkat folds those options away under *Advanced settings*,
+  says how many of them differ from their `Default`, and sets them back with *Reset to defaults*. So
+  give every option the default of a widget nobody configured.
+- `IsAvailable` leaves an option out while it cannot be set, such as the details of something that is
+  switched off. It is asked again after every change.
+- `CreateSection()` returns what a list of options cannot say, such as a list of machines or a
+  sign-in, as a control the widget draws itself. It is shown below the options and above those that
+  are advanced. Return a fresh control every time; the rules below for a page hold for it.
+- Raise `Changed` on the UI thread when a value changed for another reason than the user setting an
+  option on the page, such as a change the section made. Meerkat reads the options again then.
+
+`Options` is read once when the settings window opens, and `Get` whenever the page is drawn anew, so
+keep both cheap. The setters run on the UI thread.
+
+### A page the widget draws by itself
+
+Before the contracts 2.4 a widget drew its whole page: it returns an `IWidgetSettingsPage` from
+`SettingsPage`, and the shell embeds the view returned by `CreateView()`, which is called every time
+the settings window opens and must return a fresh view that reflects the stored values. This still
+works, and a widget that has to run in a Meerkat with earlier contracts keeps it next to `Settings`: where both
+are there, Meerkat draws the options and does not ask for the page. Write new pages as options.
+
+The settings window has no save button, so a page or a section stores every change itself:
 
 - Save as soon as a value is complete and valid, and let the widget follow at once. A choice or a
   check box is complete when it changes; a text field when it loses the focus or holds a valid value.

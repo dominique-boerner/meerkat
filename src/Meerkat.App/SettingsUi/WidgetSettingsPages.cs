@@ -1,0 +1,24 @@
+using Avalonia.Controls;
+using Meerkat.Abstractions;
+
+namespace Meerkat.App.SettingsUi;
+
+/// <summary>Builds the settings page of a widget.</summary>
+public static class WidgetSettingsPages
+{
+    /// <summary>
+    /// The page, and what the widget says the page is for. A widget that describes its options gets the
+    /// page the shell draws from them, and the page it may also draw by itself is not asked for; a
+    /// widget that describes none is shown with its own. Null for a widget that has nothing to set.
+    /// </summary>
+    public static (Control? View, string? Description) Create(IOverlayWidget widget)
+    {
+        if (widget.Settings is not { } described)
+        {
+            return (widget.SettingsPage?.CreateView(), null);
+        }
+
+        var page = new WidgetOptionsViewModel(described);
+        return (page.HasContent ? new WidgetOptionsView { DataContext = page } : null, described.Description);
+    }
+}
