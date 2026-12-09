@@ -6,9 +6,17 @@
              Foreground="{DynamicResource Overlay.Text}"
              FontSize="12">
     <UserControl.Resources>
-        <SolidColorBrush x:Key="WarningSurface" Color="#1AF2B84B" />
-        <SolidColorBrush x:Key="DangerSurface" Color="#1FFF6B6B" />
-        <SolidColorBrush x:Key="UnknownDot" Color="#FF5A6170" />
+        <ResourceDictionary>
+            <!-- The colours only this view has, once for the dark and once for the light look. -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="UnknownDot" Color="#FF6B7480" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="UnknownDot" Color="#FF8B949E" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
 
         <!-- Small dot in the color of a severity; expects a WidgetSeverity as data context. -->
         <DataTemplate x:Key="SeverityDot">
@@ -102,6 +110,7 @@
                 </Border>
             </Grid>
         </DataTemplate>
+        </ResourceDictionary>
     </UserControl.Resources>
 
     <UserControl.Styles>
@@ -116,7 +125,7 @@
         </Style>
 
         <Style Selector="Ellipse.rowDot">
-            <Setter Property="Fill" Value="{StaticResource UnknownDot}" />
+            <Setter Property="Fill" Value="{DynamicResource UnknownDot}" />
         </Style>
         <Style Selector="Ellipse.rowDot.known:not(.problem)">
             <Setter Property="Fill" Value="{DynamicResource Overlay.Success}" />
@@ -129,11 +138,11 @@
         </Style>
 
         <Style Selector="Border.card">
-            <Setter Property="Background" Value="{StaticResource WarningSurface}" />
+            <Setter Property="Background" Value="{DynamicResource Overlay.WarningSurface}" />
             <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Warning}" />
         </Style>
         <Style Selector="Border.card.error">
-            <Setter Property="Background" Value="{StaticResource DangerSurface}" />
+            <Setter Property="Background" Value="{DynamicResource Overlay.DangerSurface}" />
             <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Danger}" />
         </Style>
         <Style Selector="TextBlock.cardStatus">

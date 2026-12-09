@@ -6,8 +6,6 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:abstractions="using:Meerkat.Abstractions">
     <Styles.Resources>
-        <SolidColorBrush x:Key="DangerSurface" Color="#33FF6B6B" />
-        <SolidColorBrush x:Key="WarningSurface" Color="#2EF2B84B" />
 
         <DataTemplate x:Key="Chip">
             <Border Classes="chip"
@@ -66,13 +64,13 @@
         <Setter Property="Fill" Value="{DynamicResource Overlay.TextMuted}" />
     </Style>
     <Style Selector="Border.chip.warning">
-        <Setter Property="Background" Value="{DynamicResource WarningSurface}" />
+        <Setter Property="Background" Value="{DynamicResource Overlay.WarningSurface}" />
     </Style>
     <Style Selector="Border.chip.warning Ellipse.dot">
         <Setter Property="Fill" Value="{DynamicResource Overlay.Warning}" />
     </Style>
     <Style Selector="Border.chip.error">
-        <Setter Property="Background" Value="{DynamicResource DangerSurface}" />
+        <Setter Property="Background" Value="{DynamicResource Overlay.DangerSurface}" />
     </Style>
     <Style Selector="Border.chip.error Ellipse.dot">
         <Setter Property="Fill" Value="{DynamicResource Overlay.Danger}" />

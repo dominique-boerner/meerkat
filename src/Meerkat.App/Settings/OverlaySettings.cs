@@ -37,6 +37,12 @@ public sealed class OverlaySettings
     public bool AlwaysShowAllSources { get; set; }
 
     /// <summary>
+    /// Whether Meerkat is dark or light. Dark until somebody says otherwise: the bar lies on whatever is
+    /// worked in, and many have a light system and a dark editor.
+    /// </summary>
+    public Look Look { get; set; } = Look.Dark;
+
+    /// <summary>
     /// Position of the status bar as fractions of the screen, from 0/0 for the top left to 1/1 for the bottom
     /// right corner; the user changes it by dragging the bar.
     /// </summary>

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Styling;
 
 namespace Meerkat.App.Overlay;
 
@@ -29,12 +30,22 @@ public sealed class MeerkatLogo : Control
     private static readonly Geometry Belly = Geometry.Parse("M62 52 C66 60 66 70 60 78");
     private static readonly Point Eye = new(64.5, 16.2);
 
-    private static readonly IPen Stroke = new Pen(new SolidColorBrush(Color.Parse("#d9a35f")), StrokeWidth, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round).ToImmutable();
+    // The sand of the animal and the blue of its eye, and a step darker for the light look, where the
+    // bright ones would not stand out against white.
+    private static readonly IPen Stroke = Pen("#d9a35f");
     private static readonly IBrush EyeFill = new SolidColorBrush(Color.Parse("#7cc4ff")).ToImmutable();
+    private static readonly IPen LightStroke = Pen("#b7791f");
+    private static readonly IBrush LightEyeFill = new SolidColorBrush(Color.Parse("#2563eb")).ToImmutable();
 
     static MeerkatLogo()
     {
         AffectsRender<MeerkatLogo>(RaisedProperty);
+    }
+
+    public MeerkatLogo()
+    {
+        // The look of the window may change while the logo is shown.
+        ActualThemeVariantChanged += (_, _) => InvalidateVisual();
     }
 
     public double Raised
@@ -43,21 +54,27 @@ public sealed class MeerkatLogo : Control
         set => SetValue(RaisedProperty, value);
     }
 
+    private static IPen Pen(string colour) =>
+        new Pen(new SolidColorBrush(Color.Parse(colour)), StrokeWidth, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round).ToImmutable();
+
+
     public override void Render(DrawingContext context)
     {
         var raised = Math.Clamp(Raised, 0, MostRaised);
+        var isLight = ActualThemeVariant == ThemeVariant.Light;
+        var (stroke, eye) = isLight ? (LightStroke, LightEyeFill) : (Stroke, EyeFill);
         using var scale = context.PushTransform(Matrix.CreateScale(Bounds.Width / DrawingSize, Bounds.Height / DrawingSize));
-        context.DrawGeometry(null, Stroke, Ring);
+        context.DrawGeometry(null, stroke, Ring);
 
         // Ducking keeps the feet on the ground: the animal gets lower, it does not sink.
         var height = DuckedHeight + ((1 - DuckedHeight) * raised);
         using var pose = context.PushTransform(new Matrix(1, 0, 0, height, 0, Ground * (1 - height)));
-        context.DrawGeometry(null, Stroke, Body);
-        context.DrawGeometry(null, Stroke, Belly);
+        context.DrawGeometry(null, stroke, Body);
+        context.DrawGeometry(null, stroke, Belly);
         if (raised > 0)
         {
             var open = EyeRadius * Math.Min(1, raised);
-            context.DrawEllipse(EyeFill, null, Eye, open, open);
+            context.DrawEllipse(eye, null, Eye, open, open);
         }
     }
 }

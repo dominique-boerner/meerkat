@@ -398,6 +398,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     private bool _alwaysShowAllSources;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLookSystem), nameof(IsLookDark), nameof(IsLookLight))]
+    private Look _look;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(OpacityText), nameof(IsOpacityChanged))]
     private double _opacity;
 
@@ -545,6 +549,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _actionSearchHotkey = ShortcutGesture.ToDisplayText(current.ActionSearchHotkey);
         _showStatusBar = current.ShowStatusBar;
         _alwaysShowAllSources = current.AlwaysShowAllSources;
+        _look = current.Look;
         _opacity = current.Opacity;
         _selectedMonitor = monitors.FirstOrDefault(option => option.DeviceName == current.Monitor) ?? monitors[0];
         _startWithWindows = autostart?.IsEnabled ?? false;
@@ -701,6 +706,25 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public bool IsDownloadUpdatesInBackgroundChanged => DownloadUpdatesInBackground != Defaults.Updates.DownloadInBackground;
 
+    /// <summary>The look as the three choices the page shows side by side.</summary>
+    public bool IsLookSystem
+    {
+        get => Look == Look.System;
+        set => Choose(value, Look.System, look => Look = look);
+    }
+
+    public bool IsLookDark
+    {
+        get => Look == Look.Dark;
+        set => Choose(value, Look.Dark, look => Look = look);
+    }
+
+    public bool IsLookLight
+    {
+        get => Look == Look.Light;
+        set => Choose(value, Look.Light, look => Look = look);
+    }
+
     /// <summary>The channel as the two choices the page shows side by side.</summary>
     public bool IsStableChannel
     {
@@ -804,6 +828,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     partial void OnAlwaysShowAllSourcesChanged(bool value) => Apply();
 
+    partial void OnLookChanged(Look value) => Apply();
+
     partial void OnOpacityChanged(double value) => Apply();
 
     partial void OnSelectedMonitorChanged(MonitorOption value) => Apply();
@@ -819,6 +845,15 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnSelectedChannelChanged(ChannelOption value) => Apply(updates: true);
 
     private static string? CountOf(int count) => count > 0 ? count.ToString(CultureInfo.CurrentCulture) : null;
+
+    // A button that is let go of says nothing: the one that was pressed instead does.
+    private static void Choose(bool isChosen, Look look, Action<Look> set)
+    {
+        if (isChosen)
+        {
+            set(look);
+        }
+    }
 
     // The choice that is left says so too; only the one that is taken counts.
     private void ChooseChannel(bool isChosen, UpdateChannel channel)
@@ -888,6 +923,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
             current.ShowStatusBar = ShowStatusBar;
             current.AlwaysShowAllSources = AlwaysShowAllSources;
+            current.Look = Look;
             current.Opacity = Opacity;
             current.HideFromScreenCapture = HideFromScreenCapture;
             current.Monitor = SelectedMonitor.DeviceName;

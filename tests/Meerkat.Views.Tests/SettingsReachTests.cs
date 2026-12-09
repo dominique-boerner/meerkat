@@ -31,6 +31,7 @@ public partial class SettingsReachTests
         ["ProjectOptionViewModel.IsVisible"] = "Set by the search text; what it means for the user is bound through IsOffered.",
         ["ServicesSettingsPageViewModel.Kind"] = "Chosen through IsStatusPage, IsHttpStatus and IsCustomJson, which are bound.",
         ["SettingsViewModel.SelectedChannel"] = "Chosen through IsStableChannel and IsPrereleaseChannel, which are bound.",
+        ["SettingsViewModel.Look"] = "Chosen through IsLookSystem, IsLookDark and IsLookLight, which are bound.",
         ["WidgetPageViewModel.IsFromPlugin"] = "Set by the shell, not by the user; it decides under which heading the widget and its hotkeys stand.",
         ["MachinesPageViewModel.IsFormOpen"] = "Opened and closed by the commands; where the form shows is bound through EditedMachineId, IsAdding and AddForm.",
         ["MachinesPageViewModel.Authentication"] = "Chosen through UsesAgent, UsesKeyFile and UsesPassword, which are bound.",

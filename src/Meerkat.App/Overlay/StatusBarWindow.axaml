@@ -15,6 +15,24 @@
         SizeToContent="WidthAndHeight"
         WindowStartupLocation="Manual">
     <Window.Resources>
+        <ResourceDictionary>
+            <!-- The colours only this view has, once for the dark and once for the light look. -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="Highlight" Color="#12FFFFFF" />
+                    <SolidColorBrush x:Key="HighlightPressed" Color="#20FFFFFF" />
+                    <!-- On a dark surface a card needs no line; on a light editor a white card without one is lost. -->
+                    <SolidColorBrush x:Key="CardFrame" Color="#00000000" />
+                    <SolidColorBrush x:Key="BarFrame" Color="#FF2C3036" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="Highlight" Color="#0F1F2328" />
+                    <SolidColorBrush x:Key="HighlightPressed" Color="#1C1F2328" />
+                    <SolidColorBrush x:Key="CardFrame" Color="#1F1F2328" />
+                    <SolidColorBrush x:Key="BarFrame" Color="#291F2328" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
         <!-- A clickable area that keeps the look of its content and only lightens slightly under the pointer. -->
         <ControlTheme x:Key="CardButton" TargetType="Button">
             <Setter Property="Focusable" Value="False" />
@@ -29,7 +47,7 @@
                                           Content="{TemplateBinding Content}"
                                           ContentTemplate="{TemplateBinding ContentTemplate}"
                                           HorizontalContentAlignment="Stretch" />
-                        <Border Name="Highlight" Background="#12FFFFFF" CornerRadius="{TemplateBinding CornerRadius}" IsHitTestVisible="False" IsVisible="False" />
+                        <Border Name="Highlight" Background="{DynamicResource Highlight}" CornerRadius="{TemplateBinding CornerRadius}" IsHitTestVisible="False" IsVisible="False" />
                     </Panel>
                 </ControlTemplate>
             </Setter>
@@ -37,7 +55,7 @@
                 <Setter Property="IsVisible" Value="True" />
             </Style>
             <Style Selector="^:pressed /template/ Border#Highlight">
-                <Setter Property="Background" Value="#20FFFFFF" />
+                <Setter Property="Background" Value="{DynamicResource HighlightPressed}" />
             </Style>
         </ControlTheme>
 
@@ -74,7 +92,7 @@
                 <Button Theme="{StaticResource CardButton}" Margin="0"
                         Command="{Binding $parent[Window].DataContext.OpenWidgetCommand}"
                         CommandParameter="{Binding WidgetId}">
-                    <Border Background="{DynamicResource Overlay.Surface}" CornerRadius="8" Padding="12,8">
+                    <Border Background="{DynamicResource Overlay.Surface}" BorderBrush="{DynamicResource CardFrame}" BorderThickness="1" CornerRadius="8" Padding="11,7">
                         <Grid ColumnDefinitions="Auto,*,Auto">
                             <!-- The symbol says what the card is about, its colour how grave it is. -->
                             <Grid Grid.Column="0" Width="20" Height="20" Margin="0,0,12,0" VerticalAlignment="Center">
@@ -139,7 +157,7 @@
             <Button Classes="hit" Theme="{StaticResource CardButton}"
                     Command="{Binding $parent[Window].DataContext.OpenWidgetCommand}"
                     CommandParameter="{Binding WidgetId}">
-                <Border Background="{DynamicResource Overlay.Surface}" CornerRadius="8" Padding="12,8">
+                <Border Background="{DynamicResource Overlay.Surface}" BorderBrush="{DynamicResource CardFrame}" BorderThickness="1" CornerRadius="8" Padding="11,7">
                     <StackPanel>
                         <TextBlock Text="{Binding Card.Title}" FontSize="10.5" Foreground="{DynamicResource Overlay.TextMuted}" Margin="0,0,0,2" />
                         <ItemsControl ItemsSource="{Binding Card.Lines}" Focusable="False">
@@ -153,6 +171,7 @@
                 </Border>
             </Button>
         </DataTemplate>
+        </ResourceDictionary>
     </Window.Resources>
 
     <Window.Styles>
@@ -233,7 +252,7 @@
                 <Border CornerRadius="14"
                         Padding="9,4,3,4"
                         Background="{DynamicResource Overlay.Surface}"
-                        BorderBrush="{DynamicResource Overlay.Border}"
+                        BorderBrush="{DynamicResource BarFrame}"
                         BorderThickness="1">
                     <StackPanel Orientation="Horizontal">
                         <!-- The hotkey is there for those who look for it, without taking space from everyone else. -->
@@ -316,7 +335,7 @@
                 <Button Name="MoreButton" Classes="hit" Theme="{StaticResource CardButton}"
                         Command="{Binding OpenWidgetCommand}"
                         IsVisible="{Binding MoreHintsCount, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
-                    <Border Background="{DynamicResource Overlay.Surface}" CornerRadius="8" Padding="12,7">
+                    <Border Background="{DynamicResource Overlay.Surface}" BorderBrush="{DynamicResource CardFrame}" BorderThickness="1" CornerRadius="8" Padding="11,6">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="{Binding MoreHintsCount}"
                                        FontWeight="SemiBold"
@@ -333,7 +352,7 @@
                 <Button Name="NoticeButton" Classes="hit" Theme="{StaticResource CardButton}"
                         HorizontalAlignment="Right"
                         IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
-                    <Border Background="{DynamicResource Overlay.Surface}" CornerRadius="8" Padding="10,4">
+                    <Border Background="{DynamicResource Overlay.Surface}" BorderBrush="{DynamicResource CardFrame}" BorderThickness="1" CornerRadius="8" Padding="9,3">
                         <StackPanel Orientation="Horizontal">
                             <Ellipse Width="5" Height="5" Margin="0,1,6,0" Fill="{DynamicResource Overlay.Accent}" />
                             <TextBlock Text="{Binding Notice}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Overlay.Accent}" />

@@ -3,6 +3,7 @@ using System.IO;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using Meerkat.Abstractions;
@@ -1039,6 +1040,7 @@ public sealed class OverlayShell(
         captureExclusion.SetEnabled(current.HideFromScreenCapture);
         _statusBarWindow.BarOpacity = Math.Clamp(current.Opacity, MinimumOpacity, 1.0);
         statusBar.AlwaysShowAllSources = current.AlwaysShowAllSources;
+        ApplyLook();
         if (_panelWindow is not null)
         {
             _panelWindow.BarOpacity = _statusBarWindow.BarOpacity;
@@ -1050,6 +1052,15 @@ public sealed class OverlayShell(
 
         ApplyShortcuts();
         RefreshStatus();
+    }
+
+    // One look for all of Meerkat: every window takes it from the application.
+    private void ApplyLook()
+    {
+        if (Application.Current is { } application)
+        {
+            application.RequestedThemeVariant = Looks.Variant(settings.Current.Look);
+        }
     }
 
     // The setting may be changed while Meerkat runs. The window stays either way: it knows the monitors,

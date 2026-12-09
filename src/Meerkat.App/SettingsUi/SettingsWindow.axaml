@@ -13,6 +13,28 @@
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource Overlay.SurfaceSolid}">
     <Window.Resources>
+        <ResourceDictionary>
+            <!--
+              What differs between the looks beyond the colours of the theme: dark, a card is lighter than
+              the page and a field darker; light, a card is white with a line and a field is grey.
+            -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="CardSurface" Color="#FF1B1E23" />
+                    <SolidColorBrush x:Key="FieldSurface" Color="#FF16181C" />
+                    <SolidColorBrush x:Key="Sidebar" Color="#FF16181C" />
+                    <SolidColorBrush x:Key="SwitchOff" Color="#FF3A3F47" />
+                    <SolidColorBrush x:Key="SwitchKnob" Color="#FFE6E8EB" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="CardSurface" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="FieldSurface" Color="#FFF3F4F6" />
+                    <SolidColorBrush x:Key="Sidebar" Color="#FFF6F7F9" />
+                    <SolidColorBrush x:Key="SwitchOff" Color="#FFD0D5DC" />
+                    <SolidColorBrush x:Key="SwitchKnob" Color="#FFFFFFFF" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
         <DataTemplate x:Key="NavigationItemTemplate" DataType="local:NavigationItem">
             <DockPanel>
                 <!-- At the right: a dot while an update is pending, on the entry of the page that offers it, or how many the page lists. -->
@@ -215,7 +237,7 @@
         <!-- On or off, as a switch: for what takes effect later, where a tick would look as if it were done. -->
         <ControlTheme x:Key="Switch" TargetType="ToggleButton">
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Background" Value="{DynamicResource Overlay.Border}" />
+            <Setter Property="Background" Value="{DynamicResource SwitchOff}" />
             <Setter Property="Template">
                 <ControlTemplate TargetType="ToggleButton">
                     <Border Width="36" Height="20" CornerRadius="10" Background="{TemplateBinding Background}">
@@ -226,7 +248,7 @@
                                 Margin="3,0"
                                 HorizontalAlignment="Left"
                                 VerticalAlignment="Center"
-                                Background="{DynamicResource Overlay.Text}" />
+                                Background="{DynamicResource SwitchKnob}" />
                     </Border>
                 </ControlTemplate>
             </Setter>
@@ -269,6 +291,7 @@
                 <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
             </Style>
         </ControlTheme>
+        </ResourceDictionary>
     </Window.Resources>
 
     <Window.Styles>
@@ -295,7 +318,7 @@
         </Style>
         <!-- Holds a few choices side by side, of which one is taken. -->
         <Style Selector="Border.segments">
-            <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceSolid}" />
+            <Setter Property="Background" Value="{DynamicResource FieldSurface}" />
             <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="5" />
@@ -320,7 +343,7 @@
             <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
         </Style>
         <Style Selector="Border.card">
-            <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceRaised}" />
+            <Setter Property="Background" Value="{DynamicResource CardSurface}" />
             <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="8" />
@@ -462,7 +485,7 @@
 
             <Grid Grid.Row="1" ColumnDefinitions="184,*">
                 <!-- One entry for the shell, one for the machines, the shortcuts and the plugins, one about Meerkat, one per widget. -->
-                <Border Grid.Column="0" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,1,0">
+                <Border Grid.Column="0" Background="{DynamicResource Sidebar}" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,1,0">
                     <DockPanel>
                         <!-- Nothing has to be saved, so the foot only leads to the file behind it all. -->
                         <Button Name="OpenSettingsFile"
@@ -541,6 +564,21 @@
                                                     </DataTemplate>
                                                 </ComboBox.ItemTemplate>
                                             </ComboBox>
+                                        </local:SettingRow>
+                                    </StackPanel>
+                                </Border>
+
+                                <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Margin="0,16,0,6" Text="APPEARANCE" />
+                                <Border Name="Appearance" Classes="card settings">
+                                    <StackPanel>
+                                        <local:SettingRow Title="Theme" Hint="Dark, light, or as your system is.">
+                                            <Border Classes="segments">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <RadioButton Name="LookSystem" Theme="{DynamicResource Overlay.Segment}" GroupName="Look" Content="System" IsChecked="{Binding IsLookSystem}" />
+                                                    <RadioButton Name="LookDark" Theme="{DynamicResource Overlay.Segment}" GroupName="Look" Content="Dark" IsChecked="{Binding IsLookDark}" />
+                                                    <RadioButton Name="LookLight" Theme="{DynamicResource Overlay.Segment}" GroupName="Look" Content="Light" IsChecked="{Binding IsLookLight}" />
+                                                </StackPanel>
+                                            </Border>
                                         </local:SettingRow>
                                     </StackPanel>
                                 </Border>

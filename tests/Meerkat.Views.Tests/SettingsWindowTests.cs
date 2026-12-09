@@ -95,6 +95,9 @@ public sealed class SettingsWindowTests : IDisposable
         window.Click(window.FindControl<ToggleButton>("GeneralAdvanced")!);
         Assert.True(IsShown(window, "ShowStatusBar"));
         var bar = window.FindControl<ToggleButton>("ShowStatusBar")!;
+        // With the looks above them the advanced settings start lower; what is clicked has to be in view.
+        bar.BringIntoView();
+        Headless.Settle(window);
         Assert.True(bar.IsChecked);
 
         window.Click(bar);
@@ -142,6 +145,15 @@ public sealed class SettingsWindowTests : IDisposable
         Assert.Contains("Show the status bar", texts);
         Assert.Single(window.Visible<Ellipse>(), dot => dot.Classes.Contains("changed"));
         Picture(window, "advanced");
+
+        // Dark until somebody says otherwise.
+        Assert.Contains("APPEARANCE", texts);
+        Assert.True(window.FindControl<RadioButton>("LookDark")!.IsChecked);
+        var light = window.FindControl<RadioButton>("LookLight")!;
+        light.BringIntoView();
+        Headless.Settle(window);
+        window.Click(light);
+        Assert.Equal(Look.Light, _updates.Settings.Current.Look);
 
         // The bar as it was before it folded, for who wants every source in view.
         Assert.Contains("Always show all sources", texts);
@@ -1479,11 +1491,16 @@ public sealed class SettingsWindowTests : IDisposable
         return (window, viewModel);
     }
 
-    // Set MEERKAT_PICTURES to a folder to see what the tests see.
+    // Set MEERKAT_PICTURES to a folder to see what the tests see, and MEERKAT_PICTURES_LOOK to Light to see it light.
     private static void Picture(Window window, string name)
     {
         if (Environment.GetEnvironmentVariable("MEERKAT_PICTURES") is { Length: > 0 } folder)
         {
+            if (Environment.GetEnvironmentVariable("MEERKAT_PICTURES_LOOK") == "Light")
+            {
+                window.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
+            }
+
             Headless.Settle(window);
             using var file = File.Create(Path.Combine(folder, $"settings-{name}-{Guid.NewGuid().ToString("N")[..6]}.png"));
             window.CaptureRenderedFrame()?.Save(file, new Avalonia.Media.Imaging.PngBitmapEncoderOptions());

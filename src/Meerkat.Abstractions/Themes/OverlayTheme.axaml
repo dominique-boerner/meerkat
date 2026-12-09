@@ -6,21 +6,47 @@
     -->
     <Styles.Resources>
         <ResourceDictionary>
-            <!-- Shared visual tokens for the shell and all widgets. Widgets reference them via DynamicResource. -->
-            <SolidColorBrush x:Key="Overlay.Surface" Color="#F214161B" />
-            <SolidColorBrush x:Key="Overlay.SurfaceSolid" Color="#FF14161B" />
-            <SolidColorBrush x:Key="Overlay.SurfaceRaised" Color="#FF1C1F26" />
-            <SolidColorBrush x:Key="Overlay.Hover" Color="#FF222835" />
-            <SolidColorBrush x:Key="Overlay.Border" Color="#FF2B303A" />
-            <SolidColorBrush x:Key="Overlay.Text" Color="#FFE6E8EC" />
-            <SolidColorBrush x:Key="Overlay.TextMuted" Color="#FF8B93A1" />
-            <SolidColorBrush x:Key="Overlay.Accent" Color="#FF5BB6FF" />
-            <SolidColorBrush x:Key="Overlay.OnAccent" Color="#FF0B1220" />
-            <SolidColorBrush x:Key="Overlay.Success" Color="#FF3FCF8E" />
-            <SolidColorBrush x:Key="Overlay.Warning" Color="#FFF2B84B" />
-            <SolidColorBrush x:Key="Overlay.WarningSurface" Color="#1FF2B84B" />
-            <SolidColorBrush x:Key="Overlay.Danger" Color="#FFFF6B6B" />
-            <SolidColorBrush x:Key="Overlay.DangerSurface" Color="#1FFF6B6B" />
+            <!--
+              Shared visual tokens for the shell and all widgets. Each exists once for the dark and once
+              for the light look, and a view gets those of the window it is in. Widgets reference them
+              via DynamicResource: a StaticResource keeps the colour it found first when the look changes.
+            -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <!-- The bar and its cards, which lie on other windows and let a little of them through. -->
+                    <SolidColorBrush x:Key="Overlay.Surface" Color="#F0111317" />
+                    <SolidColorBrush x:Key="Overlay.SurfaceSolid" Color="#FF16181C" />
+                    <SolidColorBrush x:Key="Overlay.SurfaceRaised" Color="#FF1B1E23" />
+                    <SolidColorBrush x:Key="Overlay.Hover" Color="#FF24303C" />
+                    <SolidColorBrush x:Key="Overlay.Border" Color="#FF2C3036" />
+                    <SolidColorBrush x:Key="Overlay.Text" Color="#FFE6E8EB" />
+                    <SolidColorBrush x:Key="Overlay.TextMuted" Color="#FF9AA3AE" />
+                    <SolidColorBrush x:Key="Overlay.Accent" Color="#FF7CC4FF" />
+                    <SolidColorBrush x:Key="Overlay.OnAccent" Color="#FF0B1620" />
+                    <SolidColorBrush x:Key="Overlay.Success" Color="#FF4ADE80" />
+                    <SolidColorBrush x:Key="Overlay.Warning" Color="#FFFBBF24" />
+                    <SolidColorBrush x:Key="Overlay.WarningSurface" Color="#1FFBBF24" />
+                    <SolidColorBrush x:Key="Overlay.Danger" Color="#FFF87171" />
+                    <SolidColorBrush x:Key="Overlay.DangerSurface" Color="#2EF87171" />
+                </ResourceDictionary>
+                <!-- Green, red, yellow and the accent are a step darker here, so that they can be read on white. -->
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="Overlay.Surface" Color="#F0FFFFFF" />
+                    <SolidColorBrush x:Key="Overlay.SurfaceSolid" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="Overlay.SurfaceRaised" Color="#FFF3F4F6" />
+                    <SolidColorBrush x:Key="Overlay.Hover" Color="#FFE8EFFD" />
+                    <SolidColorBrush x:Key="Overlay.Border" Color="#FFE5E7EB" />
+                    <SolidColorBrush x:Key="Overlay.Text" Color="#FF1F2328" />
+                    <SolidColorBrush x:Key="Overlay.TextMuted" Color="#FF57606A" />
+                    <SolidColorBrush x:Key="Overlay.Accent" Color="#FF2563EB" />
+                    <SolidColorBrush x:Key="Overlay.OnAccent" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="Overlay.Success" Color="#FF16A34A" />
+                    <SolidColorBrush x:Key="Overlay.Warning" Color="#FFD97706" />
+                    <SolidColorBrush x:Key="Overlay.WarningSurface" Color="#FFFEF3C7" />
+                    <SolidColorBrush x:Key="Overlay.Danger" Color="#FFDC2626" />
+                    <SolidColorBrush x:Key="Overlay.DangerSurface" Color="#FFFEE2E2" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
 
             <!-- The Windows fonts come first, so that they are used where somebody installed them. -->
             <FontFamily x:Key="Overlay.UiFont">Segoe UI, .AppleSystemUIFont, Helvetica Neue, Selawik, Ubuntu Sans, Ubuntu, Cantarell, Noto Sans, Liberation Sans, DejaVu Sans</FontFamily>
@@ -30,33 +56,33 @@
 
             <!-- Text -->
             <ControlTheme x:Key="Overlay.ColumnHeader" TargetType="TextBlock">
-                <Setter Property="Foreground" Value="{StaticResource Overlay.TextMuted}" />
+                <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
                 <Setter Property="FontSize" Value="9.5" />
                 <Setter Property="FontWeight" Value="SemiBold" />
             </ControlTheme>
             <ControlTheme x:Key="Overlay.Hint" TargetType="TextBlock">
-                <Setter Property="Foreground" Value="{StaticResource Overlay.TextMuted}" />
+                <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
                 <Setter Property="FontSize" Value="11" />
                 <Setter Property="VerticalAlignment" Value="Center" />
                 <Setter Property="TextTrimming" Value="CharacterEllipsis" />
             </ControlTheme>
             <ControlTheme x:Key="Overlay.SectionTitle" TargetType="TextBlock">
-                <Setter Property="Foreground" Value="{StaticResource Overlay.Text}" />
+                <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
                 <Setter Property="FontSize" Value="13" />
                 <Setter Property="FontWeight" Value="SemiBold" />
                 <Setter Property="Margin" Value="0,0,0,6" />
             </ControlTheme>
             <ControlTheme x:Key="Overlay.FormLabel" TargetType="TextBlock">
-                <Setter Property="Foreground" Value="{StaticResource Overlay.Text}" />
+                <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
                 <Setter Property="FontWeight" Value="SemiBold" />
                 <Setter Property="VerticalAlignment" Value="Center" />
             </ControlTheme>
 
             <!-- Buttons -->
             <ControlTheme x:Key="Overlay.Button" TargetType="Button">
-                <Setter Property="Foreground" Value="{StaticResource Overlay.Text}" />
-                <Setter Property="Background" Value="{StaticResource Overlay.SurfaceRaised}" />
-                <Setter Property="BorderBrush" Value="{StaticResource Overlay.Border}" />
+                <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+                <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceRaised}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="CornerRadius" Value="4" />
                 <Setter Property="Padding" Value="10,4" />
@@ -90,9 +116,9 @@
             <ControlTheme x:Key="{x:Type Button}" TargetType="Button" BasedOn="{StaticResource Overlay.Button}" />
 
             <ControlTheme x:Key="Overlay.PrimaryButton" TargetType="Button" BasedOn="{StaticResource Overlay.Button}">
-                <Setter Property="Background" Value="{StaticResource Overlay.Accent}" />
-                <Setter Property="BorderBrush" Value="{StaticResource Overlay.Accent}" />
-                <Setter Property="Foreground" Value="{StaticResource Overlay.OnAccent}" />
+                <Setter Property="Background" Value="{DynamicResource Overlay.Accent}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Accent}" />
+                <Setter Property="Foreground" Value="{DynamicResource Overlay.OnAccent}" />
             </ControlTheme>
 
             <ControlTheme x:Key="Overlay.IconButton" TargetType="Button" BasedOn="{StaticResource Overlay.Button}">
@@ -110,7 +136,7 @@
                 <Setter Property="FontSize" Value="11" />
                 <Setter Property="Focusable" Value="False" />
                 <Style Selector="^:unchecked">
-                    <Setter Property="Foreground" Value="{StaticResource Overlay.TextMuted}" />
+                    <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
                     <Setter Property="Background" Value="Transparent" />
                 </Style>
             </ControlTheme>
@@ -122,17 +148,17 @@
                 <MenuItem Header="Paste" Command="{Binding $parent[TextBox].Paste}" IsEnabled="{Binding $parent[TextBox].CanPaste}" />
             </MenuFlyout>
             <ControlTheme x:Key="{x:Type TextBox}" TargetType="TextBox">
-                <Setter Property="Foreground" Value="{StaticResource Overlay.Text}" />
-                <Setter Property="Background" Value="{StaticResource Overlay.SurfaceRaised}" />
-                <Setter Property="BorderBrush" Value="{StaticResource Overlay.Border}" />
+                <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+                <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceRaised}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="CornerRadius" Value="4" />
-                <Setter Property="CaretBrush" Value="{StaticResource Overlay.Text}" />
+                <Setter Property="CaretBrush" Value="{DynamicResource Overlay.Text}" />
                 <Setter Property="SelectionBrush">
                     <SolidColorBrush Color="#FF5BB6FF" Opacity="0.4" />
                 </Setter>
-                <Setter Property="SelectionForegroundBrush" Value="{StaticResource Overlay.Text}" />
-                <Setter Property="PlaceholderForeground" Value="{StaticResource Overlay.TextMuted}" />
+                <Setter Property="SelectionForegroundBrush" Value="{DynamicResource Overlay.Text}" />
+                <Setter Property="PlaceholderForeground" Value="{DynamicResource Overlay.TextMuted}" />
                 <Setter Property="Padding" Value="6,4" />
                 <Setter Property="VerticalContentAlignment" Value="Center" />
                 <Setter Property="Cursor" Value="IBeam" />
@@ -178,13 +204,13 @@
                     </ControlTemplate>
                 </Setter>
                 <Style Selector="^:focus /template/ Border#Chrome">
-                    <Setter Property="BorderBrush" Value="{StaticResource Overlay.Accent}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Accent}" />
                 </Style>
             </ControlTheme>
 
             <!-- Check box -->
             <ControlTheme x:Key="{x:Type CheckBox}" TargetType="CheckBox">
-                <Setter Property="Foreground" Value="{StaticResource Overlay.Text}" />
+                <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
                 <Setter Property="Cursor" Value="Hand" />
                 <Setter Property="Template">
                     <ControlTemplate TargetType="CheckBox">
@@ -194,12 +220,12 @@
                                     Height="14"
                                     CornerRadius="3"
                                     BorderThickness="1"
-                                    BorderBrush="{StaticResource Overlay.TextMuted}"
+                                    BorderBrush="{DynamicResource Overlay.TextMuted}"
                                     Background="Transparent"
                                     VerticalAlignment="Center">
                                 <Path Name="Check"
                                       Data="M 3,7 L 6,10 L 11,4"
-                                      Stroke="{StaticResource Overlay.OnAccent}"
+                                      Stroke="{DynamicResource Overlay.OnAccent}"
                                       StrokeThickness="1.8"
                                       HorizontalAlignment="Left"
                                       VerticalAlignment="Top"
@@ -214,8 +240,8 @@
                     </ControlTemplate>
                 </Setter>
                 <Style Selector="^:checked /template/ Border#Box">
-                    <Setter Property="Background" Value="{StaticResource Overlay.Accent}" />
-                    <Setter Property="BorderBrush" Value="{StaticResource Overlay.Accent}" />
+                    <Setter Property="Background" Value="{DynamicResource Overlay.Accent}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Accent}" />
                 </Style>
                 <Style Selector="^:checked /template/ Path#Check">
                     <Setter Property="IsVisible" Value="True" />
@@ -297,7 +323,7 @@
                 <Setter Property="Template">
                     <ControlTemplate TargetType="RepeatButton">
                         <Border Background="Transparent">
-                            <Border Height="4" CornerRadius="2" Background="{StaticResource Overlay.Accent}" VerticalAlignment="Center" />
+                            <Border Height="4" CornerRadius="2" Background="{DynamicResource Overlay.Accent}" VerticalAlignment="Center" />
                         </Border>
                     </ControlTemplate>
                 </Setter>
@@ -306,7 +332,7 @@
                 <Setter Property="Template">
                     <ControlTemplate TargetType="Slider">
                         <Grid Height="16" Background="Transparent">
-                            <Border Height="4" CornerRadius="2" Background="{StaticResource Overlay.Border}" VerticalAlignment="Center" />
+                            <Border Height="4" CornerRadius="2" Background="{DynamicResource Overlay.Border}" VerticalAlignment="Center" />
                             <Track Name="PART_Track"
                                    Orientation="Horizontal"
                                    Minimum="{TemplateBinding Minimum}"
@@ -321,7 +347,7 @@
                                 <Thumb Width="12" Height="12" Cursor="Hand">
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
-                                            <Ellipse Fill="{StaticResource Overlay.Accent}" />
+                                            <Ellipse Fill="{DynamicResource Overlay.Accent}" />
                                         </ControlTemplate>
                                     </Thumb.Template>
                                 </Thumb>
@@ -333,7 +359,7 @@
 
             <!-- Combo box -->
             <ControlTheme x:Key="{x:Type ComboBoxItem}" TargetType="ComboBoxItem">
-                <Setter Property="Foreground" Value="{StaticResource Overlay.Text}" />
+                <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
                 <Setter Property="Padding" Value="8,5" />
                 <Setter Property="Template">
                     <ControlTemplate TargetType="ComboBoxItem">
@@ -345,26 +371,26 @@
                     </ControlTemplate>
                 </Setter>
                 <Style Selector="^:pointerover /template/ Border#Chrome">
-                    <Setter Property="Background" Value="{StaticResource Overlay.Hover}" />
+                    <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
                 </Style>
                 <Style Selector="^:focus /template/ Border#Chrome">
-                    <Setter Property="Background" Value="{StaticResource Overlay.Hover}" />
+                    <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
                 </Style>
             </ControlTheme>
             <ControlTheme x:Key="{x:Type ComboBox}" TargetType="ComboBox">
-                <Setter Property="Foreground" Value="{StaticResource Overlay.Text}" />
+                <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
                 <Setter Property="Cursor" Value="Hand" />
                 <Setter Property="MaxDropDownHeight" Value="320" />
                 <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
                 <Setter Property="Template">
                     <ControlTemplate TargetType="ComboBox">
                         <Grid>
-                            <Border Background="{StaticResource Overlay.SurfaceRaised}"
-                                    BorderBrush="{StaticResource Overlay.Border}"
+                            <Border Background="{DynamicResource Overlay.SurfaceRaised}"
+                                    BorderBrush="{DynamicResource Overlay.Border}"
                                     BorderThickness="1"
                                     CornerRadius="4" />
                             <Path Data="M 0,0 L 4,4 L 8,0"
-                                  Stroke="{StaticResource Overlay.TextMuted}"
+                                  Stroke="{DynamicResource Overlay.TextMuted}"
                                   StrokeThickness="1.5"
                                   HorizontalAlignment="Right"
                                   VerticalAlignment="Center"
@@ -377,7 +403,7 @@
                             <TextBlock Margin="8,5,24,5"
                                        VerticalAlignment="Center"
                                        IsHitTestVisible="False"
-                                       Foreground="{StaticResource Overlay.TextMuted}"
+                                       Foreground="{DynamicResource Overlay.TextMuted}"
                                        Text="{TemplateBinding PlaceholderText}"
                                        IsVisible="{Binding SelectionBoxItem, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNull}}" />
                             <Popup Name="PART_Popup"
@@ -388,8 +414,8 @@
                                    Placement="Bottom"
                                    IsLightDismissEnabled="True">
                                 <Border Margin="0,2,0,0"
-                                        Background="{StaticResource Overlay.SurfaceRaised}"
-                                        BorderBrush="{StaticResource Overlay.Border}"
+                                        Background="{DynamicResource Overlay.SurfaceRaised}"
+                                        BorderBrush="{DynamicResource Overlay.Border}"
                                         BorderThickness="1"
                                         CornerRadius="4">
                                     <ScrollViewer HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}">
@@ -405,8 +431,8 @@
             <!-- Thin value meter, e.g. CPU load -->
             <ControlTheme x:Key="Overlay.Meter" TargetType="ProgressBar">
                 <Setter Property="Height" Value="2" />
-                <Setter Property="Foreground" Value="{StaticResource Overlay.Accent}" />
-                <Setter Property="Background" Value="{StaticResource Overlay.Border}" />
+                <Setter Property="Foreground" Value="{DynamicResource Overlay.Accent}" />
+                <Setter Property="Background" Value="{DynamicResource Overlay.Border}" />
                 <Setter Property="Template">
                     <ControlTemplate TargetType="ProgressBar">
                         <Grid>
@@ -422,9 +448,9 @@
 
             <!-- Explanations live in tooltips, so a tooltip has to hold a few sentences. -->
             <ControlTheme x:Key="{x:Type ToolTip}" TargetType="ToolTip">
-                <Setter Property="Foreground" Value="{StaticResource Overlay.Text}" />
-                <Setter Property="Background" Value="{StaticResource Overlay.SurfaceRaised}" />
-                <Setter Property="BorderBrush" Value="{StaticResource Overlay.Border}" />
+                <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+                <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceRaised}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="Padding" Value="6,3" />
                 <Setter Property="MaxWidth" Value="360" />
@@ -461,7 +487,7 @@
                                 Height="14"
                                 CornerRadius="7"
                                 Background="Transparent"
-                                BorderBrush="{StaticResource Overlay.TextMuted}"
+                                BorderBrush="{DynamicResource Overlay.TextMuted}"
                                 BorderThickness="1">
                             <TextBlock Name="Letter"
                                        Text="i"
@@ -471,21 +497,21 @@
                                        HorizontalAlignment="Center"
                                        VerticalAlignment="Center"
                                        Margin="0,-1,0,0"
-                                       Foreground="{StaticResource Overlay.TextMuted}" />
+                                       Foreground="{DynamicResource Overlay.TextMuted}" />
                         </Border>
                     </ControlTemplate>
                 </Setter>
                 <Style Selector="^:pointerover /template/ Border#Ring">
-                    <Setter Property="BorderBrush" Value="{StaticResource Overlay.Text}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Text}" />
                 </Style>
                 <Style Selector="^:pointerover /template/ TextBlock#Letter">
-                    <Setter Property="Foreground" Value="{StaticResource Overlay.Text}" />
+                    <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
                 </Style>
             </ControlTheme>
 
             <!-- One of a few choices shown side by side; put the radio buttons into a border of their own. -->
             <ControlTheme x:Key="Overlay.Segment" TargetType="RadioButton">
-                <Setter Property="Foreground" Value="{StaticResource Overlay.TextMuted}" />
+                <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
                 <Setter Property="FontWeight" Value="SemiBold" />
                 <Setter Property="Cursor" Value="Hand" />
                 <Setter Property="FocusAdorner" Value="{x:Null}" />
@@ -501,13 +527,13 @@
                     </ControlTemplate>
                 </Setter>
                 <Style Selector="^:pointerover">
-                    <Setter Property="Foreground" Value="{StaticResource Overlay.Text}" />
+                    <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
                 </Style>
                 <Style Selector="^:checked">
-                    <Setter Property="Foreground" Value="{StaticResource Overlay.Text}" />
+                    <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
                 </Style>
                 <Style Selector="^:checked /template/ Border#Chrome">
-                    <Setter Property="Background" Value="{StaticResource Overlay.Hover}" />
+                    <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
                 </Style>
             </ControlTheme>
         </ResourceDictionary>
@@ -520,6 +546,6 @@
     <Style Selector=":is(Window)">
         <Setter Property="FontFamily" Value="{StaticResource Overlay.UiFont}" />
         <Setter Property="FontSize" Value="12" />
-        <Setter Property="Foreground" Value="{StaticResource Overlay.Text}" />
+        <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
     </Style>
 </Styles>

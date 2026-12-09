@@ -9,6 +9,18 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Added
+
+- A light look (#227). General has a new card "Appearance" with the choice "Theme": dark as before,
+  light, or as the system is. It applies to everything Meerkat shows.
+- For plugins: the colours of the theme (`Overlay.Text`, `Overlay.Surface` and the others) exist for
+  both looks. A view that names them with `DynamicResource` follows; one that uses `StaticResource` or
+  colours of its own stays as it was written.
+
+### Changed
+
+- The dark colours are a little different: the accent is lighter, and green, red and yellow are clearer.
+
 ## [2.8.0] - 2026-12-09
 
 ### Changed

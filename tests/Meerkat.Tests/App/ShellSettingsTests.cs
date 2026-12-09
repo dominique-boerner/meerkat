@@ -242,6 +242,20 @@ public sealed class ShellSettingsTests : IDisposable
     }
 
     [Fact]
+    public void TheLook_IsStoredAsItIsChosen()
+    {
+        var viewModel = CreateViewModel();
+        Assert.True(viewModel.IsLookDark);
+
+        viewModel.IsLookLight = true;
+
+        // The button that was let go of says so too, and must not take the choice back.
+        viewModel.IsLookDark = false;
+        Assert.Equal(Look.Light, new SettingsService(FilePath).Current.Look);
+        Assert.False(viewModel.IsLookDark);
+    }
+
+    [Fact]
     public void TheAdvancedSettings_SayHowManyWereChanged_AndGoBackToTheirDefaults()
     {
         var viewModel = CreateViewModel();

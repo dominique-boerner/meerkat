@@ -1062,6 +1062,27 @@ fonts and named styles with `DynamicResource` so your widget matches the rest of
 <Button Theme="{DynamicResource Overlay.IconButton}" Content="&#xE72C;" ToolTip.Tip="Refresh" />
 ```
 
+Meerkat has a dark and a light look, and the user chooses between them. The colours of the theme exist
+for both, so a view that takes them with `DynamicResource` follows without doing anything.
+`StaticResource` keeps the colour it found first, and a colour written
+out (`#FF1C1F26`) is the same in both looks. Where a view needs a colour the theme does not have, give
+it once for each look:
+
+```xml
+<UserControl.Resources>
+    <ResourceDictionary>
+        <ResourceDictionary.ThemeDictionaries>
+            <ResourceDictionary x:Key="Dark">
+                <SolidColorBrush x:Key="CodeSurface" Color="#FF0F1115" />
+            </ResourceDictionary>
+            <ResourceDictionary x:Key="Light">
+                <SolidColorBrush x:Key="CodeSurface" Color="#FFF6F7F9" />
+            </ResourceDictionary>
+        </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+</UserControl.Resources>
+```
+
 Commonly used keys:
 
 | Kind | Keys |

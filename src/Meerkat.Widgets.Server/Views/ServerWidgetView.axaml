@@ -7,7 +7,6 @@
              Foreground="{DynamicResource Overlay.Text}"
              FontSize="12">
     <UserControl.Resources>
-        <SolidColorBrush x:Key="DangerSurface" Color="#24FF6B6B" />
 
         <!-- The head of an online host: a button that looks like nothing but its content. -->
         <ControlTheme x:Key="HostHeader" TargetType="Button">
@@ -223,7 +222,7 @@
 
                     <!-- Not reachable or sign-in refused -->
                     <Border Classes="failure"
-                            Background="{StaticResource DangerSurface}"
+                            Background="{DynamicResource Overlay.DangerSurface}"
                             BorderBrush="{DynamicResource Overlay.Danger}"
                             BorderThickness="1"
                             CornerRadius="6"
@@ -277,7 +276,7 @@
 
                     <!-- Host key changed or unknown: connecting again needs a decision -->
                     <Border Classes="hostKey"
-                            Background="{StaticResource DangerSurface}"
+                            Background="{DynamicResource Overlay.DangerSurface}"
                             BorderBrush="{DynamicResource Overlay.Danger}"
                             BorderThickness="1"
                             CornerRadius="6"

@@ -9,7 +9,17 @@
       so this section is the whole page.
     -->
     <UserControl.Resources>
-        <SolidColorBrush x:Key="CodeSurface" Color="#FF0E1014" />
+        <ResourceDictionary>
+            <!-- The colours only this view has, once for the dark and once for the light look. -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="CodeSurface" Color="#FF0F1115" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="CodeSurface" Color="#FFF6F7F9" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
 
         <ControlTheme x:Key="LinkButton" TargetType="Button">
             <Setter Property="Cursor" Value="Hand" />
@@ -47,6 +57,7 @@
                 <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
             </Style>
         </ControlTheme>
+        </ResourceDictionary>
     </UserControl.Resources>
 
     <UserControl.Styles>
@@ -264,7 +275,7 @@
                                         <TextBlock Text="Test request" FontWeight="SemiBold" Foreground="{DynamicResource Overlay.Text}" />
                                         <TextBlock Text="{Binding TestSummary}" Margin="10,0,0,0" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource Overlay.TextMuted}" />
                                     </DockPanel>
-                                    <Border Background="{StaticResource CodeSurface}" CornerRadius="4" Padding="12,9">
+                                    <Border Background="{DynamicResource CodeSurface}" CornerRadius="4" Padding="12,9">
                                         <ScrollViewer MaxHeight="170" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Focusable="False">
                                             <TextBlock Text="{Binding TestExcerpt}" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="11.5" Foreground="{DynamicResource Overlay.Text}" />
                                         </ScrollViewer>
