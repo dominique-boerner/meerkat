@@ -9,6 +9,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-09
+
 ### Changed
 
 - The status bar is shorter: it names only what is not fine and counts the rest in one chip, such
