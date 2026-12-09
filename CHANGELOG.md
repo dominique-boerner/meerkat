@@ -89,6 +89,12 @@ The section of a version becomes the text of its GitHub release and is what Meer
   settings page, are marked as obsolete. A page drawn that way is still shown. No widget of Meerkat
   uses it any more; describe what can be set through `Settings`, see
   [Settings](docs/building-widgets.md#settings).
+- For plugins: a widget can say how wide the panel needs to be while its page is shown, with
+  `IOverlayWidget.MinimumPanelWidth`: a page with a wide table asks for room. The panel is as wide
+  as you set it or as the page needs, whichever is more, and follows the tab that is shown. On such
+  a page, dragging the corner changes the width of the panel only once it is dragged beyond what
+  the page needs. The width is read when the tab is chosen and when the panel is placed, not while
+  a page changes. It is part of the contracts 2.4.
 
 ### Fixed
 

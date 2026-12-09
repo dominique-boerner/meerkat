@@ -43,6 +43,40 @@ public class PanelPlacementTests
         }
     }
 
+    // The panel is as wide as the user set it or as the page needs, whichever is more.
+    [Theory]
+    [InlineData(680.0, 1200.0, 1200.0)]
+    [InlineData(1000.0, 600.0, 1000.0)]
+    [InlineData(680.0, null, 680.0)]
+    [InlineData(680.0, double.NaN, 680.0)]
+    [InlineData(680.0, double.PositiveInfinity, 680.0)]
+    public void WantedWidth_IsTheGeneralWidth_OrWhatThePageNeedsWhenThatIsMore(double general, double? needed, double expected)
+    {
+        Assert.Equal(expected, PanelPlacement.WantedWidth(general, needed));
+    }
+
+    // Dragging the corner on a page that needs more room must not make every other page that wide.
+    [Theory]
+    [InlineData(680.0, null, 900.0, 900.0)]
+    [InlineData(680.0, 600.0, 900.0, 900.0)]
+    [InlineData(680.0, 1100.0, 1050.0, 680.0)]
+    [InlineData(680.0, 1100.0, 1100.0, 680.0)]
+    [InlineData(680.0, 1100.0, 1300.0, 1300.0)]
+    [InlineData(1200.0, 1100.0, 1000.0, 1000.0)]
+    [InlineData(680.0, double.NaN, 900.0, 900.0)]
+    public void ADragOnAPageThatNeedsMoreRoom_ChangesTheGeneralWidthOnlyBeyondWhatThePageNeeds(double general, double? needed, double dragged, double expected)
+    {
+        Assert.Equal(expected, PanelPlacement.GeneralWidthAfterDrag(general, needed, dragged));
+    }
+
+    [Fact]
+    public void ABroadPanel_IsKeptWithinTheScreen()
+    {
+        var placement = PanelPlacement.Compute(1, 0, FullHd, Bar, new Size(4000, 640), MinimumHeight);
+
+        Assert.Equal(FullHd.Width - (2 * StatusBarPlacement.HorizontalEdge), placement.Panel.Width, precision: 6);
+    }
+
     // A window wider than the screen is cut down by Windows, and the panel in it with it.
     [Theory]
     [InlineData(0.0, 0.0)]
