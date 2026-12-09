@@ -126,7 +126,13 @@ jobs:
           # search below finds no valid certificate.
           curl --fail --silent --show-error --location --output "$intermediate" \
             https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
-          security import "$intermediate" -k "$keychain"
+          # The file of the author may bring it along already, which is no error.
+          if ! answer=$(security import "$intermediate" -k "$keychain" 2>&1); then
+            case "$answer" in
+              *"already exists"*) ;;
+              *) echo "$answer"; exit 1 ;;
+            esac
+          fi
 
           # Lets codesign use the key without a window that asks, which nobody could answer here.
           security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
