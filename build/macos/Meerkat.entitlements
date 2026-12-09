@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- What Meerkat asks macOS to allow it although it runs with the hardened runtime, which Apple
+     requires of every app it notarizes. Each entry is an exception: keep the list as short as it is.
+
+     Left out on purpose: com.apple.security.cs.disable-library-validation. Without it macOS loads
+     native libraries only when Apple signed them or they carry the certificate of Meerkat, so a plugin
+     that brings a native library of its own does not load in a release. -->
+<plist version="1.0">
+<dict>
+  <!-- The .NET runtime compiles the program while it runs. Without this macOS ends Meerkat at the start. -->
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+</dict>
+</plist>

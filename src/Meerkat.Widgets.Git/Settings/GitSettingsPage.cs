@@ -1,334 +1,113 @@
-using System.Collections.ObjectModel;
+using System.Globalization;
 using Avalonia.Controls;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using Meerkat.Abstractions;
 using Meerkat.Widgets.Git.Providers;
-using Meerkat.Widgets.Git.ViewModels;
 using Meerkat.Widgets.Git.Views;
 
 namespace Meerkat.Widgets.Git.Settings;
 
-public sealed class GitSettingsPage(GitSettingsSource settingsSource, IGitProviderFactory providerFactory) : IWidgetSettingsPage
+/// <summary>
+/// What can be set about the Git widget. The sign-in and the projects are a form and a list, which the
+/// widget draws itself in the section above the options; what is shown of the runs, how often the
+/// provider is asked and a server of one's own are options the shell draws.
+/// </summary>
+public sealed class GitSettingsPage(GitSettingsSource settingsSource, IGitProviderFactory providerFactory) : IWidgetSettings
 {
-    public Control CreateView()
+    private GitSettingsPageViewModel? _viewModel;
+
+    public event EventHandler? Changed;
+
+    public string Description => "Which repositories show their runs, pull requests and reviews.";
+
+    public string OptionsTitle => "Show";
+
+    public IReadOnlyList<WidgetOption> Options
+    {
+        get
+        {
+            // The options are read when the settings open: from here on the page shows what is stored now.
+            var page = _viewModel = CreateViewModel();
+            var defaults = new GitWidgetSettings();
+
+            return
+            [
+                new WidgetToggleOption
+                {
+                    Title = "Only runs I triggered",
+                    Hint = "Leaves out the pipelines and workflow runs that others started.",
+                    Default = defaults.OnlyMyBranches,
+                    Get = () => page.OnlyMyBranches,
+                    Set = value => page.OnlyMyBranches = value,
+                },
+                new WidgetTextOption
+                {
+                    Title = "Interval",
+                    Hint = $"Seconds between two requests to the provider, at least {GitWidgetSettings.MinimumIntervalSeconds.ToString(CultureInfo.InvariantCulture)}.",
+                    IsAdvanced = true,
+                    IsCode = true,
+                    Default = Seconds(defaults.IntervalSeconds),
+                    Placeholder = Seconds(defaults.IntervalSeconds),
+                    Get = () => Seconds(page.IntervalSeconds),
+                    Set = text =>
+                    {
+                        if (!double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds) || !double.IsFinite(seconds))
+                        {
+                            return "Enter a number of seconds.";
+                        }
+
+                        // Less would be stored and then not kept to, which nobody could tell from the page.
+                        if (seconds < GitWidgetSettings.MinimumIntervalSeconds)
+                        {
+                            return $"At least {Seconds(GitWidgetSettings.MinimumIntervalSeconds)} seconds.";
+                        }
+
+                        page.IntervalSeconds = seconds;
+                        return null;
+                    },
+                },
+                new WidgetTextOption
+                {
+                    Title = "Server URL",
+                    Hint = "Only for a server of your own. Empty means gitlab.com or github.com, whichever you sign in to.",
+                    IsAdvanced = true,
+                    IsCode = true,
+                    Placeholder = "https://git.example.com",
+
+                    // The server of the provider itself is no choice of the user, so it reads as nothing entered.
+                    Default = string.Empty,
+                    Get = () => IsDefaultServer(page.ServerUrl) ? string.Empty : page.ServerUrl,
+                    Set = text =>
+                    {
+                        var url = text.Trim();
+                        page.ServerUrl = url.Length > 0 ? url
+                            : page.Provider == GitProviderKind.GitHub ? GitWidgetSettings.DefaultGitHubUrl
+                            : GitWidgetSettings.DefaultGitLabUrl;
+                        return null;
+                    },
+                },
+            ];
+        }
+    }
+
+    /// <summary>The sign-in and the projects the widget shows, which an option cannot say.</summary>
+    public Control CreateSection() => new GitSettingsView { DataContext = _viewModel ??= CreateViewModel() };
+
+    private static string Seconds(double seconds) => seconds.ToString(CultureInfo.InvariantCulture);
+
+    private static bool IsDefaultServer(string url) =>
+        url.Trim().TrimEnd('/') is GitWidgetSettings.DefaultGitLabUrl or GitWidgetSettings.DefaultGitHubUrl or "";
+
+    private GitSettingsPageViewModel CreateViewModel()
     {
         // The token is not among what is stored here: it is stored once a connection proved it works.
         var viewModel = new GitSettingsPageViewModel(settingsSource, providerFactory);
-        viewModel.Changed += (_, _) => settingsSource.Update(viewModel.ToSettings(), newToken: null);
-        return new GitSettingsView { DataContext = viewModel };
-    }
-}
-
-public sealed partial class ProjectOptionViewModel(GitProject project, bool isSelected) : ObservableObject
-{
-    [ObservableProperty]
-    private bool _isSelected = isSelected;
-
-    /// <summary>False while the project is hidden by the search text.</summary>
-    [ObservableProperty]
-    private bool _isVisible = true;
-
-    public GitProject Project { get; } = project;
-}
-
-public enum GitConnectionState
-{
-    /// <summary>No token is stored and none was entered.</summary>
-    NotConnected,
-    Connecting,
-    Connected,
-    Failed,
-}
-
-public sealed partial class GitSettingsPageViewModel : ObservableObject
-{
-    private readonly GitSettingsSource _settingsSource;
-    private readonly IGitProviderFactory _providerFactory;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsGitLab))]
-    [NotifyPropertyChangedFor(nameof(IsGitHub))]
-    [NotifyPropertyChangedFor(nameof(TokenLabel))]
-    [NotifyPropertyChangedFor(nameof(ProjectsLabel))]
-    [NotifyPropertyChangedFor(nameof(OnlyMineLabel))]
-    private GitProviderKind _provider;
-
-    [ObservableProperty]
-    private string _serverUrl;
-
-    /// <summary>A newly entered token; empty keeps the stored one.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowStoredTokenPlaceholder))]
-    private string _token = string.Empty;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowStoredTokenPlaceholder))]
-    private bool _hasStoredToken;
-
-    [ObservableProperty]
-    private string _cloudflareClientId;
-
-    /// <summary>A newly entered client secret of Cloudflare Access; empty keeps the stored one.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowStoredCloudflareSecretPlaceholder))]
-    private string _cloudflareSecret = string.Empty;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowStoredCloudflareSecretPlaceholder))]
-    private bool _hasStoredCloudflareSecret;
-
-    [ObservableProperty]
-    private bool _onlyMyBranches;
-
-    [ObservableProperty]
-    private double _intervalSeconds;
-
-    [ObservableProperty]
-    private GitConnectionState _connectionState;
-
-    [ObservableProperty]
-    private string _connectionStatus = string.Empty;
-
-    [ObservableProperty]
-    private string _projectFilter = string.Empty;
-
-    public GitSettingsPageViewModel(GitSettingsSource settingsSource, IGitProviderFactory providerFactory)
-    {
-        _settingsSource = settingsSource;
-        _providerFactory = providerFactory;
-
-        var current = settingsSource.Current;
-        _provider = current.Provider;
-        _serverUrl = current.ServerUrl;
-        _onlyMyBranches = current.OnlyMyBranches;
-        _intervalSeconds = current.IntervalSeconds;
-        _cloudflareClientId = current.CloudflareAccessClientId;
-        foreach (var project in current.Projects)
+        viewModel.Changed += (_, _) =>
         {
-            AddProject(project, isSelected: true);
-        }
+            settingsSource.Update(viewModel.ToSettings(), newToken: null);
 
-        _hasStoredToken = !string.IsNullOrEmpty(settingsSource.ReadToken(current));
-        _hasStoredCloudflareSecret = !string.IsNullOrEmpty(settingsSource.ReadCloudflareSecret(current));
-
-        // With a stored token the page connects right away, so the connection and all projects are visible
-        // without the user having to ask for them.
-        Initialization = _hasStoredToken ? ConnectAsync() : Task.CompletedTask;
-    }
-
-    /// <summary>Raised when something that is stored was changed.</summary>
-    public event EventHandler? Changed;
-
-    /// <summary>Completes when the automatic connection attempt made while opening the page has finished.</summary>
-    public Task Initialization { get; }
-
-    public ObservableCollection<ProjectOptionViewModel> Projects { get; } = [];
-
-    public bool IsGitLab
-    {
-        get => Provider == GitProviderKind.GitLab;
-        set => SelectProvider(value, GitProviderKind.GitLab);
-    }
-
-    public bool IsGitHub
-    {
-        get => Provider == GitProviderKind.GitHub;
-        set => SelectProvider(value, GitProviderKind.GitHub);
-    }
-
-    public string TokenLabel => $"Personal access token ({GitTerminology.For(Provider).TokenScopeHint})";
-
-    public string ProjectsLabel => Provider == GitProviderKind.GitHub ? "Repositories" : "Projects";
-
-    public string ProjectsSummary => $"{ProjectsLabel} · {Projects.Count(option => option.IsSelected)} of {Projects.Count} selected";
-
-    public string OnlyMineLabel => $"Only {GitTerminology.For(Provider).PipelinesTitle.ToLowerInvariant()} I triggered";
-
-    /// <summary>The token itself is never read back into the page; dots stand in for it.</summary>
-    public bool ShowStoredTokenPlaceholder => HasStoredToken && Token.Length == 0;
-
-    public bool ShowStoredCloudflareSecretPlaceholder => HasStoredCloudflareSecret && CloudflareSecret.Length == 0;
-
-    /// <summary>False for github.com, whose API is on another host and never gets the service token.</summary>
-    public bool CanUseCloudflareAccess =>
-        !(IsGitHub && string.Equals(ServerUrl.Trim().TrimEnd('/'), GitWidgetSettings.DefaultGitHubUrl, StringComparison.OrdinalIgnoreCase));
-
-    /// <summary>Tells which server the client secret is entered for.</summary>
-    public string CloudflareServerHint => ToSettings().CloudflareAccessServer is { } server
-        ? $"Sent over HTTPS to {server} only."
-        : "Needs a server URL that starts with https://.";
-
-    public GitWidgetSettings ToSettings() => new()
-    {
-        Provider = Provider,
-        ServerUrl = ServerUrl.Trim(),
-        Projects = [.. Projects.Where(option => option.IsSelected).Select(option => option.Project)],
-        OnlyMyBranches = OnlyMyBranches,
-        IntervalSeconds = IntervalSeconds,
-        CloudflareAccessClientId = CloudflareClientId?.Trim() ?? string.Empty,
-    };
-
-    [RelayCommand]
-    private Task TestConnectionAsync() => ConnectAsync();
-
-    [RelayCommand]
-    private void RemoveToken()
-    {
-        _settingsSource.RemoveToken(ToSettings());
-        HasStoredToken = false;
-        Token = string.Empty;
-        HasStoredCloudflareSecret = false;
-        CloudflareSecret = string.Empty;
-        ConnectionState = GitConnectionState.NotConnected;
-        ConnectionStatus = "The token was removed.";
-
-        // The widget still works with the token it was started with; announcing the settings makes it let go.
-        Changed?.Invoke(this, EventArgs.Empty);
-    }
-
-    [RelayCommand]
-    private void RemoveCloudflareSecret()
-    {
-        _settingsSource.RemoveCloudflareSecret(ToSettings());
-        HasStoredCloudflareSecret = false;
-        CloudflareSecret = string.Empty;
-        ConnectionState = GitConnectionState.NotConnected;
-        ConnectionStatus = "The Cloudflare Access client secret was removed.";
-        Changed?.Invoke(this, EventArgs.Empty);
-    }
-
-    partial void OnCloudflareClientIdChanged(string value) => Changed?.Invoke(this, EventArgs.Empty);
-
-    partial void OnOnlyMyBranchesChanged(bool value) => Changed?.Invoke(this, EventArgs.Empty);
-
-    partial void OnIntervalSecondsChanged(double value) => Changed?.Invoke(this, EventArgs.Empty);
-
-    partial void OnServerUrlChanged(string? oldValue, string newValue)
-    {
-        var settings = ToSettings();
-        var before = new GitWidgetSettings { ServerUrl = oldValue?.Trim() ?? string.Empty };
-        if (before.CloudflareAccessServer != settings.CloudflareAccessServer)
-        {
-            // A client secret is entered for one server. What was typed for the last one must not reach the next.
-            CloudflareSecret = string.Empty;
-            HasStoredCloudflareSecret = !string.IsNullOrEmpty(_settingsSource.ReadCloudflareSecret(settings));
-        }
-
-        OnPropertyChanged(nameof(CloudflareServerHint));
-        OnPropertyChanged(nameof(CanUseCloudflareAccess));
-        Changed?.Invoke(this, EventArgs.Empty);
-    }
-
-    partial void OnProjectFilterChanged(string value)
-    {
-        foreach (var option in Projects)
-        {
-            option.IsVisible = value.Length == 0 || option.Project.Name.Contains(value.Trim(), StringComparison.OrdinalIgnoreCase);
-        }
-    }
-
-    private async Task ConnectAsync()
-    {
-        ConnectionState = GitConnectionState.Connecting;
-        ConnectionStatus = "Connecting …";
-        try
-        {
-            var settings = ToSettings();
-            var token = string.IsNullOrWhiteSpace(Token) ? _settingsSource.ReadToken(settings) : Token;
-            var newSecret = CloudflareSecret.Trim();
-            if (newSecret.Length > 0 && settings.CloudflareAccessClientId.Length == 0)
-            {
-                throw new GitProviderException(GitFailureKind.Other, "Enter the Cloudflare Access client id too.");
-            }
-
-            var cloudflareAccess = newSecret.Length > 0
-                ? new CloudflareAccessCredentials(settings.CloudflareAccessClientId, newSecret)
-                : _settingsSource.ReadCloudflareAccess(settings);
-            using var provider = _providerFactory.Create(settings, token, cloudflareAccess)
-                ?? throw new GitProviderException(GitFailureKind.Unauthorized, "Enter an access token first.");
-
-            var userName = await provider.GetUserNameAsync(CancellationToken.None);
-            var available = await provider.ListProjectsAsync(CancellationToken.None);
-
-            // Keep what was selected, including projects the provider no longer lists first.
-            var selected = Projects.Where(option => option.IsSelected).Select(option => option.Project).ToList();
-            Projects.Clear();
-            foreach (var project in selected.Concat(available.Where(project => selected.All(chosen => chosen.Id != project.Id))))
-            {
-                AddProject(project, selected.Any(chosen => chosen.Id == project.Id));
-            }
-
-            OnProjectFilterChanged(ProjectFilter);
-            ConnectionState = GitConnectionState.Connected;
-            ConnectionStatus = $"Connected as {userName}";
-
-            // A token that just proved itself is kept; one that failed never reaches the secret store.
-            // Likewise the client secret, unless the server URL was changed meanwhile and so emptied it.
-            var newToken = string.IsNullOrWhiteSpace(Token) ? null : Token;
-            var provenSecret = newSecret.Length > 0 && CloudflareSecret.Trim() == newSecret ? newSecret : null;
-            if (newToken is not null || provenSecret is not null)
-            {
-                _settingsSource.Update(settings, newToken, provenSecret);
-                if (newToken is not null)
-                {
-                    HasStoredToken = true;
-                    Token = string.Empty;
-                }
-
-                if (provenSecret is not null)
-                {
-                    HasStoredCloudflareSecret = true;
-                    CloudflareSecret = string.Empty;
-                }
-            }
-        }
-        catch (Exception exception)
-        {
-            ConnectionState = GitConnectionState.Failed;
-            ConnectionStatus = exception.Message;
-        }
-
-        OnPropertyChanged(nameof(ProjectsSummary));
-    }
-
-    private void AddProject(GitProject project, bool isSelected)
-    {
-        var option = new ProjectOptionViewModel(project, isSelected);
-        option.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(ProjectOptionViewModel.IsSelected))
-            {
-                OnPropertyChanged(nameof(ProjectsSummary));
-                Changed?.Invoke(this, EventArgs.Empty);
-            }
+            // The section may have changed what an option shows, such as the server that follows the provider.
+            Changed?.Invoke(this, EventArgs.Empty);
         };
-        Projects.Add(option);
-    }
-
-    private void SelectProvider(bool isSelected, GitProviderKind kind)
-    {
-        if (!isSelected || Provider == kind)
-        {
-            return;
-        }
-
-        // Follow the provider with the server address unless the user entered one of their own.
-        if (ServerUrl is GitWidgetSettings.DefaultGitLabUrl or GitWidgetSettings.DefaultGitHubUrl or "")
-        {
-            ServerUrl = kind == GitProviderKind.GitHub ? GitWidgetSettings.DefaultGitHubUrl : GitWidgetSettings.DefaultGitLabUrl;
-        }
-
-        // Projects belong to one provider and mean nothing to the other.
-        Projects.Clear();
-        Provider = kind;
-        OnPropertyChanged(nameof(CanUseCloudflareAccess));
-
-        // Tokens are stored per provider and server, so the other provider may or may not have one.
-        HasStoredToken = !string.IsNullOrEmpty(_settingsSource.ReadToken(ToSettings()));
-        ConnectionState = GitConnectionState.NotConnected;
-        ConnectionStatus = string.Empty;
-        OnPropertyChanged(nameof(ProjectsSummary));
-        Changed?.Invoke(this, EventArgs.Empty);
+        return viewModel;
     }
 }

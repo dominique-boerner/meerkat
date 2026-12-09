@@ -297,6 +297,7 @@ public sealed class OverlayShell(
         reports.Add(new WidgetSnapshot(null, [.. new[] { _shortcutAlert, _pluginAlert }.OfType<WidgetAlert>()], WidgetId: StatusBarViewModel.ShellId));
 
         statusBar.Update(reports, DateTimeOffset.Now, state.PanelHotkeyText, updateViewModel.Notice);
+        tray.SetBroken(statusBar.IsBroken);
 
         AnnounceNews();
 
@@ -847,7 +848,7 @@ public sealed class OverlayShell(
                 Plugin = plugin,
 
                 // The widget says what its page is for. One that does not is spoken for by its plugin, or by the shell if it is one of Meerkat.
-                Subtitle = description ?? plugin?.Summary ?? SettingsPageTexts.Of(hosted.Entry.Id),
+                Subtitle = description ?? plugin?.Summary,
             };
         }
 

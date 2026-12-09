@@ -1,69 +1,66 @@
 using Avalonia.Controls;
-using CommunityToolkit.Mvvm.ComponentModel;
 using Meerkat.Abstractions;
 using Meerkat.Widgets.Notes.Views;
 
 namespace Meerkat.Widgets.Notes.Settings;
 
-public sealed class NotesSettingsPage(NotesSettingsSource settingsSource) : IWidgetSettingsPage
+/// <summary>
+/// What can be set about the Notes widget. The folder of the notes is chosen with a dialog, so the
+/// widget draws it itself in the section above the options; what happens to the tasks are options
+/// the shell draws.
+/// </summary>
+public sealed class NotesSettingsPage(NotesSettingsSource settingsSource) : IWidgetSettings
 {
-    public Control CreateView()
+    private NotesSettingsPageViewModel? _viewModel;
+
+    public event EventHandler? Changed;
+
+    public string Description => "Where your notes are stored and what happens to finished tasks.";
+
+    public string OptionsTitle => "Tasks";
+
+    public IReadOnlyList<WidgetOption> Options
+    {
+        get
+        {
+            // The options are read when the settings open: from here on the page shows what is stored now.
+            var page = _viewModel = CreateViewModel();
+            var defaults = new NotesWidgetSettings();
+
+            return
+            [
+                new WidgetChoiceOption
+                {
+                    Title = "Completed tasks",
+                    Hint = "On the next day they move to the archive note, or are deleted.",
+                    Choices = [.. page.CompletedTaskOptions.Select(option => new WidgetChoice(option.Handling.ToString(), option.DisplayName))],
+                    Default = defaults.CompletedTasks.ToString(),
+                    Get = () => page.SelectedCompletedTasks.Handling.ToString(),
+                    Set = id => page.SelectedCompletedTasks = page.CompletedTaskOptions.First(option => option.Handling.ToString() == id),
+                },
+                new WidgetToggleOption
+                {
+                    Title = "Tasks below the status bar",
+                    Hint = "Shows the tasks of the scratchpad there. The hotkeys for a quick note and a new task are set on the Shortcuts page.",
+                    Default = defaults.PinTasks,
+                    Get = () => page.PinTasks,
+                    Set = value => page.PinTasks = value,
+                },
+            ];
+        }
+    }
+
+    /// <summary>The folder of the notes, which is typed or chosen with a dialog.</summary>
+    public Control CreateSection() => new NotesSettingsView { DataContext = _viewModel ??= CreateViewModel() };
+
+    private NotesSettingsPageViewModel CreateViewModel()
     {
         var viewModel = new NotesSettingsPageViewModel(settingsSource.Current);
-        viewModel.PropertyChanged += (_, _) => settingsSource.Update(viewModel.ToSettings(settingsSource.Current));
-        return new NotesSettingsView { DataContext = viewModel };
-    }
-}
-
-public sealed record CompletedTaskOption(CompletedTaskHandling Handling, string DisplayName);
-
-public sealed partial class NotesSettingsPageViewModel : ObservableObject
-{
-    private readonly NotesWidgetSettings _settings;
-
-    [ObservableProperty]
-    private string _directory;
-
-    [ObservableProperty]
-    private CompletedTaskOption _selectedCompletedTasks;
-
-    [ObservableProperty]
-    private bool _pinTasks;
-
-    public NotesSettingsPageViewModel(NotesWidgetSettings settings)
-    {
-        _settings = settings;
-        _directory = settings.GetDirectory();
-        _selectedCompletedTasks = CompletedTaskOptions.First(option => option.Handling == settings.CompletedTasks);
-        _pinTasks = settings.PinTasks;
-    }
-
-    public IReadOnlyList<CompletedTaskOption> CompletedTaskOptions { get; } =
-    [
-        new(CompletedTaskHandling.Archive, "Move to the archive note"),
-        new(CompletedTaskHandling.Delete, "Delete"),
-    ];
-
-    /// <param name="current">
-    /// The settings as they are now, for what the page does not show and the widget changes on its own;
-    /// without them, the settings the page was opened with.
-    /// </param>
-    public NotesWidgetSettings ToSettings(NotesWidgetSettings? current = null)
-    {
-        current ??= _settings;
-
-        // The default folder is stored as "not set", so it keeps following the user's documents folder.
-        // Only on Windows do two ways of writing the case mean the same folder.
-        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        var isDefault = string.Equals(Directory.Trim(), new NotesWidgetSettings().GetDirectory(), comparison);
-        return new NotesWidgetSettings
+        viewModel.PropertyChanged += (_, _) =>
         {
-            Directory = isDefault || string.IsNullOrWhiteSpace(Directory) ? null : Directory.Trim(),
-            CompletedTasks = SelectedCompletedTasks.Handling,
-            PinTasks = PinTasks,
-            LastCleanupDate = current.LastCleanupDate,
-            ExpandedFolders = current.ExpandedFolders,
-            ListWidth = current.ListWidth,
+            settingsSource.Update(viewModel.ToSettings(settingsSource.Current));
+            Changed?.Invoke(this, EventArgs.Empty);
         };
+        return viewModel;
     }
 }

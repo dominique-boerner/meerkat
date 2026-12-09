@@ -15,6 +15,11 @@ using Meerkat.Widgets.Docker;
 using Meerkat.Widgets.Docker.Settings;
 using Meerkat.Widgets.Docker.Views;
 using Ellipse = Avalonia.Controls.Shapes.Ellipse;
+using GitProviders = Meerkat.Widgets.Git.Providers;
+using GitSettings = Meerkat.Widgets.Git.Settings;
+using NotesSettings = Meerkat.Widgets.Notes.Settings;
+using ServerSettings = Meerkat.Widgets.Server.Settings;
+using ServicesSettings = Meerkat.Widgets.Services.Settings;
 
 namespace Meerkat.Views.Tests;
 
@@ -998,6 +1003,187 @@ public sealed class SettingsWindowTests : IDisposable
     }
 
     [Fact]
+    public Task ThePageOfGit_IsTheSignInAndTheProjects_ThenWhatIsShown() => Headless.Run(() =>
+    {
+        var store = new Git.GitSettingsStore();
+        var secrets = new Meerkat.Tests.Git.InMemorySecretStore();
+        var factory = new Meerkat.Tests.Git.FakeGitProviderFactory();
+        var core = new GitProviders.GitProject("1", "acme/core");
+        factory.Providers[GitProviders.GitProviderKind.GitLab].Projects.AddRange([core, new GitProviders.GitProject("2", "acme/web")]);
+        store.Git.Projects = [core];
+        secrets.Write(store.Git.SecretKey, "token");
+        var source = new GitSettings.GitSettingsSource(store, secrets);
+        var git = new GitSettings.GitSettingsPage(source, factory);
+
+        var (window, viewModel) = Show(
+            notesPage: new WidgetOptionsView { DataContext = new WidgetOptionsViewModel(git) },
+            notesSubtitle: git.Description);
+        viewModel.SelectWidget("notes");
+        Headless.Settle(window);
+
+        // Signed in, the row says how; the projects the widget shows are rows, and the rest is one click away.
+        var texts = Texts(window);
+        Assert.Contains("Which repositories show their runs, pull requests and reviews.", texts);
+        Assert.Contains("SIGN-IN", texts);
+        Assert.Contains("GitLab", texts);
+        Assert.Contains("Connected as dev", texts);
+        Assert.Contains("Change", texts);
+        Assert.Contains("PROJECTS", texts);
+        Assert.Contains("1 of 2", texts);
+        Assert.Contains("acme/core", texts);
+        Assert.DoesNotContain("acme/web", texts);
+        Assert.Contains("+ Add a project …", texts);
+        Assert.Contains("SHOW", texts);
+        Assert.Contains("Only runs I triggered", texts);
+        Assert.Contains("(2)", texts);
+        Assert.DoesNotContain("Server URL", texts);
+        Assert.DoesNotContain("Test connection", texts);
+        var project = window.Visible<TextBlock>().Single(text => text.Text == "acme/core");
+        var show = window.Visible<TextBlock>().Single(text => text.Text == "Only runs I triggered");
+        Assert.True(window.Middle(project).Y < window.Middle(show).Y);
+        Picture(window, "git");
+
+        ClickInView(window, window.Visible<ToggleButton>().Single(toggle => toggle.DataContext is ToggleRowViewModel { Title: "Only runs I triggered" }));
+        Headless.Settle(window);
+        Assert.False(store.Git.OnlyMyBranches);
+
+        ClickInView(window, window.Visible<ToggleButton>().Single(toggle => toggle.Name == "Advanced" && toggle.DataContext is WidgetOptionsViewModel));
+        Headless.Settle(window);
+        texts = Texts(window);
+        Assert.Contains("Interval", texts);
+        Assert.Contains("Server URL", texts);
+        Picture(window, "git-advanced");
+        window.Close();
+    });
+
+    [Fact]
+    public Task ThePageOfServices_IsTheListOfWhatIsWatched_AndNothingElse() => Headless.Run(() =>
+    {
+        var store = new FakeStore();
+        store.Save(Meerkat.Widgets.Services.ServicesWidget.WidgetId, new ServicesSettings.ServicesWidgetSettings
+        {
+            Endpoints = [new() { Name = "Wiki", Url = "https://wiki.example.com" }],
+        });
+        var source = new ServicesSettings.ServicesSettingsSource(store);
+        var services = new ServicesSettings.ServicesSettingsPage(source, new Services.FakeChecker());
+
+        var (window, viewModel) = Show(
+            notesPage: new WidgetOptionsView { DataContext = new WidgetOptionsViewModel(services) },
+            notesSubtitle: services.Description);
+        viewModel.SelectWidget("notes");
+        Headless.Settle(window);
+
+        // The services are rows of a card; with nothing to set for all of them there is no fold.
+        var texts = Texts(window);
+        Assert.Contains("Services you depend on, like GitHub or npm. A card appears when one is down.", texts);
+        Assert.Contains("WATCHED", texts);
+        Assert.Contains("Wiki", texts);
+        Assert.Contains("https://wiki.example.com", texts);
+        Assert.Contains("+ Add a service …", texts);
+        Assert.DoesNotContain("Advanced settings", texts);
+        Assert.DoesNotContain("Popular:", texts);
+        Picture(window, "services");
+
+        // Adding opens the form in the last row, with the well-known services one click away.
+        ClickInView(window, window.Visible<Button>().Single(button => button.Content as string == "+ Add a service …"));
+        Headless.Settle(window);
+        texts = Texts(window);
+        Assert.Contains("Add a service", texts);
+        Assert.Contains("Popular:", texts);
+        Assert.Contains("Template", texts);
+        ClickInView(window, window.Visible<Button>().Single(button => button.Content as string == "npm"));
+        Headless.Settle(window);
+        Assert.Equal(["Wiki", "npm"], source.Current.Endpoints.Select(endpoint => endpoint.Name));
+        Picture(window, "services-add");
+        window.Close();
+    });
+
+    [Fact]
+    public Task ThePageOfNotes_IsTheFolder_ThenWhatHappensToTheTasks() => Headless.Run(() =>
+    {
+        var store = new Notes.NotesSettingsStore();
+        var notes = new NotesSettings.NotesSettingsPage(new NotesSettings.NotesSettingsSource(store));
+
+        var (window, viewModel) = Show(
+            notesPage: new WidgetOptionsView { DataContext = new WidgetOptionsViewModel(notes) },
+            notesSubtitle: notes.Description);
+        viewModel.SelectWidget("notes");
+        Headless.Settle(window);
+
+        // The folder first, then the tasks under their heading; nothing here is for few only, so there is no fold.
+        var texts = Texts(window);
+        Assert.Contains("Where your notes are stored and what happens to finished tasks.", texts);
+        Assert.Contains("STORAGE", texts);
+        Assert.Contains("Notes folder", texts);
+        Assert.Contains("TASKS", texts);
+        Assert.Contains("Completed tasks", texts);
+        Assert.Contains("Tasks below the status bar", texts);
+        Assert.DoesNotContain("Advanced settings", texts);
+        var folder = window.Visible<TextBlock>().Single(text => text.Text == "Notes folder");
+        var tasks = window.Visible<TextBlock>().Single(text => text.Text == "Completed tasks");
+        Assert.True(window.Middle(folder).Y < window.Middle(tasks).Y);
+        Assert.True(window.Visible<RadioButton>().Single(choice => choice.Content as string == "Archive").IsChecked);
+        Picture(window, "notes");
+
+        ClickInView(window, window.Visible<RadioButton>().Single(choice => choice.Content as string == "Delete"));
+        ClickInView(window, window.Visible<ToggleButton>().Single(toggle => toggle.DataContext is ToggleRowViewModel { Title: "Tasks below the status bar" }));
+        Headless.Settle(window);
+        Assert.Equal((NotesSettings.CompletedTaskHandling.Delete, true), (store.Notes.CompletedTasks, store.Notes.PinTasks));
+        window.Close();
+    });
+
+    [Fact]
+    public Task ThePageOfServer_IsItsMachines_WithTheRefreshRateAmongWhatFewChange() => Headless.Run(() =>
+    {
+        var store = new FakeStore();
+        var registry = new MachineRegistry(store, store);
+        registry.Save(new SshMachine { Name = "build", Address = "build.example.org" });
+        var source = new ServerSettings.ServerSettingsSource(store, registry);
+        var changes = 0;
+        source.Changed += (_, _) => changes++;
+        var server = new ServerSettings.ServerSettingsPage(source, new Server.FakeProbe(), registry);
+
+        var (window, viewModel) = Show(
+            notesPage: new WidgetOptionsView { DataContext = new WidgetOptionsViewModel(server) },
+            notesSubtitle: server.Description);
+        viewModel.SelectWidget("notes");
+        Headless.Settle(window);
+
+        // The machines, and below them only what few change: there is nothing else to set for all machines at once.
+        var texts = Texts(window);
+        Assert.Contains("When Meerkat warns you about full disks and failed services.", texts);
+        Assert.Contains("MACHINES", texts);
+        Assert.Contains("+ Add a machine …", texts);
+        Assert.Contains("Advanced settings", texts);
+        Assert.Contains("(1)", texts);
+        Assert.DoesNotContain("Refresh", texts);
+        Assert.Equal(0, changes);
+        Picture(window, "server");
+
+        // A machine is added in the section; what is watched on it is said in its row and stored.
+        var section = (ServerSettings.ServerSettingsPageViewModel)window.Visible<Meerkat.Widgets.Server.Views.ServerSettingsView>().Single().DataContext!;
+        section.AddMachineCommand.Execute(section.AvailableMachines.Single());
+        section.Machines.Single().ServicesText = "docker";
+        Headless.Settle(window);
+        Assert.Equal(["docker"], source.Current.Machines.Single().Services);
+        texts = Texts(window);
+        Assert.Contains("build.example.org", texts);
+        Assert.Contains("WARN ME", texts);
+        Assert.Contains("Disk yellow %", texts);
+        var machine = window.Visible<TextBlock>().Single(text => text.Text == "build.example.org");
+        var advanced = window.Visible<ToggleButton>().Single(toggle => toggle.Name == "Advanced" && toggle.DataContext is WidgetOptionsViewModel);
+        Assert.True(window.Middle(machine).Y < window.Middle(advanced).Y);
+
+        ClickInView(window, advanced);
+        Headless.Settle(window);
+        ClickInView(window, window.Visible<RadioButton>().Single(choice => choice.Content as string == "Fast"));
+        Assert.Equal(ServerSettings.RefreshRate.Fast, source.Current.Refresh);
+        Assert.Contains("1 changed", Texts(window));
+        Picture(window, "server-advanced");
+        window.Close();
+    });
+
+    [Fact]
     public Task ThePageOfDocker_IsItsOptions_WithTheMachinesBelowThem() => Headless.Run(() =>
     {
         var store = new FakeStore();
@@ -1322,6 +1508,8 @@ public sealed class SettingsWindowTests : IDisposable
         public Task<IReadOnlyList<string>> ListAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<string>>([]);
     }
 
+    // The page a widget draws itself is obsolete; that Meerkat still shows it is what this widget is for.
+#pragma warning disable CS0618
     /// <summary>A widget that says what can be set about it, and still has the page it drew before.</summary>
     private sealed class DescribedWidget : IOverlayWidget, IWidgetSettings, IWidgetSettingsPage
     {
@@ -1427,6 +1615,7 @@ public sealed class SettingsWindowTests : IDisposable
 
         public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
+#pragma warning restore CS0618
 
     /// <summary>Keeps what it is given, as the secret store of a system does.</summary>
     private sealed class Secrets : Meerkat.Abstractions.IWidgetSecretStore

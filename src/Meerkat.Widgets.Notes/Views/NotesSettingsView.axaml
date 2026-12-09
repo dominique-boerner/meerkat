@@ -1,33 +1,35 @@
 <UserControl x:Class="Meerkat.Widgets.Notes.Views.NotesSettingsView"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!--
+      What the options of the Notes widget cannot say, shown above them in the settings: the folder of
+      the notes, which is chosen with a dialog. The options themselves are drawn by the shell.
+    -->
+    <UserControl.Styles>
+        <!-- A card as the options below are in, so that the section reads as part of the same page. -->
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceRaised}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="16,11" />
+        </Style>
+    </UserControl.Styles>
+
     <StackPanel>
-        <StackPanel Orientation="Horizontal">
-            <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="Notes folder" />
-            <ContentControl Theme="{DynamicResource Overlay.Info}"
-                            ToolTip.Tip="Every note is a Markdown file in this folder. Notes are not moved when you choose another folder." />
-        </StackPanel>
-        <DockPanel Margin="0,5">
-            <Button DockPanel.Dock="Right" Content="Browse …" Margin="8,0,0,0" Click="OnBrowseClick" />
-            <TextBox x:Name="DirectoryBox" Text="{Binding Directory, UpdateSourceTrigger=LostFocus}" FontFamily="{DynamicResource Overlay.MonoFont}" />
-        </DockPanel>
-
-        <Grid Margin="0,14,0,0" ColumnDefinitions="162,200,*">
-            <TextBlock Grid.Column="0" Theme="{DynamicResource Overlay.FormLabel}" Text="Completed tasks" />
-            <ComboBox x:Name="CompletedTasksBox"
-                      Grid.Column="1"
-                      Margin="0,5"
-                      HorizontalAlignment="Stretch"
-                      ItemsSource="{Binding CompletedTaskOptions}"
-                      SelectedItem="{Binding SelectedCompletedTasks}"
-                      DisplayMemberBinding="{Binding DisplayName}" />
-            <TextBlock Grid.Column="2" Theme="{DynamicResource Overlay.Hint}" Margin="10,0,0,0" Text="on the next day" />
-        </Grid>
-
-        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-            <CheckBox IsChecked="{Binding PinTasks}" Content="Show the tasks of the scratchpad below the status bar" />
-            <ContentControl Theme="{DynamicResource Overlay.Info}"
-                            ToolTip.Tip="The hotkeys for a quick note and a new task are set on the Shortcuts page." />
-        </StackPanel>
+        <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" FontSize="10.5" Text="STORAGE" Margin="0,4,0,6" HorizontalAlignment="Left" />
+        <Border Classes="card">
+            <StackPanel>
+                <TextBlock Text="Notes folder" FontSize="13" Foreground="{DynamicResource Overlay.Text}" />
+                <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                           Margin="0,2,0,0"
+                           TextWrapping="Wrap"
+                           Text="Every note is a Markdown file in this folder. Notes are not moved when you choose another folder." />
+                <DockPanel Margin="0,8,0,2">
+                    <Button DockPanel.Dock="Right" Content="Browse …" Margin="8,0,0,0" Click="OnBrowseClick" />
+                    <TextBox x:Name="DirectoryBox" Text="{Binding Directory, UpdateSourceTrigger=LostFocus}" FontFamily="{DynamicResource Overlay.MonoFont}" />
+                </DockPanel>
+            </StackPanel>
+        </Border>
     </StackPanel>
 </UserControl>

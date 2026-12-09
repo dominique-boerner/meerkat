@@ -1025,9 +1025,11 @@ keep both cheap. The setters run on the UI thread.
 
 Before the contracts 2.4 a widget drew its whole page: it returns an `IWidgetSettingsPage` from
 `SettingsPage`, and the shell embeds the view returned by `CreateView()`, which is called every time
-the settings window opens and must return a fresh view that reflects the stored values. This still
-works, and a widget that has to run in a Meerkat with earlier contracts keeps it next to `Settings`: where both
-are there, Meerkat draws the options and does not ask for the page. Write new pages as options.
+the settings window opens and must return a fresh view that reflects the stored values. Both are
+marked as obsolete. Such a page is still shown, and a widget that has to run in a Meerkat with
+earlier contracts keeps it next to `Settings`: where both are there, Meerkat draws the options and
+does not ask for the page. No widget of Meerkat draws its page itself any more; write new pages as
+options.
 
 The settings window has no save button, so a page or a section stores every change itself:
 

@@ -35,7 +35,7 @@ public sealed class ServicesWidget(ServicesWidgetViewModel viewModel, ServicesSe
 
     public Control HeaderView => _headerView ??= new ServicesHeaderView { DataContext = viewModel };
 
-    public IWidgetSettingsPage SettingsPage => settingsPage;
+    public IWidgetSettings Settings => settingsPage;
 
     public WidgetStatus? Status => viewModel.Status;
 

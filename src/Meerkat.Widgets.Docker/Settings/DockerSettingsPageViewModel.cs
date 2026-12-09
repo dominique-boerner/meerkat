@@ -283,7 +283,7 @@ public sealed partial class DockerSettingsPageViewModel : ObservableObject
     /// <summary>The machines the widget shows.</summary>
     public ObservableCollection<DockerMachineOptionViewModel> Machines { get; } = [];
 
-    /// <summary>The machines of the shared list the widget does not show yet; offered by "+ Machine".</summary>
+    /// <summary>The machines of the shared list the widget does not show yet; offered by "+ Add a machine …".</summary>
     public ObservableCollection<SshMachine> AvailableMachines { get; } = [];
 
     public ObservableCollection<IgnoredVulnerability> Ignored { get; } = [];
@@ -320,7 +320,7 @@ public sealed partial class DockerSettingsPageViewModel : ObservableObject
     public string IgnoredLinkText => $"Ignored vulnerabilities ({Ignored.Count})";
 
     public string MachinesInfo =>
-        "Machines are entered once, on the Machines page; \"+ Machine\" adds one of them here. Meerkat runs the docker CLI there over SSH, so the user it signs in with must be allowed to use Docker, which usually means being in the docker group. Without the permission to start and stop, a machine is only read. A scan runs on the machine itself and takes some of its processor time once a day.";
+        "Machines are entered once, on the Machines page, and one of them is added here. Meerkat runs the docker CLI there over SSH, so the user it signs in with must be allowed to use Docker, which usually means being in the docker group. Without the permission to start and stop, a machine is only read. A scan runs on the machine itself and takes some of its processor time once a day.";
 
     public string ScannerInfo => $"Images are scanned with Trivy on the system they are on. {TrivyScanner.InstallDescription}";
 

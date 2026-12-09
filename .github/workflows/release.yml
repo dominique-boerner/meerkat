@@ -61,9 +61,27 @@ jobs:
           # The release keeps them; this is only the way from one job to the other.
           retention-days: 1
 
+  # The downloads for macOS are built on a Mac, where an app can be signed, and notarized by Apple.
+  # The release takes them in as it takes in those for Linux.
+  macos:
+    name: Build the downloads for macOS
+    if: github.event_name == 'push'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/macos-download.yml
+    with:
+      version: ${{ github.ref_name }}
+    # By name, so that the workflow gets these five and no other secret of the repository.
+    secrets:
+      MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+      MACOS_NOTARY_KEY_P8: ${{ secrets.MACOS_NOTARY_KEY_P8 }}
+      MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+      MACOS_NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
+
   release:
     name: Publish release
-    needs: linux
+    needs: [linux, macos]
     if: github.event_name == 'push'
     runs-on: windows-latest
     env:
@@ -106,9 +124,17 @@ jobs:
           name: linux-archives
           path: linux-archives
 
+      # One disk image from each of the two Macs that built them, into one folder.
+      - name: Take in the downloads for macOS
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: macos-download-*
+          path: macos-downloads
+          merge-multiple: true
+
       - name: Publish and package
         shell: pwsh
-        run: ./build/Publish-Release.ps1 -Version $env:VERSION -LinuxArchivesDirectory linux-archives
+        run: ./build/Publish-Release.ps1 -Version $env:VERSION -LinuxArchivesDirectory linux-archives -MacDownloadsDirectory macos-downloads
 
       # With the key of the author, which GitHub knows only as a secret. The updater checks the
       # signature; see docs/signing-updates.md.
@@ -126,6 +152,7 @@ jobs:
           subject-path: |
             artifacts/*.zip
             artifacts/*.tar.gz
+            artifacts/*.dmg
             artifacts/*.exe
             artifacts/*.nupkg
 
@@ -135,6 +162,7 @@ jobs:
           subject-path: |
             artifacts/*.zip
             artifacts/*.tar.gz
+            artifacts/*.dmg
             artifacts/*.exe
           sbom-path: artifacts/Meerkat-${{ env.VERSION }}-sbom.cdx.json
 

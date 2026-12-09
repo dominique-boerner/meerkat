@@ -8,24 +8,39 @@ namespace Meerkat.Platform.MacOS.Native;
 /// </summary>
 internal sealed class MainLoopTimer : IDisposable
 {
+    // How much of its interval a call may come late, so that the system can wake up for several timers at
+    // once. Apple asks at least a tenth of every timer that repeats.
+    private const double Tolerance = 0.1;
+
     private readonly Action _tick;
     private GCHandle _self;
+    private TimeSpan _interval;
     private nint _timer;
 
-    public unsafe MainLoopTimer(TimeSpan interval, Action tick)
+    public MainLoopTimer(TimeSpan interval, Action tick)
     {
         _tick = tick;
+        _interval = interval;
         _self = GCHandle.Alloc(this);
-        var context = new TimerContext { Info = GCHandle.ToIntPtr(_self) };
-        _timer = CFRunLoopTimerCreate(
-            0,
-            CoreFoundation.CFAbsoluteTimeGetCurrent() + interval.TotalSeconds,
-            interval.TotalSeconds,
-            0,
-            0,
-            &OnTick,
-            ref context);
-        CoreFoundation.CFRunLoopAddTimer(CoreFoundation.CFRunLoopGetMain(), _timer, CommonModes);
+        Start();
+    }
+
+    /// <summary>The time between two calls. Another one counts from now on; a call may set it.</summary>
+    public TimeSpan Interval
+    {
+        get => _interval;
+        set
+        {
+            if (value == _interval || _timer == 0)
+            {
+                return;
+            }
+
+            // A timer of Core Foundation keeps the interval it was made with, so another takes its place.
+            _interval = value;
+            Stop();
+            Start();
+        }
     }
 
     private static nint CommonModes { get; } = CoreFoundation.Constant(
@@ -34,16 +49,36 @@ internal sealed class MainLoopTimer : IDisposable
 
     public void Dispose()
     {
+        Stop();
+        if (_self.IsAllocated)
+        {
+            _self.Free();
+        }
+    }
+
+    private unsafe void Start()
+    {
+        var seconds = _interval.TotalSeconds;
+        var context = new TimerContext { Info = GCHandle.ToIntPtr(_self) };
+        _timer = CFRunLoopTimerCreate(
+            0,
+            CoreFoundation.CFAbsoluteTimeGetCurrent() + seconds,
+            seconds,
+            0,
+            0,
+            &OnTick,
+            ref context);
+        CFRunLoopTimerSetTolerance(_timer, seconds * Tolerance);
+        CoreFoundation.CFRunLoopAddTimer(CoreFoundation.CFRunLoopGetMain(), _timer, CommonModes);
+    }
+
+    private void Stop()
+    {
         if (_timer != 0)
         {
             CoreFoundation.CFRunLoopTimerInvalidate(_timer);
             CoreFoundation.Release(_timer);
             _timer = 0;
-        }
-
-        if (_self.IsAllocated)
-        {
-            _self.Free();
         }
     }
 
@@ -83,4 +118,7 @@ internal sealed class MainLoopTimer : IDisposable
         nint order,
         delegate* unmanaged<nint, nint, void> callout,
         ref TimerContext context);
+
+    [DllImport(CoreFoundation.Library)]
+    private static extern void CFRunLoopTimerSetTolerance(nint timer, double tolerance);
 }

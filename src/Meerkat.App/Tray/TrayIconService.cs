@@ -11,14 +11,20 @@ namespace Meerkat.App.Tray;
 
 /// <summary>
 /// The icon in the tray of the desktop with its menu. Where the platform has an icon in the menu bar, as on
-/// macOS, that one stands in for it: a click opens the panel, and a right click shows the same menu.
+/// macOS, that one stands in for it: a click opens the panel, and a right click shows the same menu. The
+/// icon also tells that something is broken, for as long as it is: nothing else of Meerkat does while the
+/// status bar is switched off and the notification is gone.
 /// </summary>
 public sealed class TrayIconService : IDisposable
 {
-    // How much of the width of the icon the dot of a waiting update takes.
+    // How much of the width of the icon its dot takes.
     private const double BadgeSizeRatio = 0.42;
 
-    private static readonly Color Accent = Color.FromRgb(0x5B, 0xB6, 0xFF);
+    /// <summary>The colour of the dot that marks a waiting update.</summary>
+    internal static readonly Color Accent = Color.FromRgb(0x5B, 0xB6, 0xFF);
+
+    /// <summary>The colour of the dot that marks an error: the one the chip of a broken widget has.</summary>
+    internal static readonly Color Danger = Color.FromRgb(0xFF, 0x6B, 0x6B);
 
     private readonly OverlayState _state;
     private readonly UpdateViewModel _update;
@@ -35,8 +41,12 @@ public sealed class TrayIconService : IDisposable
     // Named after the icon's own color: the light icon is for a dark panel and vice versa.
     private readonly WindowIcon _lightIcon = LoadIcon("meerkat-tray-light.ico");
     private readonly WindowIcon _darkIcon = LoadIcon("meerkat-tray-dark.ico");
-    private readonly WindowIcon _lightBadgedIcon = LoadIcon("meerkat-tray-light.ico", badged: true);
-    private readonly WindowIcon _darkBadgedIcon = LoadIcon("meerkat-tray-dark.ico", badged: true);
+    private readonly WindowIcon _lightBadgedIcon = LoadIcon("meerkat-tray-light.ico", Accent);
+    private readonly WindowIcon _darkBadgedIcon = LoadIcon("meerkat-tray-dark.ico", Accent);
+    private readonly WindowIcon _lightBrokenIcon = LoadIcon("meerkat-tray-light.ico", Danger);
+    private readonly WindowIcon _darkBrokenIcon = LoadIcon("meerkat-tray-dark.ico", Danger);
+
+    private bool _isBroken;
 
     /// <param name="menuBarIcon">The icon in the menu bar, which takes the place of the tray icon; none where the platform has none.</param>
     public TrayIconService(OverlayState state, UpdateViewModel update, IMenuBarIcon? menuBarIcon = null)
@@ -112,6 +122,22 @@ public sealed class TrayIconService : IDisposable
     /// <summary>Whether the icon carries the dot of a waiting update, for tests.</summary>
     internal bool ShowsBadge => _trayIcon.Icon == _lightBadgedIcon || _trayIcon.Icon == _darkBadgedIcon;
 
+    /// <summary>Whether the icon carries the dot of an error, for tests.</summary>
+    internal bool ShowsError => _trayIcon.Icon == _lightBrokenIcon || _trayIcon.Icon == _darkBrokenIcon;
+
+    // Hidden, the widgets rest: what they said last may be over, so the icon does not repeat it.
+    private bool TellsOfAnError => _isBroken && _state.IsVisible;
+
+    /// <summary>Takes over whether a widget reports an error, for the icon to tell it.</summary>
+    public void SetBroken(bool isBroken)
+    {
+        if (_isBroken != isBroken)
+        {
+            _isBroken = isBroken;
+            UpdateIcon();
+        }
+    }
+
     public void Dispose()
     {
         if (Application.Current is { } application)
@@ -151,14 +177,14 @@ public sealed class TrayIconService : IDisposable
 
     private void UpdateMenuBar() => _menuBarIcon?.SetMenu(MenuBarEntries);
 
-    private static WindowIcon LoadIcon(string fileName, bool badged = false)
+    private static WindowIcon LoadIcon(string fileName, Color? badge = null)
     {
         using var stream = AssetLoader.Open(new Uri($"avares://Meerkat/Assets/{fileName}"));
-        return badged ? new WindowIcon(AddBadge(stream)) : new WindowIcon(stream);
+        return badge is { } colour ? new WindowIcon(AddBadge(stream, colour)) : new WindowIcon(stream);
     }
 
-    /// <summary>Draws the dot that marks a waiting update into the top right corner of a copy of the icon.</summary>
-    internal static RenderTargetBitmap AddBadge(Stream iconFile)
+    /// <summary>Draws a dot into the top right corner of a copy of the icon: the mark of a waiting update, or of an error.</summary>
+    internal static RenderTargetBitmap AddBadge(Stream iconFile, Color colour)
     {
         using var icon = new Bitmap(iconFile);
         var size = icon.PixelSize;
@@ -166,7 +192,7 @@ public sealed class TrayIconService : IDisposable
         using var context = withBadge.CreateDrawingContext();
         context.DrawImage(icon, new Rect(0, 0, size.Width, size.Height));
         var radius = size.Width * BadgeSizeRatio / 2;
-        context.DrawEllipse(new SolidColorBrush(Accent), null, new Point(size.Width - radius, radius), radius, radius);
+        context.DrawEllipse(new SolidColorBrush(colour), null, new Point(size.Width - radius, radius), radius, radius);
         return withBadge;
     }
 
@@ -175,6 +201,14 @@ public sealed class TrayIconService : IDisposable
     private WindowIcon SelectIcon()
     {
         var light = Application.Current?.PlatformSettings?.GetColorValues().ThemeVariant == PlatformThemeVariant.Light;
+
+        // The icon has room for one dot, and what is broken matters more than what is new. The update is
+        // still offered in the menu.
+        if (TellsOfAnError)
+        {
+            return light ? _darkBrokenIcon : _lightBrokenIcon;
+        }
+
         return (light, _update.HasUpdate) switch
         {
             (true, true) => _darkBadgedIcon,
@@ -186,6 +220,12 @@ public sealed class TrayIconService : IDisposable
 
     private void OnColorValuesChanged(object? sender, PlatformColorValues e) => _trayIcon.Icon = SelectIcon();
 
+    private void UpdateIcon()
+    {
+        _trayIcon.Icon = SelectIcon();
+        _menuBarIcon?.SetBroken(TellsOfAnError);
+    }
+
     // The entry offers what is next for an update: to download it, or to install it. While it downloads
     // the entry only tells so.
     private void OnUpdateChanged(object? sender, EventArgs e)
@@ -195,7 +235,7 @@ public sealed class TrayIconService : IDisposable
         _updateItem.IsVisible = action is not null;
         _updateItem.IsEnabled = _update.IsReady || _update.IsAvailable;
         _updateSeparator.IsVisible = action is not null;
-        _trayIcon.Icon = SelectIcon();
+        UpdateIcon();
         UpdateMenuBar();
     }
 
@@ -204,6 +244,7 @@ public sealed class TrayIconService : IDisposable
         _visibilityItem.Header = WithHotkey(_state.IsVisible ? "Hide Meerkat" : "Show Meerkat", _state.VisibilityHotkeyText);
         _panelItem.Header = WithHotkey(_state.IsPanelOpen ? "Close panel" : "Open panel", _state.PanelHotkeyText);
         _panelItem.IsEnabled = _state.IsVisible;
+        UpdateIcon();
         UpdateMenuBar();
     }
 }

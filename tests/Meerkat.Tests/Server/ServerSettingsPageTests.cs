@@ -1,5 +1,8 @@
 using System.IO;
+using Meerkat.Abstractions;
 using Meerkat.Ssh;
+using Meerkat.Tests.Docker;
+using Meerkat.Tests.Git;
 using Meerkat.Widgets.Server.Monitoring;
 using Meerkat.Widgets.Server.Settings;
 
@@ -118,23 +121,29 @@ public sealed class ServerSettingsPageTests
     }
 
     [Fact]
-    public void TheRefreshRate_IsOneOfThree()
+    public void TheRefreshRate_IsAnOptionAmongWhatFewChange()
     {
-        var page = CreatePage();
-        var changes = 0;
-        page.Changed += (_, _) => changes++;
-        Assert.Equal((false, true, false), (page.IsFast, page.IsNormal, page.IsEconomical));
+        var store = new InMemoryWidgetSettingsStore();
+        var registry = new MachineRegistry(store, new InMemorySecretStore());
+        var source = new ServerSettingsSource(store, registry);
+        var page = new ServerSettingsPage(source, _probe, registry);
+        var told = 0;
+        page.Changed += (_, _) => told++;
 
-        page.IsEconomical = true;
-        Assert.Equal((false, false, true), (page.IsFast, page.IsNormal, page.IsEconomical));
-        Assert.Equal(RefreshRate.Economical, page.ToSettings().Refresh);
+        Assert.Equal("When Meerkat warns you about full disks and failed services.", page.Description);
+        var refresh = Assert.IsType<WidgetChoiceOption>(Assert.Single(page.Options));
+        Assert.Equal(("Refresh", true), (refresh.Title, refresh.IsAdvanced));
+        Assert.Equal(["Fast", "Normal", "Economy"], refresh.Choices.Select(choice => choice.Title));
+        Assert.Equal(("Normal", "Normal"), (refresh.Get(), refresh.Default));
 
-        // Radio buttons report being deselected as well; that alone chooses nothing.
-        page.IsEconomical = false;
-        Assert.True(page.IsEconomical);
-        page.IsFast = true;
-        Assert.Equal(RefreshRate.Fast, page.ToSettings().Refresh);
-        Assert.Equal(2, changes);
+        refresh.Set("Economical");
+
+        Assert.Equal(RefreshRate.Economical, source.Current.Refresh);
+        Assert.Equal("Economical", refresh.Get());
+        Assert.Equal(1, told);
+
+        // Opened again, the settings show what is stored by then.
+        Assert.Equal("Economical", Assert.IsType<WidgetChoiceOption>(Assert.Single(page.Options)).Get());
     }
 
     [Fact]

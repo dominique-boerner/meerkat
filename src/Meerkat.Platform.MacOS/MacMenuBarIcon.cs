@@ -11,6 +11,7 @@ namespace Meerkat.Platform.MacOS;
 internal sealed class MacMenuBarIcon : IMenuBarIcon
 {
     private const string ObjCLibrary = "/usr/lib/libobjc.A.dylib";
+    private const string AppKit = "/System/Library/Frameworks/AppKit.framework/AppKit";
     private const string TargetClassName = "MeerkatMenuBarTarget";
     private const double VariableLength = -1;
     private const double IconPoints = 18;
@@ -19,6 +20,9 @@ internal sealed class MacMenuBarIcon : IMenuBarIcon
     private const long RightMouseUp = 4;
     private const long ControlKeyFlag = 1 << 18;
 
+    // NSCompositingOperationSourceAtop: paints only where the image is not empty.
+    private const nuint SourceAtop = 5;
+
     // AppKit calls plain functions; they find the icon here. There is one per process.
     private static MacMenuBarIcon? s_current;
 
@@ -26,6 +30,8 @@ internal sealed class MacMenuBarIcon : IMenuBarIcon
     private nint _statusItem;
     private nint _target;
     private nint _icon;
+    private nint _brokenIcon;
+    private bool _isBroken;
 
     public event EventHandler? Clicked;
 
@@ -66,8 +72,9 @@ internal sealed class MacMenuBarIcon : IMenuBarIcon
         ObjC.objc_msgSend(_statusItem, ObjC.Selector("retain"));
 
         _icon = LoadIcon();
+        _brokenIcon = Tint(_icon, ObjC.Get(ObjC.Class("NSColor"), "systemRedColor"));
         var button = Button;
-        ObjC.Set(button, "setImage:", _icon);
+        ObjC.Set(button, "setImage:", _isBroken ? _brokenIcon : _icon);
         ObjC.Set(button, "setTarget:", _target);
         ObjC.Set(button, "setAction:", ObjC.Selector("clicked:"));
         _ = objc_msgSend_long_long(button, ObjC.Selector("sendActionOn:"), LeftMouseUpMask | RightMouseUpMask);
@@ -75,6 +82,16 @@ internal sealed class MacMenuBarIcon : IMenuBarIcon
     }
 
     public void SetMenu(IReadOnlyList<MenuBarEntry> entries) => _entries = entries;
+
+    public void SetBroken(bool isBroken)
+    {
+        // Kept for an icon that is not shown yet.
+        _isBroken = isBroken;
+        if (_statusItem != 0)
+        {
+            ObjC.Set(Button, "setImage:", isBroken ? _brokenIcon : _icon);
+        }
+    }
 
     public void Dispose()
     {
@@ -90,6 +107,12 @@ internal sealed class MacMenuBarIcon : IMenuBarIcon
         {
             ObjC.objc_msgSend(_icon, ObjC.Selector("release"));
             _icon = 0;
+        }
+
+        if (_brokenIcon != 0)
+        {
+            ObjC.objc_msgSend(_brokenIcon, ObjC.Selector("release"));
+            _brokenIcon = 0;
         }
 
         if (_target != 0)
@@ -124,6 +147,21 @@ internal sealed class MacMenuBarIcon : IMenuBarIcon
         {
             Marshal.FreeHGlobal(buffer);
         }
+    }
+
+    /// <summary>
+    /// A copy of the icon in one colour. It is no template, which the menu bar would colour as it colours
+    /// all of them, so it keeps the colour on a light menu bar as on a dark one.
+    /// </summary>
+    private static nint Tint(nint icon, nint colour)
+    {
+        var tinted = ObjC.objc_msgSend(icon, ObjC.Selector("copy"));
+        ObjC.Set(tinted, "setTemplate:", false);
+        ObjC.objc_msgSend(tinted, ObjC.Selector("lockFocus"));
+        ObjC.objc_msgSend(colour, ObjC.Selector("set"));
+        NSRectFillUsingOperation(new CGRect { Width = IconPoints, Height = IconPoints }, SourceAtop);
+        ObjC.objc_msgSend(tinted, ObjC.Selector("unlockFocus"));
+        return tinted;
     }
 
     /// <summary>The class AppKit sends the clicks to, made once at run time.</summary>
@@ -248,4 +286,7 @@ internal sealed class MacMenuBarIcon : IMenuBarIcon
 
     [DllImport(ObjCLibrary, EntryPoint = "objc_msgSend")]
     private static extern void objc_msgSend_size(nint receiver, nint selector, CGPoint size);
+
+    [DllImport(AppKit)]
+    private static extern void NSRectFillUsingOperation(CGRect rectangle, nuint operation);
 }

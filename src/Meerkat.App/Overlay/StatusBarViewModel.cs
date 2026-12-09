@@ -84,6 +84,12 @@ public sealed partial class StatusBarViewModel : ObservableObject
     /// <summary>Every alert that has a card now, or gets one once there is room for it, the gravest first.</summary>
     public IReadOnlyList<AlertCardViewModel> DueCards { get; private set; } = [];
 
+    /// <summary>
+    /// Whether a widget reports an error, in its chip or as an alert. A card that was put away changes
+    /// nothing about it: its chip keeps its colour for as long as the error lasts, and so does this.
+    /// </summary>
+    public bool IsBroken { get; private set; }
+
     /// <summary>What widgets keep in view on the user's request, shown below everything that reports a problem.</summary>
     public ObservableCollection<StatusCardViewModel> Cards { get; } = [];
 
@@ -159,6 +165,8 @@ public sealed partial class StatusBarViewModel : ObservableObject
         };
 
         HasAlerts = alerts.Count > 0;
+        IsBroken = Chips.Any(chip => chip.Severity == WidgetSeverity.Error)
+            || alerts.Any(entry => entry.Alert.Severity == WidgetSeverity.Error);
         DetailsToolTip = $"Details ({panelHotkeyText})";
         Notice = notice;
     }

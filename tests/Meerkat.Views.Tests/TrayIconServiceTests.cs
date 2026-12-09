@@ -65,20 +65,97 @@ public sealed class TrayIconServiceTests : IDisposable
         Assert.Contains(icon.Entries, entry => entry.Title.StartsWith("Close panel", StringComparison.Ordinal));
     });
 
-    [Theory]
-    [InlineData("meerkat-tray-light.ico")]
-    [InlineData("meerkat-tray-dark.ico")]
-    public Task Badge_IsADotInTheTopRightCornerOfTheIcon(string fileName) => Headless.Run(() =>
+    [Fact]
+    public Task Icon_CarriesTheDotOfAnError_ForAsLongAsSomethingIsBroken() => Headless.Run(() =>
     {
+        var state = new OverlayState();
+        state.SetVisible(true);
+        using var tray = new TrayIconService(state, _updates.ViewModel);
+        Assert.False(tray.ShowsError);
+
+        tray.SetBroken(true);
+        Assert.True(tray.ShowsError);
+
+        tray.SetBroken(false);
+        Assert.False(tray.ShowsError);
+    });
+
+    [Fact]
+    public Task Icon_TellsOfNoError_WhileMeerkatIsHidden() => Headless.Run(() =>
+    {
+        // Hidden, the widgets rest, and what they said last may be over.
+        var state = new OverlayState();
+        state.SetVisible(true);
+        using var icon = new FakeMenuBarIcon();
+        using var tray = new TrayIconService(state, _updates.ViewModel, icon);
+        tray.SetBroken(true);
+
+        state.SetVisible(false);
+        Assert.False(tray.ShowsError);
+        Assert.False(icon.IsBroken);
+
+        state.SetVisible(true);
+        Assert.True(tray.ShowsError);
+        Assert.True(icon.IsBroken);
+    });
+
+    [Fact]
+    public Task Icon_TellsOfAnErrorRatherThanOfAnUpdate_AndOfTheUpdateAgainAfterwards() => Headless.Run(async () =>
+    {
+        var state = new OverlayState();
+        state.SetVisible(true);
+        using var tray = new TrayIconService(state, _updates.ViewModel);
+        _updates.Feed.Latest = FakeReleaseFeed.CreateRelease("1.1.0");
+        await _updates.Service.CheckAsync(userInitiated: false);
+        Assert.True(tray.ShowsBadge);
+
+        tray.SetBroken(true);
+        Assert.True(tray.ShowsError);
+        Assert.False(tray.ShowsBadge);
+
+        // The menu still offers the update.
+        Assert.Contains("Install update 1.1.0", Shown(tray));
+
+        tray.SetBroken(false);
+        Assert.True(tray.ShowsBadge);
+    });
+
+    [Fact]
+    public Task MenuBarIcon_IsToldThatSomethingIsBroken() => Headless.Run(() =>
+    {
+        var state = new OverlayState();
+        state.SetVisible(true);
+        using var icon = new FakeMenuBarIcon();
+        using var tray = new TrayIconService(state, _updates.ViewModel, icon);
+        Assert.False(icon.IsBroken);
+
+        tray.SetBroken(true);
+        Assert.True(icon.IsBroken);
+
+        tray.SetBroken(false);
+        Assert.False(icon.IsBroken);
+    });
+
+    [Theory]
+    [InlineData("meerkat-tray-light.ico", false)]
+    [InlineData("meerkat-tray-dark.ico", false)]
+    [InlineData("meerkat-tray-light.ico", true)]
+    [InlineData("meerkat-tray-dark.ico", true)]
+    public Task Badge_IsADotInTheTopRightCornerOfTheIcon(string fileName, bool ofAnError) => Headless.Run(() =>
+    {
+        var colour = ofAnError ? TrayIconService.Danger : TrayIconService.Accent;
         using var file = AssetLoader.Open(new Uri($"avares://Meerkat/Assets/{fileName}"));
-        using var icon = TrayIconService.AddBadge(file);
+        using var icon = TrayIconService.AddBadge(file, colour);
         using var png = new MemoryStream();
         icon.Save(png, new PngBitmapEncoderOptions());
         png.Position = 0;
         using var pixels = SKBitmap.Decode(png);
 
         var dot = pixels.GetPixel(pixels.Width - (pixels.Width / 5), pixels.Height / 5);
-        Assert.Equal((0x5B, 0xB6, 0xFF, 0xFF), (dot.Red, dot.Green, dot.Blue, dot.Alpha));
+        Assert.Equal((colour.R, colour.G, colour.B, 0xFF), (dot.Red, dot.Green, dot.Blue, dot.Alpha));
+
+        // The two marks are not to be taken for each other.
+        Assert.NotEqual(TrayIconService.Accent, TrayIconService.Danger);
 
         // The corner opposite is as the icon has it: empty.
         Assert.Equal(0, pixels.GetPixel(0, pixels.Height - 1).Alpha);
@@ -100,6 +177,8 @@ public sealed class TrayIconServiceTests : IDisposable
 
         public IReadOnlyList<MenuBarEntry> Entries { get; private set; } = [];
 
+        public bool IsBroken { get; private set; }
+
         public PixelRectangle? Bounds => IsShown ? new PixelRectangle(1500, 0, 24, 24) : null;
 
         public void Click() => Clicked?.Invoke(this, EventArgs.Empty);
@@ -107,6 +186,8 @@ public sealed class TrayIconServiceTests : IDisposable
         public void Show() => IsShown = true;
 
         public void SetMenu(IReadOnlyList<MenuBarEntry> entries) => Entries = entries;
+
+        public void SetBroken(bool isBroken) => IsBroken = isBroken;
 
         public void Dispose() => IsShown = false;
     }

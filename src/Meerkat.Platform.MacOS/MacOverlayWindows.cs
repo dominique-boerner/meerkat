@@ -7,8 +7,9 @@ namespace Meerkat.Platform.MacOS;
 /// The overlay windows on macOS, asked of AppKit directly. AppKit has no shape for where a window takes the
 /// pointer, and it does not let clicks through where a window is transparent either. So a window lets
 /// clicks through while the pointer is over a part of it that is not clickable, which a timer of the main
-/// loop checks. The same timer gives the keyboard back to the app the user worked in once Meerkat shows
-/// nothing that takes it, as Windows does by itself when such a window disappears.
+/// loop checks, often only while the pointer is near one. The same timer gives the keyboard back to the app
+/// the user worked in once Meerkat shows nothing that takes it, as Windows does by itself when such a window
+/// disappears.
 /// </summary>
 internal sealed class MacOverlayWindows : IOverlayWindows, IPointerPosition, IDisposable
 {
@@ -21,7 +22,17 @@ internal sealed class MacOverlayWindows : IOverlayWindows, IPointerPosition, IDi
     private const long IgnoresCycle = 1 << 6;
     private const long FullScreenAuxiliary = 1 << 8;
 
-    private static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(25);
+    // Near a window of Meerkat every check counts: the pointer crosses from the bar to what lies beside it in
+    // no time, and a click has to land where it points.
+    internal static readonly TimeSpan NearInterval = TimeSpan.FromMilliseconds(25);
+
+    // Away from every window there is only to notice that the pointer comes closer, and a hand takes longer
+    // than this to get there and click. Every check wakes the processor, which costs battery, and away from
+    // the windows is where the pointer is most of the day.
+    internal static readonly TimeSpan FarInterval = TimeSpan.FromMilliseconds(100);
+
+    // How close to a window the pointer counts as near it, in points.
+    internal const double NearDistance = 100;
 
     // How many checks in a row Meerkat has to show nothing to work in before it gives the keyboard back, so
     // that a window that replaces another does not lose it in between.
@@ -122,6 +133,20 @@ internal sealed class MacOverlayWindows : IOverlayWindows, IPointerPosition, IDi
         _timer = null;
     }
 
+    /// <summary>How long the next check can wait.</summary>
+    /// <param name="isActive">Whether Meerkat is the active app, which it may have to stop being at once.</param>
+    /// <param name="distance">How far the pointer is from the nearest window that is shown, in points; null where none is.</param>
+    internal static TimeSpan IntervalFor(bool isActive, double? distance) =>
+        isActive || distance <= NearDistance ? NearInterval : FarInterval;
+
+    /// <summary>How far a point is from a rectangle, counted from the corner of that rectangle; 0 within it.</summary>
+    internal static double DistanceTo(double x, double y, double width, double height)
+    {
+        var beside = Math.Max(Math.Max(-x, x - width), 0);
+        var above = Math.Max(Math.Max(-y, y - height), 0);
+        return Math.Max(beside, above);
+    }
+
     private static nint Application => ObjC.Get(ObjC.Class("NSApplication"), "sharedApplication");
 
     /// <summary>The window behind a handle of the toolkit, which names either the window or its view.</summary>
@@ -168,22 +193,29 @@ internal sealed class MacOverlayWindows : IOverlayWindows, IPointerPosition, IDi
         }
     }
 
-    private void EnsureTimer() => _timer ??= new MainLoopTimer(Interval, Check);
+    private void EnsureTimer() => _timer ??= new MainLoopTimer(NearInterval, Check);
 
     private void Check()
     {
-        LetClicksThrough();
-        YieldWhenIdle();
+        var application = Application;
+        var distance = LetClicksThrough(application);
+        var isActive = ObjC.GetBool(application, "isActive");
+        YieldWhenIdle(application, isActive);
+        if (_timer is { } timer)
+        {
+            timer.Interval = IntervalFor(isActive, distance);
+        }
     }
 
-    private void LetClicksThrough()
+    /// <returns>How far the pointer is from the nearest window that is shown, in points; null where none is.</returns>
+    private double? LetClicksThrough(nint application)
     {
         if (_clickable.Count == 0)
         {
-            return;
+            return null;
         }
 
-        var application = Application;
+        double? nearest = null;
         var pointer = PointerLocation();
 
         // While a button is held something is being dragged or pressed: the window keeps the pointer until
@@ -210,8 +242,12 @@ internal sealed class MacOverlayWindows : IOverlayWindows, IPointerPosition, IDi
             var scale = ObjC.GetDouble(window, "backingScaleFactor") is > 0 and var factor ? factor : 1;
 
             // The pointer counts from the top of the primary screen, the frame from its bottom.
-            var x = (location.X - frame.X) * scale;
-            var y = (frame.Y + frame.Height - (primaryHeight - location.Y)) * scale;
+            var left = location.X - frame.X;
+            var top = frame.Y + frame.Height - (primaryHeight - location.Y);
+            var distance = DistanceTo(left, top, frame.Width, frame.Height);
+            nearest = nearest is { } other ? Math.Min(other, distance) : distance;
+            var x = left * scale;
+            var y = top * scale;
             // Away from the window it takes clicks again, so that the pointer that comes back finds it ready
             // where it is clickable. A click that comes before the next check is then lost on the window,
             // which is better than one on the bar that reaches the app below.
@@ -226,14 +262,15 @@ internal sealed class MacOverlayWindows : IOverlayWindows, IPointerPosition, IDi
                 ObjC.Set(window, "setIgnoresMouseEvents:", ignore);
             }
         }
+
+        return nearest;
     }
 
     // Meerkat as the active app without a window to work in would keep the keyboard from everyone. Hiding
     // it makes macOS hand the keyboard to the app before, as it does for Spotlight; the bar cannot be hidden.
-    private void YieldWhenIdle()
+    private void YieldWhenIdle(nint application, bool isActive)
     {
-        var application = Application;
-        if (!ObjC.GetBool(application, "isActive") || ObjC.GetBool(application, "isHidden") || ShowsAWindowToWorkIn(application))
+        if (!isActive || ObjC.GetBool(application, "isHidden") || ShowsAWindowToWorkIn(application))
         {
             _idleChecks = 0;
             return;

@@ -1,0 +1,204 @@
+name: macOS download
+
+# Builds what a release offers for macOS: Meerkat.app in a disk image, signed with the Developer ID
+# certificate of the author and notarized by Apple, once for Apple silicon and once for Intel. The
+# workflow Release calls it and takes the disk images in.
+#
+# Started by hand it does the same and keeps the disk images with the run for a few days, which is
+# how to find out that the certificate and the key of Apple still work before a release needs them.
+# See docs/signing-for-macos.md for the secrets.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: The version, such as 1.2.0, or its tag, such as v1.2.0
+        required: true
+        type: string
+    secrets:
+      MACOS_CERTIFICATE_P12:
+        required: true
+      MACOS_CERTIFICATE_PASSWORD:
+        required: true
+      MACOS_NOTARY_KEY_P8:
+        required: true
+      MACOS_NOTARY_KEY_ID:
+        required: true
+      MACOS_NOTARY_ISSUER_ID:
+        required: true
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version the disk images carry in their name and the app shows
+        required: false
+        default: 0.0.0
+
+permissions:
+  contents: read
+
+jobs:
+  download:
+    name: Build the download for macOS (${{ matrix.architecture }})
+    strategy:
+      # Each of the two says what it found, also when the other failed.
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            architecture: arm64
+          - runner: macos-15-intel
+            architecture: x64
+    runs-on: ${{ matrix.runner }}
+    env:
+      ARCHITECTURE: ${{ matrix.architecture }}
+      REQUESTED_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Resolve version
+        run: |
+          requested=${REQUESTED_VERSION:-0.0.0}
+          echo "VERSION=${requested#v}" >> "$GITHUB_ENV"
+
+      # codesign takes the certificate from a keychain. This one exists for this run only and has a
+      # password nobody knows, so nothing is added to the keychain the Mac came with.
+      - name: Put the certificate into a keychain
+        env:
+          CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          if [ -z "$CERTIFICATE_P12" ]; then
+            echo "::error::The secret MACOS_CERTIFICATE_P12 is not set. See docs/signing-for-macos.md."
+            exit 1
+          fi
+
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password=$(openssl rand -hex 24)
+          certificate="$RUNNER_TEMP/certificate.p12"
+          repacked="$RUNNER_TEMP/certificate-repacked.p12"
+          intermediate="$RUNNER_TEMP/DeveloperIDG2CA.cer"
+
+          security create-keychain -p "$keychain_password" "$keychain"
+          # Stays open for the six hours a job may take at the most, instead of locking after five minutes.
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+
+          printf '%s' "$CERTIFICATE_P12" | base64 --decode > "$certificate"
+          # Asked of OpenSSL first, which reads every format of such a file, so that a wrong password
+          # is told apart from a format the keychain does not read.
+          if ! openssl pkcs12 -in "$certificate" -passin env:CERTIFICATE_PASSWORD -noout; then
+            echo "::error::MACOS_CERTIFICATE_PASSWORD does not open the file in MACOS_CERTIFICATE_P12."
+            # What tells the two secrets apart without showing either: the file can be compared with
+            # the one the secret was made from, and a password that was pasted often fails by a space
+            # or a line break at its end, or by a letter that is not written the same everywhere.
+            echo "The file in MACOS_CERTIFICATE_P12 has $(wc -c < "$certificate" | tr -d ' ') bytes and the SHA-256 $(shasum -a 256 "$certificate" | cut -d ' ' -f 1)."
+            # Read byte by byte, so that a letter outside plain ASCII is found whatever the language of the Mac.
+            export LC_ALL=C
+            case "$CERTIFICATE_PASSWORD" in
+              '')
+                echo "MACOS_CERTIFICATE_PASSWORD is empty or not set." ;;
+              ' '* | *' ' | *[!\ -~]*)
+                echo "MACOS_CERTIFICATE_PASSWORD begins or ends with a space or a line break, or holds a character outside plain ASCII." ;;
+              *)
+                echo "MACOS_CERTIFICATE_PASSWORD holds plain ASCII without a space at either end, so it is not a matter of how it was typed in: it is another password than that of the file." ;;
+            esac
+            exit 1
+          fi
+          # Packed anew in the older format: the keychain of macOS does not read the one OpenSSL 3
+          # writes by default and answers with "wrong password?" then. The key and the certificate go
+          # from one program to the other, so that the key is never in a file without a password.
+          KEYCHAIN_PASSWORD="$keychain_password" openssl pkcs12 -export -out "$repacked" -passout env:KEYCHAIN_PASSWORD \
+            -inkey <(openssl pkcs12 -in "$certificate" -passin env:CERTIFICATE_PASSWORD -nocerts -nodes 2> /dev/null) \
+            -in <(openssl pkcs12 -in "$certificate" -passin env:CERTIFICATE_PASSWORD -nokeys 2> /dev/null) \
+            -certpbe PBE-SHA1-3DES -keypbe PBE-SHA1-3DES -macalg sha1
+          security import "$repacked" -f pkcs12 -k "$keychain" -P "$keychain_password" -T /usr/bin/codesign
+          rm -f "$certificate" "$repacked"
+
+          # The certificate of Apple between that of the author and the root every Mac trusts. The
+          # secret holds only the former. It needs no checksum: a wrong one leads to no root, and the
+          # search below finds no valid certificate.
+          curl --fail --silent --show-error --location --output "$intermediate" \
+            https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
+          # The file of the author may bring it along already, which is no error.
+          if ! answer=$(security import "$intermediate" -k "$keychain" 2>&1); then
+            case "$answer" in
+              *"already exists"*) ;;
+              *) echo "$answer"; exit 1 ;;
+            esac
+          fi
+
+          # Lets codesign use the key without a window that asks, which nobody could answer here.
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
+          # In front of the keychains that are searched already, not instead of them.
+          security list-keychains -d user | sed 's/^ *"//; s/"$//' | tr '\n' '\0' \
+            | xargs -0 security list-keychains -d user -s "$keychain"
+
+          # By its SHA-1 and not by its name, which may hold letters a shell does not hand on unchanged.
+          identity=$(security find-identity -v -p codesigning "$keychain" | sed -n 's/^ *1) \([0-9A-F]\{40\}\) "Developer ID Application: .*/\1/p')
+          if [ -z "$identity" ]; then
+            echo "::error::MACOS_CERTIFICATE_P12 holds no valid Developer ID Application certificate with its key."
+            exit 1
+          fi
+          echo "MACOS_SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
+
+      - name: Publish, sign and notarize
+        env:
+          NOTARY_KEY_P8: ${{ secrets.MACOS_NOTARY_KEY_P8 }}
+          MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          MACOS_NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
+        run: |
+          if [ -z "$NOTARY_KEY_P8" ]; then
+            echo "::error::The secret MACOS_NOTARY_KEY_P8 is not set. See docs/signing-for-macos.md."
+            exit 1
+          fi
+
+          export MACOS_NOTARY_KEY="$RUNNER_TEMP/notary-key.p8"
+          printf '%s\n' "$NOTARY_KEY_P8" > "$MACOS_NOTARY_KEY"
+          ./build/Publish-MacOS.sh "$VERSION" "$ARCHITECTURE"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-download-${{ matrix.architecture }}
+          path: artifacts-macos/*.dmg
+          if-no-files-found: error
+          # A release keeps them; from a run started by hand they are only there to be tried.
+          # Kept before the check below and not after it: where the app does not start here, the
+          # disk image is what to try on another Mac. A release does not take it then, as its job
+          # waits for this one to pass.
+          retention-days: 3
+
+      # What somebody downloads, opened and copied out as they do it, and started, with the menu bar
+      # and the hotkeys of a real macOS.
+      - name: Check that the download starts
+        run: |
+          mkdir "$RUNNER_TEMP/image" "$RUNNER_TEMP/installed"
+          hdiutil attach "artifacts-macos/Meerkat-$VERSION-osx-$ARCHITECTURE.dmg" -nobrowse -readonly -mountpoint "$RUNNER_TEMP/image"
+          ditto "$RUNNER_TEMP/image/Meerkat.app" "$RUNNER_TEMP/installed/Meerkat.app"
+          hdiutil detach "$RUNNER_TEMP/image"
+          pwsh ./build/Test-Start.ps1 -Executable "$RUNNER_TEMP/installed/Meerkat.app/Contents/MacOS/Meerkat"
+
+      # A program macOS ends, for what the hardened runtime does not allow, writes nothing itself.
+      # macOS notes why.
+      - name: Show why the app did not start
+        if: failure()
+        run: |
+          reports="$HOME/Library/Logs/DiagnosticReports"
+          for report in "$reports"/Meerkat*; do
+            [ -e "$report" ] || continue
+            echo "--- $report"
+            head -n 120 "$report"
+          done
+          echo "--- what macOS noted about Meerkat in the last ten minutes"
+          log show --last 10m --style compact \
+            --predicate 'process == "Meerkat" OR eventMessage CONTAINS "Meerkat"' | tail -n 150 || true
+
+      # The Mac is thrown away after the job. Removed all the same, so that neither outlives the
+      # steps that need them.
+      - name: Remove the keychain and the key
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+          rm -f "$RUNNER_TEMP/notary-key.p8"

@@ -11,9 +11,9 @@ public sealed record MenuBarEntry(string Title, Action? Run = null, bool IsEnabl
 
 /// <summary>
 /// The icon of Meerkat in the menu bar of macOS, in place of the tray icon of the toolkit. A click on it opens
-/// the panel right below it, as menus of the menu bar open, and a right click shows the menu of the tray icon.
-/// Systems whose tray is a corner of the taskbar have no such icon; the tray icon of the toolkit serves them.
-/// Everything is to be called on the UI thread.
+/// the panel right below it, as menus of the menu bar open, a right click shows the menu of the tray icon,
+/// and its colour tells that something is broken. Systems whose tray is a corner of the taskbar have no such
+/// icon; the tray icon of the toolkit serves them. Everything is to be called on the UI thread.
 /// </summary>
 public interface IMenuBarIcon : IDisposable
 {
@@ -31,4 +31,10 @@ public interface IMenuBarIcon : IDisposable
 
     /// <summary>The menu a right click, or a click with the Control key, shows.</summary>
     void SetMenu(IReadOnlyList<MenuBarEntry> entries);
+
+    /// <summary>
+    /// Tells at a glance that something is broken, for as long as it is. The menu bar gives its icons their
+    /// colour, so there is no room for a mark in a colour of its own: the whole icon takes that of an error.
+    /// </summary>
+    void SetBroken(bool isBroken);
 }

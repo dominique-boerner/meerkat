@@ -32,7 +32,7 @@ public sealed class GitWidget(GitWidgetViewModel viewModel, GitSettingsPage sett
 
     public Control HeaderView => _headerView ??= new GitHeaderView { DataContext = viewModel };
 
-    public IWidgetSettingsPage SettingsPage => settingsPage;
+    public IWidgetSettings Settings => settingsPage;
 
     public WidgetStatus? Status => viewModel.Status;
 

@@ -38,11 +38,33 @@ The section of a version becomes the text of its GitHub release and is what Meer
     row. Below them, under *Image scan*, whether this computer is scanned and from which severity a
     vulnerability is reported. How often Docker is asked, when the scan runs, what it leaves out
     and the WSL distribution are under *Advanced settings*, and left out while they do not apply.
+  - The settings of *Server* look the same: the machines as rows of a card, each with *Edit* for
+    what is watched on it and from which fill level a disk is a warning, and *+ Add a machine …* as
+    the last row. How often the machines are checked is under *Advanced settings*.
+  - The settings of *Git* start with the sign-in as one row: the provider and how the connection
+    went, with *Change* for the provider, the token and what a server behind Cloudflare Access
+    needs. Below it the projects the widget shows, as rows with *Remove*, and *+ Add a project …*
+    or *+ Add a repository …* for the others, with a search. Whether only your own runs are shown
+    is under *Show*; the interval and a server of your own are under *Advanced settings*. An
+    interval below 15 seconds is refused, where it was stored before and then not kept to.
+  - The settings of *Services* are the list of what is watched, as rows of a card with *Edit* and
+    *Remove*. *+ Add a service …* as the last row opens the form there, and the well-known services
+    that are added with one click are offered in it, as *Popular*.
+  - The settings of *Notes* show the folder of the notes first, then under *Tasks* what happens to
+    completed tasks, chosen between *Archive* and *Delete*, and whether the tasks of the scratchpad
+    are shown below the status bar.
   - What could not be stored is said above the page it was changed on. The line at the bottom of
     the window that said that nothing has to be saved is gone.
+- macOS: Meerkat wakes the processor less often, which spares the battery. Where the pointer is, to let
+  clicks beside the bar and the panel through, is asked ten times a second instead of forty while the
+  pointer is away from every window of Meerkat, and as often as before near one.
 
 ### Added
 
+- The icon of Meerkat tells that something is broken, for as long as it is: the tray icon carries a
+  red dot, and the icon in the menu bar of macOS turns red. It follows the chips of the status bar,
+  so a card that was put away does not end it, and it tells so with the status bar switched on as
+  with it switched off. Hidden, Meerkat tells nothing. The dot of a waiting update gives way to it.
 - *About* leads to where a problem is reported and opens the log, and names the version, the system
   and the runtime in a line that *Copy* puts on the clipboard.
 - For plugins: a widget can say what can be set about it, and Meerkat draws its settings page. It
@@ -54,11 +76,27 @@ The section of a version becomes the text of its GitHub release and is what Meer
   cannot say, such as a list of machines, the widget still draws itself, in a section above the
   options. A page a widget draws all by itself with `SettingsPage` works as before. This raises
   the contracts to 2.4; see [Settings](docs/building-widgets.md#settings).
-- Plugins: a widget can say how wide the panel needs to be while its page is shown, with
-  `IOverlayWidget.MinimumPanelWidth`: a page with a wide table asks for room. The panel is as wide as
-  the user set it or as the page needs, whichever is more, and follows the tab that is shown. The
-  width is read when the tab is chosen and when the panel is placed, not while a page changes. The
-  contracts are 2.5 with it.
+- macOS: a release has a download for the Mac, a disk image for Apple silicon and one for Intel, see
+  *On macOS* in the README. It is signed with the Developer ID certificate of the author and
+  notarized by Apple, so macOS opens it without the detour a build of your own needs. As all
+  releases are signed with the same certificate, macOS no longer asks for the keychain after each
+  new version.
+- For plugins: `IWidgetSettingsPage` and `SettingsPage`, with which a widget draws its whole
+  settings page, are marked as obsolete. A page drawn that way is still shown. No widget of Meerkat
+  uses it any more; describe what can be set through `Settings`, see
+  [Settings](docs/building-widgets.md#settings).
+- For plugins: a widget can say how wide the panel needs to be while its page is shown, with
+  `IOverlayWidget.MinimumPanelWidth`: a page with a wide table asks for room. The panel is as wide
+  as you set it or as the page needs, whichever is more, and follows the tab that is shown. On such
+  a page, dragging the corner changes the width of the panel only once it is dragged beyond what
+  the page needs. The width is read when the tab is chosen and when the panel is placed, not while
+  a page changes. It is part of the contracts 2.4.
+
+### Fixed
+
+- The status bar could not be moved once the tip of its handle had appeared: with the pointer
+  resting on the six dots for a moment, the press that was to begin the move did not reach them.
+  The handle has no tip any more; the cursor says that it moves the bar.
 
 ## [2.7.0] - 2026-12-08
 

@@ -35,7 +35,7 @@
 
 These steps are for Windows 10 or 11. For the Docker widget, Docker Engine runs inside a WSL 2
 distribution; Docker Desktop is not required. On Linux, take one of the archives of the release
-instead, see [On Linux](#on-linux); on a Mac, build it, see [On macOS](#on-macos).
+instead, see [On Linux](#on-linux); on a Mac, the disk image, see [On macOS](#on-macos).
 
 1. Download `Meerkat-<version>-win-x64-setup.exe` from the
    [latest release](https://github.com/dominique-boerner/meerkat/releases/latest) and run it. It
@@ -129,7 +129,8 @@ The pictures show sample data.
 - *Action search*: a third hotkey opens a search field above whatever you work in that finds what the
   widgets can do, such as restarting a container, running a failed pipeline again or opening a
   terminal on a server, and does it without the panel
-- Tray icon with quick access to the panel, the settings and exit
+- Tray icon with quick access to the panel, the settings and exit. It carries a red dot for as long
+  as a widget reports an error, also while the status bar is switched off
 - Per-monitor DPI aware; choose the monitor the status bar and the panel appear on
 - A failing widget is suspended and can be restarted without affecting the shell or other widgets
 - Updates itself from GitHub releases, with checksum verification and installation on request
@@ -273,9 +274,20 @@ What differs from Windows:
 ### On macOS
 
 Meerkat runs on macOS 14 or later, which is what .NET 10 supports, on Apple silicon and on Intel,
-from the same source. There is no download for it yet: build `Meerkat.app` on the Mac with the
-[.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (`brew install dotnet`), in a clone
-of this repository:
+from the same source. A release has two disk images for macOS next to the other downloads; the
+releases up to 2.7.0 have none:
+
+- `Meerkat-<version>-osx-arm64.dmg` for a Mac with Apple silicon
+- `Meerkat-<version>-osx-x64.dmg` for a Mac with an Intel processor
+
+Open the one for your Mac and drag Meerkat into *Applications*. The app brings the .NET runtime
+along and needs nothing installed to run. It is signed with the Developer ID certificate of the
+author and notarized by Apple, so macOS opens it as it opens any app that was downloaded: it asks
+once whether to open it, and names who it is from.
+
+To build `Meerkat.app` yourself, take the
+[.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (`brew install dotnet`) and run, in
+a clone of this repository:
 
 ```sh
 ./build/Publish-MacOS.sh
@@ -284,11 +296,11 @@ open /Applications/Meerkat.app
 ```
 
 `./build/Publish-MacOS.sh <version> x64` builds it for a Mac with an Intel processor from one with
-Apple silicon, and the other way round with `arm64`. The app brings the .NET runtime along and needs
-nothing installed to run. It is signed ad hoc, not notarized: a copy that was built on the Mac it
-runs on starts like any app, one that was downloaded or passed on has to be let through once, with
+Apple silicon, and the other way round with `arm64`. `artifacts-macos` also holds the app in a disk
+image. A build of your own is signed ad hoc, not notarized: on the Mac it was built on it starts like
+any app, a copy that was downloaded or passed on has to be let through once, with
 `xattr -dr com.apple.quarantine /Applications/Meerkat.app` or under *System Settings → Privacy &
-Security → Open Anyway*. `artifacts-macos` also holds the app as a zip.
+Security → Open Anyway*.
 
 It was tried on one Mac with Apple silicon, and the build for Intel on the same Mac under Rosetta.
 
@@ -297,20 +309,23 @@ What differs from Windows:
 - **The tray icon** is in the menu bar. A click on it opens the panel right below it, as menus of the
   menu bar open; a right click, or a click with the Control key, shows its menu. Where the status
   bar is switched off, the hotkey opens the panel there as well. Meerkat is in neither the Dock nor
-  the app switcher.
+  the app switcher. While a widget reports an error the whole icon is red, in place of the red dot:
+  the menu bar gives its icons their colour and leaves no room for a mark in another.
 - **Shortcuts** are the same, `Ctrl+Alt+…` is Control+Option. They are hotkeys of the system and need
   no permission under *Privacy & Security*. A shortcut written with `Win` means the Command key.
 - **Docker** is the `docker` of the computer itself, from Docker Desktop, OrbStack, Colima or Rancher
   Desktop. Meerkat also finds it, and `trivy`, in the folders of Homebrew and of these apps when it was
   started from the Finder, which does not hand on the PATH of your shell.
 - **Secrets** such as access tokens are kept in your login keychain, as passwords of the service
-  *Meerkat*. Keychain Access shows them. A build signs Meerkat anew, so after one macOS may ask once
-  whether Meerkat may read what an earlier build stored.
+  *Meerkat*. Keychain Access shows them. The releases are signed with one certificate, so a new one
+  reads what the one before stored. A build of your own is signed anew each time, so after one macOS
+  may ask once whether Meerkat may read what an earlier build stored.
 - **Settings** are in `~/Library/Application Support/Meerkat`, **plugins** in
   `~/Library/Application Support/Meerkat/plugins`, the error log in `~/Library/Logs/Meerkat`.
 - **Notes** that are deleted go to the trash of the Finder, which can put them back.
 - **A terminal on a server** opens in Terminal, or in the app you open `.command` files with.
-- **Updates** are not installed by Meerkat itself: fetch the source again and build it.
+- **Updates** are not installed by Meerkat itself: download the disk image of the new release and
+  drag Meerkat into *Applications* again, over the one that is there.
 - **Starting when you sign in**, a setting under *General*, writes a launch agent to
   `~/Library/LaunchAgents`; System Settings lists it under *General → Login Items*.
 - **Notifications** are those of macOS, and only come from Meerkat.app, not from a build started with
@@ -450,7 +465,8 @@ this repository, downloads a newer version in the background and verifies it aga
 SHA-256 checksum. A version that carries a [signing key](docs/signing-updates.md) also requires that
 checksum file to be signed with it. Nothing is installed without your consent:
 
-- A hint below the status bar and a dot on the tray icon show that an update is ready.
+- A hint below the status bar and a dot on the tray icon show that an update is ready. While a
+  widget reports an error, the dot of the error stands in its place.
 - A card in the panel offers to restart and install now, or to install when Meerkat exits.
 - The *About* page of the settings shows the release notes and lets you turn off the automatic
   check or the background download and switch to the pre-release channel.
@@ -488,7 +504,7 @@ a crash, and neither is a container that finished with exit code 0. What ended b
 started, or while Docker itself was restarted, is not reported.
 
 To see the containers of another machine, enter it under [Machines](#other-machines) and add it
-with *+ Machine* on the Docker page. Meerkat then runs the docker CLI on that machine.
+with *+ Add a machine …* on the Docker page. Meerkat then runs the docker CLI on that machine.
 Nothing is installed there unless you ask for it, and no port besides SSH is used.
 
 - The user you sign in with must be allowed to use Docker there, which usually means being in the
@@ -527,9 +543,10 @@ Open the settings, choose *Git*, pick the provider and enter a personal access t
 | GitLab | Scope `read_api` | Everything except retrying pipelines, which needs `api` |
 | GitHub | Classic token with scopes `repo` and `workflow` | Private repositories and re-running failed jobs |
 
-*Test connection* signs in and loads your projects; tick the ones to watch. For a self-managed
-GitLab or GitHub Enterprise Server, enter its address as server URL. Only `https` addresses are
-accepted, because the token is sent with every request.
+*Test connection* signs in and loads your projects; add the ones to watch with *+ Add a project …*
+(*+ Add a repository …* on GitHub). Once signed in, *Change* opens the sign-in again. For a
+self-managed GitLab or GitHub Enterprise Server, enter its address as *Server URL* under *Advanced
+settings*. Only `https` addresses are accepted, because the token is sent with every request.
 
 **Behind Cloudflare Access.** A server that sits behind Cloudflare Access also needs a service
 token, which a policy of the application has to allow (action *Service Auth*). Open *Behind
@@ -569,8 +586,8 @@ with `pipelines`, and a server that cannot be reached or refuses the token with
 ### Server widget
 
 Enter the machine under [Machines](#other-machines), then open the *Server* page of the settings
-and add it with *+ Machine*. If the key of a machine changes later, the machine is blocked and the
-panel shows the new fingerprint for you to verify.
+and add it with *+ Add a machine …*. If the key of a machine changes later, the machine is blocked
+and the panel shows the new fingerprint for you to verify.
 
 Each check is a single SSH call that reads `/proc`, `df` and `systemctl is-active`. Nothing is
 installed or changed on the machine. Per machine you can list the systemd services to watch and set
