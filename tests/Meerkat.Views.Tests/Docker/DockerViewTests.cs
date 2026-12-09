@@ -96,38 +96,35 @@ public sealed class DockerViewTests
 
         Assert.Equal("build", Assert.Single(model.Machines).Name);
         Assert.False(model.IsPickerOpen);
-        Assert.False(button.IsEffectivelyEnabled);
-        Assert.Equal("Every machine is listed already. Enter more on the Machines page.", ToolTip.GetTip(button));
+
+        // Nothing is left to add: the row says so where the button was.
+        Headless.Settle(window);
+        Assert.False(button.IsEffectivelyVisible);
+        Assert.Contains(Headless.Visible<TextBlock>(window), text => text.Text == "Every machine is listed already. Enter more on the Machines page.");
     });
 
     [Fact]
-    public Task ShowingTheSettings_ChangesNothing() => Headless.Run(() =>
+    public Task ShowingTheSection_ChangesNothing() => Headless.Run(() =>
     {
-        var settings = new DockerWidgetSettings { Refresh = RefreshRate.Economical, Distribution = "Debian" };
+        var settings = new DockerWidgetSettings { Refresh = RefreshRate.Economical, Distribution = "Debian", Machines = [new DockerMachineUse { MachineId = Build.Id, ScanImages = true }] };
         settings.Security.ReportFrom = ReportThreshold.High;
         var model = new DockerSettingsPageViewModel(settings, [Build]);
         var changes = 0;
         model.Changed += (_, _) => changes++;
 
-        var view = new DockerSettingsView { DataContext = model };
-        var window = Headless.Show(view);
+        var window = Headless.Show(new DockerSettingsView { DataContext = model });
 
-        Assert.Equal(0, changes);
-        Assert.Equal("Debian", model.ToSettings().Distribution);
-        Assert.Equal(ReportThreshold.High, model.ToSettings().Security.ReportFrom);
-        Assert.Contains(Headless.Visible<TextBlock>(view.FindControl<ComboBox>("Threshold")!), text => text.Text == "High and critical");
+        // The machine is a row of the card, with what the widget may do there.
+        Assert.Contains(Headless.Visible<TextBlock>(window), text => text.Text == "OTHER MACHINES");
+        Assert.Contains(Headless.Visible<TextBlock>(window), text => text.Text == "build.example.org");
+        Assert.Contains(Headless.Visible<TextBlock>(window), text => text.Text == "read-only · scanned");
 
-        var fast = Headless.Visible<RadioButton>(window).Single(radio => radio.Content as string == "Fast");
-        Headless.Click(window, fast);
-        Assert.Equal(RefreshRate.Fast, model.Refresh);
-        Assert.Equal(1, changes);
-
-        // Taking the page away, as when another one is chosen, must not empty a choice either.
+        // Taking the page away, as when another one is chosen, must not change anything either.
         window.Content = null;
         Headless.Settle(window);
-        Assert.Equal(ReportThreshold.High, model.ToSettings().Security.ReportFrom);
-        Assert.Equal("Debian", model.ToSettings().Distribution);
-        Assert.Equal(1, changes);
+        Assert.Equal(0, changes);
+        Assert.Equal(("Debian", RefreshRate.Economical, ReportThreshold.High), (model.ToSettings().Distribution, model.ToSettings().Refresh, model.ToSettings().Security.ReportFrom));
+        Assert.True(Assert.Single(model.ToSettings().Machines).ScanImages);
     });
 
     [Fact]

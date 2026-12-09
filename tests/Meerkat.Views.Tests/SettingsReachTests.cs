@@ -28,7 +28,6 @@ public partial class SettingsReachTests
     /// </summary>
     private static readonly Dictionary<string, string> NotOnAPage = new()
     {
-        ["DockerSettingsPageViewModel.Refresh"] = "Chosen through IsFast, IsNormal and IsEconomical, which are bound.",
         ["ServerSettingsPageViewModel.Refresh"] = "Chosen through IsFast, IsNormal and IsEconomical, which are bound.",
         ["GitSettingsPageViewModel.Provider"] = "Chosen through IsGitLab and IsGitHub, which are bound.",
         ["ServicesSettingsPageViewModel.Kind"] = "Chosen through IsStatusPage, IsHttpStatus and IsCustomJson, which are bound.",
@@ -46,7 +45,7 @@ public partial class SettingsReachTests
     private static Dictionary<string, (Type ViewModel, string[] Markup)> AllPages => new()
     {
         ["Meerkat"] = (typeof(SettingsViewModel), ["src/Meerkat.App/SettingsUi/SettingsWindow.axaml", "src/Meerkat.App/SettingsUi/MachinesView.axaml", "src/Meerkat.App/SettingsUi/MachineFormView.axaml"]),
-        ["Docker"] = (typeof(DockerSettingsPageViewModel), ["src/Meerkat.Widgets.Docker/Views/DockerSettingsView.axaml"]),
+        ["Docker"] = (typeof(DockerSettingsPageViewModel), ["src/Meerkat.Widgets.Docker/Views/DockerSettingsView.axaml", "src/Meerkat.Widgets.Docker/Settings/DockerSettingsPage.cs"]),
         ["Git"] = (typeof(GitSettingsPageViewModel), ["src/Meerkat.Widgets.Git/Views/GitSettingsView.axaml"]),
         ["Notes"] = (typeof(NotesSettingsPageViewModel), ["src/Meerkat.Widgets.Notes/Views/NotesSettingsView.axaml"]),
         ["Server"] = (typeof(ServerSettingsPageViewModel), ["src/Meerkat.Widgets.Server/Views/ServerSettingsView.axaml"]),
@@ -143,7 +142,7 @@ public partial class SettingsReachTests
             && candidate.Assembly.GetName().Name!.StartsWith("Meerkat", StringComparison.Ordinal));
     }
 
-    /// <summary>Every name the markup binds, and every member its code-behind reaches for.</summary>
+    /// <summary>Every name the markup binds, and every member its code-behind or the code of a page of options reaches for.</summary>
     private static HashSet<string> Bound(IEnumerable<string> markup)
     {
         var bound = new HashSet<string>(StringComparer.Ordinal);
@@ -154,6 +153,12 @@ public partial class SettingsReachTests
             foreach (var binding in Bindings(text))
             {
                 bound.UnionWith(Name().Matches(binding).Select(match => match.Value));
+            }
+
+            // A page of options has no markup for them: the shell draws what the code of the page says an option reads and sets.
+            if (relative.EndsWith(".cs", StringComparison.Ordinal))
+            {
+                bound.UnionWith(Reached().Matches(text).Select(match => match.Groups[1].Value));
             }
 
             // A view may set or run something from its code, as for what a pointer does.

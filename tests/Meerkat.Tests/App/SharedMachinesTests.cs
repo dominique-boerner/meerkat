@@ -339,7 +339,7 @@ public sealed class SharedMachinesTests : IDisposable
         Assert.Equal(TimeSpan.FromSeconds(45), DockerWidgetSettings.GetInterval(settings.RemoteHosts.Single()));
 
         // What the page does not show survives a change made on the page.
-        var page = new DockerSettingsPageViewModel(settings, _registry.Machines) { IsEconomical = true };
+        var page = new DockerSettingsPageViewModel(settings, _registry.Machines) { Refresh = DockerRefreshRate.Economical };
         var stored = page.ToSettings();
         Assert.Equal((8d, 4d, 45d, DockerRefreshRate.Economical), (stored.CustomListIntervalSeconds, stored.CustomStatsIntervalSeconds, stored.CustomRemoteIntervalSeconds, stored.Refresh));
     }
@@ -425,7 +425,7 @@ public sealed class SharedMachinesTests : IDisposable
 
         // "+ Machine" has nothing to offer, so the text must not point at it; a link leads to where machines are entered.
         Assert.False(docker.CanAddMachine);
-        Assert.Equal("No other machines yet. Enter one on the Machines page first.", docker.NoMachinesHint);
+        Assert.Equal("Enter a machine on the Machines page first.", docker.AddMachineHint);
         Assert.Equal("No machines yet. Enter one on the Machines page first.", server.NoMachinesHint);
         Assert.True(docker.CanOpenMachinesPage);
         Assert.True(server.CanOpenMachinesPage);
@@ -438,7 +438,7 @@ public sealed class SharedMachinesTests : IDisposable
         _registry.Save(new SshMachine { Name = "build", Address = "build.example.org" });
         docker.SetMachines(_registry.Machines);
         server.SetMachines(_registry.Machines);
-        Assert.Equal("No other machines. Add one with “+ Machine”.", docker.NoMachinesHint);
+        Assert.Null(docker.AddMachineHint);
         Assert.Equal("No machines. Add one with “+ Machine”.", server.NoMachinesHint);
         Assert.False(docker.CanOpenMachinesPage);
         Assert.False(server.CanOpenMachinesPage);

@@ -1,5 +1,8 @@
 using System.IO;
+using Meerkat.Abstractions;
 using Meerkat.Ssh;
+using Meerkat.Tests.Git;
+using Meerkat.Tests.Server;
 using Meerkat.Widgets.Docker.Containers;
 using Meerkat.Widgets.Docker.Security;
 using Meerkat.Widgets.Docker.Settings;
@@ -13,6 +16,7 @@ public sealed class DockerSettingsPageTests : IDisposable
     private static readonly SshMachine Prod = new() { Name = "prod", Address = "prod.example.org" };
 
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "Meerkat.Tests", Guid.NewGuid().ToString("N"));
+    private readonly MachineRegistry _registry = new(new InMemoryWidgetSettingsStore(), new InMemorySecretStore());
 
     public void Dispose()
     {
@@ -55,23 +59,134 @@ public sealed class DockerSettingsPageTests : IDisposable
         Assert.Equal("Default distribution", Assert.Single(page.Distributions).DisplayName);
     }
 
+    // ---- What the shell draws ----
+
     [Fact]
-    public void TheRefreshRate_IsOneOfThree()
+    public void ThePage_SaysWhatMostSetAtOnce_AndFoldsAwayTheDetailsOfTheScan()
     {
-        var page = new DockerSettingsPageViewModel(new DockerWidgetSettings());
-        var changes = 0;
-        page.Changed += (_, _) => changes++;
-        Assert.Equal((false, true, false), (page.IsFast, page.IsNormal, page.IsEconomical));
+        var (page, _) = Page();
 
-        page.IsFast = true;
-        Assert.Equal(RefreshRate.Fast, page.ToSettings().Refresh);
+        var options = page.Options;
 
-        // Radio buttons report being deselected as well; that alone chooses nothing.
-        page.IsFast = false;
-        Assert.True(page.IsFast);
-        page.IsNormal = true;
-        Assert.Equal((false, true, false), (page.IsFast, page.IsNormal, page.IsEconomical));
-        Assert.Equal(2, changes);
+        Assert.Equal("Which containers Meerkat watches and when it warns you about images.", page.Description);
+        Assert.Equal(
+            ["Refresh", "Scan images for vulnerabilities"],
+            options.Where(option => !option.IsAdvanced).Select(option => option.Title));
+        Assert.Equal(
+            ["Report from", "Scan daily at", "Only vulnerabilities with an available fix", "Do not scan this computer on battery power", "WSL distribution"],
+            options.Where(option => option.IsAdvanced).Select(option => option.Title));
+        Assert.All(options, option => Assert.False(string.IsNullOrEmpty(option.Hint)));
+
+        // Nobody configured anything: nothing differs from its default.
+        Assert.All(options.OfType<WidgetToggleOption>(), option => Assert.Equal(option.Default, option.Get()));
+        Assert.All(options.OfType<WidgetChoiceOption>(), option => Assert.Equal(option.Default, option.Get()));
+        Assert.All(options.OfType<WidgetChoiceOption>(), option => Assert.Contains(option.Choices, choice => choice.Id == option.Default));
+        Assert.All(options.OfType<WidgetTextOption>(), option => Assert.Equal(option.Default, option.Get()));
+    }
+
+    [Fact]
+    public void AnOption_IsStoredAtOnce_AndTheWidgetIsTold()
+    {
+        var (page, source) = Page();
+        var told = 0;
+        source.Changed += (_, _) => told++;
+        var options = page.Options;
+
+        var refresh = Choice(options, "Refresh");
+        Assert.Equal(["Fast", "Normal", "Economical"], refresh.Choices.Select(choice => choice.Title));
+        refresh.Set("Economical");
+        Assert.Equal(RefreshRate.Economical, source.Current.Refresh);
+        Assert.Equal("Economical", refresh.Get());
+
+        var threshold = Choice(options, "Report from");
+        Assert.Equal(["Critical", "High and critical", "Never"], threshold.Choices.Select(choice => choice.Title));
+        threshold.Set("High");
+        Assert.Equal(ReportThreshold.High, source.Current.Security.ReportFrom);
+
+        Toggle(options, "Only vulnerabilities with an available fix").Set(false);
+        Toggle(options, "Do not scan this computer on battery power").Set(false);
+        Assert.Equal((false, false), (source.Current.Security.OnlyFixable, source.Current.Security.SkipOnBattery));
+        Assert.Equal(4, told);
+    }
+
+    [Fact]
+    public void TheTimeOfTheScan_IsStoredOnceItIsOne()
+    {
+        var (page, source) = Page();
+        var time = Assert.Single(page.Options.OfType<WidgetTextOption>());
+        Assert.Equal(("Scan daily at", "12:30"), (time.Title, time.Get()));
+
+        Assert.Equal("Enter hours and minutes, for example 12:30.", time.Set("noon"));
+        Assert.Equal("12:30", source.Current.Security.DailyScanTime);
+        Assert.Equal("12:30", time.Get());
+
+        // As it is stored, whatever way it was typed.
+        Assert.Null(time.Set(" 9:05 "));
+        Assert.Equal("09:05", source.Current.Security.DailyScanTime);
+        Assert.Equal("09:05", time.Get());
+    }
+
+    [Fact]
+    public async Task TheDistribution_IsChosenAmongThoseWslKnew_WhereThereIsMoreThanOne()
+    {
+        var stored = new DockerWidgetSettings { Distribution = "Debian" };
+        var (page, source) = Page(stored, new FakeDistributionCatalog("Ubuntu", "Debian"));
+        await page.Distributions;
+
+        var distribution = Choice(page.Options, "WSL distribution");
+
+        Assert.Equal(["Default distribution", "Debian", "Ubuntu"], distribution.Choices.Select(choice => choice.Title));
+        Assert.Equal(("Debian", string.Empty), (distribution.Get(), distribution.Default));
+        Assert.Equal(LocalDocker.UsesWsl, distribution.IsAvailable!());
+
+        distribution.Set("Ubuntu");
+        Assert.Equal("Ubuntu", source.Current.Distribution);
+        distribution.Set(string.Empty);
+        Assert.Null(source.Current.Distribution);
+    }
+
+    [Fact]
+    public async Task WithoutWsl_NoDistributionIsOffered_AndThePageOpensAllTheSame()
+    {
+        // wsl.exe is missing or refuses.
+        var (page, _) = Page(catalog: new FakeDistributionCatalog { Failure = new InvalidOperationException("wsl.exe was not found.") });
+        await page.Distributions;
+
+        var distribution = Choice(page.Options, "WSL distribution");
+
+        Assert.Equal("Default distribution", Assert.Single(distribution.Choices).Title);
+        Assert.False(distribution.IsAvailable!());
+    }
+
+    [Fact]
+    public void OpeningTheSettingsAgain_ShowsWhatIsStoredThen()
+    {
+        var (page, source) = Page();
+        var first = Choice(page.Options, "Refresh");
+
+        // Changed elsewhere meanwhile, as by hand in the file.
+        source.Update(new DockerWidgetSettings { Refresh = RefreshRate.Fast });
+
+        Assert.Equal("Fast", Choice(page.Options, "Refresh").Get());
+        Assert.Equal("Normal", first.Get());
+    }
+
+    private static WidgetChoiceOption Choice(IReadOnlyList<WidgetOption> options, string title) =>
+        options.OfType<WidgetChoiceOption>().Single(option => option.Title == title);
+
+    private static WidgetToggleOption Toggle(IReadOnlyList<WidgetOption> options, string title) =>
+        options.OfType<WidgetToggleOption>().Single(option => option.Title == title);
+
+    private (DockerSettingsPage Page, DockerSettingsSource Source) Page(DockerWidgetSettings? stored = null, IWslDistributionCatalog? catalog = null)
+    {
+        var store = new InMemoryWidgetSettingsStore();
+        if (stored is not null)
+        {
+            store.Save(Meerkat.Widgets.Docker.DockerWidget.WidgetId, stored);
+        }
+
+        var source = new DockerSettingsSource(store, _registry);
+        return (new DockerSettingsPage(source, catalog ?? new FakeDistributionCatalog(), _registry, shells: null, new FakeSshClient()), source);
     }
 
     [Fact]

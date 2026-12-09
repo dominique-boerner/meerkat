@@ -11,6 +11,9 @@ using Meerkat.Platform;
 using Meerkat.Ssh;
 using Meerkat.Tests.App;
 using Meerkat.Tests.Server;
+using Meerkat.Widgets.Docker;
+using Meerkat.Widgets.Docker.Settings;
+using Meerkat.Widgets.Docker.Views;
 using Ellipse = Avalonia.Controls.Shapes.Ellipse;
 
 namespace Meerkat.Views.Tests;
@@ -989,6 +992,77 @@ public sealed class SettingsWindowTests : IDisposable
     }
 
     [Fact]
+    public Task ThePageOfDocker_IsItsOptions_WithTheMachinesBelowThem() => Headless.Run(() =>
+    {
+        var store = new FakeStore();
+        var registry = new MachineRegistry(store, store);
+        registry.Save(new SshMachine { Name = "build", Address = "build.example.org" });
+        var stored = new DockerWidgetSettings { Refresh = RefreshRate.Economical };
+        stored.Security.ReportFrom = ReportThreshold.High;
+        store.Save(DockerWidget.WidgetId, stored);
+        var source = new DockerSettingsSource(store, registry);
+        var changes = 0;
+        source.Changed += (_, _) => changes++;
+        var docker = new DockerSettingsPage(source, new NoDistributions(), registry, shells: null, new FakeSshClient());
+
+        var (window, viewModel) = Show(
+            notesPage: new WidgetOptionsView { DataContext = new WidgetOptionsViewModel(docker) },
+            notesSubtitle: docker.Description);
+        viewModel.SelectWidget("notes");
+        Headless.Settle(window);
+
+        // The options, then what Docker draws itself, then what few change, of which one differs from its default.
+        var texts = Texts(window);
+        Assert.Contains("Which containers Meerkat watches and when it warns you about images.", texts);
+        Assert.Contains("Refresh", texts);
+        Assert.Contains("Scan images for vulnerabilities", texts);
+        Assert.Contains("OTHER MACHINES", texts);
+        Assert.Contains("+ Add a machine …", texts);
+        Assert.Contains("Advanced settings", texts);
+        Assert.Contains("(4)", texts);
+        Assert.Contains("1 changed", texts);
+        Assert.DoesNotContain("Report from", texts);
+        Assert.Equal(0, changes);
+        Picture(window, "docker");
+
+        window.Click(window.Visible<RadioButton>().Single(choice => choice.Content as string == "Fast"));
+        Assert.Equal(RefreshRate.Fast, source.Current.Refresh);
+        Assert.Equal(1, changes);
+
+        ClickInView(window, window.Visible<ToggleButton>().Single(toggle => toggle.Name == "Advanced" && toggle.DataContext is WidgetOptionsViewModel));
+        Headless.Settle(window);
+        Assert.True(window.Visible<RadioButton>().Single(choice => choice.Content as string == "High and critical").IsChecked);
+        Assert.Contains("Scan daily at", Texts(window));
+        Assert.DoesNotContain("WSL distribution", Texts(window));
+
+        // A machine is added in the section, and what is set there is stored as well.
+        var section = (DockerSettingsPageViewModel)window.Visible<DockerSettingsView>().Single().DataContext!;
+        section.AddMachineCommand.Execute(section.AvailableMachines.Single());
+        section.Machines.Single().ScanImages = true;
+        Headless.Settle(window);
+        Assert.True(source.Current.Machines.Single().ScanImages);
+        Assert.Contains("build.example.org", Texts(window));
+        Picture(window, "docker-advanced");
+
+        // Without the scan of this computer the details stay, for the machine, but for what is about this computer.
+        ClickInView(window, window.Visible<ToggleButton>().Single(toggle => toggle.DataContext is ToggleRowViewModel { Title: "Scan images for vulnerabilities" }));
+        Headless.Settle(window);
+        Assert.False(source.Current.Security.ScanLocalImages);
+        Assert.Contains("(3)", Texts(window));
+        Assert.DoesNotContain("Do not scan this computer on battery power", Texts(window));
+
+        // Choosing another page and coming back empties no choice.
+        var stillStored = changes;
+        viewModel.SelectMachines();
+        Headless.Settle(window);
+        viewModel.SelectWidget("notes");
+        Headless.Settle(window);
+        Assert.Equal(stillStored, changes);
+        Assert.Equal((RefreshRate.Fast, ReportThreshold.High), (source.Current.Refresh, source.Current.Security.ReportFrom));
+        window.Close();
+    });
+
+    [Fact]
     public Task APlugin_IsSwitchedOffAndRemoved_ForTheNextStart() => Headless.Run(() =>
     {
         var root = Directory.CreateTempSubdirectory("meerkat-settings-").FullName;
@@ -1230,6 +1304,12 @@ public sealed class SettingsWindowTests : IDisposable
     private sealed class Resume(Action resume) : IDisposable
     {
         public void Dispose() => resume();
+    }
+
+    /// <summary>A computer whose WSL knows no distribution.</summary>
+    private sealed class NoDistributions : Meerkat.Widgets.Docker.Containers.IWslDistributionCatalog
+    {
+        public Task<IReadOnlyList<string>> ListAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<string>>([]);
     }
 
     /// <summary>A widget that says what can be set about it, and still has the page it drew before.</summary>

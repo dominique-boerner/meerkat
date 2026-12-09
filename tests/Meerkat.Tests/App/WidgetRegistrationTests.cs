@@ -63,7 +63,7 @@ public sealed class WidgetRegistrationTests : IDisposable
         Assert.Equal(
             [DockerWidget.WidgetId, GitWidget.WidgetId, ServerWidget.WidgetId, ServicesWidget.WidgetId, NotesWidget.WidgetId],
             widgets.Select(widget => widget.Id));
-        Assert.All(widgets, widget => Assert.NotNull(widget.SettingsPage));
+        Assert.All(widgets, widget => Assert.True(widget.Settings is not null || widget.SettingsPage is not null));
         Assert.All(widgets, widget => Assert.False(string.IsNullOrEmpty(widget.Icon)));
     }
 
