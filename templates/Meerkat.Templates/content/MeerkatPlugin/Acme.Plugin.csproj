@@ -12,7 +12,7 @@
       Meerkat brings the contracts itself, so they are built against but not copied. The version is
       that of the contract, not of Meerkat: a Meerkat that brings an older one refuses the plugin.
     -->
-    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="2.3.0" ExcludeAssets="runtime" />
+    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="2.4.0" ExcludeAssets="runtime" />
 
     <!-- What the plugin says about itself. Meerkat reads it from the folder of the plugin. -->
     <None Update="Acme.Plugin.xml" CopyToOutputDirectory="PreserveNewest" />

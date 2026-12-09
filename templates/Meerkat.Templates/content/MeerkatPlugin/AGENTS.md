@@ -20,7 +20,7 @@ for how they are meant to be used.
 - `Status` is its entry in the status bar, `Alerts` what needs attention, `View` its page in the
   panel. Raise `StatusChanged` whenever `Status`, `AdditionalStatuses`, `Alerts` or `StatusCard`
   changed.
-- Optional: `HeaderView`, `SettingsPage`, `StatusCard`, `Hotkeys`, and `Actions` for the action
+- Optional: `HeaderView`, `Settings`, `StatusCard`, `Hotkeys`, and `Actions` for the action
   search. All have defaults, so only implement what the widget uses.
 - The constructor may ask for `IOverlayState`, `IWidgetSettingsStore`, `IWidgetSecretStore`,
   `IOverlayCommands` and `IMeerkatApp`. With the package `DominiqueBoerner.Meerkat.Ssh` also for
