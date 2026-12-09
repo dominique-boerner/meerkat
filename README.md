@@ -35,7 +35,7 @@
 
 These steps are for Windows 10 or 11. For the Docker widget, Docker Engine runs inside a WSL 2
 distribution; Docker Desktop is not required. On Linux, take one of the archives of the release
-instead, see [On Linux](#on-linux); on a Mac, build it, see [On macOS](#on-macos).
+instead, see [On Linux](#on-linux); on a Mac, the disk image, see [On macOS](#on-macos).
 
 1. Download `Meerkat-<version>-win-x64-setup.exe` from the
    [latest release](https://github.com/dominique-boerner/meerkat/releases/latest) and run it. It
@@ -273,9 +273,20 @@ What differs from Windows:
 ### On macOS
 
 Meerkat runs on macOS 14 or later, which is what .NET 10 supports, on Apple silicon and on Intel,
-from the same source. There is no download for it yet: build `Meerkat.app` on the Mac with the
-[.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (`brew install dotnet`), in a clone
-of this repository:
+from the same source. A release has two disk images for macOS next to the other downloads; the
+releases up to 2.7.0 have none:
+
+- `Meerkat-<version>-osx-arm64.dmg` for a Mac with Apple silicon
+- `Meerkat-<version>-osx-x64.dmg` for a Mac with an Intel processor
+
+Open the one for your Mac and drag Meerkat into *Applications*. The app brings the .NET runtime
+along and needs nothing installed to run. It is signed with the Developer ID certificate of the
+author and notarized by Apple, so macOS opens it as it opens any app that was downloaded: it asks
+once whether to open it, and names who it is from.
+
+To build `Meerkat.app` yourself, take the
+[.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (`brew install dotnet`) and run, in
+a clone of this repository:
 
 ```sh
 ./build/Publish-MacOS.sh
@@ -284,11 +295,11 @@ open /Applications/Meerkat.app
 ```
 
 `./build/Publish-MacOS.sh <version> x64` builds it for a Mac with an Intel processor from one with
-Apple silicon, and the other way round with `arm64`. The app brings the .NET runtime along and needs
-nothing installed to run. It is signed ad hoc, not notarized: a copy that was built on the Mac it
-runs on starts like any app, one that was downloaded or passed on has to be let through once, with
+Apple silicon, and the other way round with `arm64`. `artifacts-macos` also holds the app in a disk
+image. A build of your own is signed ad hoc, not notarized: on the Mac it was built on it starts like
+any app, a copy that was downloaded or passed on has to be let through once, with
 `xattr -dr com.apple.quarantine /Applications/Meerkat.app` or under *System Settings → Privacy &
-Security → Open Anyway*. `artifacts-macos` also holds the app as a zip.
+Security → Open Anyway*.
 
 It was tried on one Mac with Apple silicon, and the build for Intel on the same Mac under Rosetta.
 
@@ -304,13 +315,15 @@ What differs from Windows:
   Desktop. Meerkat also finds it, and `trivy`, in the folders of Homebrew and of these apps when it was
   started from the Finder, which does not hand on the PATH of your shell.
 - **Secrets** such as access tokens are kept in your login keychain, as passwords of the service
-  *Meerkat*. Keychain Access shows them. A build signs Meerkat anew, so after one macOS may ask once
-  whether Meerkat may read what an earlier build stored.
+  *Meerkat*. Keychain Access shows them. The releases are signed with one certificate, so a new one
+  reads what the one before stored. A build of your own is signed anew each time, so after one macOS
+  may ask once whether Meerkat may read what an earlier build stored.
 - **Settings** are in `~/Library/Application Support/Meerkat`, **plugins** in
   `~/Library/Application Support/Meerkat/plugins`, the error log in `~/Library/Logs/Meerkat`.
 - **Notes** that are deleted go to the trash of the Finder, which can put them back.
 - **A terminal on a server** opens in Terminal, or in the app you open `.command` files with.
-- **Updates** are not installed by Meerkat itself: fetch the source again and build it.
+- **Updates** are not installed by Meerkat itself: download the disk image of the new release and
+  drag Meerkat into *Applications* again, over the one that is there.
 - **Starting when you sign in**, a setting under *General*, writes a launch agent to
   `~/Library/LaunchAgents`; System Settings lists it under *General → Login Items*.
 - **Notifications** are those of macOS, and only come from Meerkat.app, not from a build started with

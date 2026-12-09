@@ -18,7 +18,9 @@
       - Meerkat-<version>-sbom.cdx.json
 
     The archives for Linux are built on Linux, by Publish-Linux.ps1. With -LinuxArchivesDirectory they
-    are taken into the output directory and into the checksum file, so that a release has one.
+    are taken into the output directory and into the checksum file, so that a release has one. The
+    same goes for the disk images for macOS, which Publish-MacOS.sh builds on a Mac, with
+    -MacDownloadsDirectory.
 
 .EXAMPLE
     ./build/Publish-Release.ps1 -Version 1.2.0
@@ -30,6 +32,10 @@
 .EXAMPLE
     ./build/Publish-Release.ps1 -Version 1.2.0 -LinuxArchivesDirectory linux-archives
     Adds the archives Publish-Linux.ps1 wrote, which were brought here from where it ran.
+
+.EXAMPLE
+    ./build/Publish-Release.ps1 -Version 1.2.0 -MacDownloadsDirectory macos-downloads
+    Adds the disk images Publish-MacOS.sh wrote, which were brought here from where it ran.
 #>
 [CmdletBinding()]
 param(
@@ -42,7 +48,10 @@ param(
     [switch]$SkipInstaller,
 
     # A folder with the *.tar.gz of Publish-Linux.ps1. It must not lie in the output directory.
-    [string]$LinuxArchivesDirectory
+    [string]$LinuxArchivesDirectory,
+
+    # A folder with the *.dmg of Publish-MacOS.sh. It must not lie in the output directory.
+    [string]$MacDownloadsDirectory
 )
 
 $ErrorActionPreference = 'Stop'
@@ -66,21 +75,30 @@ if (-not $SkipInstaller) {
     }
 }
 
-# Looked at before anything is built, and before the output directory is emptied.
-$linuxSources = @()
-if ($LinuxArchivesDirectory) {
-    $linuxSources = @(Get-ChildItem -LiteralPath $LinuxArchivesDirectory -Filter '*.tar.gz' -File)
-    if ($linuxSources.Count -eq 0) {
-        throw "There are no archives for Linux in $LinuxArchivesDirectory."
+# What was built on another system and brought here. Looked at before anything is built, and before
+# the output directory is emptied.
+function Get-BroughtDownloads([string]$Directory, [string]$Filter, [string]$What) {
+    if (-not $Directory) {
+        return @()
     }
 
-    $linuxDirectory = (Resolve-Path -LiteralPath $LinuxArchivesDirectory).Path.TrimEnd('\', '/')
+    $sources = @(Get-ChildItem -LiteralPath $Directory -Filter $Filter -File)
+    if ($sources.Count -eq 0) {
+        throw "There are no $What in $Directory."
+    }
+
+    $sourceDirectory = (Resolve-Path -LiteralPath $Directory).Path.TrimEnd('\', '/')
     $outputPath = [System.IO.Path]::GetFullPath($OutputDirectory).TrimEnd('\', '/')
     $separator = [System.IO.Path]::DirectorySeparatorChar
-    if ("$linuxDirectory$separator".StartsWith("$outputPath$separator", [System.StringComparison]::OrdinalIgnoreCase)) {
-        throw 'The archives for Linux lie in the output directory, which is emptied first. Put them elsewhere.'
+    if ("$sourceDirectory$separator".StartsWith("$outputPath$separator", [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "The $What lie in the output directory, which is emptied first. Put them elsewhere."
     }
+
+    $sources
 }
+
+$linuxSources = @(Get-BroughtDownloads $LinuxArchivesDirectory '*.tar.gz' 'archives for Linux')
+$macSources = @(Get-BroughtDownloads $MacDownloadsDirectory '*.dmg' 'disk images for macOS')
 
 if (Test-Path $OutputDirectory) {
     Remove-Item $OutputDirectory -Recurse -Force
@@ -191,7 +209,9 @@ $sbom = Get-Item (Join-Path $OutputDirectory $sbomName)
 
 $linuxArchives = @($linuxSources | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $OutputDirectory -PassThru })
 
-$files = @($archives) + $linuxArchives + @($packages) + @($sbom)
+$macDownloads = @($macSources | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $OutputDirectory -PassThru })
+
+$files = @($archives) + $linuxArchives + $macDownloads + @($packages) + @($sbom)
 $checksums = $files | ForEach-Object {
     "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"
 }
