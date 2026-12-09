@@ -56,7 +56,7 @@ public class ServicesViewTests
     {
         var model = Settings();
         var window = Headless.Show(new ServicesSettingsView { DataContext = model });
-        var form = window.Classed<Border>("form");
+        var form = window.Classed<StackPanel>("form");
         Assert.False(form.IsVisible);
 
         window.Click(window.ButtonWith("Edit"));
@@ -115,6 +115,10 @@ public class ServicesViewTests
         Assert.Empty(model.Endpoints);
         Assert.True(empty.IsVisible);
 
+        // The well-known services are offered where a service is added, and stay until each is.
+        Assert.False(window.Classed<StackPanel>("presets").IsEffectivelyVisible);
+        window.Click(window.ButtonWith("+ Add a service …"));
+        Assert.True(window.Classed<StackPanel>("presets").IsEffectivelyVisible);
         foreach (var preset in model.Presets.ToList())
         {
             window.Click(window.ButtonWith(preset.Name));

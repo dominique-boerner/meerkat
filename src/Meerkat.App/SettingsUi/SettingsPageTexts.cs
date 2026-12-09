@@ -1,5 +1,4 @@
 using Meerkat.Widgets.Notes;
-using Meerkat.Widgets.Services;
 
 namespace Meerkat.App.SettingsUi;
 
@@ -12,7 +11,6 @@ public static class SettingsPageTexts
     /// <summary>Null for a widget the shell does not ship with.</summary>
     public static string? Of(string widgetId) => widgetId switch
     {
-        ServicesWidget.WidgetId => "Services you depend on, like GitHub or npm. A card appears when one is down.",
         NotesWidget.WidgetId => "Where your notes are stored and what happens to finished tasks.",
         _ => null,
     };

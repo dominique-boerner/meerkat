@@ -18,6 +18,7 @@ using Ellipse = Avalonia.Controls.Shapes.Ellipse;
 using GitProviders = Meerkat.Widgets.Git.Providers;
 using GitSettings = Meerkat.Widgets.Git.Settings;
 using ServerSettings = Meerkat.Widgets.Server.Settings;
+using ServicesSettings = Meerkat.Widgets.Services.Settings;
 
 namespace Meerkat.Views.Tests;
 
@@ -1051,6 +1052,48 @@ public sealed class SettingsWindowTests : IDisposable
         Assert.Contains("Interval", texts);
         Assert.Contains("Server URL", texts);
         Picture(window, "git-advanced");
+        window.Close();
+    });
+
+    [Fact]
+    public Task ThePageOfServices_IsTheListOfWhatIsWatched_AndNothingElse() => Headless.Run(() =>
+    {
+        var store = new FakeStore();
+        store.Save(Meerkat.Widgets.Services.ServicesWidget.WidgetId, new ServicesSettings.ServicesWidgetSettings
+        {
+            Endpoints = [new() { Name = "Wiki", Url = "https://wiki.example.com" }],
+        });
+        var source = new ServicesSettings.ServicesSettingsSource(store);
+        var services = new ServicesSettings.ServicesSettingsPage(source, new Services.FakeChecker());
+
+        var (window, viewModel) = Show(
+            notesPage: new WidgetOptionsView { DataContext = new WidgetOptionsViewModel(services) },
+            notesSubtitle: services.Description);
+        viewModel.SelectWidget("notes");
+        Headless.Settle(window);
+
+        // The services are rows of a card; with nothing to set for all of them there is no fold.
+        var texts = Texts(window);
+        Assert.Contains("Services you depend on, like GitHub or npm. A card appears when one is down.", texts);
+        Assert.Contains("WATCHED", texts);
+        Assert.Contains("Wiki", texts);
+        Assert.Contains("https://wiki.example.com", texts);
+        Assert.Contains("+ Add a service …", texts);
+        Assert.DoesNotContain("Advanced settings", texts);
+        Assert.DoesNotContain("Popular:", texts);
+        Picture(window, "services");
+
+        // Adding opens the form in the last row, with the well-known services one click away.
+        ClickInView(window, window.Visible<Button>().Single(button => button.Content as string == "+ Add a service …"));
+        Headless.Settle(window);
+        texts = Texts(window);
+        Assert.Contains("Add a service", texts);
+        Assert.Contains("Popular:", texts);
+        Assert.Contains("Template", texts);
+        ClickInView(window, window.Visible<Button>().Single(button => button.Content as string == "npm"));
+        Headless.Settle(window);
+        Assert.Equal(["Wiki", "npm"], source.Current.Endpoints.Select(endpoint => endpoint.Name));
+        Picture(window, "services-add");
         window.Close();
     });
 

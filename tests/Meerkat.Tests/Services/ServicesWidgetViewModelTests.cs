@@ -208,7 +208,7 @@ public class ServicesWidgetViewModelTests
     {
         var page = new ServicesSettingsPageViewModel(new ServicesWidgetSettings(), _checker);
         page.AddEndpointCommand.Execute(null);
-        Assert.Equal("Add service", page.FormTitle);
+        Assert.Equal("Add a service", page.FormTitle);
         Assert.Equal("Base address of the status page", page.UrlLabel);
 
         // Before an address is entered there is nothing to quote.

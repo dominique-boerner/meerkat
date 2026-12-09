@@ -3,17 +3,23 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:abstractions="using:Meerkat.Abstractions"
              x:Name="Root">
+    <!--
+      The settings of the Services widget: the services it watches, as rows of a card, and as the last
+      row the form in which one is added or changed. There is nothing to set for all services at once,
+      so this section is the whole page.
+    -->
     <UserControl.Resources>
         <SolidColorBrush x:Key="CodeSurface" Color="#FF0E1014" />
 
         <ControlTheme x:Key="LinkButton" TargetType="Button">
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="{DynamicResource Overlay.Accent}" />
             <Setter Property="Template">
-                <ControlTemplate>
-                    <TextBlock Background="Transparent"
-                               Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
-                               TextDecorations="Underline" />
+                <ControlTemplate TargetType="Button">
+                    <TextBlock Background="{TemplateBinding Background}"
+                               Foreground="{TemplateBinding Foreground}"
+                               Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" />
                 </ControlTemplate>
             </Setter>
         </ControlTheme>
@@ -67,161 +73,215 @@
         <Style Selector="TextBlock.testResult.error">
             <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
         </Style>
+        <!-- A card as the pages of Meerkat have them, so that this page reads as one of them. -->
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceRaised}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="16,0" />
+            <Setter Property="ClipToBounds" Value="True" />
+        </Style>
+        <!-- Every row draws a line above itself, and the card cuts off the one of its first row. -->
+        <Style Selector="Border.card > :is(Panel)">
+            <Setter Property="Margin" Value="0,-1,0,0" />
+        </Style>
+        <Style Selector="Border.row">
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
+            <Setter Property="BorderThickness" Value="0,1,0,0" />
+            <Setter Property="Padding" Value="0,11" />
+        </Style>
+        <Style Selector="TextBlock.heading">
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
     </UserControl.Styles>
 
     <StackPanel>
-        <DockPanel Margin="0,0,0,6">
-            <Button DockPanel.Dock="Right" Content="+ Add service" Command="{Binding AddEndpointCommand}" />
-            <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" FontSize="10.5" Text="SERVICES" VerticalAlignment="Center" />
-        </DockPanel>
-
-        <ItemsControl ItemsSource="{Binding Endpoints}" Focusable="False">
-            <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                    <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1" Padding="0,7">
-                        <Grid ColumnDefinitions="150,*,Auto">
-                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Overlay.Text}" />
-                            <TextBlock Grid.Column="1" Text="{Binding Url}" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="11" VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Overlay.TextMuted}" />
-                            <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="12,0,0,0">
-                                <Button Theme="{StaticResource LinkButton}" Content="Edit" Margin="0,0,12,0"
-                                        Command="{Binding #Root.DataContext.EditEndpointCommand}" CommandParameter="{Binding}" />
-                                <Button Theme="{StaticResource LinkButton}" Content="Remove"
-                                        Command="{Binding #Root.DataContext.RemoveEndpointCommand}" CommandParameter="{Binding}" />
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
-
-        <TextBlock Classes="noServices" Text="No services yet." Margin="0,2,0,0" Foreground="{DynamicResource Overlay.TextMuted}"
-                   IsVisible="{Binding !Endpoints.Count}" />
-
-        <StackPanel Classes="presets" Orientation="Horizontal" Margin="0,10,0,0" IsVisible="{Binding !!Presets.Count}">
-            <TextBlock Text="Add with one click:" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource Overlay.TextMuted}" />
-            <ItemsControl ItemsSource="{Binding Presets}" Focusable="False">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <StackPanel Orientation="Horizontal" />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Button Content="{Binding Name}" Margin="0,0,6,0" Padding="10,3"
-                                Command="{Binding #Root.DataContext.AddPresetCommand}" CommandParameter="{Binding}" />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+        <StackPanel Orientation="Horizontal" Margin="0,4,0,6">
+            <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="heading" Text="WATCHED" />
+            <TextBlock x:Name="WatchedCount"
+                       Theme="{DynamicResource Overlay.Hint}"
+                       Margin="10,0,0,0"
+                       VerticalAlignment="Center"
+                       Text="{Binding Endpoints.Count}"
+                       IsVisible="{Binding !!Endpoints.Count}" />
         </StackPanel>
-
-        <Border Classes="form"
-                Margin="0,16,0,0"
-                Padding="16,14"
-                CornerRadius="6"
-                BorderThickness="1"
-                BorderBrush="{DynamicResource Overlay.Accent}"
-                Background="{DynamicResource Overlay.SurfaceSolid}"
-                IsVisible="{Binding IsFormOpen}">
+        <Border Classes="card">
             <StackPanel>
-                <TextBlock Text="{Binding FormTitle}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource Overlay.Text}" Margin="0,0,0,10" />
+                <ItemsControl ItemsSource="{Binding Endpoints}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Classes="row">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right"
+                                            Theme="{StaticResource LinkButton}"
+                                            Content="Remove"
+                                            VerticalAlignment="Center"
+                                            Margin="12,0,0,0"
+                                            Foreground="{DynamicResource Overlay.Danger}"
+                                            Command="{Binding #Root.DataContext.RemoveEndpointCommand}"
+                                            CommandParameter="{Binding}" />
+                                    <Button DockPanel.Dock="Right"
+                                            Theme="{StaticResource LinkButton}"
+                                            Content="Edit"
+                                            VerticalAlignment="Center"
+                                            Margin="12,0,0,0"
+                                            Command="{Binding #Root.DataContext.EditEndpointCommand}"
+                                            CommandParameter="{Binding}" />
+                                    <StackPanel Margin="0,0,10,0">
+                                        <TextBlock Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Overlay.Text}" />
+                                        <TextBlock Text="{Binding Url}"
+                                                   FontFamily="{DynamicResource Overlay.MonoFont}"
+                                                   FontSize="10.5"
+                                                   Margin="0,2,0,0"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource Overlay.TextMuted}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
 
-                <TextBlock Classes="fieldLabel" Text="Template" />
-                <Border HorizontalAlignment="Left" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1" CornerRadius="6" Padding="3" Margin="0,0,0,12">
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton Theme="{StaticResource Segment}" GroupName="ServiceKind" Content="Status page" IsChecked="{Binding IsStatusPage}" />
-                        <RadioButton Theme="{StaticResource Segment}" GroupName="ServiceKind" Content="HTTP status" IsChecked="{Binding IsHttpStatus}" />
-                        <RadioButton Theme="{StaticResource Segment}" GroupName="ServiceKind" Content="Custom JSON" IsChecked="{Binding IsCustomJson}" />
-                    </StackPanel>
-                </Border>
-
-                <Grid ColumnDefinitions="150,*,130">
-                    <StackPanel Grid.Column="0" Margin="0,0,10,0">
-                        <TextBlock Classes="fieldLabel" Text="Name" />
-                        <TextBox Classes="name" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="1" Margin="0,0,10,0">
-                        <TextBlock Classes="fieldLabel" Text="{Binding UrlLabel}" />
-                        <TextBox Classes="url" Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource Overlay.MonoFont}" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="2">
-                        <TextBlock Classes="fieldLabel" Text="Check" />
-                        <ComboBox ItemsSource="{Binding Intervals}" SelectedItem="{Binding SelectedInterval}" DisplayMemberBinding="{Binding DisplayName}"
-                                  HorizontalAlignment="Stretch" />
-                    </StackPanel>
-                </Grid>
-
-                <TextBlock Theme="{DynamicResource Overlay.Hint}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding RequestHint}" />
-
-                <StackPanel Classes="customJson" Margin="0,12,0,0" IsVisible="{Binding IsCustomJson}">
-                    <Grid ColumnDefinitions="*,*">
-                        <StackPanel Grid.Column="0" Margin="0,0,10,0">
-                            <TextBlock Classes="fieldLabel" Text="Path of the state" />
-                            <TextBox Text="{Binding StatePath, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource Overlay.MonoFont}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="1">
-                            <TextBlock Classes="fieldLabel" Text="Path of a description (optional)" />
-                            <TextBox Text="{Binding DescriptionPath, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource Overlay.MonoFont}" />
-                        </StackPanel>
-                    </Grid>
-                    <Grid Margin="0,10,0,0" ColumnDefinitions="*,*">
-                        <!-- The label of the left box may take two lines with a wide font; the boxes stay level. -->
-                        <DockPanel Grid.Column="0" Margin="0,0,10,0">
-                            <TextBox DockPanel.Dock="Bottom" Text="{Binding OkValues, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource Overlay.MonoFont}" />
-                            <TextBlock Classes="fieldLabel" Text="Values that mean green, separated by commas" TextWrapping="Wrap" />
-                        </DockPanel>
-                        <DockPanel Grid.Column="1">
-                            <TextBox DockPanel.Dock="Bottom" Text="{Binding WarningValues, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource Overlay.MonoFont}" />
-                            <TextBlock Classes="fieldLabel" Text="Values that mean yellow (optional)" TextWrapping="Wrap" />
-                        </DockPanel>
-                    </Grid>
-                    <TextBlock Theme="{DynamicResource Overlay.Hint}" Margin="0,6,0,0" TextWrapping="Wrap">
-                        Example: path <Run FontFamily="{DynamicResource Overlay.MonoFont}">status.indicator</Run> or
-                        <Run FontFamily="{DynamicResource Overlay.MonoFont}">checks[0].state</Run>, green for
-                        <Run FontFamily="{DynamicResource Overlay.MonoFont}">none, ok</Run>. Every value that is neither green nor yellow counts as red.
-                    </TextBlock>
-                </StackPanel>
-
-                <TextBlock Classes="formError" Text="{Binding FormError}" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Overlay.Danger}"
-                           IsVisible="{Binding FormError, Converter={x:Static ObjectConverters.IsNotNull}}" />
-
-                <Border Classes="testCard"
-                        Margin="0,12,0,0"
-                        Padding="12,10"
-                        CornerRadius="6"
-                        BorderThickness="1"
-                        BorderBrush="{DynamicResource Overlay.Border}"
-                        IsVisible="{Binding HasTestResult}">
+                <!-- The last row: the way to another service, and while one is added or changed, its form. -->
+                <Border Classes="row">
                     <StackPanel>
-                        <DockPanel Margin="0,0,0,8">
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                <Ellipse Classes="testDot"
-                                         Classes.warning="{Binding TestSeverity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Warning}}"
-                                         Classes.error="{Binding TestSeverity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Error}}"
-                                         Width="8" Height="8" Margin="0,1,8,0" VerticalAlignment="Center" />
-                                <TextBlock Classes="testResult"
-                                           Classes.warning="{Binding TestSeverity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Warning}}"
-                                           Classes.error="{Binding TestSeverity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Error}}"
-                                           Text="{Binding TestResultText}" TextTrimming="CharacterEllipsis" MaxWidth="330" />
-                            </StackPanel>
-                            <TextBlock Text="Test request" FontWeight="SemiBold" Foreground="{DynamicResource Overlay.Text}" />
-                            <TextBlock Text="{Binding TestSummary}" Margin="10,0,0,0" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource Overlay.TextMuted}" />
+                        <DockPanel IsVisible="{Binding !IsFormOpen}">
+                            <Button x:Name="AddServiceButton"
+                                    DockPanel.Dock="Left"
+                                    Theme="{StaticResource LinkButton}"
+                                    Content="+ Add a service …"
+                                    VerticalAlignment="Center"
+                                    Command="{Binding AddEndpointCommand}" />
+                            <TextBlock Classes="noServices"
+                                       Theme="{DynamicResource Overlay.Hint}"
+                                       Text="No services yet."
+                                       Margin="14,0,0,0"
+                                       VerticalAlignment="Center"
+                                       IsVisible="{Binding !Endpoints.Count}" />
                         </DockPanel>
-                        <Border Background="{StaticResource CodeSurface}" CornerRadius="4" Padding="12,9">
-                            <ScrollViewer MaxHeight="170" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Focusable="False">
-                                <TextBlock Text="{Binding TestExcerpt}" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="11.5" Foreground="{DynamicResource Overlay.Text}" />
-                            </ScrollViewer>
-                        </Border>
+
+                        <StackPanel Classes="form" IsVisible="{Binding IsFormOpen}">
+                            <TextBlock Text="{Binding FormTitle}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource Overlay.Text}" Margin="0,0,0,10" />
+
+                            <!-- Services many people depend on, whose status pages Meerkat can read as they are. -->
+                            <StackPanel Classes="presets" Orientation="Horizontal" Margin="0,0,0,12" IsVisible="{Binding ShowPresets}">
+                                <TextBlock Text="Popular:" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource Overlay.TextMuted}" />
+                                <ItemsControl ItemsSource="{Binding Presets}" Focusable="False">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Content="{Binding Name}" Margin="0,0,6,0" Padding="10,3"
+                                                    Command="{Binding #Root.DataContext.AddPresetCommand}" CommandParameter="{Binding}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <TextBlock Classes="fieldLabel" Text="Template" />
+                            <Border HorizontalAlignment="Left" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1" CornerRadius="6" Padding="3" Margin="0,0,0,12">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton Theme="{StaticResource Segment}" GroupName="ServiceKind" Content="Status page" IsChecked="{Binding IsStatusPage}" />
+                                    <RadioButton Theme="{StaticResource Segment}" GroupName="ServiceKind" Content="HTTP status" IsChecked="{Binding IsHttpStatus}" />
+                                    <RadioButton Theme="{StaticResource Segment}" GroupName="ServiceKind" Content="Custom JSON" IsChecked="{Binding IsCustomJson}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Grid ColumnDefinitions="150,*,130">
+                                <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                    <TextBlock Classes="fieldLabel" Text="Name" />
+                                    <TextBox Classes="name" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                                    <TextBlock Classes="fieldLabel" Text="{Binding UrlLabel}" />
+                                    <TextBox Classes="url" Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource Overlay.MonoFont}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Classes="fieldLabel" Text="Check" />
+                                    <ComboBox ItemsSource="{Binding Intervals}" SelectedItem="{Binding SelectedInterval}" DisplayMemberBinding="{Binding DisplayName}"
+                                              HorizontalAlignment="Stretch" />
+                                </StackPanel>
+                            </Grid>
+
+                            <TextBlock Theme="{DynamicResource Overlay.Hint}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding RequestHint}" />
+
+                            <StackPanel Classes="customJson" Margin="0,12,0,0" IsVisible="{Binding IsCustomJson}">
+                                <Grid ColumnDefinitions="*,*">
+                                    <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                        <TextBlock Classes="fieldLabel" Text="Path of the state" />
+                                        <TextBox Text="{Binding StatePath, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource Overlay.MonoFont}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Classes="fieldLabel" Text="Path of a description (optional)" />
+                                        <TextBox Text="{Binding DescriptionPath, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource Overlay.MonoFont}" />
+                                    </StackPanel>
+                                </Grid>
+                                <Grid Margin="0,10,0,0" ColumnDefinitions="*,*">
+                                    <!-- The label of the left box may take two lines with a wide font; the boxes stay level. -->
+                                    <DockPanel Grid.Column="0" Margin="0,0,10,0">
+                                        <TextBox DockPanel.Dock="Bottom" Text="{Binding OkValues, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource Overlay.MonoFont}" />
+                                        <TextBlock Classes="fieldLabel" Text="Values that mean green, separated by commas" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                    <DockPanel Grid.Column="1">
+                                        <TextBox DockPanel.Dock="Bottom" Text="{Binding WarningValues, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource Overlay.MonoFont}" />
+                                        <TextBlock Classes="fieldLabel" Text="Values that mean yellow (optional)" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                </Grid>
+                                <TextBlock Theme="{DynamicResource Overlay.Hint}" Margin="0,6,0,0" TextWrapping="Wrap">
+                                    Example: path <Run FontFamily="{DynamicResource Overlay.MonoFont}">status.indicator</Run> or
+                                    <Run FontFamily="{DynamicResource Overlay.MonoFont}">checks[0].state</Run>, green for
+                                    <Run FontFamily="{DynamicResource Overlay.MonoFont}">none, ok</Run>. Every value that is neither green nor yellow counts as red.
+                                </TextBlock>
+                            </StackPanel>
+
+                            <TextBlock Classes="formError" Text="{Binding FormError}" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Overlay.Danger}"
+                                       IsVisible="{Binding FormError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+                            <Border Classes="testCard"
+                                    Margin="0,12,0,0"
+                                    Padding="12,10"
+                                    CornerRadius="6"
+                                    BorderThickness="1"
+                                    BorderBrush="{DynamicResource Overlay.Border}"
+                                    IsVisible="{Binding HasTestResult}">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,8">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                            <Ellipse Classes="testDot"
+                                                     Classes.warning="{Binding TestSeverity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Warning}}"
+                                                     Classes.error="{Binding TestSeverity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Error}}"
+                                                     Width="8" Height="8" Margin="0,1,8,0" VerticalAlignment="Center" />
+                                            <TextBlock Classes="testResult"
+                                                       Classes.warning="{Binding TestSeverity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Warning}}"
+                                                       Classes.error="{Binding TestSeverity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static abstractions:WidgetSeverity.Error}}"
+                                                       Text="{Binding TestResultText}" TextTrimming="CharacterEllipsis" MaxWidth="330" />
+                                        </StackPanel>
+                                        <TextBlock Text="Test request" FontWeight="SemiBold" Foreground="{DynamicResource Overlay.Text}" />
+                                        <TextBlock Text="{Binding TestSummary}" Margin="10,0,0,0" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource Overlay.TextMuted}" />
+                                    </DockPanel>
+                                    <Border Background="{StaticResource CodeSurface}" CornerRadius="4" Padding="12,9">
+                                        <ScrollViewer MaxHeight="170" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Focusable="False">
+                                            <TextBlock Text="{Binding TestExcerpt}" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="11.5" Foreground="{DynamicResource Overlay.Text}" />
+                                        </ScrollViewer>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,14,0,2">
+                                <Button Content="Test" Margin="0,0,8,0" Command="{Binding TestCommand}" />
+                                <Button Theme="{DynamicResource Overlay.PrimaryButton}" Content="Add to the list" Margin="0,0,8,0" Command="{Binding SaveCommand}" />
+                                <Button Content="Cancel" Command="{Binding CancelFormCommand}" />
+                                <TextBlock Classes="testing" Text="Testing …" Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Overlay.TextMuted}"
+                                           IsVisible="{Binding IsTesting}" />
+                            </StackPanel>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
-
-                <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                    <Button Content="Test" Margin="0,0,8,0" Command="{Binding TestCommand}" />
-                    <Button Theme="{DynamicResource Overlay.PrimaryButton}" Content="Add to the list" Margin="0,0,8,0" Command="{Binding SaveCommand}" />
-                    <Button Content="Cancel" Command="{Binding CancelFormCommand}" />
-                    <TextBlock Classes="testing" Text="Testing …" Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Overlay.TextMuted}"
-                               IsVisible="{Binding IsTesting}" />
-                </StackPanel>
             </StackPanel>
         </Border>
 

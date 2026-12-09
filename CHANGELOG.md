@@ -47,6 +47,9 @@ The section of a version becomes the text of its GitHub release and is what Meer
     or *+ Add a repository …* for the others, with a search. Whether only your own runs are shown
     is under *Show*; the interval and a server of your own are under *Advanced settings*. An
     interval below 15 seconds is refused, where it was stored before and then not kept to.
+  - The settings of *Services* are the list of what is watched, as rows of a card with *Edit* and
+    *Remove*. *+ Add a service …* as the last row opens the form there, and the well-known services
+    that are added with one click are offered in it, as *Popular*.
   - What could not be stored is said above the page it was changed on. The line at the bottom of
     the window that said that nothing has to be saved is gone.
 
