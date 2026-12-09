@@ -57,6 +57,8 @@ public sealed class DockerSettingsPage : IWidgetSettings
 
     public string Description => "Which containers Meerkat watches and when it warns you about images.";
 
+    public string OptionsTitle => "Image scan";
+
     /// <summary>Done once WSL was asked for its distributions, whatever it answered.</summary>
     public Task Distributions { get; private set; }
 
@@ -74,19 +76,10 @@ public sealed class DockerSettingsPage : IWidgetSettings
 
             return
             [
-                new WidgetChoiceOption
-                {
-                    Title = "Refresh",
-                    Hint = "How often Docker is asked. Other machines are asked less often, because every request opens an SSH connection.",
-                    Choices = [.. Enum.GetValues<RefreshRate>().Select(rate => new WidgetChoice(rate.ToString(), rate.ToString()))],
-                    Default = defaults.Refresh.ToString(),
-                    Get = () => page.Refresh.ToString(),
-                    Set = id => page.Refresh = Enum.Parse<RefreshRate>(id),
-                },
                 new WidgetToggleOption
                 {
-                    Title = "Scan images for vulnerabilities",
-                    Hint = "Once a day, with Trivy, on this computer. Other machines are set one by one above.",
+                    Title = "Scan images",
+                    Hint = "Finds known vulnerabilities in the images of this computer, with Trivy. Other machines are set one by one above.",
                     Default = defaults.Security.ScanLocalImages,
                     Get = () => page.ScanLocalImages,
                     Set = value => page.ScanLocalImages = value,
@@ -94,18 +87,40 @@ public sealed class DockerSettingsPage : IWidgetSettings
                 new WidgetChoiceOption
                 {
                     Title = "Report from",
-                    Hint = "How grave a vulnerability has to be to be brought to your attention. All of them are listed on the Docker page.",
-                    IsAdvanced = true,
+                    Hint = "You are told about a vulnerability from this severity on. All of them are listed on the Docker page.",
                     IsAvailable = Scans,
                     Choices = [.. page.Thresholds.Select(option => new WidgetChoice(option.Threshold.ToString(), option.DisplayName))],
                     Default = defaults.Security.ReportFrom.ToString(),
                     Get = () => page.SelectedThreshold.Threshold.ToString(),
                     Set = id => page.SelectedThreshold = page.Thresholds.First(option => option.Threshold.ToString() == id),
                 },
+                new WidgetChoiceOption
+                {
+                    Title = "WSL distribution",
+                    Hint = "The distribution whose Docker is the one of this computer.",
+                    IsAdvanced = true,
+
+                    // Only where the Docker of this computer is reached through a distribution, and there is more than one to choose from.
+                    IsAvailable = () => page.OffersDistributionChoice && page.Distributions.Count > 1,
+                    Choices = [.. page.Distributions.Select(option => new WidgetChoice(option.Name ?? DefaultDistributionId, option.DisplayName))],
+                    Default = DefaultDistributionId,
+                    Get = () => page.SelectedDistribution.Name ?? DefaultDistributionId,
+                    Set = id => page.SelectedDistribution = page.Distributions.First(option => (option.Name ?? DefaultDistributionId) == id),
+                },
+                new WidgetChoiceOption
+                {
+                    Title = "Refresh",
+                    Hint = "How often Docker is asked. Other machines are asked less often, because every request opens an SSH connection.",
+                    IsAdvanced = true,
+                    Choices = [.. Enum.GetValues<RefreshRate>().Select(rate => new WidgetChoice(rate.ToString(), rate == RefreshRate.Economical ? "Economy" : rate.ToString()))],
+                    Default = defaults.Refresh.ToString(),
+                    Get = () => page.Refresh.ToString(),
+                    Set = id => page.Refresh = Enum.Parse<RefreshRate>(id),
+                },
                 new WidgetTextOption
                 {
                     Title = "Scan daily at",
-                    Hint = "The time of day, as hours and minutes.",
+                    Hint = "The time of day of the scan, as hours and minutes. Images that are new are scanned when they are found.",
                     IsAdvanced = true,
                     IsAvailable = Scans,
                     IsCode = true,
@@ -126,8 +141,8 @@ public sealed class DockerSettingsPage : IWidgetSettings
                 },
                 new WidgetToggleOption
                 {
-                    Title = "Only vulnerabilities with an available fix",
-                    Hint = "Leaves out what no newer version of a package fixes yet.",
+                    Title = "Only vulnerabilities with a fix",
+                    Hint = "Hides what you cannot act on yet.",
                     IsAdvanced = true,
                     IsAvailable = Scans,
                     Default = defaults.Security.OnlyFixable,
@@ -143,19 +158,6 @@ public sealed class DockerSettingsPage : IWidgetSettings
                     Default = defaults.Security.SkipOnBattery,
                     Get = () => page.SkipOnBattery,
                     Set = value => page.SkipOnBattery = value,
-                },
-                new WidgetChoiceOption
-                {
-                    Title = "WSL distribution",
-                    Hint = "The distribution whose Docker is the one of this computer.",
-                    IsAdvanced = true,
-
-                    // Only where the Docker of this computer is reached through a distribution, and there is more than one to choose from.
-                    IsAvailable = () => page.OffersDistributionChoice && page.Distributions.Count > 1,
-                    Choices = [.. page.Distributions.Select(option => new WidgetChoice(option.Name ?? DefaultDistributionId, option.DisplayName))],
-                    Default = DefaultDistributionId,
-                    Get = () => page.SelectedDistribution.Name ?? DefaultDistributionId,
-                    Set = id => page.SelectedDistribution = page.Distributions.First(option => (option.Name ?? DefaultDistributionId) == id),
                 },
             ];
         }

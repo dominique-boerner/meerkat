@@ -115,7 +115,8 @@ public sealed class DockerViewTests
         var window = Headless.Show(new DockerSettingsView { DataContext = model });
 
         // The machine is a row of the card, with what the widget may do there.
-        Assert.Contains(Headless.Visible<TextBlock>(window), text => text.Text == "OTHER MACHINES");
+        Assert.Contains(Headless.Visible<TextBlock>(window), text => text.Text == "MACHINES");
+        Assert.Contains(Headless.Visible<TextBlock>(window), text => text.Text == "This computer");
         Assert.Contains(Headless.Visible<TextBlock>(window), text => text.Text == "build.example.org");
         Assert.Contains(Headless.Visible<TextBlock>(window), text => text.Text == "read-only · scanned");
 

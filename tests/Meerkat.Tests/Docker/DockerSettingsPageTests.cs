@@ -69,11 +69,12 @@ public sealed class DockerSettingsPageTests : IDisposable
         var options = page.Options;
 
         Assert.Equal("Which containers Meerkat watches and when it warns you about images.", page.Description);
+        Assert.Equal("Image scan", page.OptionsTitle);
         Assert.Equal(
-            ["Refresh", "Scan images for vulnerabilities"],
+            ["Scan images", "Report from"],
             options.Where(option => !option.IsAdvanced).Select(option => option.Title));
         Assert.Equal(
-            ["Report from", "Scan daily at", "Only vulnerabilities with an available fix", "Do not scan this computer on battery power", "WSL distribution"],
+            ["WSL distribution", "Refresh", "Scan daily at", "Only vulnerabilities with a fix", "Do not scan this computer on battery power"],
             options.Where(option => option.IsAdvanced).Select(option => option.Title));
         Assert.All(options, option => Assert.False(string.IsNullOrEmpty(option.Hint)));
 
@@ -93,7 +94,7 @@ public sealed class DockerSettingsPageTests : IDisposable
         var options = page.Options;
 
         var refresh = Choice(options, "Refresh");
-        Assert.Equal(["Fast", "Normal", "Economical"], refresh.Choices.Select(choice => choice.Title));
+        Assert.Equal(["Fast", "Normal", "Economy"], refresh.Choices.Select(choice => choice.Title));
         refresh.Set("Economical");
         Assert.Equal(RefreshRate.Economical, source.Current.Refresh);
         Assert.Equal("Economical", refresh.Get());
@@ -103,7 +104,7 @@ public sealed class DockerSettingsPageTests : IDisposable
         threshold.Set("High");
         Assert.Equal(ReportThreshold.High, source.Current.Security.ReportFrom);
 
-        Toggle(options, "Only vulnerabilities with an available fix").Set(false);
+        Toggle(options, "Only vulnerabilities with a fix").Set(false);
         Toggle(options, "Do not scan this computer on battery power").Set(false);
         Assert.Equal((false, false), (source.Current.Security.OnlyFixable, source.Current.Security.SkipOnBattery));
         Assert.Equal(4, told);

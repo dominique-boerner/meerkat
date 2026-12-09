@@ -1017,29 +1017,33 @@ public sealed class SettingsWindowTests : IDisposable
         viewModel.SelectWidget("notes");
         Headless.Settle(window);
 
-        // The options, then what Docker draws itself, then what few change, of which one differs from its default.
+        // The machines first, this computer among them, then the scan under its heading, then what few change.
         var texts = Texts(window);
         Assert.Contains("Which containers Meerkat watches and when it warns you about images.", texts);
-        Assert.Contains("Refresh", texts);
-        Assert.Contains("Scan images for vulnerabilities", texts);
-        Assert.Contains("OTHER MACHINES", texts);
+        Assert.Contains("MACHINES", texts);
+        Assert.Contains("This computer", texts);
         Assert.Contains("+ Add a machine …", texts);
+        Assert.Contains("IMAGE SCAN", texts);
+        Assert.Contains("Scan images", texts);
+        Assert.Contains("Report from", texts);
         Assert.Contains("Advanced settings", texts);
         Assert.Contains("(4)", texts);
         Assert.Contains("1 changed", texts);
-        Assert.DoesNotContain("Report from", texts);
+        Assert.DoesNotContain("Refresh", texts);
+        Assert.True(window.Visible<RadioButton>().Single(choice => choice.Content as string == "High and critical").IsChecked);
+        var machines = window.Visible<TextBlock>().Single(text => text.Text == "This computer");
+        var scan = window.Visible<TextBlock>().Single(text => text.Text == "Scan images");
+        Assert.True(window.Middle(machines).Y < window.Middle(scan).Y);
         Assert.Equal(0, changes);
         Picture(window, "docker");
 
-        window.Click(window.Visible<RadioButton>().Single(choice => choice.Content as string == "Fast"));
-        Assert.Equal(RefreshRate.Fast, source.Current.Refresh);
-        Assert.Equal(1, changes);
-
         ClickInView(window, window.Visible<ToggleButton>().Single(toggle => toggle.Name == "Advanced" && toggle.DataContext is WidgetOptionsViewModel));
         Headless.Settle(window);
-        Assert.True(window.Visible<RadioButton>().Single(choice => choice.Content as string == "High and critical").IsChecked);
         Assert.Contains("Scan daily at", Texts(window));
         Assert.DoesNotContain("WSL distribution", Texts(window));
+        ClickInView(window, window.Visible<RadioButton>().Single(choice => choice.Content as string == "Fast"));
+        Assert.Equal(RefreshRate.Fast, source.Current.Refresh);
+        Assert.Equal(1, changes);
 
         // A machine is added in the section, and what is set there is stored as well.
         var section = (DockerSettingsPageViewModel)window.Visible<DockerSettingsView>().Single().DataContext!;
@@ -1051,7 +1055,7 @@ public sealed class SettingsWindowTests : IDisposable
         Picture(window, "docker-advanced");
 
         // Without the scan of this computer the details stay, for the machine, but for what is about this computer.
-        ClickInView(window, window.Visible<ToggleButton>().Single(toggle => toggle.DataContext is ToggleRowViewModel { Title: "Scan images for vulnerabilities" }));
+        ClickInView(window, window.Visible<ToggleButton>().Single(toggle => toggle.DataContext is ToggleRowViewModel { Title: "Scan images" }));
         Headless.Settle(window);
         Assert.False(source.Current.Security.ScanLocalImages);
         Assert.Contains("(3)", Texts(window));

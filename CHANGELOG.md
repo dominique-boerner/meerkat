@@ -33,11 +33,11 @@ The section of a version becomes the text of its GitHub release and is what Meer
   - The settings page of a widget says below its title what it is for. The page of a widget a
     plugin added names the plugin at its foot, with its repository and its folder, and is where the
     plugin is removed.
-  - The settings of *Docker* look like those of Meerkat. How often Docker is asked and whether
-    this computer is scanned are in view at once. The details of the scan, from which severity
-    a vulnerability is reported, when the scan runs, and the WSL distribution, are under *Advanced
-    settings* and are left out while nothing is scanned. The other machines are rows of a card
-    above the options, with *+ Add a machine …* as its last row.
+  - The settings of *Docker* look like those of Meerkat. First the machines, as rows of a card:
+    this computer with its scanner, the others with *Edit*, and *+ Add a machine …* as the last
+    row. Below them, under *Image scan*, whether this computer is scanned and from which severity a
+    vulnerability is reported. How often Docker is asked, when the scan runs, what it leaves out
+    and the WSL distribution are under *Advanced settings*, and left out while they do not apply.
   - What could not be stored is said above the page it was changed on. The line at the bottom of
     the window that said that nothing has to be saved is gone.
 

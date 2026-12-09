@@ -106,9 +106,45 @@
 
     <StackPanel>
         <!-- The machines are entered elsewhere, once for all widgets; here one of them is picked and what the widget does with it. -->
-        <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="heading" Text="OTHER MACHINES" Margin="0,4,0,6" />
+        <StackPanel Orientation="Horizontal" Margin="0,4,0,6">
+            <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="heading" Text="MACHINES" />
+            <TextBlock Theme="{DynamicResource Overlay.Hint}" Margin="10,0,0,0" VerticalAlignment="Center" Text="shared with the other widgets" />
+        </StackPanel>
         <Border Classes="card">
             <StackPanel>
+                <!-- This computer is always there; what can be said about it here is whether it can scan. -->
+                <Border x:Name="ThisComputer" Classes="row">
+                    <StackPanel>
+                        <DockPanel>
+                            <Border DockPanel.Dock="Right" Classes="badge">
+                                <TextBlock Text="local" FontSize="11" FontFamily="{DynamicResource Overlay.MonoFont}" Foreground="{DynamicResource Overlay.TextMuted}" />
+                            </Border>
+                            <StackPanel Margin="0,0,10,0">
+                                <TextBlock Text="This computer" FontSize="13" Foreground="{DynamicResource Overlay.Text}" />
+                                <StackPanel Orientation="Horizontal"
+                                            Margin="0,2,0,0"
+                                            IsVisible="{Binding LocalScanner.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                    <TextBlock Text="{Binding LocalScanner.Text}"
+                                               FontSize="10.5"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource Overlay.TextMuted}" />
+                                    <Button Theme="{StaticResource LinkButton}"
+                                            Content="Install Trivy"
+                                            FontSize="10.5"
+                                            Margin="10,0,0,0"
+                                            VerticalAlignment="Center"
+                                            Command="{Binding LocalScanner.InstallCommand}"
+                                            ToolTip.Tip="{Binding ScannerInfo}"
+                                            IsVisible="{Binding LocalScanner.CanInstall}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBlock Classes="error"
+                                   Text="{Binding LocalScanner.Error}"
+                                   Margin="0,4,0,0"
+                                   IsVisible="{Binding LocalScanner.Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                </Border>
                 <ItemsControl ItemsSource="{Binding Machines}" Focusable="False">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -243,30 +279,6 @@
                 </Border>
             </StackPanel>
         </Border>
-
-        <!-- Whether this computer can scan at all, which the switch above cannot say. -->
-        <StackPanel x:Name="LocalScanner"
-                    Margin="0,10,0,0"
-                    IsVisible="{Binding LocalScanner.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Theme="{DynamicResource Overlay.Hint}" Text="Scanner on this computer:" VerticalAlignment="Center" />
-                <TextBlock Text="{Binding LocalScanner.Text}"
-                           FontSize="11"
-                           VerticalAlignment="Center"
-                           Margin="6,0,10,0"
-                           Foreground="{DynamicResource Overlay.TextMuted}" />
-                <Button Theme="{StaticResource LinkButton}"
-                        Content="Install Trivy"
-                        VerticalAlignment="Center"
-                        Command="{Binding LocalScanner.InstallCommand}"
-                        ToolTip.Tip="{Binding ScannerInfo}"
-                        IsVisible="{Binding LocalScanner.CanInstall}" />
-            </StackPanel>
-            <TextBlock Classes="error"
-                       Text="{Binding LocalScanner.Error}"
-                       Margin="0,4,0,0"
-                       IsVisible="{Binding LocalScanner.Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-        </StackPanel>
 
         <StackPanel IsVisible="{Binding HasIgnored}">
             <Button x:Name="IgnoredLink"
