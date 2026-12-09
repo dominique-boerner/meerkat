@@ -306,6 +306,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     private bool _showStatusBar;
 
     [ObservableProperty]
+    private bool _dockPanel;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(OpacityText))]
     private double _opacity;
 
@@ -405,6 +408,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _toggleVisibilityHotkey = ShortcutGesture.ToDisplayText(current.ToggleVisibilityHotkey);
         _actionSearchHotkey = ShortcutGesture.ToDisplayText(current.ActionSearchHotkey);
         _showStatusBar = current.ShowStatusBar;
+        _dockPanel = current.DockPanel;
         _opacity = current.Opacity;
         _selectedMonitor = monitors.FirstOrDefault(option => option.DeviceName == current.Monitor) ?? monitors[0];
         _startWithWindows = autostart?.IsEnabled ?? false;
@@ -528,6 +532,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public string MonitorInfo => "Status bar and panel appear on this monitor. To move the status bar, drag it by the handle at its end; its place is remembered relative to the screen, so it fits every monitor.";
 
+    public string DockPanelInfo => "The panel sits against the side of the screen its status bar is on, and against the top or the bottom, with no gap around it. Set the height of the panel to the whole screen by dragging its corner as far as it goes. A status bar in the middle of the screen still opens its panel with a gap, as there is no side to sit against.";
+
     public string StatusBarInfo => "Without the status bar, nothing of Meerkat is in view until you ask for it: open the panel with its hotkey or from the tray icon. The widgets go on checking, and what would appear as a new card below the bar is told by a notification instead. To pause Meerkat, hide it.";
 
     public string AutostartInfo => "Starts Meerkat when you sign in. If you move Meerkat afterwards, switch this off and on again.";
@@ -592,6 +598,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnActionSearchHotkeyChanged(string value) => Apply();
 
     partial void OnShowStatusBarChanged(bool value) => Apply();
+
+    partial void OnDockPanelChanged(bool value) => Apply();
 
     partial void OnOpacityChanged(double value) => Apply();
 
@@ -663,6 +671,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             }
 
             current.ShowStatusBar = ShowStatusBar;
+            current.DockPanel = DockPanel;
             current.Opacity = Opacity;
             current.HideFromScreenCapture = HideFromScreenCapture;
             current.Monitor = SelectedMonitor.DeviceName;

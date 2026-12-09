@@ -9,6 +9,12 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Added
+
+- Settings: *Dock the panel to the edge of the screen* puts the panel flush against the side of the
+  screen its status bar is on, and against the top or the bottom, instead of leaving a gap around it.
+  With the height set to the whole screen, the panel is a strip along the edge. Off by default.
+
 ## [2.7.0] - 2026-12-08
 
 ### Changed

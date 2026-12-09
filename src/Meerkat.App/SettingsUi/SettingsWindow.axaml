@@ -385,6 +385,10 @@
                                     <CheckBox IsChecked="{Binding ShowStatusBar}" Content="Show the status bar" />
                                     <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding StatusBarInfo}" />
                                 </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <CheckBox IsChecked="{Binding DockPanel}" Content="Dock the panel to the edge of the screen" />
+                                    <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding DockPanelInfo}" />
+                                </StackPanel>
                                 <Grid ColumnDefinitions="170,190,*" RowDefinitions="Auto,Auto">
                                     <TextBlock Grid.Row="0" Grid.Column="0" Theme="{DynamicResource Overlay.FormLabel}" Text="Opacity" />
                                     <Slider Grid.Row="0" Grid.Column="1" Margin="0,8"

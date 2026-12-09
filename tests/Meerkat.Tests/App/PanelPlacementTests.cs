@@ -43,6 +43,28 @@ public class PanelPlacementTests
         }
     }
 
+    // Docked, the panel leaves no gap at the side of its bar and at the top, and the whole height is used when asked for.
+    [Theory]
+    [InlineData(1, 0, PanelGrowth.Left)]
+    [InlineData(0, 0, PanelGrowth.Right)]
+    public void DockedPanel_SitsFlushAgainstTheSideOfItsBar_AndUsesTheWholeHeight(double x, double y, PanelGrowth growth)
+    {
+        var placement = PanelPlacement.Compute(x, y, FullHd, Bar, new Size(680, 4000), MinimumHeight, docked: true);
+
+        Assert.Equal(growth, placement.Growth);
+        Assert.Equal(0, placement.Panel.Top, precision: 6);
+        Assert.Equal(FullHd.Height, placement.Panel.Height, precision: 6);
+        Assert.Equal(680, placement.Panel.Width, precision: 6);
+        Assert.Equal(growth == PanelGrowth.Left ? FullHd.Width : 680, placement.Panel.Right, precision: 6);
+        Assert.Equal(growth == PanelGrowth.Left ? FullHd.Width - 680 : 0, placement.Panel.Left, precision: 6);
+    }
+
+    [Fact]
+    public void DockedPanel_OfABarInTheMiddle_IsPlacedAsWithoutDocking()
+    {
+        Assert.Equal(Compute(0.5, 0).Panel, PanelPlacement.Compute(0.5, 0, FullHd, Bar, Wanted, MinimumHeight, docked: true).Panel);
+    }
+
     [Fact]
     public void BarInTheOpen_GrowsToTheSideWithMoreRoom_AndStaysOnTheScreen()
     {

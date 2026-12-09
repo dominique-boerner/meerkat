@@ -47,12 +47,13 @@ public sealed record PanelPlacement(Rect Bar, Rect Panel, PanelGrowth Growth, bo
     /// <param name="bar">The size of the bar.</param>
     /// <param name="wanted">The size the user gave the panel.</param>
     /// <param name="minimumHeight">Below this the pages no longer fit; the panel leaves the bar rather than be lower.</param>
-    public static PanelPlacement Compute(double x, double y, Size area, Size bar, Size wanted, double minimumHeight) =>
-        Compute(new Rect(ScreenGeometry.BarTopLeft(x, y, area, bar), bar), area, wanted, minimumHeight);
+    /// <param name="docked">The panel sits flush against the side of the screen the bar is on, and against its top or bottom, without the gap around it.</param>
+    public static PanelPlacement Compute(double x, double y, Size area, Size bar, Size wanted, double minimumHeight, bool docked = false) =>
+        Compute(new Rect(ScreenGeometry.BarTopLeft(x, y, area, bar), bar), area, wanted, minimumHeight, docked);
 
     /// <summary>The panel for a bar that is where it is, such as the icon of Meerkat in the menu bar of macOS.</summary>
     /// <param name="barRect">Where the panel grows out of, in units relative to the working area.</param>
-    public static PanelPlacement Compute(Rect barRect, Size area, Size wanted, double minimumHeight)
+    public static PanelPlacement Compute(Rect barRect, Size area, Size wanted, double minimumHeight, bool docked = false)
     {
         var bar = barRect.Size;
         var centre = barRect.Center;
@@ -75,6 +76,16 @@ public sealed record PanelPlacement(Rect Bar, Rect Panel, PanelGrowth Growth, bo
         var most = Math.Max(bar.Height, area.Height - (2 * StatusBarPlacement.VerticalEdge));
         var height = Math.Min(Math.Min(wanted.Height, most), Math.Max(room, Math.Min(minimumHeight, most)));
         var top = Clamp(growsUp ? barRect.Bottom - height : barRect.Y, StatusBarPlacement.VerticalEdge, area.Height - StatusBarPlacement.VerticalEdge - height);
+
+        // Docked, the panel leaves no gap at the side of the screen of its bar, nor at the top or the bottom.
+        if (docked && growth != PanelGrowth.BothSides)
+        {
+            var dockedWidth = Math.Min(Math.Max(wanted.Width, bar.Width), area.Width);
+            var dockedHeight = Math.Min(Math.Max(wanted.Height, Math.Min(minimumHeight, area.Height)), area.Height);
+            left = growth == PanelGrowth.Left ? area.Width - dockedWidth : 0;
+            top = growsUp ? area.Height - dockedHeight : 0;
+            return new PanelPlacement(barRect, new Rect(left, top, dockedWidth, dockedHeight), growth, growsUp);
+        }
 
         return new PanelPlacement(barRect, new Rect(left, top, width, height), growth, growsUp);
     }

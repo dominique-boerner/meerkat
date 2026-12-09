@@ -54,6 +54,9 @@ public sealed class OverlaySettings
 
     public double PanelHeight { get; set; } = DefaultPanelHeight;
 
+    /// <summary>Whether the panel sits flush against the side of the screen its bar is on, and against the top or bottom, without a gap.</summary>
+    public bool DockPanel { get; set; }
+
     // Below the minimum the widget pages no longer fit; the size of the screen is applied when the panel is placed.
     [JsonIgnore]
     public double EffectivePanelWidth => double.IsFinite(PanelWidth) ? Math.Max(MinimumPanelWidth, PanelWidth) : DefaultPanelWidth;

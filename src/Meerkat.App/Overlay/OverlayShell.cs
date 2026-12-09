@@ -1190,7 +1190,8 @@ public sealed class OverlayShell(
                 new Rect((icon.X - area.X) / screen.Scaling, 0, icon.Width / screen.Scaling, icon.Height / screen.Scaling),
                 ScreenGeometry.ToUnits(area, screen.Scaling),
                 new Size(current.EffectivePanelWidth, current.EffectivePanelHeight),
-                OverlaySettings.MinimumPanelHeight);
+                OverlaySettings.MinimumPanelHeight,
+                current.DockPanel);
             _panelWindow.Place(belowIcon, area, screen.Scaling);
             return;
         }
@@ -1205,7 +1206,8 @@ public sealed class OverlayShell(
             ScreenGeometry.ToUnits(monitor.WorkingArea, monitor.Scaling),
             bar,
             new Size(current.EffectivePanelWidth, current.EffectivePanelHeight),
-            OverlaySettings.MinimumPanelHeight);
+            OverlaySettings.MinimumPanelHeight,
+            current.DockPanel);
         _panelWindow.Place(placement, monitor.WorkingArea, monitor.Scaling);
     }
 
