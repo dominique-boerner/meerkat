@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Meerkat.Abstractions;
 using Meerkat.App.Overlay;
 using Meerkat.Platform;
@@ -86,6 +88,28 @@ public class StatusBarWindowTests
 
         Assert.Equal(16, window.Position.X);
         Assert.Equal(WorkingArea.Height - 12, window.Position.Y + (int)Math.Round(window.Bounds.Height));
+        window.Close();
+    });
+
+    [Fact]
+    public Task TheBar_IsMovedByItsGrip_WhichHasNoTipThatCouldBeInTheWay() => Headless.Run(() =>
+    {
+        var window = Show(Report("Docker", "4", WidgetSeverity.Ok));
+        var grip = window.FindControl<Border>("Grip")!;
+        var moved = 0;
+        window.BarMoved += (_, _) => moved++;
+
+        // While a tip was open over the grip, the press did not reach it and the bar could not be moved.
+        Assert.Null(ToolTip.GetTip(grip));
+
+        var middle = grip.TranslatePoint(new Point(grip.Bounds.Width / 2, grip.Bounds.Height / 2), window)!.Value;
+        window.MouseMove(middle, RawInputModifiers.None);
+        window.MouseDown(middle, MouseButton.Left, RawInputModifiers.None);
+        window.MouseMove(middle + new Vector(-40, 0), RawInputModifiers.None);
+        window.MouseUp(middle + new Vector(-40, 0), MouseButton.Left, RawInputModifiers.None);
+        Headless.Settle();
+
+        Assert.Equal(1, moved);
         window.Close();
     });
 

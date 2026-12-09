@@ -55,6 +55,12 @@ The section of a version becomes the text of its GitHub release and is what Meer
   options. A page a widget draws all by itself with `SettingsPage` works as before. This raises
   the contracts to 2.4; see [Settings](docs/building-widgets.md#settings).
 
+### Fixed
+
+- The status bar could not be moved once the tip of its handle had appeared: with the pointer
+  resting on the six dots for a moment, the press that was to begin the move did not reach them.
+  The handle has no tip any more; the cursor says that it moves the bar.
+
 ## [2.7.0] - 2026-12-08
 
 ### Changed
