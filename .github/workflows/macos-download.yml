@@ -43,6 +43,8 @@ jobs:
   download:
     name: Build the download for macOS (${{ matrix.architecture }})
     strategy:
+      # Each of the two says what it found, also when the other failed.
+      fail-fast: false
       matrix:
         include:
           - runner: macos-15
@@ -80,6 +82,7 @@ jobs:
           keychain="$RUNNER_TEMP/signing.keychain-db"
           keychain_password=$(openssl rand -hex 24)
           certificate="$RUNNER_TEMP/certificate.p12"
+          repacked="$RUNNER_TEMP/certificate-repacked.p12"
           intermediate="$RUNNER_TEMP/DeveloperIDG2CA.cer"
 
           security create-keychain -p "$keychain_password" "$keychain"
@@ -88,8 +91,21 @@ jobs:
           security unlock-keychain -p "$keychain_password" "$keychain"
 
           printf '%s' "$CERTIFICATE_P12" | base64 --decode > "$certificate"
-          security import "$certificate" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
-          rm -f "$certificate"
+          # Asked of OpenSSL first, which reads every format of such a file, so that a wrong password
+          # is told apart from a format the keychain does not read.
+          if ! openssl pkcs12 -in "$certificate" -passin env:CERTIFICATE_PASSWORD -noout; then
+            echo "::error::MACOS_CERTIFICATE_PASSWORD does not open the file in MACOS_CERTIFICATE_P12."
+            exit 1
+          fi
+          # Packed anew in the older format: the keychain of macOS does not read the one OpenSSL 3
+          # writes by default and answers with "wrong password?" then. The key and the certificate go
+          # from one program to the other, so that the key is never in a file without a password.
+          KEYCHAIN_PASSWORD="$keychain_password" openssl pkcs12 -export -out "$repacked" -passout env:KEYCHAIN_PASSWORD \
+            -inkey <(openssl pkcs12 -in "$certificate" -passin env:CERTIFICATE_PASSWORD -nocerts -nodes 2> /dev/null) \
+            -in <(openssl pkcs12 -in "$certificate" -passin env:CERTIFICATE_PASSWORD -nokeys 2> /dev/null) \
+            -certpbe PBE-SHA1-3DES -keypbe PBE-SHA1-3DES -macalg sha1
+          security import "$repacked" -f pkcs12 -k "$keychain" -P "$keychain_password" -T /usr/bin/codesign
+          rm -f "$certificate" "$repacked"
 
           # The certificate of Apple between that of the author and the root every Mac trusts. The
           # secret holds only the former. It needs no checksum: a wrong one leads to no root, and the
