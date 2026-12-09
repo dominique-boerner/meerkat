@@ -57,7 +57,9 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Resolve version
-        run: echo "VERSION=${REQUESTED_VERSION#v}" >> "$GITHUB_ENV"
+        run: |
+          requested=${REQUESTED_VERSION:-0.0.0}
+          echo "VERSION=${requested#v}" >> "$GITHUB_ENV"
 
       # codesign takes the certificate from a keychain. This one exists for this run only and has a
       # password nobody knows, so nothing is added to the keychain the Mac came with.
