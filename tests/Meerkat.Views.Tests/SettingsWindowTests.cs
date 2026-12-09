@@ -17,6 +17,7 @@ using Meerkat.Widgets.Docker.Views;
 using Ellipse = Avalonia.Controls.Shapes.Ellipse;
 using GitProviders = Meerkat.Widgets.Git.Providers;
 using GitSettings = Meerkat.Widgets.Git.Settings;
+using NotesSettings = Meerkat.Widgets.Notes.Settings;
 using ServerSettings = Meerkat.Widgets.Server.Settings;
 using ServicesSettings = Meerkat.Widgets.Services.Settings;
 
@@ -1094,6 +1095,40 @@ public sealed class SettingsWindowTests : IDisposable
         Headless.Settle(window);
         Assert.Equal(["Wiki", "npm"], source.Current.Endpoints.Select(endpoint => endpoint.Name));
         Picture(window, "services-add");
+        window.Close();
+    });
+
+    [Fact]
+    public Task ThePageOfNotes_IsTheFolder_ThenWhatHappensToTheTasks() => Headless.Run(() =>
+    {
+        var store = new Notes.NotesSettingsStore();
+        var notes = new NotesSettings.NotesSettingsPage(new NotesSettings.NotesSettingsSource(store));
+
+        var (window, viewModel) = Show(
+            notesPage: new WidgetOptionsView { DataContext = new WidgetOptionsViewModel(notes) },
+            notesSubtitle: notes.Description);
+        viewModel.SelectWidget("notes");
+        Headless.Settle(window);
+
+        // The folder first, then the tasks under their heading; nothing here is for few only, so there is no fold.
+        var texts = Texts(window);
+        Assert.Contains("Where your notes are stored and what happens to finished tasks.", texts);
+        Assert.Contains("STORAGE", texts);
+        Assert.Contains("Notes folder", texts);
+        Assert.Contains("TASKS", texts);
+        Assert.Contains("Completed tasks", texts);
+        Assert.Contains("Tasks below the status bar", texts);
+        Assert.DoesNotContain("Advanced settings", texts);
+        var folder = window.Visible<TextBlock>().Single(text => text.Text == "Notes folder");
+        var tasks = window.Visible<TextBlock>().Single(text => text.Text == "Completed tasks");
+        Assert.True(window.Middle(folder).Y < window.Middle(tasks).Y);
+        Assert.True(window.Visible<RadioButton>().Single(choice => choice.Content as string == "Archive").IsChecked);
+        Picture(window, "notes");
+
+        ClickInView(window, window.Visible<RadioButton>().Single(choice => choice.Content as string == "Delete"));
+        ClickInView(window, window.Visible<ToggleButton>().Single(toggle => toggle.DataContext is ToggleRowViewModel { Title: "Tasks below the status bar" }));
+        Headless.Settle(window);
+        Assert.Equal((NotesSettings.CompletedTaskHandling.Delete, true), (store.Notes.CompletedTasks, store.Notes.PinTasks));
         window.Close();
     });
 

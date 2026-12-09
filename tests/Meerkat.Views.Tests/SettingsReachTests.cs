@@ -46,7 +46,7 @@ public partial class SettingsReachTests
         ["Meerkat"] = (typeof(SettingsViewModel), ["src/Meerkat.App/SettingsUi/SettingsWindow.axaml", "src/Meerkat.App/SettingsUi/MachinesView.axaml", "src/Meerkat.App/SettingsUi/MachineFormView.axaml"]),
         ["Docker"] = (typeof(DockerSettingsPageViewModel), ["src/Meerkat.Widgets.Docker/Views/DockerSettingsView.axaml", "src/Meerkat.Widgets.Docker/Settings/DockerSettingsPage.cs"]),
         ["Git"] = (typeof(GitSettingsPageViewModel), ["src/Meerkat.Widgets.Git/Views/GitSettingsView.axaml", "src/Meerkat.Widgets.Git/Settings/GitSettingsPage.cs"]),
-        ["Notes"] = (typeof(NotesSettingsPageViewModel), ["src/Meerkat.Widgets.Notes/Views/NotesSettingsView.axaml"]),
+        ["Notes"] = (typeof(NotesSettingsPageViewModel), ["src/Meerkat.Widgets.Notes/Views/NotesSettingsView.axaml", "src/Meerkat.Widgets.Notes/Settings/NotesSettingsPage.cs"]),
         ["Server"] = (typeof(ServerSettingsPageViewModel), ["src/Meerkat.Widgets.Server/Views/ServerSettingsView.axaml", "src/Meerkat.Widgets.Server/Settings/ServerSettingsPage.cs"]),
         ["Services"] = (typeof(ServicesSettingsPageViewModel), ["src/Meerkat.Widgets.Services/Views/ServicesSettingsView.axaml"]),
     };

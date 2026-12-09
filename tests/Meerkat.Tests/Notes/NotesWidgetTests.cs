@@ -34,7 +34,7 @@ public sealed class NotesWidgetTests
             [("quick-note", "Quick note", "Ctrl+Alt+N"), ("new-task", "New task", "Ctrl+Alt+T")],
             _widget.Hotkeys.Select(hotkey => (hotkey.Id, hotkey.Title, hotkey.DefaultGesture)));
         Assert.Equal(("notes", "Notes"), (_widget.Id, _widget.Title));
-        Assert.NotNull(_widget.SettingsPage);
+        Assert.NotNull(_widget.Settings);
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using System.IO;
+using Meerkat.Abstractions;
 using Meerkat.Tests.Docker;
 using Meerkat.Widgets.Notes.Settings;
 using Meerkat.Widgets.Notes.Storage;
@@ -16,6 +17,36 @@ public sealed class NotesSettingsTests : IDisposable
         {
             Directory.Delete(_root, recursive: true);
         }
+    }
+
+    [Fact]
+    public void WhatHappensToTheTasks_AreOptions()
+    {
+        var store = new InMemoryWidgetSettingsStore();
+        var source = new NotesSettingsSource(store);
+        var page = new NotesSettingsPage(source);
+        var told = 0;
+        page.Changed += (_, _) => told++;
+        var options = page.Options;
+
+        Assert.Equal(("Where your notes are stored and what happens to finished tasks.", "Tasks"), (page.Description, page.OptionsTitle));
+        Assert.Equal([false, false], options.Select(option => option.IsAdvanced));
+
+        var completed = Assert.IsType<WidgetChoiceOption>(options[0]);
+        Assert.Equal("Completed tasks", completed.Title);
+        Assert.Equal(["Archive", "Delete"], completed.Choices.Select(choice => choice.Title));
+        Assert.Equal(("Archive", "Archive"), (completed.Get(), completed.Default));
+        completed.Set("Delete");
+        Assert.Equal(CompletedTaskHandling.Delete, source.Current.CompletedTasks);
+
+        var pinned = Assert.IsType<WidgetToggleOption>(options[1]);
+        Assert.False(pinned.Get());
+        pinned.Set(true);
+        Assert.True(source.Current.PinTasks);
+        Assert.Equal(2, told);
+
+        // What the page does not show is not lost by a change made on it.
+        Assert.Null(source.Current.Directory);
     }
 
     [Fact]

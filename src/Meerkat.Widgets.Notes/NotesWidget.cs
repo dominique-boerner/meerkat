@@ -37,7 +37,7 @@ public sealed class NotesWidget(NotesWidgetViewModel viewModel, NotesSettingsPag
 
     public Control HeaderView => _headerView ??= new NotesHeaderView { DataContext = viewModel };
 
-    public IWidgetSettingsPage SettingsPage => settingsPage;
+    public IWidgetSettings Settings => settingsPage;
 
     public WidgetStatusCard? StatusCard => viewModel.StatusCard;
 

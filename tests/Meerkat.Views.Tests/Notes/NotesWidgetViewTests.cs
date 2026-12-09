@@ -475,24 +475,20 @@ public sealed class NotesWidgetViewTests
     });
 
     [Fact]
-    public Task TheSettingsPage_ShowsAndStoresTheChoice() => Run(() =>
+    public Task TheSettingsPage_StoresTheFolderOnceItsBoxIsLeft() => Run(() =>
     {
         var store = new NotesSettingsStore();
-        var view = (NotesSettingsView)new NotesSettingsPage(new NotesSettingsSource(store)).CreateView();
+        var page = new NotesSettingsPage(new NotesSettingsSource(store));
+        var view = (NotesSettingsView)page.CreateSection();
         var window = Show(view, 620, 300);
-        var combo = view.FindControl<ComboBox>("CompletedTasksBox")!;
-        Assert.Single(view.Visible<TextBlock>(), text => text.Text == "Move to the archive note");
+        Assert.Single(view.Visible<TextBlock>(), text => text.Text == "Notes folder");
 
-        combo.SelectedIndex = 1;
-        Settle();
-
-        Assert.Equal(CompletedTaskHandling.Delete, store.Notes.CompletedTasks);
         var folder = view.FindControl<TextBox>("DirectoryBox")!;
         folder.Focus();
         folder.SelectAll();
         window.Type("/tmp/elsewhere");
         Assert.Null(store.Notes.Directory);
-        combo.Focus();
+        view.Visible<Button>().Single(button => button.Content as string == "Browse …").Focus();
         Settle();
         Assert.Equal("/tmp/elsewhere", store.Notes.Directory);
     });

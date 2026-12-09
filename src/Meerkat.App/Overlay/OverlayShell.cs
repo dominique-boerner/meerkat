@@ -822,7 +822,7 @@ public sealed class OverlayShell(
                 Plugin = plugin,
 
                 // The widget says what its page is for. One that does not is spoken for by its plugin, or by the shell if it is one of Meerkat.
-                Subtitle = description ?? plugin?.Summary ?? SettingsPageTexts.Of(hosted.Entry.Id),
+                Subtitle = description ?? plugin?.Summary,
             };
         }
 
