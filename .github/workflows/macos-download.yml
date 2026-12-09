@@ -163,6 +163,17 @@ jobs:
           printf '%s\n' "$NOTARY_KEY_P8" > "$MACOS_NOTARY_KEY"
           ./build/Publish-MacOS.sh "$VERSION" "$ARCHITECTURE"
 
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-download-${{ matrix.architecture }}
+          path: artifacts-macos/*.dmg
+          if-no-files-found: error
+          # A release keeps them; from a run started by hand they are only there to be tried.
+          # Kept before the check below and not after it: where the app does not start here, the
+          # disk image is what to try on another Mac. A release does not take it then, as its job
+          # waits for this one to pass.
+          retention-days: 3
+
       # What somebody downloads, opened and copied out as they do it, and started, with the menu bar
       # and the hotkeys of a real macOS.
       - name: Check that the download starts
@@ -173,13 +184,20 @@ jobs:
           hdiutil detach "$RUNNER_TEMP/image"
           pwsh ./build/Test-Start.ps1 -Executable "$RUNNER_TEMP/installed/Meerkat.app/Contents/MacOS/Meerkat"
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: macos-download-${{ matrix.architecture }}
-          path: artifacts-macos/*.dmg
-          if-no-files-found: error
-          # A release keeps them; from a run started by hand they are only there to be tried.
-          retention-days: 3
+      # A program macOS ends, for what the hardened runtime does not allow, writes nothing itself.
+      # macOS notes why.
+      - name: Show why the app did not start
+        if: failure()
+        run: |
+          reports="$HOME/Library/Logs/DiagnosticReports"
+          for report in "$reports"/Meerkat*; do
+            [ -e "$report" ] || continue
+            echo "--- $report"
+            head -n 120 "$report"
+          done
+          echo "--- what macOS noted about Meerkat in the last ten minutes"
+          log show --last 10m --style compact \
+            --predicate 'process == "Meerkat" OR eventMessage CONTAINS "Meerkat"' | tail -n 150 || true
 
       # The Mac is thrown away after the job. Removed all the same, so that neither outlives the
       # steps that need them.
