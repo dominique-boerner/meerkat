@@ -14,6 +14,15 @@ public interface IOverlayWidget
     /// <summary>The widget's page in the panel. Created lazily on the UI thread; return the same instance on every call.</summary>
     Control View { get; }
 
+    /// <summary>
+    /// How wide the panel needs to be while this widget's page is shown, in device-independent pixels, or null
+    /// when the page needs no more than the width the user chose. A page with a wide table says so. The panel
+    /// is as wide as the user set it or as the page needs, whichever is more, and the shell keeps it within the
+    /// screen. Read on the UI thread when the page is chosen and when the panel is placed, not while the page
+    /// changes; keep it cheap.
+    /// </summary>
+    double? MinimumPanelWidth => null;
+
     /// <summary>Optional content shown above the view, for example a summary and buttons.</summary>
     Control? HeaderView => null;
 

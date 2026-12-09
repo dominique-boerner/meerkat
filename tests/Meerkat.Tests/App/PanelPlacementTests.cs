@@ -43,6 +43,26 @@ public class PanelPlacementTests
         }
     }
 
+    // The panel is as wide as the user set it or as the page needs, whichever is more.
+    [Theory]
+    [InlineData(680.0, 1200.0, 1200.0)]
+    [InlineData(1000.0, 600.0, 1000.0)]
+    [InlineData(680.0, null, 680.0)]
+    [InlineData(680.0, double.NaN, 680.0)]
+    [InlineData(680.0, double.PositiveInfinity, 680.0)]
+    public void WantedWidth_IsTheGeneralWidth_OrWhatThePageNeedsWhenThatIsMore(double general, double? needed, double expected)
+    {
+        Assert.Equal(expected, PanelPlacement.WantedWidth(general, needed));
+    }
+
+    [Fact]
+    public void ABroadPanel_IsKeptWithinTheScreen()
+    {
+        var placement = PanelPlacement.Compute(1, 0, FullHd, Bar, new Size(4000, 640), MinimumHeight);
+
+        Assert.Equal(FullHd.Width - (2 * StatusBarPlacement.HorizontalEdge), placement.Panel.Width, precision: 6);
+    }
+
     [Fact]
     public void BarInTheOpen_GrowsToTheSideWithMoreRoom_AndStaysOnTheScreen()
     {

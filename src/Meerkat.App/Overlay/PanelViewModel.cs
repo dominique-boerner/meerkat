@@ -18,6 +18,9 @@ public sealed partial class WidgetEntryViewModel(string id, string title, string
     [ObservableProperty]
     private object? _headerContent;
 
+    /// <summary>What the widget needs as the width of the panel, see <c>IOverlayWidget.MinimumPanelWidth</c>.</summary>
+    public Func<double?>? MinimumWidth { get; set; }
+
     /// <summary>Set while the widget is suspended after an error; shown instead of its content.</summary>
     [ObservableProperty]
     private WidgetFailureViewModel? _failure;

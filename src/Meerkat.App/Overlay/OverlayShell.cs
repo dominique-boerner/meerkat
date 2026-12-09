@@ -97,6 +97,15 @@ public sealed class OverlayShell(
         _panelWindow.SizeCommitted += (_, _) => SavePanelSize();
 
         panel.CloseRequested += (_, _) => SetPanelOpen(false);
+
+        // A page may need more room than the general width: the panel follows the tab that is shown.
+        panel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(PanelViewModel.SelectedWidget) && state.IsPanelOpen)
+            {
+                PlacePanel();
+            }
+        };
         statusBar.PanelToggleRequested += (_, _) => TogglePanel();
         statusBar.WidgetRequested += (_, widgetId) =>
         {
@@ -182,7 +191,7 @@ public sealed class OverlayShell(
         {
             var hosted = new HostedWidget(
                 widget,
-                new WidgetEntryViewModel(widget.Id, widget.Title, widget.Icon),
+                new WidgetEntryViewModel(widget.Id, widget.Title, widget.Icon) { MinimumWidth = () => widget.MinimumPanelWidth },
                 [.. widget.Hotkeys.Select(hotkey => new HostedHotkey($"{widget.Id}/{hotkey.Id}", hotkey))]);
 
             // Widgets may report from a background thread; everything the shell shows is updated on the UI thread.
@@ -629,6 +638,22 @@ public sealed class OverlayShell(
             _statusBarWindow?.Reveal();
         }
     }
+
+    /// <summary>What the widget on show needs as the width of the panel; a widget that fails at it needs nothing.</summary>
+    private double? NeededPanelWidth()
+    {
+        try
+        {
+            return panel.SelectedWidget?.MinimumWidth?.Invoke();
+        }
+        catch (Exception exception)
+        {
+            errorLog.Write($"Widget '{panel.SelectedWidget?.Id}' failed to tell the width it needs", exception);
+            return null;
+        }
+    }
+
+    private double WantedPanelWidth() => PanelPlacement.WantedWidth(settings.Current.EffectivePanelWidth, NeededPanelWidth());
 
     private void ResizePanel(Size? size)
     {
@@ -1205,7 +1230,7 @@ public sealed class OverlayShell(
             var belowIcon = PanelPlacement.Compute(
                 new Rect((icon.X - area.X) / screen.Scaling, 0, icon.Width / screen.Scaling, icon.Height / screen.Scaling),
                 ScreenGeometry.ToUnits(area, screen.Scaling),
-                new Size(current.EffectivePanelWidth, current.EffectivePanelHeight),
+                new Size(WantedPanelWidth(), current.EffectivePanelHeight),
                 OverlaySettings.MinimumPanelHeight);
             _panelWindow.Place(belowIcon, area, screen.Scaling);
             return;
@@ -1220,7 +1245,7 @@ public sealed class OverlayShell(
             current.StatusBarY,
             ScreenGeometry.ToUnits(monitor.WorkingArea, monitor.Scaling),
             bar,
-            new Size(current.EffectivePanelWidth, current.EffectivePanelHeight),
+            new Size(WantedPanelWidth(), current.EffectivePanelHeight),
             OverlaySettings.MinimumPanelHeight);
         _panelWindow.Place(placement, monitor.WorkingArea, monitor.Scaling);
     }

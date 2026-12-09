@@ -54,6 +54,11 @@ The section of a version becomes the text of its GitHub release and is what Meer
   cannot say, such as a list of machines, the widget still draws itself, in a section above the
   options. A page a widget draws all by itself with `SettingsPage` works as before. This raises
   the contracts to 2.4; see [Settings](docs/building-widgets.md#settings).
+- Plugins: a widget can say how wide the panel needs to be while its page is shown, with
+  `IOverlayWidget.MinimumPanelWidth`: a page with a wide table asks for room. The panel is as wide as
+  the user set it or as the page needs, whichever is more, and follows the tab that is shown. The
+  width is read when the tab is chosen and when the panel is placed, not while a page changes. The
+  contracts are 2.5 with it.
 
 ## [2.7.0] - 2026-12-08
 

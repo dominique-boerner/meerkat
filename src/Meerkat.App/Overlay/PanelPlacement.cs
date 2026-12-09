@@ -42,6 +42,13 @@ public sealed record PanelPlacement(Rect Bar, Rect Panel, PanelGrowth Growth, bo
         }
     }
 
+    /// <summary>
+    /// The width the panel is given for the page that is shown: the general width, or what the page needs
+    /// when that is more. A width that is no number is ignored.
+    /// </summary>
+    public static double WantedWidth(double general, double? needed) =>
+        needed is { } value && double.IsFinite(value) ? Math.Max(general, value) : general;
+
     /// <param name="x">The position of the bar, see <see cref="StatusBarPlacement"/>.</param>
     /// <param name="area">The size of the working area.</param>
     /// <param name="bar">The size of the bar.</param>
