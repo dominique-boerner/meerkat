@@ -246,7 +246,7 @@ public sealed class ShellSettingsTests : IDisposable
     {
         var viewModel = CreateViewModel();
         var advanced = viewModel.GeneralAdvanced;
-        Assert.Equal("(2)", advanced.CountText);
+        Assert.Equal("(3)", advanced.CountText);
         Assert.Null(advanced.ChangedText);
         Assert.False(viewModel.IsOpacityChanged);
         var told = new List<string?>();
@@ -258,13 +258,18 @@ public sealed class ShellSettingsTests : IDisposable
         Assert.True(viewModel.IsOpacityChanged);
         Assert.True(viewModel.IsShowStatusBarChanged);
         Assert.Equal("2 changed", advanced.ChangedText);
+
+        viewModel.AlwaysShowAllSources = true;
+        Assert.True(viewModel.IsAlwaysShowAllSourcesChanged);
+        Assert.Equal("3 changed", advanced.ChangedText);
+        Assert.True(new SettingsService(FilePath).Current.AlwaysShowAllSources);
         Assert.Contains(nameof(AdvancedSettingsViewModel.ChangedText), told);
 
         advanced.ResetCommand.Execute(null);
 
         Assert.Null(advanced.ChangedText);
         var stored = new SettingsService(FilePath).Current;
-        Assert.Equal((0.9, true), (stored.Opacity, stored.ShowStatusBar));
+        Assert.Equal((0.9, true, false), (stored.Opacity, stored.ShowStatusBar, stored.AlwaysShowAllSources));
     }
 
     [Fact]
@@ -274,7 +279,7 @@ public sealed class ShellSettingsTests : IDisposable
         settings.Current.ShowStatusBar = false;
         var viewModel = new SettingsViewModel(
             settings, [new MonitorOption(null, "Primary monitor")], [], _updates.ViewModel, canSwitchOffStatusBar: false);
-        Assert.Equal("(1)", viewModel.GeneralAdvanced.CountText);
+        Assert.Equal("(2)", viewModel.GeneralAdvanced.CountText);
         Assert.Null(viewModel.GeneralAdvanced.ChangedText);
 
         viewModel.Opacity = 0.5;

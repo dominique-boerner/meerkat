@@ -30,8 +30,15 @@ public partial class StatusBarWindow : Window
     private static readonly TimeSpan FlyOutDuration = TimeSpan.FromMilliseconds(180);
     private static readonly TimeSpan MenuCheckInterval = TimeSpan.FromMilliseconds(350);
 
+    // Long enough that a pointer passing over the bar does not unfold it, and that one leaving it by a hair does not fold it.
+    private static readonly TimeSpan UnfoldDelay = TimeSpan.FromMilliseconds(150);
+    private static readonly TimeSpan FoldDelay = TimeSpan.FromMilliseconds(400);
+
     private readonly IOverlayWindows _overlayWindows;
     private readonly DispatcherTimer _menuTimer;
+    private readonly DispatcherTimer _unfoldTimer;
+    private readonly DispatcherTimer _foldTimer;
+    private bool _isPointerOnBar;
 
     private double _positionX = StatusBarPlacement.DefaultX;
     private double _positionY = StatusBarPlacement.DefaultY;
@@ -49,7 +56,8 @@ public partial class StatusBarWindow : Window
     private StatusBarViewModel? _viewModel;
     private IReadOnlyList<PixelRectangle> _clickable = [];
 
-    public StatusBarWindow(IOverlayWindows overlayWindows)
+    /// <param name="animations">Says whether the user wants things to move; without it the chips of the bar change at once.</param>
+    public StatusBarWindow(IOverlayWindows overlayWindows, ISystemAnimations? animations = null)
     {
         _overlayWindows = overlayWindows;
         InitializeComponent();
@@ -67,6 +75,14 @@ public partial class StatusBarWindow : Window
         Grip.PointerReleased += OnGripReleased;
         Grip.PointerCaptureLost += (_, _) => EndDrag();
 
+        Collapsing.SetMoves(this, animations is null ? null : () => animations.AreEnabled);
+        Bar.PointerEntered += (_, _) => OnPointerOnBar(true);
+        Bar.PointerExited += (_, _) => OnPointerOnBar(false);
+        _unfoldTimer = new DispatcherTimer { Interval = UnfoldDelay };
+        _unfoldTimer.Tick += (_, _) => Unfold(true);
+        _foldTimer = new DispatcherTimer { Interval = FoldDelay };
+        _foldTimer.Tick += (_, _) => Unfold(false);
+
         _menuTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = MenuCheckInterval };
         _menuTimer.Tick += (_, _) => CloseMenuWhenLeft();
     }
@@ -82,7 +98,7 @@ public partial class StatusBarWindow : Window
     }
 
     /// <summary>
-    /// The size of the bar alone, as it was laid out last; the panel grows out of a bar of this size.
+    /// The size of the bar alone at its longest, as it was laid out last; the panel grows out of a bar of this size.
     /// Empty before the bar was shown for the first time.
     /// </summary>
     public Size BarSize => _barSize;
@@ -123,6 +139,10 @@ public partial class StatusBarWindow : Window
     public void Conceal()
     {
         CloseMenu();
+        // A bar that comes back is folded, wherever the pointer was when it went.
+        _isPointerOnBar = false;
+        Bar.Classes.Set("over", false);
+        Unfold(false);
         Hide();
     }
 
@@ -150,8 +170,39 @@ public partial class StatusBarWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _menuTimer.Stop();
+        _unfoldTimer.Stop();
+        _foldTimer.Stop();
         DataContext = null;
         base.OnClosed(e);
+    }
+
+    /// <summary>
+    /// The pointer came onto the bar or left it. The handle shows at once; the sources that are fine
+    /// follow after a moment and go a little later, and not at all while the bar is being moved.
+    /// </summary>
+    internal void OnPointerOnBar(bool isOn)
+    {
+        _isPointerOnBar = isOn;
+        _unfoldTimer.Stop();
+        _foldTimer.Stop();
+        if (_dragStartCursor is not null)
+        {
+            return;
+        }
+
+        Bar.Classes.Set("over", isOn);
+        (isOn ? _unfoldTimer : _foldTimer).Start();
+    }
+
+    /// <summary>Shows every source, or only those that are not fine. The window is not activated by it.</summary>
+    internal void Unfold(bool unfolded)
+    {
+        _unfoldTimer.Stop();
+        _foldTimer.Stop();
+        if (_viewModel is { } viewModel && (!unfolded || (_isPointerOnBar && _dragStartCursor is null)))
+        {
+            viewModel.IsUnfolded = unfolded;
+        }
     }
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
@@ -173,18 +224,42 @@ public partial class StatusBarWindow : Window
     {
         if (Bar.Bounds.Width > 0)
         {
-            _barSize = Bar.Bounds.Size;
+            _barSize = SlotSize();
+        }
+
+        // The window is as wide as the bar gets, so that it neither moves nor changes its size while the
+        // bar folds and unfolds; doing that with every frame is what makes such a movement stutter.
+        if (Group.MinWidth != _barSize.Width)
+        {
+            Group.MinWidth = _barSize.Width;
         }
 
         // The bar takes the room its chips need, however many widgets report. The cards keep a fixed
         // width so that long texts are shortened, and only widen to stay flush with a longer bar.
-        CardsPanel.Width = Math.Max(CardWidth, Bar.Bounds.Width);
+        CardsPanel.Width = Math.Max(CardWidth, _barSize.Width);
         ApplyPlacement();
+    }
+
+    /// <summary>
+    /// The room the bar takes at its longest, folded or unfolded. The bar is placed as if it always had
+    /// that length and lies at the end of the room that faces the edge of the screen, so its end there
+    /// stays where the user put it while the other end comes and goes.
+    /// </summary>
+    private Size SlotSize()
+    {
+        var chips = SourceChips.GetVisualDescendants().OfType<Collapsing>().ToList();
+        var now = chips.Sum(chip => chip.Bounds.Width) + FineSources.Bounds.Width;
+        var unfolded = chips.Sum(chip => chip.FullWidth);
+        var folded = chips.Where(chip => chip.IsShown).Sum(chip => chip.FullWidth) + (FineSources.IsShown ? FineSources.FullWidth : 0);
+        var longest = Bar.Bounds.Width - now + Math.Max(unfolded, folded);
+
+        // Whole units, so that a chip on its way does not move the room by a fraction.
+        return new Size(Math.Ceiling(Math.Max(Bar.Bounds.Width, longest)), Bar.Bounds.Height);
     }
 
     private void ApplyPlacement()
     {
-        var bar = Bar.Bounds.Size;
+        var bar = _barSize;
         if (_workingArea is not { } workingArea || bar.Width <= 0 || Group.Bounds.Width <= 0)
         {
             return;
@@ -215,9 +290,7 @@ public partial class StatusBarWindow : Window
         var rectangles = this.GetVisualDescendants()
             .OfType<Control>()
             .Where(control => control.Classes.Contains("hit") && control.IsEffectivelyVisible)
-            .Select(control => control.TranslatePoint(default, this) is { } topLeft
-                ? ToPixels(new Rect(topLeft, control.Bounds.Size), scaling)
-                : default)
+            .Select(control => ClickableRectangle(control) is { } rectangle ? ToPixels(rectangle, scaling) : default)
             .Where(rectangle => rectangle.Width > 0 && rectangle.Height > 0)
             .ToList();
         if (rectangles.Count > 0 && !rectangles.SequenceEqual(_clickable))
@@ -229,6 +302,27 @@ public partial class StatusBarWindow : Window
             }
         }
     }
+
+    // While a chip is on its way the bar counts as long as it gets: what the window shows and where it
+    // takes clicks is set once for the movement and once after it, not anew with every frame.
+    private Rect? ClickableRectangle(Control control)
+    {
+        if (control.TranslatePoint(default, this) is not { } topLeft)
+        {
+            return null;
+        }
+
+        var size = control.Bounds.Size;
+        if (control != Bar || !IsFolding || _barSize.Width <= size.Width)
+        {
+            return new Rect(topLeft, size);
+        }
+
+        var left = Bar.HorizontalAlignment == HorizontalAlignment.Right ? topLeft.X + size.Width - _barSize.Width : topLeft.X;
+        return new Rect(left, topLeft.Y, _barSize.Width, size.Height);
+    }
+
+    private bool IsFolding => FineSources.IsMoving || SourceChips.GetVisualDescendants().OfType<Collapsing>().Any(chip => chip.IsMoving);
 
     private void OnDismissClick(object? sender, RoutedEventArgs e)
     {
@@ -346,8 +440,9 @@ public partial class StatusBarWindow : Window
 
         e.Handled = true;
         e.Pointer.Capture(Grip);
+        _unfoldTimer.Stop();
         _dragStartCursor = GetCursor(e);
-        _dragStartBar = ScreenGeometry.BarTopLeft(_positionX, _positionY, ScreenGeometry.ToUnits(workingArea, DesktopScaling), Bar.Bounds.Size);
+        _dragStartBar = ScreenGeometry.BarTopLeft(_positionX, _positionY, ScreenGeometry.ToUnits(workingArea, DesktopScaling), _barSize);
         _hasMoved = false;
     }
 
@@ -369,7 +464,7 @@ public partial class StatusBarWindow : Window
         (_positionX, _positionY) = StatusBarPlacement.FromBarPosition(
             _dragStartBar + offset,
             ScreenGeometry.ToUnits(workingArea, DesktopScaling),
-            Bar.Bounds.Size);
+            _barSize);
         ApplyPlacement();
     }
 
@@ -393,6 +488,9 @@ public partial class StatusBarWindow : Window
         }
 
         _dragStartCursor = null;
+
+        // What was held back while the bar moved.
+        OnPointerOnBar(_isPointerOnBar);
         if (_hasMoved)
         {
             BarMoved?.Invoke(this, (_positionX, _positionY));

@@ -79,6 +79,23 @@ public sealed partial class StatusBarViewModel : ObservableObject
 
     public ObservableCollection<StatusChipViewModel> Chips { get; } = [];
 
+    /// <summary>The pointer is on the bar, which shows every source for as long. Set by the window.</summary>
+    [ObservableProperty]
+    private bool _isUnfolded;
+
+    /// <summary>The user wants every source in the bar at all times, as it was before the bar folded.</summary>
+    [ObservableProperty]
+    private bool _alwaysShowAllSources;
+
+    /// <summary>
+    /// What the bar draws: one entry for each widget that reports, of which the folded bar shows those
+    /// that are not fine. <see cref="Chips"/> stays what the widgets report, which the panel has as its tabs.
+    /// </summary>
+    public ObservableCollection<BarChipViewModel> Sources { get; } = [];
+
+    /// <summary>Counts the sources that are fine, at the end of the folded bar.</summary>
+    public BarSummaryViewModel Summary { get; } = new();
+
     public ObservableCollection<AlertCardViewModel> Alerts { get; } = [];
 
     /// <summary>Every alert that has a card now, or gets one once there is room for it, the gravest first.</summary>
@@ -132,6 +149,8 @@ public sealed partial class StatusBarViewModel : ObservableObject
                 new StatusChipViewModel(status.Label, status.Summary, status.Severity, isAcknowledged && status.Severity != WidgetSeverity.Ok, report.WidgetId));
         }));
 
+        ArrangeBar();
+
         Replace(Cards, reports.Where(report => report.Card is not null).Select(report => new StatusCardViewModel(report.Card!, report.WidgetId)));
 
         var alerts = reports.SelectMany(report => report.Alerts.Select(alert => (Alert: alert, Report: report))).ToList();
@@ -169,6 +188,67 @@ public sealed partial class StatusBarViewModel : ObservableObject
             || alerts.Any(entry => entry.Alert.Severity == WidgetSeverity.Error);
         DetailsToolTip = $"Details ({panelHotkeyText})";
         Notice = notice;
+    }
+
+    partial void OnIsUnfoldedChanged(bool value) => ArrangeBar();
+
+    partial void OnAlwaysShowAllSourcesChanged(bool value) => ArrangeBar();
+
+    /// <summary>
+    /// Brings <see cref="Sources"/> in line with what is reported. An entry is kept for as long as its
+    /// source reports, and moved rather than made anew, so that the bar can show the change as a movement.
+    /// </summary>
+    private void ArrangeBar()
+    {
+        var content = BarChips.Arrange(BarChips.Merge([.. Chips]), AlwaysShowAllSources, IsUnfolded);
+        var shown = content.Shown.Select(source => source.Key).ToHashSet();
+        var reporting = content.Sources.Select(source => source.Key).ToHashSet();
+        for (var index = Sources.Count - 1; index >= 0; index--)
+        {
+            if (!reporting.Contains(Sources[index].Key))
+            {
+                Sources.RemoveAt(index);
+            }
+        }
+
+        for (var index = 0; index < content.Sources.Count; index++)
+        {
+            var source = content.Sources[index];
+            var chip = Sources.FirstOrDefault(known => known.Key == source.Key);
+            if (chip is null)
+            {
+                chip = new BarChipViewModel(source.Key) { IsShown = shown.Contains(source.Key) };
+                Sources.Insert(index, chip);
+            }
+            else
+            {
+                // Only a source that was something else before has turned to an error.
+                chip.Pulses = source.Severity == WidgetSeverity.Error && (chip.Pulses || chip.Severity != WidgetSeverity.Error);
+                var at = Sources.IndexOf(chip);
+                if (at != index)
+                {
+                    Sources.Move(at, index);
+                }
+            }
+
+            chip.Label = source.Label;
+            chip.Summary = source.Summary;
+            chip.Severity = source.Severity;
+            chip.IsAcknowledged = source.IsAcknowledged;
+            chip.WidgetId = source.WidgetId;
+
+            // Last, and after the move: a chip that leaves the count for its own place grows there.
+            chip.IsShown = shown.Contains(source.Key);
+        }
+
+        // While the chip fades it keeps what it said last.
+        if (content.Summary is { } summary)
+        {
+            Summary.Text = summary.Text;
+            Summary.Description = summary.Description;
+        }
+
+        Summary.IsShown = content.Summary is not null;
     }
 
     public static string FormatAge(TimeSpan age)

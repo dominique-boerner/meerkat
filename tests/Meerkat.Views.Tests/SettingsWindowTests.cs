@@ -108,7 +108,7 @@ public sealed class SettingsWindowTests : IDisposable
         window.Click(window.FindControl<ToggleButton>("GeneralAdvanced")!);
         Assert.False(IsShown(window, "ShowStatusBar"));
         Assert.Contains("Bar opacity", Texts(window));
-        Assert.Contains("(1)", Texts(window));
+        Assert.Contains("(2)", Texts(window));
 
         // What the file says is kept for a session that has them again.
         viewModel.Opacity = 0.5;
@@ -124,7 +124,7 @@ public sealed class SettingsWindowTests : IDisposable
 
         var texts = Texts(window);
         Assert.Contains("Advanced settings", texts);
-        Assert.Contains("(2)", texts);
+        Assert.Contains("(3)", texts);
         Assert.DoesNotContain("Bar opacity", texts);
         Assert.DoesNotContain(texts, text => text?.EndsWith(" changed", StringComparison.Ordinal) == true);
         Assert.DoesNotContain(window.Visible<Ellipse>(), dot => dot.Classes.Contains("changed"));
@@ -143,6 +143,14 @@ public sealed class SettingsWindowTests : IDisposable
         Assert.Single(window.Visible<Ellipse>(), dot => dot.Classes.Contains("changed"));
         Picture(window, "advanced");
 
+        // The bar as it was before it folded, for who wants every source in view.
+        Assert.Contains("Always show all sources", texts);
+        var allSources = window.FindControl<ToggleButton>("AlwaysShowAllSources")!;
+        allSources.BringIntoView();
+        Headless.Settle(window);
+        window.Click(allSources);
+        Assert.True(_updates.Settings.Current.AlwaysShowAllSources);
+
         // Opened, the page may be longer than the window; what is clicked has to be in view.
         var reset = window.FindControl<Button>("ResetGeneral")!;
         reset.BringIntoView();
@@ -150,6 +158,7 @@ public sealed class SettingsWindowTests : IDisposable
         window.Click(reset);
 
         Assert.Equal(0.9, _updates.Settings.Current.Opacity);
+        Assert.False(_updates.Settings.Current.AlwaysShowAllSources);
         Assert.DoesNotContain("1 changed", Texts(window));
         Assert.DoesNotContain(window.Visible<Ellipse>(), dot => dot.Classes.Contains("changed"));
 

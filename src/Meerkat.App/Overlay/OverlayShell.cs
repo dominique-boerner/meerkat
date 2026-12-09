@@ -86,7 +86,7 @@ public sealed class OverlayShell(
 
     public async Task StartAsync()
     {
-        _statusBarWindow = new StatusBarWindow(overlayWindows) { DataContext = statusBar };
+        _statusBarWindow = new StatusBarWindow(overlayWindows, animations) { DataContext = statusBar };
         _statusBarWindow.BarMoved += (_, position) => SaveStatusBarPosition(position.X, position.Y);
         _statusBarWindow.Closing += (_, e) => KeepOpen(e, () => { });
         _panelWindow = new PanelWindow(overlayWindows, animations) { DataContext = panel };
@@ -1038,6 +1038,7 @@ public sealed class OverlayShell(
         var current = settings.Current;
         captureExclusion.SetEnabled(current.HideFromScreenCapture);
         _statusBarWindow.BarOpacity = Math.Clamp(current.Opacity, MinimumOpacity, 1.0);
+        statusBar.AlwaysShowAllSources = current.AlwaysShowAllSources;
         if (_panelWindow is not null)
         {
             _panelWindow.BarOpacity = _statusBarWindow.BarOpacity;

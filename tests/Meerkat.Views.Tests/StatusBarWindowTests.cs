@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using Meerkat.Abstractions;
 using Meerkat.App.Overlay;
 using Meerkat.Platform;
@@ -14,35 +15,181 @@ public class StatusBarWindowTests
     private static readonly PixelRect WorkingArea = new(0, 0, 1920, 1040);
 
     [Fact]
-    public Task Bar_ShowsAChipForEveryEntry_AndNoCardsWhileAllIsWell() => Headless.Run(() =>
+    public Task Bar_CountsWhatIsFine_AndShowsNoCardsWhileAllIsWell() => Headless.Run(() =>
     {
         var window = Show(Report("Docker", "4", WidgetSeverity.Ok), Report("Git", "2", WidgetSeverity.Ok));
 
-        var texts = window.All<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text).ToList();
+        var texts = ShownTexts(window);
+        Assert.Contains("✓ 2", texts);
+        Assert.DoesNotContain("Docker", texts);
+        Assert.DoesNotContain("Git", texts);
+
+        // The chip says in words what it counts, to who rests on it and to a screen reader.
+        var count = window.FindControl<TextBlock>("FineSourcesText")!;
+        Assert.Equal("2 sources OK: Docker, Git", Avalonia.Automation.AutomationProperties.GetName(count));
+        Assert.Equal("2 sources OK: Docker, Git", ToolTip.GetTip((Control)count.Parent!));
+        Assert.False(window.FindControl<Control>("CardsPanel")!.IsVisible);
+        window.Close();
+    });
+
+    [Fact]
+    public Task Bar_NamesWhatIsNotFine_AndCountsTheRest() => Headless.Run(() =>
+    {
+        var window = Show(Report("Docker", "30/33", WidgetSeverity.Error), Report("Git", "2", WidgetSeverity.Ok), Report("Server", "2/2", WidgetSeverity.Ok));
+
+        var texts = ShownTexts(window);
+        Assert.Contains("Docker", texts);
+        Assert.Contains("30/33", texts);
+        Assert.Contains("✓ 2", texts);
+        Assert.DoesNotContain("Git", texts);
+        window.Close();
+    });
+
+    [Fact]
+    public Task ThePointerOnTheBar_UnfoldsIt_AndTheBarFoldsAgainOnceItLeft() => Headless.Run(() =>
+    {
+        var window = Show(Report("Docker", "30/33", WidgetSeverity.Error), Report("Git", "2", WidgetSeverity.Ok));
+        var viewModel = (StatusBarViewModel)window.DataContext!;
+        var folded = window.FindControl<Control>("Bar")!.Bounds.Width;
+        var grip = window.FindControl<Border>("Grip")!;
+        Assert.Equal(0, grip.Opacity);
+
+        // The handle is there at once, the sources after the moment the bar waits.
+        window.OnPointerOnBar(true);
+        Headless.Settle();
+        Assert.Equal(1, grip.Opacity);
+        Assert.False(viewModel.IsUnfolded);
+
+        window.Unfold(true);
+        Headless.Settle();
+        var texts = ShownTexts(window);
+        Assert.Contains("Git", texts);
+        Assert.Contains("Docker", texts);
+        Assert.DoesNotContain("✓ 1", texts);
+        Assert.True(window.FindControl<Control>("Bar")!.Bounds.Width > folded);
+
+        // Unfolding is no reason to take the keyboard from where the user works.
+        Assert.False(window.IsActive);
+
+        window.OnPointerOnBar(false);
+        window.Unfold(false);
+        Headless.Settle();
+        Assert.Equal(0, grip.Opacity);
+        Assert.DoesNotContain("Git", ShownTexts(window));
+        Assert.Contains("✓ 1", ShownTexts(window));
+        Assert.Equal(folded, window.FindControl<Control>("Bar")!.Bounds.Width);
+        window.Close();
+    });
+
+    [Fact]
+    public Task TheWindow_StaysAsItIs_WhileTheBarFoldsAndUnfolds() => Headless.Run(() =>
+    {
+        var window = Show(Report("Docker", "30/33", WidgetSeverity.Error), Report("Git", "2", WidgetSeverity.Ok), Report("Server", "2/2", WidgetSeverity.Ok));
+        var bar = window.FindControl<Control>("Bar")!;
+        var (position, size, folded) = (window.Position, window.Bounds.Size, bar.Bounds.Width);
+
+        window.OnPointerOnBar(true);
+        window.Unfold(true);
+        Headless.Settle();
+
+        // Moving the window and changing its size with every frame is what makes the movement stutter.
+        Assert.True(bar.Bounds.Width > folded);
+        Assert.Equal((position, size), (window.Position, window.Bounds.Size));
+        Assert.Equal(bar.Bounds.Width, window.BarSize.Width);
+
+        // The bar keeps the end that faces the edge of the screen: here the left one.
+        Assert.Equal(0, bar.TranslatePoint(default, window)!.Value.X);
+        window.Close();
+    });
+
+    [Fact]
+    public Task TheBar_DoesNotUnfold_WithoutThePointerOnIt_NorWhileItIsMoved() => Headless.Run(() =>
+    {
+        var window = Show(Report("Docker", "4", WidgetSeverity.Ok), Report("Git", "2", WidgetSeverity.Ok));
+        var viewModel = (StatusBarViewModel)window.DataContext!;
+
+        // The moment the bar waited is over, but the pointer has left in between.
+        window.OnPointerOnBar(true);
+        window.OnPointerOnBar(false);
+        window.Unfold(true);
+        Assert.False(viewModel.IsUnfolded);
+
+        var grip = window.FindControl<Border>("Grip")!;
+        var middle = grip.TranslatePoint(new Point(grip.Bounds.Width / 2, grip.Bounds.Height / 2), window)!.Value;
+        window.MouseMove(middle, RawInputModifiers.None);
+        window.MouseDown(middle, MouseButton.Left, RawInputModifiers.None);
+        window.MouseMove(middle + new Vector(-40, 0), RawInputModifiers.None);
+        window.Unfold(true);
+        Assert.False(viewModel.IsUnfolded);
+
+        window.MouseUp(middle + new Vector(-40, 0), MouseButton.Left, RawInputModifiers.None);
+        Headless.Settle();
+        window.Close();
+    });
+
+    [Fact]
+    public Task WithEverySourceAlwaysShown_TheBarIsAsItWas() => Headless.Run(() =>
+    {
+        var window = Show(Report("Docker", "4", WidgetSeverity.Ok), Report("Git", "2", WidgetSeverity.Ok));
+        ((StatusBarViewModel)window.DataContext!).AlwaysShowAllSources = true;
+        Headless.Settle();
+
+        var texts = ShownTexts(window);
         Assert.Contains("Docker", texts);
         Assert.Contains("Git", texts);
-        Assert.False(window.FindControl<Control>("CardsPanel")!.IsVisible);
+        Assert.DoesNotContain("✓ 2", texts);
+        window.Close();
+    });
+
+    [Fact]
+    public Task ASourceThatTurnsToAnError_BeatsOnce_UnlessTheUserWantsNothingToMove() => Headless.Run(() =>
+    {
+        var animations = new FakeSystemAnimations();
+        var viewModel = new StatusBarViewModel();
+        viewModel.Update([Report("Docker", "4", WidgetSeverity.Ok), Report("Git", "2", WidgetSeverity.Ok)], Now, "Ctrl+Alt+Space", null);
+        var window = new StatusBarWindow(new NoOverlayWindows(), animations) { DataContext = viewModel };
+        window.SetWorkingArea(WorkingArea);
+        window.Reveal();
+        Headless.Settle();
+
+        viewModel.Update([Report("Docker", "3/4", WidgetSeverity.Error), Report("Git", "2", WidgetSeverity.Ok)], Now, "Ctrl+Alt+Space", null);
+        Headless.Settle();
+        Assert.Single(window.All<Collapsing>(), chip => chip.Classes.Contains("pulse"));
+
+        viewModel.Update([Report("Docker", "4", WidgetSeverity.Ok), Report("Git", "2", WidgetSeverity.Ok)], Now, "Ctrl+Alt+Space", null);
+        animations.AreEnabled = false;
+        viewModel.Update([Report("Docker", "3/4", WidgetSeverity.Error), Report("Git", "2", WidgetSeverity.Ok)], Now, "Ctrl+Alt+Space", null);
+        Headless.Settle();
+
+        // Without movement the chip is in its place at once.
+        Assert.DoesNotContain(window.All<Collapsing>(), chip => chip.Classes.Contains("pulse"));
+        Assert.Contains("Docker", ShownTexts(window));
         window.Close();
     });
 
     [Fact]
     public Task Chip_OpensThePageOfItsWidget_AndTheBarBesideItThePanelAsItWas() => Headless.Run(() =>
     {
-        var window = Show(Report("Docker", "4", WidgetSeverity.Ok), Report("Git", "2", WidgetSeverity.Ok));
+        var window = Show(Report("Docker", "4", WidgetSeverity.Ok), Report("Git", "2", WidgetSeverity.Error));
         var viewModel = (StatusBarViewModel)window.DataContext!;
         var asked = new List<string?>();
         viewModel.WidgetRequested += (_, widgetId) => asked.Add(widgetId);
         viewModel.PanelToggleRequested += (_, _) => asked.Add("toggle");
 
-        var git = window.All<Button>().Single(button => button.Content is StatusChipViewModel { Label: "Git" });
+        var git = window.All<Button>().Single(button => button.Content is BarChipViewModel { Label: "Git" });
         window.Click(git);
         Assert.Equal(["git"], asked);
 
-        // The logo is no chip: a click there is a click on the bar.
+        // Neither the logo nor the chip that counts is a chip of a widget: a click there is a click on the bar.
         window.Click(window.All<MeerkatLogo>().Single());
-        Assert.Equal(["git", "toggle"], asked);
+        window.Click(window.FindControl<TextBlock>("FineSourcesText")!);
+        Assert.Equal(["git", "toggle", "toggle"], asked);
 
-        // The panel grows out of a bar of the size the bar has.
+        // The panel grows out of the bar at its longest, which is the bar once the pointer is on it.
+        Assert.True(window.BarSize.Width > window.FindControl<Control>("Bar")!.Bounds.Width);
+        window.OnPointerOnBar(true);
+        window.Unfold(true);
+        Headless.Settle();
         Assert.Equal(window.FindControl<Control>("Bar")!.Bounds.Size, window.BarSize);
         window.Close();
     });
@@ -122,6 +269,12 @@ public class StatusBarWindowTests
         Assert.Contains("Update ready", window.All<TextBlock>().Select(text => text.Text));
         window.Close();
     });
+
+    // What can be read in the bar: a chip that is folded away is still there, but shows nothing of itself.
+    private static List<string?> ShownTexts(StatusBarWindow window) =>
+        [.. window.All<TextBlock>()
+            .Where(text => text.IsEffectivelyVisible && text.FindAncestorOfType<Collapsing>() is not { Progress: 0 })
+            .Select(text => text.Text)];
 
     private static StatusBarWindow Show(params WidgetSnapshot[] reports) => Show(null, reports);
 

@@ -11,6 +11,16 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ### Changed
 
+- The status bar is shorter: it names only what is not fine and counts the rest in one chip, such
+  as *✓ 4*. With the pointer on the bar it shows every source with its figures, and folds again a
+  moment after the pointer left. Errors stand first, then warnings. A source that turns to an error
+  moves out of the count into its own chip, and its dot beats once. Nothing moves where the system
+  is set to show no animations. *Always show all sources* under *General › Advanced settings* keeps
+  the bar as it was.
+  - What a widget reports beside its status is part of its chip in the bar: the image scan of
+    Docker shows there only while it has findings, as *Docker 33/33 · Images 29/31*. In the panel
+    it keeps its tab.
+  - The handle for moving the bar shows while the pointer is on the bar.
 - The settings have a new look, and less on each page. Every setting is a row with a line that says
   what it does, where a tooltip had to be found before, and is set by a switch at its right.
   - *General* is down to what most people set. What few change, the opacity of the status bar and

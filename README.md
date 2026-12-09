@@ -115,7 +115,9 @@ The pictures show sample data.
 
 **Shell**
 
-- *Status bar*: one chip per widget, always on top; a click opens the panel without taking the
+- *Status bar*: always on top. It names the widgets that report a problem and counts the others in
+  one chip (*✓ 4*); with the pointer on it, it shows one chip per widget. *Always show all sources*
+  in the settings keeps them all in view. A click opens the panel without taking the
   keyboard focus away from the application you work in
 - Errors appear as cards below the status bar with their age; a click on a card opens the page of the
   widget that reported it. Warnings are only counted, so the bar stays small

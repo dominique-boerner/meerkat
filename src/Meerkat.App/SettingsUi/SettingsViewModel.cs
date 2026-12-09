@@ -394,6 +394,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     private bool _showStatusBar;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAlwaysShowAllSourcesChanged))]
+    private bool _alwaysShowAllSources;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(OpacityText), nameof(IsOpacityChanged))]
     private double _opacity;
 
@@ -446,10 +450,13 @@ public sealed partial class SettingsViewModel : ObservableObject
         HotkeyInfo = ShortcutTexts.Info(shortcutAssignment);
         ShortcutsSubtitle = ShortcutTexts.Subtitle(shortcutAssignment);
         GeneralAdvanced = new AdvancedSettingsViewModel(
-            () => CanSwitchOffStatusBar ? [IsOpacityChanged, IsShowStatusBarChanged] : [IsOpacityChanged],
+            () => CanSwitchOffStatusBar
+                ? [IsOpacityChanged, IsAlwaysShowAllSourcesChanged, IsShowStatusBarChanged]
+                : [IsOpacityChanged, IsAlwaysShowAllSourcesChanged],
             () =>
             {
                 Opacity = Defaults.Opacity;
+                AlwaysShowAllSources = Defaults.AlwaysShowAllSources;
 
                 // What cannot be set here is not changed from here either.
                 if (CanSwitchOffStatusBar)
@@ -537,6 +544,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _toggleVisibilityHotkey = ShortcutGesture.ToDisplayText(current.ToggleVisibilityHotkey);
         _actionSearchHotkey = ShortcutGesture.ToDisplayText(current.ActionSearchHotkey);
         _showStatusBar = current.ShowStatusBar;
+        _alwaysShowAllSources = current.AlwaysShowAllSources;
         _opacity = current.Opacity;
         _selectedMonitor = monitors.FirstOrDefault(option => option.DeviceName == current.Monitor) ?? monitors[0];
         _startWithWindows = autostart?.IsEnabled ?? false;
@@ -687,6 +695,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public bool IsShowStatusBarChanged => ShowStatusBar != Defaults.ShowStatusBar;
 
+    public bool IsAlwaysShowAllSourcesChanged => AlwaysShowAllSources != Defaults.AlwaysShowAllSources;
+
     public bool IsCheckForUpdatesAutomaticallyChanged => CheckForUpdatesAutomatically != Defaults.Updates.CheckAutomatically;
 
     public bool IsDownloadUpdatesInBackgroundChanged => DownloadUpdatesInBackground != Defaults.Updates.DownloadInBackground;
@@ -712,6 +722,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string MonitorInfo => "Status bar and panel appear here. To move the bar, drag it by the handle at its end.";
 
     public string StatusBarInfo => "Off: Meerkat only appears on its shortcuts and from the tray icon, and tells problems by a notification.";
+
+    public string AllSourcesInfo => "Off: the status bar names only what is not fine and counts the rest, and shows everything while the pointer is on it.";
 
     public string AutostartInfo => "If you move Meerkat afterwards, switch this off and on again.";
 
@@ -789,6 +801,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnActionSearchHotkeyChanged(string value) => Apply();
 
     partial void OnShowStatusBarChanged(bool value) => Apply();
+
+    partial void OnAlwaysShowAllSourcesChanged(bool value) => Apply();
 
     partial void OnOpacityChanged(double value) => Apply();
 
@@ -873,6 +887,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             }
 
             current.ShowStatusBar = ShowStatusBar;
+            current.AlwaysShowAllSources = AlwaysShowAllSources;
             current.Opacity = Opacity;
             current.HideFromScreenCapture = HideFromScreenCapture;
             current.Monitor = SelectedMonitor.DeviceName;

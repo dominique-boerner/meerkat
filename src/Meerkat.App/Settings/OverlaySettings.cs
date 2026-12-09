@@ -31,6 +31,12 @@ public sealed class OverlaySettings
     public bool ShowStatusBar { get; set; } = true;
 
     /// <summary>
+    /// True shows every source in the status bar at all times. Otherwise the bar names only those that
+    /// are not fine, counts the others in one chip, and shows them all while the pointer is on it.
+    /// </summary>
+    public bool AlwaysShowAllSources { get; set; }
+
+    /// <summary>
     /// Position of the status bar as fractions of the screen, from 0/0 for the top left to 1/1 for the bottom
     /// right corner; the user changes it by dragging the bar.
     /// </summary>

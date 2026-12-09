@@ -585,6 +585,11 @@
                                                            Text="{Binding OpacityText}" />
                                             </StackPanel>
                                         </local:SettingRow>
+                                        <local:SettingRow Title="Always show all sources"
+                                                          Hint="{Binding AllSourcesInfo}"
+                                                          IsChanged="{Binding IsAlwaysShowAllSourcesChanged}">
+                                            <ToggleButton Name="AlwaysShowAllSources" Theme="{StaticResource Switch}" IsChecked="{Binding AlwaysShowAllSources}" />
+                                        </local:SettingRow>
                                         <!-- Only where the system can show notifications, which stand in for the bar. -->
                                         <local:SettingRow Title="Show the status bar"
                                                           Hint="{Binding StatusBarInfo}"
