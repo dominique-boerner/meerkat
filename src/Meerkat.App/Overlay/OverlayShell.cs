@@ -658,7 +658,10 @@ public sealed class OverlayShell(
 
     private void ResizePanel(Size? size)
     {
-        settings.Current.PanelWidth = size?.Width ?? OverlaySettings.DefaultPanelWidth;
+        // On a page that needs more room than the others the drag began at that width, not at the general one.
+        settings.Current.PanelWidth = size is { } dragged
+            ? PanelPlacement.GeneralWidthAfterDrag(settings.Current.EffectivePanelWidth, NeededPanelWidth(), dragged.Width)
+            : OverlaySettings.DefaultPanelWidth;
         settings.Current.PanelHeight = size?.Height ?? OverlaySettings.DefaultPanelHeight;
         PlacePanel();
     }

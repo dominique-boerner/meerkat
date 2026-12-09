@@ -55,6 +55,20 @@ public class PanelPlacementTests
         Assert.Equal(expected, PanelPlacement.WantedWidth(general, needed));
     }
 
+    // Dragging the corner on a page that needs more room must not make every other page that wide.
+    [Theory]
+    [InlineData(680.0, null, 900.0, 900.0)]
+    [InlineData(680.0, 600.0, 900.0, 900.0)]
+    [InlineData(680.0, 1100.0, 1050.0, 680.0)]
+    [InlineData(680.0, 1100.0, 1100.0, 680.0)]
+    [InlineData(680.0, 1100.0, 1300.0, 1300.0)]
+    [InlineData(1200.0, 1100.0, 1000.0, 1000.0)]
+    [InlineData(680.0, double.NaN, 900.0, 900.0)]
+    public void ADragOnAPageThatNeedsMoreRoom_ChangesTheGeneralWidthOnlyBeyondWhatThePageNeeds(double general, double? needed, double dragged, double expected)
+    {
+        Assert.Equal(expected, PanelPlacement.GeneralWidthAfterDrag(general, needed, dragged));
+    }
+
     [Fact]
     public void ABroadPanel_IsKeptWithinTheScreen()
     {

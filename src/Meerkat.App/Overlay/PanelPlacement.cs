@@ -49,6 +49,15 @@ public sealed record PanelPlacement(Rect Bar, Rect Panel, PanelGrowth Growth, bo
     public static double WantedWidth(double general, double? needed) =>
         needed is { } value && double.IsFinite(value) ? Math.Max(general, value) : general;
 
+    /// <summary>
+    /// The general width after the corner of the panel was dragged. On a page that needs more than the
+    /// general width the panel is as wide as the page needs, and the drag starts from there: taken as it
+    /// is, any drag would make every other page that wide as well. So there the general width only
+    /// follows a drag beyond what the page needs, which is the user asking for more.
+    /// </summary>
+    public static double GeneralWidthAfterDrag(double general, double? needed, double dragged) =>
+        needed is { } value && double.IsFinite(value) && value > general && dragged <= value ? general : dragged;
+
     /// <param name="x">The position of the bar, see <see cref="StatusBarPlacement"/>.</param>
     /// <param name="area">The size of the working area.</param>
     /// <param name="bar">The size of the bar.</param>
