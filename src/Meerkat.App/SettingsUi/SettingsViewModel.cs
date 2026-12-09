@@ -336,7 +336,12 @@ public sealed partial class AdvancedSettingsViewModel(Func<IReadOnlyList<bool>> 
         ? $"{count.ToString(CultureInfo.CurrentCulture)} changed"
         : null;
 
-    public void Refresh() => OnPropertyChanged(nameof(ChangedText));
+    /// <summary>Says anew how many settings there are and how many were changed; a page may leave some out for a while.</summary>
+    public void Refresh()
+    {
+        OnPropertyChanged(nameof(CountText));
+        OnPropertyChanged(nameof(ChangedText));
+    }
 
     [RelayCommand]
     private void Reset() => reset();

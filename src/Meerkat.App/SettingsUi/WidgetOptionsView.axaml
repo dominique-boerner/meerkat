@@ -1,0 +1,110 @@
+<UserControl x:Class="Meerkat.App.SettingsUi.WidgetOptionsView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:Meerkat.App.SettingsUi">
+    <!--
+      The settings page of a widget, drawn from its options. The rows, the switch and the fold are those
+      of the settings window this view stands in, so a widget's page looks like the pages of the shell.
+    -->
+    <UserControl.DataTemplates>
+        <DataTemplate DataType="local:ToggleRowViewModel">
+            <local:SettingRow Title="{Binding Title}" Hint="{Binding Hint}" IsChanged="{Binding IsChanged}" IsVisible="{Binding IsAvailable}">
+                <ToggleButton Theme="{DynamicResource Switch}" IsChecked="{Binding Value}" />
+            </local:SettingRow>
+        </DataTemplate>
+
+        <DataTemplate DataType="local:ChoiceRowViewModel">
+            <local:SettingRow Title="{Binding Title}" Hint="{Binding Hint}" IsChanged="{Binding IsChanged}" IsVisible="{Binding IsAvailable}">
+                <Panel>
+                    <!-- Few answers are all in view, side by side. -->
+                    <Border Classes="segments" IsVisible="{Binding IsSideBySide}">
+                        <ItemsControl ItemsSource="{Binding Choices}" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="local:ChoiceItemViewModel">
+                                    <RadioButton Theme="{DynamicResource Overlay.Segment}" Content="{Binding Title}" IsChecked="{Binding IsSelected}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                    <ComboBox MinWidth="180"
+                              ItemsSource="{Binding Choices}"
+                              SelectedItem="{Binding Selected}"
+                              DisplayMemberBinding="{Binding Title}"
+                              IsVisible="{Binding IsList}" />
+                </Panel>
+            </local:SettingRow>
+        </DataTemplate>
+
+        <DataTemplate DataType="local:TextRowViewModel">
+            <local:SettingRow Title="{Binding Title}" Hint="{Binding Hint}" IsChanged="{Binding IsChanged}" IsVisible="{Binding IsAvailable}">
+                <StackPanel Width="240">
+                    <TextBox Classes.code="{Binding IsCode}"
+                             Text="{Binding Text}"
+                             PlaceholderText="{Binding Placeholder}"
+                             LostFocus="OnTextLostFocus">
+                        <TextBox.KeyBindings>
+                            <KeyBinding Gesture="Enter" Command="{Binding CommitCommand}" />
+                        </TextBox.KeyBindings>
+                    </TextBox>
+                    <!-- What was typed and refused stays in the field, with what is wrong with it below. -->
+                    <TextBlock Classes="refused"
+                               Margin="0,4,0,0"
+                               Text="{Binding Error}"
+                               TextWrapping="Wrap"
+                               IsVisible="{Binding HasError}" />
+                </StackPanel>
+            </local:SettingRow>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <UserControl.Styles>
+        <Style Selector="TextBox.code">
+            <Setter Property="FontFamily" Value="{DynamicResource Overlay.MonoFont}" />
+        </Style>
+        <Style Selector="TextBlock.refused">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel>
+        <Border Name="Options" Classes="card settings" IsVisible="{Binding HasOptions}">
+            <ItemsControl ItemsSource="{Binding Options}" Focusable="False" />
+        </Border>
+
+        <!-- What a list of options cannot say, drawn by the widget. -->
+        <ContentPresenter Name="Section" Margin="0,16,0,0" Content="{Binding Section}" IsVisible="{Binding HasSection}" />
+
+        <StackPanel IsVisible="{Binding HasAdvancedOptions}">
+            <ToggleButton Name="Advanced" Theme="{DynamicResource Fold}" Margin="0,12,0,4" IsChecked="{Binding Advanced.IsOpen}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Advanced settings" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <TextBlock Classes="fine" Margin="8,0,0,0" VerticalAlignment="Center" Text="{Binding Advanced.CountText}" />
+                    <TextBlock Classes="changed"
+                               Margin="8,0,0,0"
+                               VerticalAlignment="Center"
+                               Text="{Binding Advanced.ChangedText}"
+                               IsVisible="{Binding Advanced.ChangedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+            </ToggleButton>
+            <Border Name="AdvancedOptions" Classes="card settings" IsVisible="{Binding Advanced.IsOpen}">
+                <StackPanel>
+                    <ItemsControl ItemsSource="{Binding AdvancedOptions}" Focusable="False" />
+                    <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0">
+                        <Button Name="Reset"
+                                Theme="{DynamicResource ActionLink}"
+                                HorizontalAlignment="Right"
+                                Margin="0,10"
+                                Content="Reset to defaults"
+                                Command="{Binding Advanced.ResetCommand}" />
+                    </Border>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

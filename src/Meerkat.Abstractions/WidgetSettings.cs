@@ -1,0 +1,132 @@
+using Avalonia.Controls;
+
+namespace Meerkat.Abstractions;
+
+/// <summary>
+/// What can be set about a widget, described so that the shell draws the page: every widget then
+/// looks alike in the settings, and a widget writes no page of its own for a switch and a choice.
+/// There is no save button. The shell calls the setter of an option the moment the user changed it,
+/// and the widget stores the value and follows at once.
+/// </summary>
+public interface IWidgetSettings
+{
+    /// <summary>What the page is for, in a line below its title: "Which containers Meerkat watches". Null says nothing.</summary>
+    string? Description => null;
+
+    /// <summary>
+    /// The options, in the order they are shown. Read once when the settings open; what an option
+    /// says of its value and of whether it is available is read again after every change and whenever
+    /// <see cref="Changed"/> is raised.
+    /// </summary>
+    IReadOnlyList<WidgetOption> Options => [];
+
+    /// <summary>
+    /// What a list of options cannot say, such as a list of machines or a sign-in, drawn by the widget
+    /// itself. The shell shows it below the options and above those that are advanced. Called on the UI
+    /// thread when the settings open; return a fresh control each time, or null for a widget that needs none.
+    /// </summary>
+    Control? CreateSection() => null;
+
+    /// <summary>
+    /// Raise when the value of an option, or whether one is available, changed for another reason
+    /// than the user setting an option on the page, such as a change the section made. Raise it on
+    /// the UI thread.
+    /// </summary>
+    event EventHandler? Changed
+    {
+        add { }
+        remove { }
+    }
+}
+
+/// <summary>
+/// Something that can be set about a widget. It is one of <see cref="WidgetToggleOption"/>,
+/// <see cref="WidgetChoiceOption"/> and <see cref="WidgetTextOption"/>; the shell draws each as a row
+/// with the title, the hint below it and what sets the value at its right.
+/// </summary>
+public abstract class WidgetOption
+{
+    // Only the kinds the shell knows how to draw.
+    private protected WidgetOption()
+    {
+    }
+
+    /// <summary>What is set, in a few words: "Scan images for vulnerabilities".</summary>
+    public required string Title { get; init; }
+
+    /// <summary>What it means, in a line below the title; this is where a tooltip would have been. Null says nothing.</summary>
+    public string? Hint { get; init; }
+
+    /// <summary>
+    /// True for what few change. The shell folds these away under "Advanced settings", says how many
+    /// of them differ from their default, and offers to set them back.
+    /// </summary>
+    public bool IsAdvanced { get; init; }
+
+    /// <summary>
+    /// Whether the option can be set right now; an option that cannot is not shown, such as the
+    /// details of something that is switched off. Null for an option that is always there.
+    /// </summary>
+    public Func<bool>? IsAvailable { get; init; }
+}
+
+/// <summary>Something that is on or off, drawn as a switch.</summary>
+public sealed class WidgetToggleOption : WidgetOption
+{
+    /// <summary>Reads the value the widget has stored.</summary>
+    public required Func<bool> Get { get; init; }
+
+    /// <summary>Stores the value; the widget follows at once.</summary>
+    public required Action<bool> Set { get; init; }
+
+    /// <summary>The value of a widget nobody configured, which "Reset to defaults" returns to.</summary>
+    public bool Default { get; init; }
+}
+
+/// <summary>One of the answers to a <see cref="WidgetChoiceOption"/>.</summary>
+/// <param name="Id">What is stored and handed to the setter; the user never sees it.</param>
+/// <param name="Title">What the user reads, in a word or two: "Fast".</param>
+public sealed record WidgetChoice(string Id, string Title);
+
+/// <summary>
+/// One of a few answers. Up to three are drawn side by side, more as a list to pick from, so keep
+/// the titles short.
+/// </summary>
+public sealed class WidgetChoiceOption : WidgetOption
+{
+    public required IReadOnlyList<WidgetChoice> Choices { get; init; }
+
+    /// <summary>Reads the <see cref="WidgetChoice.Id"/> of the answer the widget has stored.</summary>
+    public required Func<string> Get { get; init; }
+
+    /// <summary>Stores the answer by its <see cref="WidgetChoice.Id"/>; the widget follows at once.</summary>
+    public required Action<string> Set { get; init; }
+
+    /// <summary>The <see cref="WidgetChoice.Id"/> of the answer of a widget nobody configured.</summary>
+    public required string Default { get; init; }
+}
+
+/// <summary>
+/// Something that is typed: a folder, an address, a number of seconds. The shell hands over what was
+/// typed when the user leaves the field or presses Enter, not at every key.
+/// </summary>
+public sealed class WidgetTextOption : WidgetOption
+{
+    /// <summary>Reads the value the widget has stored, as the user would type it.</summary>
+    public required Func<string> Get { get; init; }
+
+    /// <summary>
+    /// Stores what was typed, or refuses it: return null once it is stored, and otherwise what is wrong
+    /// with it in a sentence, which the shell shows below the field. A value that was refused is not stored.
+    /// </summary>
+    public required Func<string, string?> Set { get; init; }
+
+    /// <summary>The value of a widget nobody configured, which "Reset to defaults" returns to.</summary>
+    public string Default { get; init; } = string.Empty;
+
+    /// <summary>Shown in the field while it is empty, such as an example of what to type.</summary>
+    public string? Placeholder { get; init; }
+
+    /// <summary>True for what is read letter by letter, such as a path or an address: the field then uses the monospaced font.</summary>
+    public bool IsCode { get; init; }
+}

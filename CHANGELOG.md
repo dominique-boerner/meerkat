@@ -40,6 +40,15 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 - *About* leads to where a problem is reported and opens the log, and names the version, the system
   and the runtime in a line that *Copy* puts on the clipboard.
+- For plugins: a widget can say what can be set about it, and Meerkat draws its settings page. It
+  returns an `IWidgetSettings` from `Settings` with its options: a `WidgetToggleOption` is a switch,
+  a `WidgetChoiceOption` one of a few answers, a `WidgetTextOption` a field whose value the widget
+  may refuse with a reason. The page then looks like the pages of Meerkat: rows with a line that
+  says what an option means, and what few change folded away under *Advanced settings*, which says
+  how many of those options differ from their default and sets them back. What a list of options
+  cannot say, such as a list of machines, the widget still draws itself, in a section below the
+  options. A page a widget draws all by itself with `SettingsPage` works as before. This raises
+  the contracts to 2.4; see [Settings](docs/building-widgets.md#settings).
 
 ## [2.7.0] - 2026-12-08
 

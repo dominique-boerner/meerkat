@@ -811,17 +811,18 @@ public sealed class OverlayShell(
             var plugin = PluginOf(hosted) is { } name
                 ? described.FirstOrDefault(candidate => string.Equals(candidate.Name, name, StringComparison.OrdinalIgnoreCase))
                 : null;
+            var (view, description) = CreateSettingsView(hosted);
             return new WidgetPageViewModel(
                 hosted.Entry.Id,
                 hosted.Entry.Title,
                 !settings.Current.DisabledWidgets.Contains(hosted.Entry.Id),
-                CreateSettingsView(hosted))
+                view)
             {
                 IsFromPlugin = PluginOf(hosted) is not null,
                 Plugin = plugin,
 
-                // A plugin says about itself what its widget is for; for those of Meerkat the shell knows.
-                Subtitle = plugin?.Summary ?? SettingsPageTexts.Of(hosted.Entry.Id),
+                // The widget says what its page is for. One that does not is spoken for by its plugin, or by the shell if it is one of Meerkat.
+                Subtitle = description ?? plugin?.Summary ?? SettingsPageTexts.Of(hosted.Entry.Id),
             };
         }
 
@@ -868,16 +869,17 @@ public sealed class OverlayShell(
         return viewModel;
     }
 
-    private Control? CreateSettingsView(HostedWidget hosted)
+    private (Control? View, string? Description) CreateSettingsView(HostedWidget hosted)
     {
         try
         {
-            return hosted.Widget.SettingsPage?.CreateView();
+            return WidgetSettingsPages.Create(hosted.Widget);
         }
         catch (Exception exception)
         {
+            // What a plugin hands over is not to keep the settings from opening.
             errorLog.Write($"Widget '{hosted.Entry.Id}' failed to create its settings page", exception);
-            return null;
+            return (null, null);
         }
     }
 
