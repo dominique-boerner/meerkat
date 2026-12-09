@@ -28,6 +28,7 @@ public interface IOverlayWidget
     /// A settings page the widget draws all by itself. Kept for the widgets that were built with it;
     /// a widget that has <see cref="Settings"/> is shown with those, and this is not asked for.
     /// </summary>
+    [Obsolete("Describe what can be set through IOverlayWidget.Settings instead, which Meerkat draws like its own pages. A page returned here is still shown.")]
     IWidgetSettingsPage? SettingsPage => null;
 
     /// <summary>The widget's entry in the status bar, or null if it has nothing to report yet.</summary>

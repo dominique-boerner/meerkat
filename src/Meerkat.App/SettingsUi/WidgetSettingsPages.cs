@@ -15,7 +15,10 @@ public static class WidgetSettingsPages
     {
         if (widget.Settings is not { } described)
         {
+            // Obsolete, and still what a plugin built before the contracts 2.4 has: its page is shown as it is.
+#pragma warning disable CS0618
             return (widget.SettingsPage?.CreateView(), null);
+#pragma warning restore CS0618
         }
 
         var page = new WidgetOptionsViewModel(described);

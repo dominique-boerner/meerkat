@@ -63,7 +63,8 @@ public sealed class WidgetRegistrationTests : IDisposable
         Assert.Equal(
             [DockerWidget.WidgetId, GitWidget.WidgetId, ServerWidget.WidgetId, ServicesWidget.WidgetId, NotesWidget.WidgetId],
             widgets.Select(widget => widget.Id));
-        Assert.All(widgets, widget => Assert.True(widget.Settings is not null || widget.SettingsPage is not null));
+        // Every widget of Meerkat says what can be set about it; none draws its settings page itself any more.
+        Assert.All(widgets, widget => Assert.NotNull(widget.Settings));
         Assert.All(widgets, widget => Assert.False(string.IsNullOrEmpty(widget.Icon)));
     }
 

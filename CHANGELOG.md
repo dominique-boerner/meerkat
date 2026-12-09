@@ -74,6 +74,10 @@ The section of a version becomes the text of its GitHub release and is what Meer
   notarized by Apple, so macOS opens it without the detour a build of your own needs. As all
   releases are signed with the same certificate, macOS no longer asks for the keychain after each
   new version.
+- For plugins: `IWidgetSettingsPage` and `SettingsPage`, with which a widget draws its whole
+  settings page, are marked as obsolete. A page drawn that way is still shown. No widget of Meerkat
+  uses it any more; describe what can be set through `Settings`, see
+  [Settings](docs/building-widgets.md#settings).
 
 ### Fixed
 

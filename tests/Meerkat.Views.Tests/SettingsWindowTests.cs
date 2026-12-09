@@ -1508,6 +1508,8 @@ public sealed class SettingsWindowTests : IDisposable
         public Task<IReadOnlyList<string>> ListAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<string>>([]);
     }
 
+    // The page a widget draws itself is obsolete; that Meerkat still shows it is what this widget is for.
+#pragma warning disable CS0618
     /// <summary>A widget that says what can be set about it, and still has the page it drew before.</summary>
     private sealed class DescribedWidget : IOverlayWidget, IWidgetSettings, IWidgetSettingsPage
     {
@@ -1613,6 +1615,7 @@ public sealed class SettingsWindowTests : IDisposable
 
         public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
+#pragma warning restore CS0618
 
     /// <summary>Keeps what it is given, as the secret store of a system does.</summary>
     private sealed class Secrets : Meerkat.Abstractions.IWidgetSecretStore
