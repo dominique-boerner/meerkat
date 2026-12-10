@@ -2,6 +2,8 @@
 
 The Docker widget lists the containers of this computer and of other machines, reports the ones that crashed, and scans their images for known vulnerabilities. It needs no Docker Desktop.
 
+![The Docker page with the containers of this computer and of a machine that is only read](../images/docker-dark.png)
+
 ## At a glance
 
 - Lists all containers of a WSL distribution, on Linux those of the computer itself, with status,
@@ -55,6 +57,8 @@ Nothing is installed there unless you ask for it, and no port besides SSH is use
   restart anything. Allow that under *Edit* if you want it.
 
 ## Scanning images for vulnerabilities
+
+![The Security tab with the images of two systems and how many critical and high vulnerabilities each has](../images/docker-security-dark.png)
 
 The *Security* tab of the Docker page lists the images your containers were created from and what
 [Trivy](https://trivy.dev) finds in them. The scan runs on the machine the images are on, be it the

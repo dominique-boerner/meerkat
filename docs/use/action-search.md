@@ -2,6 +2,8 @@
 
 One hotkey opens a search field above whatever you work in. It finds what the widgets can do, and does it without the panel.
 
+![The action search asking which container to restart, with the containers of three machines](../images/action-search-dark.png)
+
 `Ctrl+Alt+A` opens the action search above any window. Type a few letters of what you want to do;
 they need not be a whole word. `↑` `↓` choose, `Enter` runs, `Esc` takes back one step and closes the
 search from the first one.

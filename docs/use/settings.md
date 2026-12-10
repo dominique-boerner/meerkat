@@ -2,12 +2,16 @@
 
 The settings have no save button: every change is stored and applied the moment you make it, and all of it is kept in one readable file.
 
+![The settings window in the dark look, on its page General](../images/settings-dark.png)
+
+![The same window in the light look](../images/settings-light.png)
+
 Open the settings from the tray icon or the gear button in the panel. There is nothing to save:
 every change is stored and applied the moment you make it. The window grows when you drag its right or
 lower edge, and opens at that size the next time.
 
-- *General* holds what concerns Meerkat as a whole: starting with Windows and the monitor Meerkat
-  appears on. *Hide Meerkat from screen sharing* keeps all of its windows out of what others see of
+- *General* holds what concerns Meerkat as a whole: starting with Windows, the monitor Meerkat
+  appears on, and under *Appearance* its look: dark, light, or as your system is. *Hide Meerkat from screen sharing* keeps all of its windows out of what others see of
   your screen, in a call or a recording, while you go on seeing them; your own screenshots leave
   Meerkat out as well then. What few change, such as the opacity of the status bar, is folded away
   under *Advanced settings*. The fold says how many of its settings differ from what Meerkat starts

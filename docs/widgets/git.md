@@ -2,6 +2,8 @@
 
 The Git widget shows the pipelines of your GitLab projects or the workflow runs of your GitHub repositories, explains the ones that failed, and lists the reviews that wait for you.
 
+![The Git page with a pipeline that failed in its test stage above the runs that are fine](../images/git-dark.png)
+
 ## At a glance
 
 - Shows the pipelines of your GitLab projects or the workflow runs of your GitHub repositories,
