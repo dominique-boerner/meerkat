@@ -15,7 +15,7 @@
   <a href="https://github.com/dominique-boerner/meerkat/actions/workflows/ci.yml"><img src="https://github.com/dominique-boerner/meerkat/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="#building-from-source"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fdominique-boerner.github.io%2Fmeerkat%2Fcoverage.json" alt="Test coverage"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0078D4" alt="Platform: Windows and Linux">
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D4" alt="Platform: Windows, Linux and macOS">
   <img src="https://img.shields.io/badge/.NET-10-512BD4" alt=".NET 10">
 </p>
 
@@ -75,7 +75,7 @@ focus from your editor.
 look for its own updates, and otherwise only the servers and services you entered; the image scan
 lets Trivy fetch its vulnerability database, and the list of plugins others built is read from the
 website of Meerkat, and a plugin fetched from where the list says, when you ask for it. Tokens and passwords are kept
-in the Windows Credential Manager, on Linux in your keyring, never in the settings file. Other machines are read-only until you
+in the Windows Credential Manager, on Linux in your keyring, on macOS in your login keychain, never in the settings file. Other machines are read-only until you
 allow more for each of them. A plugin you install runs with your rights and can read
 what the widgets report, so only install those you trust.
 ## A look at it
@@ -206,7 +206,7 @@ The pictures show sample data.
 
 | | |
 |---|---|
-| Operating system | Windows 10 or 11, x64, or Linux, x64, see [On Linux](#on-linux); the rest of this table is about Windows. |
+| Operating system | Windows 10 or 11, x64; Linux, x64, see [On Linux](#on-linux); or macOS 14 or later, see [On macOS](#on-macos). The rest of this table is about Windows. |
 | Runtime | [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (not needed for the self-contained download) |
 | Docker widget | WSL 2 with Docker Engine installed **inside** a distribution. Docker Desktop is not required. For other machines: the OpenSSH client of Windows and an SSH user who may use Docker on the host. |
 | Git widget | A personal access token for GitLab (gitlab.com or self-managed) or GitHub (github.com or Enterprise Server) |
@@ -355,13 +355,15 @@ What differs from Windows:
 
 ### Verifying a download
 
-The downloads are not signed with a code signing certificate yet. Windows therefore asks before it
-runs the setup, under *Windows protected your PC*; *More info* leads to *Run anyway*. You do not have
-to take the file on trust, though:
+The downloads for Windows are not signed with a code signing certificate yet. Windows therefore asks
+before it runs the setup, under *Windows protected your PC*; *More info* leads to *Run anyway*. The
+disk images for macOS are signed and notarized, see [On macOS](#on-macos). On no system do you have
+to take a file on trust, though:
 
 - **It is the file that was published.** Every release has a `SHA256SUMS.txt`. Compare it with
   `(Get-FileHash Meerkat-<version>-win-x64-setup.exe).Hash`. On Linux,
-  `sha256sum Meerkat-<version>-linux-x64.tar.gz` prints the figure to compare.
+  `sha256sum Meerkat-<version>-linux-x64.tar.gz` prints the figure to compare, on macOS
+  `shasum -a 256 Meerkat-<version>-osx-arm64.dmg`.
 - **It was built from this source.** From release 1.12.0 on, GitHub states with its signature
   that a download was built by the release workflow of this repository from the tagged commit. The
   [GitHub CLI](https://cli.github.com) checks a file against that statement:
@@ -464,7 +466,7 @@ the machine is used for.
 
 - Hosts from your `~/.ssh/config` are offered by name; for others enter host name, user and port.
 - Meerkat signs in with the keys your SSH agent or configuration provides, with a key file you
-  pick, or with a password. A password is stored in the Windows Credential Manager (on Linux in your keyring) under
+  pick, or with a password. A password is stored in the Windows Credential Manager (on Linux in your keyring, on macOS in your login keychain) under
   `Meerkat:machine/...`, never in `settings.json`; where the machine allows it, a key is the safer
   choice. It is kept for the address, port and user it was entered for: change one of them and
   Meerkat asks for it again.
@@ -575,7 +577,7 @@ where the access token is, once a connection proved that it works, under
 changing the server URL it is not sent to the new one. Both are sent over `https` only. *Remove
 stored token* removes the client secret too.
 
-The access token is stored in the Windows Credential Manager (on Linux in your keyring) under
+The access token is stored in the Windows Credential Manager (on Linux in your keyring, on macOS in your login keychain) under
 `Meerkat:git/...`, never in `settings.json`. The widget only talks to the server you configured, with one exception: where that
 server keeps the log of a job elsewhere, as GitHub does, the log is loaded from there over `https`,
 without your access token or service token.
@@ -753,7 +755,10 @@ figure for `main`; the workflow *Pages* measures it with every change there.
 | `samples/Meerkat.Plugins.LogHints` | A plugin without a widget, which extends Meerkat with an action on what widgets report |
 | `samples/Meerkat.Plugins.MachineDemo` | A plugin without a widget, which adds actions to the menu of every machine and reaches none of them |
 | `templates/Meerkat.Templates` | The template `dotnet new meerkat-plugin` creates a plugin from |
-| `tests/Meerkat.Tests` | Unit tests (xUnit) |
+| `tests/Meerkat.Tests` | Unit tests (xUnit) of the shell and the widgets |
+| `tests/Meerkat.Views.Tests` | Tests of the views, on a screen that only exists in memory |
+| `tests/Meerkat.Platform.Tests` | Tests of what is the same on every system |
+| `tests/Meerkat.Platform.Windows.Tests`, `.Linux.Tests`, `.MacOS.Tests` | Tests against the real system, each run on its own |
 
 ### Test environment for the Docker widget
 
@@ -804,8 +809,9 @@ is the reference for both a plugin and a built-in widget.
 ## Releases
 
 Releases are built by GitHub Actions. Pushing a tag of the form `v<major>.<minor>.<patch>` runs the
-tests, publishes both archives, the setup, the packages for plugins and a list of what Meerkat is
-made of with SHA-256 checksums, attests where the downloads come from and creates the GitHub release:
+tests, publishes the setup and both archives for Windows, both archives for Linux, both disk images
+for macOS, the packages for plugins and a list of what Meerkat is made of with SHA-256 checksums,
+attests where the downloads come from and creates the GitHub release:
 
 ```powershell
 git tag v1.0.0
@@ -815,6 +821,10 @@ git push origin v1.0.0
 The setup is built from [build/installer/Meerkat.iss](build/installer/Meerkat.iss) with
 [Inno Setup](https://jrsoftware.org/isinfo.php) 6.3 or later. `./build/Publish-Release.ps1` needs it
 on your computer as well, unless you pass `-SkipInstaller`.
+
+The disk images for macOS are signed and notarized by the release; [Signing for macOS](docs/signing-for-macos.md)
+tells what that needs. [Signing updates](docs/signing-updates.md) does the same for the signature of
+the checksums, which the updater verifies.
 
 If the repository has a secret named `WINGET_TOKEN`, a release without a version suffix also opens
 the pull request that brings it to winget as `DominiqueBoerner.Meerkat`. The token is a classic

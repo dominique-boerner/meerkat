@@ -114,7 +114,7 @@ footer a{color:var(--muted);text-decoration:none}footer a:hover{color:var(--text
       Meerkat
     </a>
     <div class="links">
-      <a href="../#demo">Demo</a><a href="../#widgets">Widgets</a><a href="../#hotkeys">Hotkeys</a><a href="../#install">Install</a><a class="here" href="./">Build a widget</a>
+      <a href="../#see">See</a><a href="../#act">Act</a><a href="../#keep">Keep</a><a href="../#plugins">Plugins</a><a href="../#install">Install</a><a class="here" href="./">Build a plugin</a>
     </div>
     <a class="btn" href="https://github.com/dominique-boerner/meerkat">GitHub</a>
   </div>
@@ -125,7 +125,7 @@ footer a{color:var(--muted);text-decoration:none}footer a:hover{color:var(--text
     <div class="eyebrow">guide · plugins</div>
     <h1>Build a widget for Meerkat.</h1>
     <p>Every setup has something nobody else has: a backup, a machine to wake, a deployment of your own. A widget for it does not have to become part of Meerkat. You build it in a repository of your own, copy the result into a folder, and an unchanged Meerkat loads it. This guide goes from an empty folder to a widget that watches something real, with a status, alerts, a page, settings and an action.</p>
-    <div class="facts"><span><b>You need</b> the .NET 10 SDK and Meerkat 2</span><span><b>You write</b> C# and a little XAML for Avalonia</span><span><b>First widget</b> in about five minutes</span></div>
+    <div class="facts"><span><b>You need</b> the .NET 10 SDK and Meerkat 2.8</span><span><b>You write</b> C# and a little XAML for Avalonia</span><span><b>First widget</b> in about five minutes</span></div>
   </div>
 </header>
 
@@ -177,10 +177,10 @@ footer a{color:var(--muted);text-decoration:none}footer a:hover{color:var(--text
       <h2><span class="n">02</span>What you need</h2>
       <ul>
         <li><strong>The .NET 10 SDK.</strong> <code>dotnet --version</code> tells whether it is there.</li>
-        <li><strong>Meerkat 2.0 or later</strong>, installed from the <a href="https://github.com/dominique-boerner/meerkat/releases/latest">latest release</a>. You do not need its source.</li>
+        <li><strong>Meerkat 2.8 or later</strong>, installed from the <a href="https://github.com/dominique-boerner/meerkat/releases/latest">latest release</a>. You do not need its source.</li>
         <li><strong>An editor for C#</strong>: Visual Studio, Rider or Visual Studio Code.</li>
       </ul>
-      <p>The steps are written for Windows, which the downloads of a release are for. Meerkat also runs on Linux, built from its source, and a plugin is the same on both: it targets <code>net10.0</code> and names no system. Where a folder or a step differs on Linux, the guide says so.</p>
+      <p>The steps are written for Windows. Meerkat also runs on Linux and on macOS, and a plugin is the same on all three: it targets <code>net10.0</code> and names no system. Where a folder or a step differs there, the guide says so.</p>
       <div class="note"><p><strong>A plugin for Meerkat 1.x?</strong> Up to 1.19 a widget handed out controls of WPF. Such a plugin is not loaded by Meerkat 2; <a href="https://github.com/dominique-boerner/meerkat/blob/main/docs/moving-plugins-to-2.md">Moving a plugin to 2.0</a> says what to change.</p></div>
     </section>
 
@@ -213,7 +213,7 @@ cd Acme.Certificates</code></pre>
       </ul>
       <div class="note warn"><p><strong>Exit Meerkat before every install.</strong> A loaded plugin keeps its files open, so they cannot be replaced while Meerkat runs. The target says so when it fails for that reason.</p></div>
       <p>This is the loop for everything that follows: exit Meerkat, <code>dotnet build -t:InstallPlugin</code>, start Meerkat.</p>
-      <div class="note"><p><strong>On Linux</strong> the plugins folder is <code>~/.local/share/Meerkat/plugins</code>. The target <code>InstallPlugin</code> copies the plugin there, to <code>~/.local/share/Meerkat/plugins/Acme.Certificates</code>.</p></div>
+      <div class="note"><p><strong>On Linux</strong> the plugins folder is <code>~/.local/share/Meerkat/plugins</code>, <strong>on macOS</strong> <code>~/Library/Application Support/Meerkat/plugins</code>. The target <code>InstallPlugin</code> copies the plugin there, into a folder <code>Acme.Certificates</code>. On a Mac, Meerkat is ended from its icon in the menu bar.</p></div>
     </section>
 
     <section id="tour">
@@ -233,14 +233,14 @@ cd Acme.Certificates</code></pre>
 &lt;EnableDynamicLoading&gt;true&lt;/EnableDynamicLoading&gt;
 
 &lt;!-- Meerkat brings the contracts itself, so they are built against but not copied. --&gt;
-&lt;PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="2.0.0" ExcludeAssets="runtime" /&gt;</code></pre>
+&lt;PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="2.4.0" ExcludeAssets="runtime" /&gt;</code></pre>
       <p>Avalonia comes with the contracts, in the version Meerkat uses; do not reference it yourself in another one. Other NuGet packages are referenced as usual. Their libraries are copied next to the plugin and belong to it alone, so two plugins may bring different versions of the same library.</p>
       <p>In <code>CertificatesWidget.cs</code>, note the constructor: it asks for <code>IOverlayState</code>, and Meerkat hands it over. That is how a widget gets all <a href="#more">services of the shell</a>.</p>
     </section>
 
     <section id="check">
       <h2><span class="n">06</span>Watch something</h2>
-      <p>Now the widget gets something to watch. The next four steps each add or replace one file; the project builds again after the last of them.</p>
+      <p>Now the widget gets something to watch. The next four steps each add or replace a file or two; the project builds again after the last of them.</p>
       <p>Start with the part that knows nothing of Meerkat: connect to a host, read its certificate, and say how long it is still valid. Add a file <code>CertificateCheck.cs</code>:</p>
       <pre data-lang="cs"><span class="file">CertificateCheck.cs</span><code>using System.Net.Security;
 using System.Net.Sockets;
@@ -296,9 +296,8 @@ public static class CertificateCheck
 
     <section id="settings">
       <h2><span class="n">07</span>Settings</h2>
-      <p>Which hosts to watch is for the user to say. Settings are a plain class; Meerkat stores it as JSON in the settings file of the user, under the id of the widget. Add <code>CertificatesSettings.cs</code>:</p>
-      <pre data-lang="cs"><span class="file">CertificatesSettings.cs</span><code>using Avalonia.Controls;
-using Meerkat.Abstractions;
+      <p>Which hosts to watch is for the user to say. Settings are a plain class; Meerkat stores it as JSON in the settings file of the user, under the id of the widget. The page on which the user sets them is not yours to draw: the widget says what can be set, and Meerkat draws it like every other page of its settings. Add <code>CertificatesSettings.cs</code>:</p>
+      <pre data-lang="cs"><span class="file">CertificatesSettings.cs</span><code>using Meerkat.Abstractions;
 
 namespace Acme.Certificates;
 
@@ -308,19 +307,28 @@ public sealed class CertificatesSettings
     public List&lt;string&gt; Hosts { get; set; } = [];
 }
 
-public sealed class CertificatesSettingsPage(IWidgetSettingsStore store, string widgetId, Action changed) : IWidgetSettingsPage
+/// &lt;summary&gt;What can be set. Meerkat draws the page of the settings from it.&lt;/summary&gt;
+public sealed class CertificatesWidgetSettings(IWidgetSettingsStore store, string widgetId, Action changed) : IWidgetSettings
 {
-    // Called every time the settings open, so the view always starts from what is stored.
-    public Control CreateView()
-    {
-        var view = new CertificatesSettingsView { Store = Store };
-        view.Show(store.Load&lt;CertificatesSettings&gt;(widgetId).Hosts);
-        return view;
-    }
+    public string Description =&gt; "Which hosts Meerkat reads the certificate of, and warns you before it expires.";
+
+    public IReadOnlyList&lt;WidgetOption&gt; Options =&gt;
+    [
+        new WidgetTextOption
+        {
+            Title = "Hosts",
+            Hint = "Separated by commas. The certificate on port 443 is checked.",
+            Placeholder = "example.com, example.org",
+            IsCode = true,
+            Get = () =&gt; string.Join(", ", store.Load&lt;CertificatesSettings&gt;(widgetId).Hosts),
+            Set = Store,
+        },
+    ];
 
     // Stores the hosts if all of them are valid; otherwise it says what is wrong and stores nothing.
-    private string? Store(IReadOnlyList&lt;string&gt; hosts)
+    private string? Store(string text)
     {
+        var hosts = text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var invalid = hosts.FirstOrDefault(host =&gt; Uri.CheckHostName(host) == UriHostNameType.Unknown);
         if (invalid is not null)
         {
@@ -334,51 +342,22 @@ public sealed class CertificatesSettingsPage(IWidgetSettingsStore store, string 
         return null;
     }
 }</code></pre>
-      <p>The page checks what was entered and stores it. What the user sees is a view of its own, which only shows the field and says what is wrong. Add a user control <code>CertificatesSettingsView.axaml</code>:</p>
-      <pre data-lang="xml"><span class="file">CertificatesSettingsView.axaml</span><code>&lt;UserControl x:Class="Acme.Certificates.CertificatesSettingsView"
-             xmlns="https://github.com/avaloniaui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"&gt;
-    &lt;StackPanel&gt;
-        &lt;StackPanel Orientation="Horizontal"&gt;
-            &lt;TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="Hosts" /&gt;
-            &lt;ContentControl Theme="{DynamicResource Overlay.Info}"
-                            ToolTip.Tip="One host per line, such as example.com. The certificate on port 443 is checked." /&gt;
-        &lt;/StackPanel&gt;
-        &lt;TextBox x:Name="Hosts" AcceptsReturn="True" MinLines="4" LostFocus="OnHostsLostFocus" /&gt;
-        &lt;TextBlock x:Name="Problem" Margin="0,6,0,0" Foreground="{DynamicResource Overlay.Danger}" IsVisible="False" /&gt;
-    &lt;/StackPanel&gt;
-&lt;/UserControl&gt;</code></pre>
-      <pre data-lang="cs"><span class="file">CertificatesSettingsView.axaml.cs</span><code>using Avalonia.Controls;
-using Avalonia.Interactivity;
-
-namespace Acme.Certificates;
-
-public partial class CertificatesSettingsView : UserControl
-{
-    public CertificatesSettingsView() =&gt; InitializeComponent();
-
-    /// &lt;summary&gt;Stores the hosts that were entered, and answers what is wrong with them, if anything.&lt;/summary&gt;
-    public Func&lt;IReadOnlyList&lt;string&gt;, string?&gt;? Store { get; set; }
-
-    public void Show(IEnumerable&lt;string&gt; hosts) =&gt; Hosts.Text = string.Join(Environment.NewLine, hosts);
-
-    // There is no save button: the field is stored when it is left, if all of it is valid.
-    private void OnHostsLostFocus(object? sender, RoutedEventArgs e)
-    {
-        var hosts = (Hosts.Text ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var problem = Store?.Invoke(hosts);
-        Problem.Text = problem;
-        Problem.IsVisible = problem is not null;
-    }
-}</code></pre>
-      <p>A view has a constructor without parameters, as Avalonia expects of a control written in XAML. What it needs is handed to it after it was made, here as <code>Store</code>.</p>
-      <p>The settings window of Meerkat has <strong>no save button</strong>, so a page stores every change itself:</p>
+      <p>An option has a title, a hint that says what it means, and two functions: <code>Get</code> reads the value that is stored, <code>Set</code> stores a new one. There are three kinds:</p>
+      <div class="tbl"><table>
+        <tr><th>Option</th><th>Drawn as</th></tr>
+        <tr><td><code>WidgetToggleOption</code></td><td>A switch, for what is on or off</td></tr>
+        <tr><td><code>WidgetChoiceOption</code></td><td>Up to three answers side by side, more as a list</td></tr>
+        <tr><td><code>WidgetTextOption</code></td><td>A field, handed over when the user leaves it or presses Enter</td></tr>
+      </table></div>
+      <p>The settings window of Meerkat has <strong>no save button</strong>, so every change is stored at once:</p>
       <ul>
-        <li>Store a value as soon as it is complete and valid: a check box when it changes, a text field when it is left.</li>
-        <li>Do not store what is not valid. Say next to the field what is wrong, and keep what was stored last.</li>
-        <li>Keep explanations out of the page. They go into the tooltip of the small info symbol, <code>Overlay.Info</code>.</li>
-        <li>Let the widget follow at once. Here the page calls <code>changed</code>, and the widget checks again.</li>
+        <li>Store a value in <code>Set</code>, as soon as it arrives.</li>
+        <li>Do not store what is not valid. The <code>Set</code> of a field returns what is wrong as a sentence, which Meerkat shows below the field, and keeps what was stored last.</li>
+        <li>Explain an option in its <code>Hint</code>, the line below its title. There are no tooltips to find.</li>
+        <li>Let the widget follow at once. Here <code>Store</code> calls <code>changed</code>, and the widget checks again.</li>
       </ul>
+      <p>What a list of options cannot say, such as a sign-in or a list of machines, a widget draws itself as a section above the options; the <a href="https://github.com/dominique-boerner/meerkat/blob/main/docs/building-widgets.md#settings">reference</a> has that, and options that are folded away as advanced.</p>
+      <div class="note"><p><strong>This needs the contracts 2.4</strong>, which Meerkat brings from 2.8.0 on. Before, a widget drew its whole page as an <code>IWidgetSettingsPage</code>. Such a page is still shown, but it is marked as obsolete.</p></div>
     </section>
 
     <section id="page">
@@ -437,7 +416,8 @@ public partial class CertificatesView : UserControl
         <tr><td>Control themes</td><td><code>Overlay.Button</code> <code>Overlay.PrimaryButton</code> <code>Overlay.IconButton</code> <code>Overlay.Chip</code> <code>Overlay.Meter</code> <code>Overlay.ColumnHeader</code> <code>Overlay.Hint</code> <code>Overlay.FormLabel</code></td></tr>
       </table></div>
       <p>A control theme is set with <code>Theme</code>, as <code>Overlay.Hint</code> is above, and an element has only one. Take the fonts from the theme instead of naming one such as Segoe UI: the keys also name fonts that Linux has. The icon of a widget is a glyph of <code>Overlay.IconFont</code>, which has the icons the <a href="https://github.com/dominique-boerner/meerkat/blob/main/docs/building-widgets.md#icons">reference lists</a> and no others.</p>
-      <p>The panel provides the background, so a page sets none. It is about 560 pixels wide.</p>
+      <p>The panel provides the background, so a page sets none. It is about 640 pixels wide until the user drags the panel wider; a page that needs more says so with <code>MinimumPanelWidth</code>.</p>
+      <p>A view has a constructor without parameters, as Avalonia expects of a control written in XAML. What it needs is handed to it after it was made, here as <code>OpenSettings</code>.</p>
       <p>The button of the empty page does what the widget hands it as <code>OpenSettings</code>. In the next step that is a method of a second service of the shell: <code>IOverlayCommands</code> opens the settings, a web address in the browser, or the page of a widget.</p>
     </section>
 
@@ -485,7 +465,7 @@ public sealed class CertificatesWidget(
         }
     }
 
-    public IWidgetSettingsPage SettingsPage =&gt; new CertificatesSettingsPage(settingsStore, WidgetId, () =&gt; _ = RefreshAsync(CancellationToken.None));
+    public IWidgetSettings Settings =&gt; new CertificatesWidgetSettings(settingsStore, WidgetId, () =&gt; _ = RefreshAsync(CancellationToken.None));
 
     public WidgetStatus? Status { get; private set; }
 
@@ -640,15 +620,14 @@ public sealed class CertificatesWidget(
       <pre data-lang="ps"><code>dotnet build -t:InstallPlugin</code></pre>
       <ol class="steps">
         <li>The chip is gone: without hosts there is nothing to report. Open the panel, go to <em>Certificates</em>, and choose <em>Open settings</em>.</li>
-        <li>On the page of the widget, enter two hosts, one per line, and leave the field:
-          <pre data-lang="txt"><code>example.com
-expired.badssl.com</code></pre>
+        <li>On the page of the widget, enter two hosts and press <kbd>Enter</kbd>:
+          <pre data-lang="txt"><code>example.com, expired.badssl.com</code></pre>
           The second is a public test host whose certificate has expired on purpose.</li>
         <li>The status bar now shows <em>Certificates 1/2</em> in red, and a card says that the certificate of expired.badssl.com has expired.</li>
         <li>Press <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>A</kbd>, type “cert”, and run <em>Check certificates now</em>.</li>
-        <li>Enter a line that is no host name, such as <code>not a host</code>. The page says so and stores nothing.</li>
+        <li>Enter something that is no host name, such as <code>not a host</code>. The page says so below the field and stores nothing.</li>
       </ol>
-      <p>That is a complete widget in seven files.</p>
+      <p>That is a complete widget in five files.</p>
     </section>
 
     <section id="rules">
@@ -791,15 +770,15 @@ secretStore.Delete("acme-certificates/token");</code></pre>
         <tr><td>The folder holds no <em>Name</em>.dll. A plugin's assembly is named like its folder.</td><td>Name the folder like the assembly. <code>InstallPlugin</code> does.</td></tr>
         <tr><td>It holds no public class that implements IOverlayWidget or IMeerkatPlugin.</td><td>Make the class of the widget or of the plugin <code>public</code> and not abstract.</td></tr>
         <tr><td>It is not built against Meerkat.Abstractions, so it is no plugin for Meerkat.</td><td>Reference the package of the contracts.</td></tr>
-        <tr><td>It needs Meerkat.Abstractions 2.1, this Meerkat brings 2.0. Update Meerkat.</td><td>Update Meerkat, or build against the older version of the contracts; see <a href="#versions">Versions</a>.</td></tr>
+        <tr><td>It needs Meerkat.Abstractions 2.4, this Meerkat brings 2.3. Update Meerkat.</td><td>Update Meerkat, or build against the older version of the contracts; see <a href="#versions">Versions</a>.</td></tr>
         <tr><td>It was built for Meerkat.Abstractions 1.5, this Meerkat brings 2.0. The plugin has to be rebuilt.</td><td>Reference the new major version, and follow <a href="https://github.com/dominique-boerner/meerkat/blob/main/docs/moving-plugins-to-2.md">what changed</a>.</td></tr>
         <tr><td><em>Widget</em> uses the id '…', which another widget has already; it is not used.</td><td>Choose an id with a prefix of your own.</td></tr>
         <tr><td><em>Widget</em> could not be created: …</td><td>The constructor threw, or asks for something Meerkat does not offer.</td></tr>
         <tr><td>Another plugin of the same name was found first; this one is not used.</td><td>The plugin lies in both plugins folders. The one of the user wins.</td></tr>
       </table></div>
-      <p>The plugin is not in the list at all? Then it is not in a folder below <code>%LocalAppData%\Meerkat\plugins</code>, on Linux <code>~/.local/share/Meerkat/plugins</code>. <em>Open plugins folder</em> on the same page leads there.</p>
+      <p>The plugin is not in the list at all? Then it is not in a folder below <code>%LocalAppData%\Meerkat\plugins</code>, on Linux <code>~/.local/share/Meerkat/plugins</code>, on macOS <code>~/Library/Application Support/Meerkat/plugins</code>. <em>Open plugins folder</em> on the same page leads there.</p>
       <h3>The error log</h3>
-      <p>What a widget throws is written to <code>%AppData%\Meerkat\error.log</code>, on Linux <code>~/.config/Meerkat/error.log</code>, with the stack trace.</p>
+      <p>What a widget throws is written to <code>%AppData%\Meerkat\error.log</code>, on Linux <code>~/.config/Meerkat/error.log</code>, on macOS <code>~/Library/Logs/Meerkat/error.log</code>, with the stack trace.</p>
       <h3>The debugger</h3>
       <p><code>InstallPlugin</code> builds for debugging and copies the symbols along. Start Meerkat, attach the debugger of your editor to the process <code>Meerkat</code>, and breakpoints in the plugin are hit.</p>
       <h3>The build cannot copy the plugin</h3>
@@ -811,11 +790,11 @@ secretStore.Delete("acme-certificates/token");</code></pre>
       <p>The package of the contracts carries a version of its own, not that of Meerkat, and it only moves when the contracts do. A new minor version only adds; a new major version may remove or change. Meerkat loads a plugin built against the same major version and a minor version up to its own:</p>
       <div class="tbl"><table>
         <tr><th>Built against</th><th>Meerkat brings</th><th></th></tr>
-        <tr><td>2.0</td><td>2.3</td><td>Loaded: a minor version only adds</td></tr>
-        <tr><td>2.4</td><td>2.3</td><td>Refused: the plugin may use what this Meerkat lacks</td></tr>
+        <tr><td>2.0</td><td>2.4</td><td>Loaded: a minor version only adds</td></tr>
+        <tr><td>2.5</td><td>2.4</td><td>Refused: the plugin may use what this Meerkat lacks</td></tr>
         <tr><td>1.x</td><td>2.0</td><td>Refused: something a plugin may use changed</td></tr>
       </table></div>
-      <p>The contracts 2.0 came with Meerkat 2.0.0: a widget hands out controls of Avalonia instead of WPF. Meerkat up to 1.19 loads plugins built against 1.x only, Meerkat 2 those built against 2.x only.</p>
+      <p>The contracts 2.0 came with Meerkat 2.0.0: a widget hands out controls of Avalonia instead of WPF. The contracts 2.4, which the template builds against, came with Meerkat 2.8.0. Meerkat up to 1.19 loads plugins built against 1.x only, Meerkat 2 those built against 2.x only.</p>
       <p>So <strong>raise the version of the contracts only when the plugin needs what was added</strong>. Whoever uses your plugin with an older Meerkat can then keep both. A version of the contracts that was published never changes again; every change of Meerkat is checked against that.</p>
     </section>
 
@@ -826,11 +805,11 @@ secretStore.Delete("acme-certificates/token");</code></pre>
       <p>Whoever uses the plugin copies the content of <code>bin\Release\net10.0</code> into a folder named like the assembly:</p>
       <div class="tbl"><table>
         <tr><th>For</th><th>Folder</th></tr>
-        <tr><td>One user</td><td><code>%LocalAppData%\Meerkat\plugins\Acme.Certificates</code>, on Linux <code>~/.local/share/Meerkat/plugins/Acme.Certificates</code></td></tr>
+        <tr><td>One user</td><td><code>%LocalAppData%\Meerkat\plugins\Acme.Certificates</code>, on Linux <code>~/.local/share/Meerkat/plugins/Acme.Certificates</code>, on macOS <code>~/Library/Application Support/Meerkat/plugins/Acme.Certificates</code></td></tr>
         <tr><td>Everybody who uses the computer</td><td><code>plugins\Acme.Certificates</code> next to the program of Meerkat, which an administrator fills</td></tr>
       </table></div>
       <p>Updates of Meerkat leave both folders alone.</p>
-      <p>The same plugin runs on Windows and on Linux, unless it calls one of them directly. Guard such code with <code>OperatingSystem.IsWindows()</code>, and let the widget say in its status what it cannot do elsewhere.</p>
+      <p>The same plugin runs on Windows, on Linux and on macOS, unless it calls one of them directly. Guard such code with <code>OperatingSystem.IsWindows()</code>, and let the widget say in its status what it cannot do elsewhere.</p>
       <div class="note warn"><p><strong>A plugin runs with all rights of the user.</strong> It can read files, reach the network and read what other widgets stored in the keyring of the system. Meerkat only loads what lies in the two folders, and fetches a plugin only when the user chooses <em>Install</em> on the page <em>Plugins</em>. Say where the source of your plugin is, so that those who install it can decide whether to trust it.</p></div>
       <h3>Let Meerkat install it</h3>
       <p>The page <em>Plugins</em> of the settings lists what others built, from a registry in the repository of Meerkat, and installs a plugin from there. The project from the template is prepared for it:</p>

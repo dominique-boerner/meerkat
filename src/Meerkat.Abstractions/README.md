@@ -12,13 +12,15 @@ with this package you build a widget of your own as a plugin, without the source
   </PropertyGroup>
   <ItemGroup>
     <!-- Meerkat brings the contracts itself, so they are built against but not copied. -->
-    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="2.0.0" ExcludeAssets="runtime" />
+    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="2.4.0" ExcludeAssets="runtime" />
   </ItemGroup>
 </Project>
 ```
 
 Every public class that implements `IOverlayWidget` becomes a widget. Build the project and copy its
-output into a folder of the same name as the assembly below `%LocalAppData%\Meerkat\plugins`.
+output into a folder of the same name as the assembly below `%LocalAppData%\Meerkat\plugins`, on
+Linux below `~/.local/share/Meerkat/plugins`, on macOS below
+`~/Library/Application Support/Meerkat/plugins`.
 
 The template `DominiqueBoerner.Meerkat.Templates` creates such a project with a first widget:
 `dotnet new install DominiqueBoerner.Meerkat.Templates`, then `dotnet new meerkat-plugin -n Acme.Deploys`.

@@ -21,9 +21,8 @@ Something that touches security does not belong into a public issue. See [SECURI
 
 ## Getting started
 
-Meerkat is being moved from WPF to Avalonia. It is built and tested on Windows, with the .NET 10 SDK.
-Every window is on Avalonia by now; a few things around them are still missing (see the changelog),
-and nothing is released from `main` yet:
+Meerkat is built with Avalonia and the .NET 10 SDK, on Windows, on Linux or on a Mac; releases are
+made from `main`:
 
 ```powershell
 git clone https://github.com/dominique-boerner/meerkat.git
@@ -43,7 +42,8 @@ try the Docker widget with, and how to fill the Git widget with made-up data.
   Docker, SSH or a window: the folders of the tests hold fakes for all of these. What talks to
   Windows itself is in `src/Meerkat.Platform.Windows` and is tested against the real system, in
   `tests/Meerkat.Platform.Windows.Tests`; for Linux it is `src/Meerkat.Platform.Linux` and
-  `tests/Meerkat.Platform.Linux.Tests`. What is the same on every system is tested in
+  `tests/Meerkat.Platform.Linux.Tests`, for macOS `src/Meerkat.Platform.MacOS` and
+  `tests/Meerkat.Platform.MacOS.Tests`. What is the same on every system is tested in
   `tests/Meerkat.Platform.Tests`, which also run on Linux.
 - **A build without warnings.** Warnings are errors here, and the code style of `.editorconfig` is
   checked by the build.

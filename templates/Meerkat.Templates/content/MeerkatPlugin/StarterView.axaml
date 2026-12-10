@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!--
         The theme of the shell is reached with DynamicResource, so the page looks like the built-in
-        ones. The panel provides the background; the page is about 560 pixels wide.
+        ones. The panel provides the background; the page is about 640 pixels wide.
     -->
     <StackPanel Margin="16">
         <TextBlock Text="LAST CHECKED" Theme="{DynamicResource Overlay.ColumnHeader}" />

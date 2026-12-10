@@ -20,12 +20,13 @@ maintained alongside it.
 ## What a release comes with
 
 - `SHA256SUMS.txt` with the checksum of every file of the release.
-- Once [signing is set up](docs/signing-updates.md): `SHA256SUMS.txt.sig`, a signature of that file
-  which the updater verifies with the public key built into the installed version.
+- `SHA256SUMS.txt.sig`, a [signature of that file](docs/signing-updates.md) which the updater
+  verifies with the public key built into the installed version.
 - From release 1.12.0 on: a statement signed by GitHub that each download was built by the
   release workflow of this repository from the tagged commit, and a list of the packages the
   application is made of (`Meerkat-<version>-sbom.cdx.json`).
 
 How to check a download is described in the
-[README](README.md#verifying-a-download). The downloads are not signed with a code signing
-certificate yet, which is why Windows asks before it runs the setup.
+[README](README.md#verifying-a-download). The downloads for Windows are not signed with a code
+signing certificate yet, which is why Windows asks before it runs the setup. The disk images for
+macOS are [signed and notarized](docs/signing-for-macos.md).

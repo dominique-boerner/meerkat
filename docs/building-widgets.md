@@ -167,7 +167,8 @@ A plugin is a folder that holds an assembly of the same name:
     Some.Library.dll      whatever else the plugin needs
 ```
 
-On Linux that folder is `~/.local/share/Meerkat/plugins`. Meerkat looks into it when it starts, and
+On Linux that folder is `~/.local/share/Meerkat/plugins`, on macOS
+`~/Library/Application Support/Meerkat/plugins`. Meerkat looks into it when it starts, and
 into a `plugins` folder next to its program, `Meerkat.exe` on Windows,
 where an administrator can install plugins for everybody who uses the computer. Updates of Meerkat
 leave both alone. *Open plugins folder* on the *Plugins* page of the settings leads there; the page
@@ -226,7 +227,7 @@ for widgets that reach other machines. The assemblies in them are named `Meerkat
   </PropertyGroup>
   <ItemGroup>
     <!-- Meerkat brings the contracts itself, so they are built against but not copied. -->
-    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="2.0.0" ExcludeAssets="runtime" />
+    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="2.4.0" ExcludeAssets="runtime" />
   </ItemGroup>
 </Project>
 ```
@@ -352,7 +353,7 @@ each. To have a plugin of yours on it, open a pull request that adds one file, t
 | `Version` | Optional: the version that is offered, as the assembly states it, such as `1.4.0`. |
 | `Download` | Optional: what to fetch to install the plugin, see below. |
 
-A plugin is expected to run on Windows and on Linux, as Meerkat does. Name one of them only if the
+A plugin is expected to run on Windows, on Linux and on macOS, as Meerkat does. Name one of them only if the
 plugin is about something the other does not have, and say so in its README; do not name one you
 did not try it on.
 
@@ -896,12 +897,13 @@ Request these through constructor injection.
 
 | Service | Use it to |
 |---|---|
-| `IWidgetMachineActions` | Read what other widgets offer for a machine, for a widget that shows machines. |
 | `IOverlayState` | Read whether Meerkat is visible and whether the panel is open, and react to changes through `Changed`. |
 | `IWidgetSettingsStore` | Load and save a settings object for your widget. It is stored as JSON in the user's settings file. |
 | `IWidgetSecretStore` | Keep secrets such as access tokens in the keyring of the system (on Windows the Credential Manager) instead of the settings file. |
 | `IOverlayCommands` | Ask the shell to open the settings window, the page of the settings on which machines are entered, a web address in the browser or the page of a widget in the panel. |
+| `IPowerStatus` | Read whether the computer runs on battery, to hold back costly work. |
 | `IMeerkatApp` | Add to what Meerkat and its widgets show, and read what widgets share, see [Extending Meerkat](#extending-meerkat). |
+| `IWidgetMachineActions` | Obsolete: read what widgets offer for a machine as the contracts 2.0 had it, see [The earlier way](#the-earlier-way). |
 
 A widget that needs to reach other machines can reference the `Meerkat.Ssh` project and request
 `ISshClient`. It runs commands through the OpenSSH client of the system, so the user's SSH configuration,
