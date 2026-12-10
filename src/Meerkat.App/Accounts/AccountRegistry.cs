@@ -91,6 +91,14 @@ public sealed class AccountRegistry : IMeerkatAccounts
     /// <summary>Raised when something said that it uses other accounts than before.</summary>
     public event EventHandler? UsesChanged;
 
+    /// <summary>Raised with the id of an account when something asks for the page Accounts to be opened at it.</summary>
+    public event EventHandler<string>? ShowRequested;
+
+    /// <summary>True once something opens the page when asked to, which is what the shell does.</summary>
+    public bool CanShow => ShowRequested is not null;
+
+    public void Show(string accountId) => ShowRequested?.Invoke(this, accountId);
+
     private List<StoredAccount> Stored => (_current ??= Load()).Accounts;
 
     public IReadOnlyList<Account> All() => [.. Stored.Select(ToAccount)];

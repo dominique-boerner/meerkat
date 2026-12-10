@@ -809,6 +809,13 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    /// <summary>Shows the page of the accounts with one of them open, for its secret to be entered again.</summary>
+    public void SelectAccount(string accountId)
+    {
+        SelectAccounts();
+        Accounts?.Accounts.FirstOrDefault(account => account.Id == accountId)?.EnterAgain();
+    }
+
     /// <summary>Shows the page of the shortcuts.</summary>
     public void SelectShortcuts() => SelectedItem = NavigationItems.First(item => item.Title == ShortcutsTitle && item.Widget is null);
 

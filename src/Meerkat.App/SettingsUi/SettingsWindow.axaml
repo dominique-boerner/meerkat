@@ -1000,7 +1000,7 @@
                                                                                             ToolTip.Tip="Reads the list without a token. The account stays on the page Accounts."
                                                                                             Command="{Binding SignOutCommand}"
                                                                                             IsVisible="{Binding HasToken}" />
-                                                                                    <accounts:AccountInput Accounts="{Binding Accounts}" AccountId="{Binding AccountId}" />
+                                                                                    <accounts:AccountInput Label="" Accounts="{Binding Accounts}" AccountId="{Binding AccountId}" />
                                                                                 </DockPanel>
                                                                                 <TextBlock Theme="{DynamicResource Overlay.Hint}"
                                                                                            Margin="2,8,0,0"
@@ -1053,6 +1053,7 @@
                                                                         </DockPanel>
                                                                         <!-- Only there once the address answered as one does that wants a sign-in first. -->
                                                                         <accounts:AccountInput Name="NewPluginListAccount"
+                                                                                               Purpose="This list asks for a sign-in before it can be read."
                                                                                                Margin="0,8,0,0"
                                                                                                Accounts="{Binding Accounts}"
                                                                                                AccountId="{Binding NewAccountId}"

@@ -52,6 +52,7 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsGitLab))]
     [NotifyPropertyChangedFor(nameof(IsGitHub))]
     [NotifyPropertyChangedFor(nameof(AccountLabel))]
+    [NotifyPropertyChangedFor(nameof(AccountPurpose))]
     [NotifyPropertyChangedFor(nameof(ProjectsLabel))]
     [NotifyPropertyChangedFor(nameof(ProjectsHeading))]
     [NotifyPropertyChangedFor(nameof(AddProjectLabel))]
@@ -195,6 +196,10 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
     public Task Connection { get; private set; } = Task.CompletedTask;
 
     public string AccountLabel => $"Account with a personal access token ({GitTerminology.For(Provider).TokenScopeHint})";
+
+    /// <summary>What the account is needed for; the field says it while none is chosen.</summary>
+    public string AccountPurpose =>
+        $"Git signs in to {GitTerminology.For(Provider).ProviderName} with this account to read your {GitTerminology.For(Provider).PipelinesTitle.ToLowerInvariant()} and reviews.";
 
     /// <summary>Null without a shell to open it, and for a server whose address is none or not https.</summary>
     public Uri? TokenPageUrl =>

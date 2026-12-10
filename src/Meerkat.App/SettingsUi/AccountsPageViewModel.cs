@@ -236,6 +236,9 @@ public sealed partial class AccountViewModel : ObservableObject
     [RelayCommand]
     private void Renew() => Begin(AccountEdit.Renewing);
 
+    /// <summary>Opens the row for its secret to be entered again, as "Enter again …" in the row does.</summary>
+    public void EnterAgain() => Begin(AccountEdit.Renewing);
+
     [RelayCommand]
     private void Remove() => Begin(AccountEdit.Removing);
 

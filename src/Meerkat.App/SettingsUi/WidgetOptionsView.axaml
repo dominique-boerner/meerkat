@@ -65,7 +65,7 @@
         <DataTemplate DataType="local:AccountRowViewModel">
             <local:SettingRow Title="{Binding Title}" Hint="{Binding Hint}" IsChanged="{Binding IsChanged}" IsVisible="{Binding IsAvailable}">
                 <!-- The same field a widget shows on a page it draws itself. -->
-                <accounts:AccountInput Width="240" Kind="{Binding Kind}" IdLabels="{Binding IdLabels}" Accounts="{Binding Accounts}" AccountId="{Binding AccountId}" />
+                <accounts:AccountInput Width="240" Label="" Kind="{Binding Kind}" IdLabels="{Binding IdLabels}" Accounts="{Binding Accounts}" AccountId="{Binding AccountId}" />
             </local:SettingRow>
         </DataTemplate>
     </UserControl.DataTemplates>

@@ -378,6 +378,10 @@ public sealed class MeerkatApps
 
         public string? Recipient => owner == BuiltIn ? null : owner;
 
+        public bool CanShow => accounts.CanShow;
+
+        public void Show(string accountId) => accounts.Show(accountId);
+
         public IReadOnlyList<Account> All() => accounts.All();
 
         public IReadOnlyList<Account> All(AccountKind kind) => accounts.All(kind);

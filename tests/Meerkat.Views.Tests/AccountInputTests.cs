@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.LogicalTree;
 using Meerkat.Abstractions;
 using Meerkat.Abstractions.Accounts;
 using Meerkat.App.Accounts;
@@ -277,6 +279,112 @@ public sealed class AccountInputTests
         window.Close();
     });
 
+    [Fact]
+    public Task TheField_ShowsEachOfItsStates() => Headless.Run(() =>
+    {
+        var store = new KeepingStore();
+        var registry = new AccountRegistry(store, store);
+        var log = new Meerkat.App.Diagnostics.ErrorLog(Path.Combine(Path.GetTempPath(), "meerkat-tests", "accounts.log"));
+        var apps = new Meerkat.App.Overlay.MeerkatApps(new Meerkat.App.Overlay.WidgetReports(log), log, accounts: registry);
+        var plugin = apps.For("Kubernetes").Accounts;
+        string? shown = null;
+        registry.ShowRequested += (_, id) => shown = id;
+
+        // 4. No account of the kind: the field leads straight to adding one, and says above which kind it asks for.
+        var input = new AccountInput { Accounts = plugin, Purpose = "Kubernetes needs a token to read your clusters." };
+        var window = Headless.Show(new Border { Padding = new Avalonia.Thickness(16), Child = input }, width: 460, height: 420);
+        Assert.Equal(("Account", "Token"), (Text(window, "Label"), Text(window, "KindName")));
+        Assert.Contains(window.Visible<Border>(), border => border.Name == "NoAccount");
+        Picture(window, "4-no-account");
+
+        // 5. A new account, in a frame of its own below the field.
+        window.Click(window.Visible<Button>().Single(button => button.Name == "NewAccountButton"));
+        Headless.Settle();
+        Assert.Equal("The account also appears under Accounts.", Text(window, "Also"));
+        Assert.Null(Text(window, "Purpose"));
+        Picture(window, "5-new-account");
+        window.Click(window.ButtonWith("Cancel"));
+
+        // 1. Nothing chosen: what the account is needed for stands below the field.
+        var gitHub = registry.Add("GitHub personal", "ghp-1").Account!;
+        var gitLab = registry.Add("GitLab Acme, read only", "glpat-1").Account!;
+        registry.Add(new AccountDraft { Name = "Registry Acme", Kind = AccountKind.UsernameAndPassword, Ids = ["ci"], Secret = "secret" });
+        Headless.Settle();
+        Assert.Equal("Kubernetes needs a token to read your clusters.", Text(window, "Purpose"));
+        Assert.DoesNotContain(window.Visible<Border>(), border => border.Name is "NoticeBox" or "MissingSecretBox");
+        Picture(window, "1-nothing-chosen");
+
+        // 7. Chosen for a plugin: a box says who gets the account. What it is needed for is said no longer.
+        input.AccountId = gitLab.Id;
+        Headless.Settle();
+        Assert.Null(Text(window, "Purpose"));
+        Assert.Contains(window.Visible<Border>(), border => border.Name == "NoticeBox");
+        Assert.Equal("Kubernetes gets this account's token. Choose one only for a plugin you trust with it.", Text(window, "Notice"));
+        Picture(window, "7-plugin");
+
+        // 3. Open: the accounts of the kind, the one that is chosen with a tick, and last what adds one.
+        var choice = window.Visible<ComboBox>().Single(box => box.Name == "Choice");
+        Assert.Equal(["GitHub personal", "GitLab Acme, read only", "+ New token account …"], Lines(choice));
+        choice.IsDropDownOpen = true;
+        Headless.Settle();
+        var ticks = choice.GetLogicalDescendants().OfType<Avalonia.Controls.Shapes.Path>().Count(path => path.Name == "Tick");
+        Assert.Equal(1, ticks);
+        choice.IsDropDownOpen = false;
+        Headless.Settle();
+
+        // 8. The keyring lost the secret: a box says so, and "Enter again …" opens the page Accounts at this account.
+        store.Delete(store.Keys.Single(key => store.Read(key) == "glpat-1"));
+        input.AccountId = gitHub.Id;
+        input.AccountId = gitLab.Id;
+        Headless.Settle();
+        Assert.Equal("The secret of this account is missing from your system's keyring.", Text(window, "MissingSecret"));
+        window.Click(window.Visible<Button>().Single(button => button.Name == "EnterAgainButton"));
+        Assert.Equal(gitLab.Id, shown);
+        Picture(window, "8-secret-missing");
+
+        // 6. The account was removed: the field is empty, framed in red, and says why.
+        registry.Remove(gitLab.Id);
+        Headless.Settle();
+        Assert.Null(input.AccountId);
+        Assert.Equal("The account that was used here was removed. Choose another one.", Text(window, "Removed"));
+        Assert.Null(Text(window, "Purpose"));
+        Assert.DoesNotContain(window.Visible<Border>(), border => border.Name is "NoticeBox" or "MissingSecretBox");
+        Picture(window, "6-removed");
+
+        // 2. Chosen again: nothing is said about what was removed any more.
+        input.AccountId = gitHub.Id;
+        Headless.Settle();
+        Assert.Null(Text(window, "Removed"));
+        Picture(window, "2-chosen");
+        window.Close();
+
+        // Where nothing opens the page, the field says where the secret is entered instead of offering to.
+        var alone = new AccountRegistry(store, store);
+        var lost = alone.All().Single(account => account.Id == gitHub.Id);
+        store.Delete(store.Keys.Single(key => store.Read(key) == "ghp-1"));
+        var second = Headless.Show(new AccountInput { Accounts = alone, AccountId = lost.Id, Label = string.Empty });
+        Assert.Equal("The secret of this account is missing from your system's keyring. Enter it again on the page Accounts.", Text(second, "MissingSecret"));
+        Assert.DoesNotContain(second.Visible<Button>(), button => button.Name == "EnterAgainButton");
+
+        // Beside a title of its own, the field has no line above it.
+        Assert.DoesNotContain(second.Visible<TextBlock>(), text => text.Name is "Label" or "KindName");
+        second.Close();
+    });
+
+    // The text of a line of the field, or null while it is not shown.
+    private static string? Text(Window window, string name) => window.Visible<TextBlock>().SingleOrDefault(text => text.Name == name)?.Text;
+
+    // Set MEERKAT_PICTURES to a folder to see what the tests see.
+    private static void Picture(Window window, string name)
+    {
+        if (Environment.GetEnvironmentVariable("MEERKAT_PICTURES") is { Length: > 0 } folder)
+        {
+            Headless.Settle();
+            using var file = File.Create(Path.Combine(folder, $"account-input-{name}.png"));
+            window.CaptureRenderedFrame()?.Save(file, new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        }
+    }
+
     private static string[] Lines(ComboBox choice) => [.. choice.Items.Select(entry => Line(entry) ?? string.Empty)];
 
     // A line is a record of the field itself, which says what it shows through its title.
@@ -297,6 +405,8 @@ public sealed class AccountInputTests
     {
         private readonly Dictionary<string, object> _settings = [];
         private readonly Dictionary<string, string> _secrets = [];
+
+        public IReadOnlyList<string> Keys => [.. _secrets.Keys];
 
         public T Load<T>(string widgetId)
             where T : class, new() => _settings.TryGetValue(widgetId, out var value) ? (T)value : new T();

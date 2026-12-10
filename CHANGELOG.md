@@ -24,7 +24,9 @@ The section of a version becomes the text of its GitHub release and is what Meer
   `IMeerkatApp.Accounts.Read` when it needs them, so what was renewed is the new one everywhere.
   For a key file the plugin names the IDs that go with it, such as "Issuer ID" and "Key ID". With
   `Uses` a plugin says which accounts it uses. Where a plugin asks, the field says that the plugin
-  gets the details of the account that is chosen (#211). This is the contracts 2.5.
+  gets the details of the account that is chosen. It names the kind it asks for and what the account
+  is needed for, says when the account that was chosen is gone, and where the keyring lost the
+  secret of an account it opens the page *Accounts* at it (#211). This is the contracts 2.5.
 
 ### Changed
 

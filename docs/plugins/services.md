@@ -61,6 +61,7 @@ Where Meerkat draws the page, describe a `WidgetAccountOption` with its `Kind` a
 <accounts:AccountInput xmlns:accounts="using:Meerkat.Abstractions.Accounts"
                        Kind="KeyFile"
                        IdLabels="{Binding IdLabels}"
+                       Purpose="Deployments reads your releases with this account."
                        Accounts="{Binding Accounts}"
                        AccountId="{Binding AccountId}" />
 ```
@@ -69,6 +70,10 @@ Where Meerkat draws the page, describe a `WidgetAccountOption` with its `Kind` a
 and a line that adds one on the spot; sign-in details are never typed into the widget itself. For a
 key file, `IdLabels` names the IDs that go with it, at most two, such as `["Issuer ID", "Key ID"]`;
 an ID that is named has to be entered. Left out, the kind is a token.
+
+Above the field stands "Account" and the kind that is asked for; set `Label` to call it something
+else, or to nothing where the field stands beside a title of its own. `Purpose` is a sentence that
+says what the account is needed for, and stands below the field while none is chosen.
 
 ```csharp
 // Stored in the settings of the widget: which account, never the secret.
@@ -91,7 +96,8 @@ var keyId = account.Id(1);
 - Keep the `Id` of the account, and read its details when they are needed instead of holding on to
   them. The user renews what ran out once, on the page *Accounts*, and the next request has it.
 - `Read` returns null when the account was removed or the keyring holds nothing for it. The field
-  says so; report it like a missing sign-in, with an alert that says where to choose an account.
+  says so, and where the keyring lost the secret it offers *Enter again …*, which opens the page
+  *Accounts* at that account; report it like a missing sign-in, with an alert that says where to choose an account.
   `ReadToken` is `Read` for an account of the kind `Token`.
 - An account belongs to no server. Send the secret only where your widget is set up to send it;
   which server that is, the widget knows and the account does not.

@@ -194,4 +194,15 @@ public interface IMeerkatAccounts
     /// to say so; null for what belongs to Meerkat itself.
     /// </summary>
     string? Recipient => null;
+
+    /// <summary>True where <see cref="Show"/> opens the page Accounts; the field offers "Enter again …" then.</summary>
+    bool CanShow => false;
+
+    /// <summary>
+    /// Opens the page Accounts of the settings at this account, for the user to enter its secret again
+    /// where the keyring no longer holds it. Nothing of the account is changed by the call itself.
+    /// </summary>
+    void Show(string accountId)
+    {
+    }
 }

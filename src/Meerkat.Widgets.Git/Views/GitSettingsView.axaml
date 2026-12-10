@@ -181,7 +181,7 @@
                             <DockPanel Margin="0,6,0,0">
                                 <Button x:Name="TestButton" DockPanel.Dock="Right" Content="Test connection" Margin="8,0,0,0" VerticalAlignment="Top" Command="{Binding TestConnectionCommand}" />
                                 <!-- The token is entered once, as an account; here it is only said which account signs in. -->
-                                <accounts:AccountInput x:Name="AccountBox" Accounts="{Binding Accounts}" AccountId="{Binding AccountId}" />
+                                <accounts:AccountInput x:Name="AccountBox" Label="" Purpose="{Binding AccountPurpose}" Accounts="{Binding Accounts}" AccountId="{Binding AccountId}" />
                             </DockPanel>
 
                             <Button x:Name="CreateTokenButton"

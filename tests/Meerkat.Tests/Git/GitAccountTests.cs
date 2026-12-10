@@ -124,6 +124,9 @@ public sealed class GitAccountTests
         Assert.NotNull(widget.Failure);
         Assert.Equal("Connect GitLab", widget.Failure.Title);
         Assert.Equal("Choose an account in the settings to see your pipelines and reviews.", widget.Failure.Message);
+
+        // The button below it says what there is to do in the settings.
+        Assert.Equal("Choose account", widget.Failure.SettingsLabel);
         Assert.True(widget.Failure.CanOpenSettings);
     }
 
