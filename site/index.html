@@ -111,6 +111,9 @@ nav .gh{height:36px;padding:0 14px;font-size:14px}
 .chip{display:inline-flex;align-items:center;gap:7px;height:25px;padding:0 9px;border-radius:13px;transition:background .35s}
 .chip .dot{width:7px;height:7px;border-radius:50%;background:var(--green);transition:background .35s, box-shadow .35s}
 .chip .v{font:11px var(--mono);color:var(--muted)}
+.hud .chip{max-width:150px;overflow:hidden;white-space:nowrap;transition:background .35s, max-width .4s cubic-bezier(.2,.8,.2,1), padding .4s, opacity .3s, margin .4s}
+.hud .chip.gone{max-width:0;padding:0;opacity:0;margin-right:-4px}
+.fine{display:inline-flex;align-items:center;height:25px;padding:0 9px;font:11px var(--mono);color:var(--green)}
 .chip.bad{background:rgba(248,113,113,.16)}
 .chip.bad .dot{background:var(--red);box-shadow:0 0 0 4px rgba(248,113,113,.18)}
 .chip.bad .v{color:#fecaca}
@@ -121,8 +124,10 @@ nav .gh{height:36px;padding:0 14px;font-size:14px}
 .card .ic svg{width:11px;height:11px;stroke-width:3}
 .card .t{font-size:13px;font-weight:600}.card .d{font-size:12px;color:#b4bcc6}
 .card .when{margin-left:auto;font-size:11px;color:var(--dim);white-space:nowrap}
-.panel{position:absolute;top:0;right:0;bottom:0;width:62%;background:#16181c;border-left:1px solid var(--line);box-shadow:-20px 0 40px rgba(0,0,0,.4);transform:translateX(105%);transition:transform .45s cubic-bezier(.2,.8,.2,1);z-index:4;display:flex;flex-direction:column}
-.panel.on{transform:none}
+.panel{position:absolute;top:18px;right:18px;width:min(380px,86%);border-radius:14px;background:#16181c;border:1px solid var(--line);box-shadow:0 20px 40px rgba(0,0,0,.45);opacity:0;transform:scale(.3,.12);transform-origin:top right;transition:transform .45s cubic-bezier(.2,.8,.2,1), opacity .25s;z-index:4;display:flex;flex-direction:column;overflow:hidden}
+.panel.on{opacity:1;transform:none}
+.hud{transition:opacity .25s}
+.hud.away{opacity:0}
 .panel .ph{height:42px;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid var(--line);font-size:13px;font-weight:600}
 .panel .ph span{font-weight:400;color:var(--muted);font-size:12px}
 .panel .pb{padding:12px 14px;display:flex;flex-direction:column;gap:8px;font-size:12.5px}
@@ -185,7 +190,7 @@ kbd.press{animation:press .35s ease}
 .notes .doc .new{background:rgba(124,196,255,.1);border-radius:4px;margin:0 -4px;padding:0 4px;transition:background 1.2s}
 .notes .doc .path{margin-top:auto;font:10.5px var(--mono);color:var(--dim)}
 
-@media (max-width:600px){.hud{width:94%;right:3%}.hud .bar .chip:nth-of-type(3){display:none}.panel{width:86%}}
+@media (max-width:600px){.hud{width:94%;right:3%}.panel{width:94%;right:3%}}
 
 /* plugins */
 .plug-head{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:end}
@@ -322,20 +327,19 @@ footer a{color:var(--muted);text-decoration:none}footer a:hover{color:var(--text
       <h2>Quiet until it isn’t.</h2>
       <p class="lead">One line in the corner of your screen. It stays out of the way while things work and speaks up the moment they don’t.</p>
       <ul class="points">
-        <li><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-bar"/></svg></span><span><b>The bar</b> shows your containers, servers, services and pipelines at a glance.</span></li>
+        <li><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-bar"/></svg></span><span><b>The bar</b> counts what is fine and names only what is not: containers, servers, services, pipelines.</span></li>
         <li><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-alert"/></svg></span><span><b>Cards</b> appear only when something breaks, and say what and since when.</span></li>
-        <li><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-panel"/></svg></span><span><b>The panel</b> slides in with the details. <span class="keys"><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>M</kbd></span></span></li>
+        <li><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-panel"/></svg></span><span><b>The panel</b> grows out of the bar with the details. <span class="keys"><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>M</kbd></span></span></li>
       </ul>
       <div class="chips"><span>Docker · on Windows in WSL</span><span>Servers over SSH</span><span>Services</span><span>GitHub · GitLab</span><span>Image scanning</span></div>
     </div>
-    <div class="stage rv d1" id="stageSee" role="img" aria-label="Animation: a chip of the bar turns red, a card names the failed run, the panel slides in with the details.">
+    <div class="stage rv d1" id="stageSee" role="img" aria-label="Animation: the bar counts four sources that are fine, then names Git in red, a card names the failed run, and the panel grows out of the bar with the details.">
       <div class="code" data-code></div>
-      <div class="hud">
+      <div class="hud" id="seeHud">
         <div class="bar">
           <svg width="18" height="18" viewBox="0 0 100 100" aria-hidden="true"><use href="#mk" stroke-width="8"/></svg>
-          <span class="chip"><span class="dot"></span>Docker <span class="v">6/6</span></span>
-          <span class="chip" id="seeChip"><span class="dot"></span>Pipelines <span class="v" id="seeV">5/5</span></span>
-          <span class="chip"><span class="dot"></span>Server <span class="v">2/2</span></span>
+          <span class="chip bad gone" id="seeChip"><span class="dot"></span>Git <span class="v">4/5</span></span>
+          <span class="fine" id="seeFine">✓ 4</span>
         </div>
         <div class="card" id="seeCard">
           <span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-branch"/></svg></span>
@@ -445,7 +449,7 @@ footer a{color:var(--muted);text-decoration:none}footer a:hover{color:var(--text
     </div>
     <div class="kinds">
       <div class="kind rv">
-        <div class="demo"><span class="bar"><svg width="16" height="16" viewBox="0 0 100 100" aria-hidden="true"><use href="#mk" stroke-width="8"/></svg><span class="chip"><span class="dot"></span>Docker <span class="v">6/6</span></span><span class="chip" style="background:rgba(217,163,95,.14)"><span class="dot" style="background:var(--sand)"></span>Deploys <span class="v">3/3</span></span></span></div>
+        <div class="demo"><span class="bar"><svg width="16" height="16" viewBox="0 0 100 100" aria-hidden="true"><use href="#mk" stroke-width="8"/></svg><span class="chip" style="background:rgba(217,163,95,.14)"><span class="dot" style="background:var(--sand)"></span>Deploys <span class="v">2/3</span></span><span class="fine">✓ 4</span></span></div>
         <h3>Widgets</h3>
         <p>A chip in the bar, a page in the panel, cards when something needs you, and actions of its own in the action search.</p>
         <span class="ex">e.g. a backup, a deploy queue, a licence server</span>
@@ -569,18 +573,18 @@ function whenVisible(el, fn) {
 
 // 01 SEE
 whenVisible($('stageSee'), async () => {
-  const chip = $('seeChip'), v = $('seeV'), card = $('seeCard'), panel = $('seePanel'), tag = $('seeTag');
+  const chip = $('seeChip'), fine = $('seeFine'), hud = $('seeHud'), card = $('seeCard'), panel = $('seePanel'), tag = $('seeTag');
   while (true) {
-    chip.classList.remove('bad'); v.textContent = '5/5'; card.classList.remove('on'); panel.classList.remove('on'); tag.textContent = 'all quiet';
+    chip.classList.add('gone'); fine.textContent = '✓ 4'; card.classList.remove('on'); panel.classList.remove('on'); hud.classList.remove('away'); tag.textContent = 'all quiet';
     await wait(2400);
-    chip.classList.add('bad'); v.textContent = '4/5'; tag.textContent = 'something breaks';
+    chip.classList.remove('gone'); fine.textContent = '✓ 3'; tag.textContent = 'something breaks';
     await wait(500); card.classList.add('on');
     await wait(2200);
     tag.textContent = 'Ctrl+Alt+M · details';
     await pressKeys($('seeKeys'));
-    panel.classList.add('on');
+    hud.classList.add('away'); panel.classList.add('on');
     await wait(3600);
-    panel.classList.remove('on'); await wait(500);
+    panel.classList.remove('on'); hud.classList.remove('away'); await wait(500);
   }
 });
 
