@@ -9,6 +9,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-10
+
 ### Added
 
 - A light look (#227). General has a new card "Appearance" with the choice "Theme": dark as before,
