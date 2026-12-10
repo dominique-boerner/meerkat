@@ -100,6 +100,59 @@ means. That line is where an explanation goes; there are no tooltips to find.
 `Options` is read once when the settings window opens, and `Get` whenever the page is drawn anew, so
 keep both cheap. The setters run on the UI thread.
 
+### Something to press, and a list
+
+An action and a list set no single value, so they have no `Get` and `Set` and no `Default`; *Reset to
+defaults* passes them by.
+
+```csharp
+new WidgetActionOption
+{
+    Title = "Connection",
+    Hint = "Signs in with the chosen account and reads one repository.",
+    Label = "Test connection",
+    Run = async cancellationToken => await client.CanSignInAsync(cancellationToken)
+        ? WidgetActionResult.Success("Connected")
+        : WidgetActionResult.Failure("The token was rejected."),
+},
+new WidgetActionOption
+{
+    Title = "Where to get a token",
+    Hint = "Needs the scope repo.",
+    Label = "Create a token on github.com",
+    Url = new Uri("https://github.com/settings/tokens/new?scopes=repo"),
+},
+new WidgetListOption
+{
+    Title = "Ports to watch",
+    Hint = "A dot turns red when nothing answers on the port.",
+    Columns = [new WidgetListColumn("Port") { IsCode = true, IsShort = true }, new WidgetListColumn("Name")],
+    Get = () => [.. _settings.Ports.Select(port => (IReadOnlyList<string>)[port.Number, port.Name])],
+    Add = texts =>
+    {
+        if (!int.TryParse(texts[0], out var number) || number is < 1 or > 65535)
+        {
+            return "Port must be a number between 1 and 65535.";
+        }
+
+        Store(() => _settings.Ports.Add(new(texts[0], texts[1])));
+        return null;
+    },
+    Remove = index => Store(() => _settings.Ports.RemoveAt(index)),
+},
+```
+
+- An action runs when the user presses it, not when the page opens. A widget that wants to say how it
+  is doing without a click says so in its chip or on its page in the panel.
+- The result of an action is a sentence. It goes away once an option on the page or an account
+  changes, since it may no longer hold then.
+- Keep the entries of a list in the order `Get` returns them, with a new one at the end: `Remove`
+  names an entry by its place, and *Undo* hands a removed entry to `Add` again.
+- An entry of a list is not edited in place, and has no more than two texts. A list with more to
+  it, such as a form per entry, is drawn by the widget in `CreateSection()`.
+- Steps that explain a setup go into the `Hint` of the option they belong to, as a few sentences.
+  There is no option that is only text.
+
 ## A page the widget draws by itself
 
 Before the contracts 2.4 a widget drew its whole page: it returns an `IWidgetSettingsPage` from

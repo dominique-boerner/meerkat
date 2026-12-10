@@ -35,6 +35,7 @@ describes the interface, the services of the shell and the theme.
 | `IOverlayWidget` | The widget: its page, its entry in the status bar, alerts, actions, hotkeys |
 | `IOverlayState`, `IOverlayCommands` | Whether Meerkat is visible, and asking the shell to open something |
 | `IWidgetSettingsStore`, `IWidgetSecretStore` | Settings in the settings file, secrets in the keyring of the system |
+| `IWidgetSettings`, `WidgetOption` | What can be set about a widget, for Meerkat to draw the page: `WidgetToggleOption`, `WidgetChoiceOption`, `WidgetTextOption`, `WidgetAccountOption`, `WidgetActionOption` (a button with its result, or a link) and `WidgetListOption` (a list the user edits by typing) |
 | `IMeerkatApp`, `IMeerkatPlugin` | The places where a plugin adds to what Meerkat and its widgets show, and the entry of a plugin without a widget |
 | `Contribution<TContext>` | The shape of everything a plugin adds: a label, and what to do once the user asked for it |
 | `Notes.IMeerkatNotes`, `Notes.NoteContext` | The menu of a note in the Notes widget, for a plugin to add entries to, and writing a quick note or a new note |
