@@ -50,7 +50,7 @@ public sealed class NotesWidgetViewTests
         page.Window.Type("!");
 
         // The title of the footer takes no focus.
-        page.Window.Click(page.View.Visible<TextBlock>().Single(text => text.Text?.StartsWith("Ctrl+Enter", StringComparison.Ordinal) == true));
+        page.Window.Click(page.View.Visible<TextBlock>().Single(text => text.Text == NotesWidgetView.EditingKeys));
 
         Assert.DoesNotContain(page.Model.Blocks, block => block.IsEditing);
         Assert.Contains("first block!", page.Saved);

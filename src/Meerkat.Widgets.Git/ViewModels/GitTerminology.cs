@@ -17,9 +17,9 @@ public sealed record GitTerminology(
     public static GitTerminology For(GitProviderKind kind) => kind switch
     {
         GitProviderKind.GitHub => new GitTerminology(
-            "GitHub", "Workflow runs", "Workflow run", "PRs", "repository", "repositories", "scopes repo and workflow"),
+            "GitHub", "Workflow runs", "Workflow run", "PRs", "repository", "repositories", "classic, scope repo"),
         _ => new GitTerminology(
-            "GitLab", "Pipelines", "Pipeline", "MRs", "project", "projects", "scope read_api; api to retry pipelines"),
+            "GitLab", "Pipelines", "Pipeline", "MRs", "project", "projects", "scope api; read_api is enough without retrying pipelines"),
     };
 }
 

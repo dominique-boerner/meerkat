@@ -192,6 +192,16 @@
                                 </Grid>
                             </DockPanel>
 
+                            <Button x:Name="CreateTokenButton"
+                                    Theme="{StaticResource LinkButton}"
+                                    Content="Create a token …"
+                                    FontSize="11"
+                                    HorizontalAlignment="Left"
+                                    Margin="0,8,0,0"
+                                    ToolTip.Tip="Opens the page of the provider in the browser, filled in with the name Meerkat and what the widget needs."
+                                    Command="{Binding CreateTokenCommand}"
+                                    IsVisible="{Binding CanCreateToken}" />
+
                             <Button x:Name="RemoveTokenButton"
                                     Theme="{StaticResource LinkButton}"
                                     Content="Remove stored token"

@@ -80,7 +80,7 @@ public readonly record struct ShortcutGesture
         return true;
     }
 
-    /// <summary>The held modifiers as text, e.g. "Ctrl+Alt"; empty when none is held.</summary>
+    /// <summary>The held modifiers as they are stored, e.g. "Ctrl+Alt"; empty when none is held.</summary>
     public static string FormatModifiers(ShortcutModifiers modifiers)
     {
         var parts = new List<string>();
@@ -107,9 +107,49 @@ public readonly record struct ShortcutGesture
         return string.Join('+', parts);
     }
 
-    /// <summary>Normalizes stored text for display; falls back to the raw text if it cannot be parsed.</summary>
-    public static string ToDisplayText(string storedText) =>
+    /// <summary>
+    /// The held modifiers as the user reads them, ready for the key to follow: "Ctrl+Alt+", and "⌃⌥" on a
+    /// Mac. Empty when none is held.
+    /// </summary>
+    public static string DisplayModifiers(ShortcutModifiers modifiers) => DisplayModifiers(modifiers, OperatingSystem.IsMacOS());
+
+    /// <param name="onMac">Whether the keyboard is the one of a Mac, whatever this computer is.</param>
+    public static string DisplayModifiers(ShortcutModifiers modifiers, bool onMac)
+    {
+        if (!onMac)
+        {
+            return modifiers == ShortcutModifiers.None ? string.Empty : FormatModifiers(modifiers) + "+";
+        }
+
+        // The signs that are printed on the keys of a Mac, in the order its own menus list them. What is
+        // stored as the Windows key is the Command key there, and Alt is the Option key.
+        return string.Concat(
+            modifiers.HasFlag(ShortcutModifiers.Control) ? "⌃" : string.Empty,
+            modifiers.HasFlag(ShortcutModifiers.Alt) ? "⌥" : string.Empty,
+            modifiers.HasFlag(ShortcutModifiers.Shift) ? "⇧" : string.Empty,
+            modifiers.HasFlag(ShortcutModifiers.Meta) ? "⌘" : string.Empty);
+    }
+
+    /// <summary>Stored text under the names it is stored with; the raw text if it cannot be parsed.</summary>
+    public static string Normalize(string storedText) =>
         TryParse(storedText, out var gesture) ? gesture.ToString() : storedText;
 
+    /// <summary>Stored text as the user reads it; the raw text if it cannot be parsed.</summary>
+    public static string ToDisplayText(string storedText) => ToDisplayText(storedText, OperatingSystem.IsMacOS());
+
+    /// <param name="onMac">Whether the keyboard is the one of a Mac, whatever this computer is.</param>
+    public static string ToDisplayText(string storedText, bool onMac) =>
+        TryParse(storedText, out var gesture) ? gesture.ToDisplayText(onMac) : storedText;
+
+    /// <summary>
+    /// The combination as the user reads it. It names the keys as the keyboard does, which on a Mac are
+    /// other names than the ones the settings file holds: Ctrl+Alt+O is ⌃⌥O there.
+    /// </summary>
+    public string ToDisplayText() => ToDisplayText(OperatingSystem.IsMacOS());
+
+    /// <param name="onMac">Whether the keyboard is the one of a Mac, whatever this computer is.</param>
+    public string ToDisplayText(bool onMac) => DisplayModifiers(Modifiers, onMac) + Key;
+
+    /// <summary>The combination as it is stored, which <see cref="TryParse"/> reads again.</summary>
     public override string ToString() => $"{FormatModifiers(Modifiers)}+{Key}";
 }

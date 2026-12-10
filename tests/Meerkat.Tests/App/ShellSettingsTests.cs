@@ -3,6 +3,7 @@ using Meerkat.App.Diagnostics;
 using Meerkat.App.Overlay;
 using Meerkat.App.Settings;
 using Meerkat.App.SettingsUi;
+using Meerkat.Platform;
 using Meerkat.Ssh;
 using Meerkat.Tests.Docker;
 using Meerkat.Tests.Git;
@@ -40,7 +41,7 @@ public sealed class ShellSettingsTests : IDisposable
         // A single key as a global hotkey would be taken from every other program.
         viewModel.TogglePanelHotkey = "O";
 
-        Assert.Equal("Not stored: hotkeys need at least one modifier and a key, e.g. Ctrl+Alt+O.", viewModel.ErrorMessage);
+        Assert.Equal($"Not stored: hotkeys need at least one modifier and a key, e.g. {ShortcutGesture.ToDisplayText("Ctrl+Alt+O")}.", viewModel.ErrorMessage);
         Assert.Equal(0, applied);
         Assert.Equal(before, new SettingsService(FilePath).Current.TogglePanelHotkey);
 
@@ -207,14 +208,16 @@ public sealed class ShellSettingsTests : IDisposable
     public void TheShortcuts_HaveAPageOfTheirOwn_AndTheGeneralPageNamesThem()
     {
         var viewModel = CreateViewModel();
-        Assert.Equal("Ctrl+Alt+M  ·  Ctrl+Alt+A  ·  Ctrl+Alt+H", viewModel.ShortcutSummary);
+        // Named as the keyboard of the computer the tests run on names them: a Mac has other names for its keys.
+        string Shown(string stored) => ShortcutGesture.ToDisplayText(stored);
+        Assert.Equal(string.Join("  ·  ", Shown("Ctrl+Alt+M"), Shown("Ctrl+Alt+A"), Shown("Ctrl+Alt+H")), viewModel.ShortcutSummary);
         var told = new List<string?>();
         viewModel.PropertyChanged += (_, e) => told.Add(e.PropertyName);
 
         viewModel.TogglePanelHotkey = "Ctrl+Alt+P";
 
         Assert.Contains(nameof(SettingsViewModel.ShortcutSummary), told);
-        Assert.StartsWith("Ctrl+Alt+P", viewModel.ShortcutSummary, StringComparison.Ordinal);
+        Assert.StartsWith(Shown("Ctrl+Alt+P"), viewModel.ShortcutSummary, StringComparison.Ordinal);
 
         viewModel.ShowShortcutsCommand.Execute(null);
 

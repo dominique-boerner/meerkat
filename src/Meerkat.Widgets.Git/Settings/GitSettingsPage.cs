@@ -11,7 +11,7 @@ namespace Meerkat.Widgets.Git.Settings;
 /// widget draws itself in the section above the options; what is shown of the runs, how often the
 /// provider is asked and a server of one's own are options the shell draws.
 /// </summary>
-public sealed class GitSettingsPage(GitSettingsSource settingsSource, IGitProviderFactory providerFactory) : IWidgetSettings
+public sealed class GitSettingsPage(GitSettingsSource settingsSource, IGitProviderFactory providerFactory, IOverlayCommands? overlayCommands = null) : IWidgetSettings
 {
     private GitSettingsPageViewModel? _viewModel;
 
@@ -100,7 +100,7 @@ public sealed class GitSettingsPage(GitSettingsSource settingsSource, IGitProvid
     private GitSettingsPageViewModel CreateViewModel()
     {
         // The token is not among what is stored here: it is stored once a connection proved it works.
-        var viewModel = new GitSettingsPageViewModel(settingsSource, providerFactory);
+        var viewModel = new GitSettingsPageViewModel(settingsSource, providerFactory, overlayCommands);
         viewModel.Changed += (_, _) =>
         {
             settingsSource.Update(viewModel.ToSettings(), newToken: null);

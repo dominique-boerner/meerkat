@@ -327,8 +327,9 @@ What differs from Windows:
   bar is switched off, the hotkey opens the panel there as well. Meerkat is in neither the Dock nor
   the app switcher. While a widget reports an error the whole icon is red, in place of the red dot:
   the menu bar gives its icons their colour and leaves no room for a mark in another.
-- **Shortcuts** are the same, `Ctrl+Alt+…` is Control+Option. They are hotkeys of the system and need
-  no permission under *Privacy & Security*. A shortcut written with `Win` means the Command key.
+- **Shortcuts** are the same keys, and Meerkat names them as the keyboard does: `Ctrl+Alt+M` is ⌃⌥M,
+  Control and Option. They are hotkeys of the system and need no permission under *Privacy &
+  Security*. The settings file keeps the names it has on Windows, where `Win` means the Command key.
 - **Docker** is the `docker` of the computer itself, from Docker Desktop, OrbStack, Colima or Rancher
   Desktop. Meerkat also finds it, and `trivy`, in the folders of Homebrew and of these apps when it was
   started from the Finder, which does not hand on the PATH of your shell.

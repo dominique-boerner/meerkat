@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Meerkat.Abstractions;
 using Meerkat.Widgets.Git.Providers;
 using Meerkat.Widgets.Git.ViewModels;
 
@@ -44,6 +45,7 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
 {
     private readonly GitSettingsSource _settingsSource;
     private readonly IGitProviderFactory _providerFactory;
+    private readonly IOverlayCommands? _overlayCommands;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsGitLab))]
@@ -53,9 +55,11 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ProjectsHeading))]
     [NotifyPropertyChangedFor(nameof(AddProjectLabel))]
     [NotifyPropertyChangedFor(nameof(ProviderName))]
+    [NotifyPropertyChangedFor(nameof(CanCreateToken))]
     private GitProviderKind _provider;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanCreateToken))]
     private string _serverUrl;
 
     /// <summary>A newly entered token; empty keeps the stored one.</summary>
@@ -102,10 +106,11 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
     [ObservableProperty]
     private bool _isAdding;
 
-    public GitSettingsPageViewModel(GitSettingsSource settingsSource, IGitProviderFactory providerFactory)
+    public GitSettingsPageViewModel(GitSettingsSource settingsSource, IGitProviderFactory providerFactory, IOverlayCommands? overlayCommands = null)
     {
         _settingsSource = settingsSource;
         _providerFactory = providerFactory;
+        _overlayCommands = overlayCommands;
 
         var current = settingsSource.Current;
         _provider = current.Provider;
@@ -151,6 +156,14 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
 
     public string TokenLabel => $"Personal access token ({GitTerminology.For(Provider).TokenScopeHint})";
 
+    /// <summary>Null without a shell to open it, and for a server whose address is none or not https.</summary>
+    public Uri? TokenPageUrl =>
+        Uri.TryCreate(ServerUrl.Trim(), UriKind.Absolute, out var server) && server.Scheme == Uri.UriSchemeHttps
+            ? GitTokenPage.For(Provider, server)
+            : null;
+
+    public bool CanCreateToken => _overlayCommands is not null && TokenPageUrl is not null;
+
     public string ProjectsLabel => Provider == GitProviderKind.GitHub ? "Repositories" : "Projects";
 
     public string ProviderName => Provider == GitProviderKind.GitHub ? "GitHub" : "GitLab";
@@ -191,6 +204,16 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
 
     [RelayCommand]
     private void ToggleSignIn() => IsSignInOpen = !IsSignInOpen;
+
+    /// <summary>Opens the page of the provider that makes a token, filled in with what the widget needs.</summary>
+    [RelayCommand]
+    private void CreateToken()
+    {
+        if (_overlayCommands is not null && TokenPageUrl is { } url)
+        {
+            _overlayCommands.OpenUrl(url);
+        }
+    }
 
     [RelayCommand]
     private void RemoveToken()

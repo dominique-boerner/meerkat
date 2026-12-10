@@ -361,6 +361,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     private const string WidgetsGroup = "WIDGETS";
     private const string PluginsGroup = "PLUGINS";
 
+    // Its example is named as the fields name their combinations, which a Mac does with other names.
+    private static readonly string IncompleteHotkey =
+        $"Not stored: hotkeys need at least one modifier and a key, e.g. {ShortcutGesture.ToDisplayText("Ctrl+Alt+O")}.";
+
     private static readonly Uri RepositoryUrl = new("https://github.com/dominique-boerner/meerkat");
     private static readonly Uri ChangelogUrl = new("https://github.com/dominique-boerner/meerkat/blob/main/CHANGELOG.md");
     private static readonly Uri ReportUrl = new("https://github.com/dominique-boerner/meerkat/issues/new/choose");
@@ -544,9 +548,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
 
         var current = settings.Current;
-        _togglePanelHotkey = ShortcutGesture.ToDisplayText(current.TogglePanelHotkey);
-        _toggleVisibilityHotkey = ShortcutGesture.ToDisplayText(current.ToggleVisibilityHotkey);
-        _actionSearchHotkey = ShortcutGesture.ToDisplayText(current.ActionSearchHotkey);
+        _togglePanelHotkey = ShortcutGesture.Normalize(current.TogglePanelHotkey);
+        _toggleVisibilityHotkey = ShortcutGesture.Normalize(current.ToggleVisibilityHotkey);
+        _actionSearchHotkey = ShortcutGesture.Normalize(current.ActionSearchHotkey);
         _showStatusBar = current.ShowStatusBar;
         _alwaysShowAllSources = current.AlwaysShowAllSources;
         _look = current.Look;
@@ -691,7 +695,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string ShortcutsSubtitle { get; }
 
     /// <summary>The shortcuts of the shell in a line, for the page that only leads to them.</summary>
-    public string ShortcutSummary => string.Join("  ·  ", TogglePanelHotkey, ActionSearchHotkey, ToggleVisibilityHotkey);
+    public string ShortcutSummary => string.Join(
+        "  ·  ",
+        new[] { TogglePanelHotkey, ActionSearchHotkey, ToggleVisibilityHotkey }.Select(ShortcutGesture.ToDisplayText));
 
     /// <summary>The hotkeys of the widgets, those of Meerkat apart from those plugins added.</summary>
     public IReadOnlyList<WidgetHotkeyGroup> HotkeyGroups { get; } = [];
@@ -745,7 +751,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public string MonitorInfo => "Status bar and panel appear here. To move the bar, drag it by the handle at its end.";
 
-    public string StatusBarInfo => "Off: Meerkat only appears on its shortcuts and from the tray icon, and tells problems by a notification.";
+    public string StatusBarInfo =>
+        $"Off: Meerkat only appears on its shortcuts and from {(OperatingSystem.IsMacOS() ? "its icon in the menu bar" : "the tray icon")}, and tells problems by a notification.";
 
     public string AllSourcesInfo => "Off: the status bar names only what is not fine and counts the rest, and shows everything while the pointer is on it.";
 
@@ -888,7 +895,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             || !ShortcutGesture.TryParse(ToggleVisibilityHotkey, out var toggleVisibility)
             || !ShortcutGesture.TryParse(ActionSearchHotkey, out var actionSearch))
         {
-            ErrorMessage = "Not stored: hotkeys need at least one modifier and a key, e.g. Ctrl+Alt+O.";
+            ErrorMessage = IncompleteHotkey;
             return;
         }
 
@@ -897,7 +904,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             if (!ShortcutGesture.TryParse(hotkey.Gesture, out var gesture))
             {
-                ErrorMessage = "Not stored: hotkeys need at least one modifier and a key, e.g. Ctrl+Alt+O.";
+                ErrorMessage = IncompleteHotkey;
                 return;
             }
 
@@ -918,7 +925,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             current.ActionSearchHotkey = actionSearch.ToString();
             foreach (var hotkey in _widgetHotkeys)
             {
-                current.WidgetHotkeys[hotkey.SettingsKey] = ShortcutGesture.ToDisplayText(hotkey.Gesture);
+                current.WidgetHotkeys[hotkey.SettingsKey] = ShortcutGesture.Normalize(hotkey.Gesture);
             }
 
             current.ShowStatusBar = ShowStatusBar;

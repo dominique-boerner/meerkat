@@ -185,7 +185,7 @@ public sealed class SettingsWindowTests : IDisposable
         var (window, viewModel) = Show();
 
         // The page of the shell only names them, and leads to where they are changed.
-        Assert.Contains("Ctrl+Alt+M  ·  Ctrl+Alt+A  ·  Ctrl+Alt+H", Texts(window));
+        Assert.Contains(string.Join("  ·  ", Shown("Ctrl+Alt+M"), Shown("Ctrl+Alt+A"), Shown("Ctrl+Alt+H")), Texts(window));
         Assert.Empty(window.Visible<HotkeyBox>());
 
         window.Click(window.FindControl<Button>("ChangeShortcuts")!);
@@ -365,13 +365,13 @@ public sealed class SettingsWindowTests : IDisposable
         Assert.Equal("Press a combination …", box.DisplayText);
 
         window.KeyPress(Key.LeftCtrl, RawInputModifiers.None, PhysicalKey.ControlLeft, null);
-        Assert.Equal($"{ShortcutGesture.FormatModifiers(ShortcutModifiers.Control)}+…", box.DisplayText);
+        Assert.Equal($"{ShortcutGesture.DisplayModifiers(ShortcutModifiers.Control)}…", box.DisplayText);
         window.KeyRelease(Key.LeftCtrl, RawInputModifiers.Control, PhysicalKey.ControlLeft, null);
 
         window.Press(Key.J, RawInputModifiers.Control | RawInputModifiers.Alt);
         Assert.False(box.IsRecording);
         Assert.Equal("Ctrl+Alt+J", box.Hotkey);
-        Assert.Equal("Ctrl+Alt+J", box.DisplayText);
+        Assert.Equal(Shown("Ctrl+Alt+J"), box.DisplayText);
 
         // Escape keeps what was there.
         window.Press(Key.Enter);
@@ -1563,6 +1563,9 @@ public sealed class SettingsWindowTests : IDisposable
     }
 
     private static List<string?> Texts(Window window) => [.. window.Visible<TextBlock>().Select(text => text.Text)];
+
+    // A combination as the keyboard of the computer the tests run on names it: a Mac has other names for its keys.
+    private static string Shown(string stored) => ShortcutGesture.ToDisplayText(stored);
 
     private sealed class Resume(Action resume) : IDisposable
     {

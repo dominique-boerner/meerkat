@@ -211,9 +211,16 @@ public sealed class GitViewTests
         Assert.False(view.FindControl<Button>("RemoveTokenButton")!.IsVisible);
         Assert.False(view.FindControl<TextBlock>("ConnectionStatusText")!.IsVisible);
 
+        window.Click(view.FindControl<Button>("CreateTokenButton")!);
+        Assert.Equal("https://gitlab.com/-/user_settings/personal_access_tokens?name=Meerkat&scopes=api", _commands.Opened.Single().AbsoluteUri);
+
         window.Click(view.FindControl<RadioButton>("GitHubChoice")!);
         Assert.Equal(GitProviderKind.GitHub, model.Provider);
         Assert.Equal(GitWidgetSettings.DefaultGitHubUrl, model.ServerUrl);
+        window.Click(view.FindControl<Button>("CreateTokenButton")!);
+        Assert.Equal(
+            "https://github.com/settings/tokens/new?description=Meerkat&scopes=repo",
+            _commands.Opened.Last().AbsoluteUri);
 
         window.Click(view.FindControl<RadioButton>("GitLabChoice")!);
         Assert.Equal(GitProviderKind.GitLab, model.Provider);
@@ -395,7 +402,7 @@ public sealed class GitViewTests
             _secrets.Write(_store.Git.SecretKey, token);
         }
 
-        var view = (GitSettingsView)new GitSettingsPage(new GitSettingsSource(_store, _secrets), _factory).CreateSection();
+        var view = (GitSettingsView)new GitSettingsPage(new GitSettingsSource(_store, _secrets), _factory, _commands).CreateSection();
         return (Show(view, 620, 900), view, (GitSettingsPageViewModel)view.DataContext!);
     }
 

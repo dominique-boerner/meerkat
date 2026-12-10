@@ -866,7 +866,7 @@ public sealed class OverlayShell(
                 hotkey.SettingsKey,
                 hotkey.Definition.Title,
                 hosted.Entry.Title,
-                ShortcutGesture.ToDisplayText(GetGestureText(hotkey)),
+                ShortcutGesture.Normalize(GetGestureText(hotkey)),
                 hosted.Entry.Id)))],
             autostart,
             _hotkeyWarning,
@@ -1148,11 +1148,11 @@ public sealed class OverlayShell(
         var bound = bindings.ToDictionary(binding => binding.Id, binding => binding.Gesture);
         failed.AddRange(wanted
             .Where(shortcut => bound.GetValueOrDefault(shortcut.Id) is null)
-            .Select(shortcut => shortcut.PreferredGesture.ToString()));
+            .Select(shortcut => shortcut.PreferredGesture.ToDisplayText()));
 
         // What the system bound is what the user has to press, even where it differs from what was asked for.
         string TextOf(string id, string text) =>
-            bound.GetValueOrDefault(id)?.ToString() ?? ShortcutGesture.ToDisplayText(text);
+            bound.GetValueOrDefault(id)?.ToDisplayText() ?? ShortcutGesture.ToDisplayText(text);
 
         state.SetHotkeyTexts(
             TextOf(TogglePanelShortcut, current.TogglePanelHotkey),

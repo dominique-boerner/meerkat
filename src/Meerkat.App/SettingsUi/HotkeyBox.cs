@@ -13,7 +13,7 @@ namespace Meerkat.App.SettingsUi;
 /// A field that records a key combination instead of accepting typed text: click it, press the
 /// combination, done. Escape or moving the focus away keeps the previous value.
 /// </summary>
-[PseudoClasses(":recording")]
+[PseudoClasses(":recording", ":signs")]
 public sealed class HotkeyBox : TemplatedControl
 {
     public static readonly StyledProperty<string> HotkeyProperty =
@@ -36,6 +36,12 @@ public sealed class HotkeyBox : TemplatedControl
     {
         FocusableProperty.OverrideDefaultValue<HotkeyBox>(true);
         HotkeyProperty.Changed.AddClassHandler<HotkeyBox>((box, _) => box.UpdateDisplayText());
+    }
+
+    public HotkeyBox()
+    {
+        // Where the keys are named by the signs on them, as on a Mac, so that the theme can draw them in a font that has them.
+        PseudoClasses.Set(":signs", OperatingSystem.IsMacOS());
     }
 
     /// <summary>Raised when recording starts; the application's own hotkeys must be ignored meanwhile.</summary>
@@ -182,13 +188,14 @@ public sealed class HotkeyBox : TemplatedControl
     {
         if (!IsRecording)
         {
-            DisplayText = string.IsNullOrEmpty(Hotkey) ? EmptyText : Hotkey;
+            // The value keeps the names of the settings file; shown are those of the keyboard.
+            DisplayText = string.IsNullOrEmpty(Hotkey) ? EmptyText : ShortcutGesture.ToDisplayText(Hotkey);
         }
         else
         {
             // Echo the modifiers already held, so it is obvious that the field is listening.
-            var held = ShortcutGesture.FormatModifiers(_held);
-            DisplayText = held.Length > 0 ? $"{held}+…" : RecordingPrompt;
+            var held = ShortcutGesture.DisplayModifiers(_held);
+            DisplayText = held.Length > 0 ? $"{held}…" : RecordingPrompt;
         }
     }
 }

@@ -16,9 +16,16 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - For plugins: the colours of the theme (`Overlay.Text`, `Overlay.Surface` and the others) exist for
   both looks. A view that names them with `DynamicResource` follows; one that uses `StaticResource` or
   colours of its own stays as it was written.
+- Git: the sign-in has a link "Create a token …". It opens the page of GitLab or GitHub that makes a
+  token, with the name and what the widget needs filled in, so nothing has to be looked up. The link
+  that renews an expired token opens the same page.
 
 ### Changed
 
+- macOS: shortcuts are named as the keyboard names its keys, ⌃⌥M where it said Ctrl+Alt+M: in the
+  settings, the menu of the icon in the menu bar, the action search, the cards about a shortcut that
+  is taken and the Notes page. The keys are the same, and the settings file keeps its names. The menu
+  ends with *Quit Meerkat*, and the settings speak of the icon in the menu bar where they said tray icon.
 - The dark colours are a little different: the accent is lighter, and green, red and yellow are clearer.
 - The switches of the settings slide to their other end instead of jumping there. Where the system
   asks for no motion, they jump as before.

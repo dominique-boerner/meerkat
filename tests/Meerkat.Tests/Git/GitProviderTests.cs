@@ -162,7 +162,7 @@ public class GitProviderTests
         await provider.RetryAsync(run, CancellationToken.None);
 
         Assert.Equal(["POST /api/v4/projects/7/pipelines/102/retry"], _http.Requests);
-        Assert.Equal("https://gitlab.example.com/-/user_settings/personal_access_tokens", provider.TokenPageUrl.AbsoluteUri);
+        Assert.Equal("https://gitlab.example.com/-/user_settings/personal_access_tokens?name=Meerkat&scopes=api", provider.TokenPageUrl.AbsoluteUri);
     }
 
     [Fact]
@@ -309,6 +309,11 @@ public class GitProviderTests
         using var gitHub = factory.Create(new GitWidgetSettings { Provider = GitProviderKind.GitHub, ServerUrl = GitWidgetSettings.DefaultGitHubUrl }, "token");
         Assert.IsType<GitLabProvider>(gitLab);
         Assert.IsType<GitHubProvider>(gitHub);
-        Assert.Equal("https://github.com/settings/tokens", gitHub.TokenPageUrl.AbsoluteUri);
+        Assert.Equal(
+            "https://github.com/settings/tokens/new?description=Meerkat&scopes=repo",
+            gitHub.TokenPageUrl.AbsoluteUri);
+        Assert.Equal(
+            "https://github.example.com/settings/tokens/new?description=Meerkat&scopes=repo",
+            GitTokenPage.For(GitProviderKind.GitHub, new Uri("https://github.example.com")).AbsoluteUri);
     }
 }

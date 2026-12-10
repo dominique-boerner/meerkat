@@ -25,7 +25,7 @@ public sealed class GitLabProvider(HttpClient client, Uri serverUrl, HttpClient?
 
     public GitProviderKind Kind => GitProviderKind.GitLab;
 
-    public Uri TokenPageUrl => new(serverUrl, "/-/user_settings/personal_access_tokens");
+    public Uri TokenPageUrl => GitTokenPage.For(Kind, serverUrl);
 
     /// <summary>Tells how old an answer about a branch is.</summary>
     public TimeProvider TimeProvider { get; init; } = TimeProvider.System;

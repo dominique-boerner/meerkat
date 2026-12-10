@@ -25,7 +25,7 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl, HttpClient?
 
     public GitProviderKind Kind => GitProviderKind.GitHub;
 
-    public Uri TokenPageUrl => new(serverUrl, "/settings/tokens");
+    public Uri TokenPageUrl => GitTokenPage.For(Kind, serverUrl);
 
     /// <summary>Tells how old an answer about a branch is.</summary>
     public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
