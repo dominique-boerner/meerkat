@@ -26,8 +26,8 @@ All of them are changed on the *Shortcuts* page of the settings.
 - Drag it by the handle at its end to move it, for example away from the buttons of maximized
   windows. Its place is remembered relative to the screen, so it is the same on every monitor and
   resolution.
-- The gear beside the handle opens the settings. Like the handle, it shows while the pointer is on
-  the bar.
+- The gear beside the handle opens the settings. Like the handle, it is faint until the pointer is
+  on the bar.
 
 ## The panel
 

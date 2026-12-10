@@ -202,14 +202,18 @@
             <Setter Property="TextDecorations" Value="Strikethrough" />
         </Style>
 
+        <!--
+          The handle and the gear are always there, faint, and clear while the pointer is on the bar:
+          room that is kept for something nobody sees reads as a bar that ends too late.
+        -->
         <Style Selector="Border#Grip">
-            <Setter Property="Opacity" Value="0" />
+            <Setter Property="Opacity" Value="0.5" />
         </Style>
         <Style Selector="Button#Bar.over Border#Grip">
             <Setter Property="Opacity" Value="1" />
         </Style>
         <Style Selector="Border#Gear">
-            <Setter Property="Opacity" Value="0" />
+            <Setter Property="Opacity" Value="0.5" />
         </Style>
         <Style Selector="Button#Bar.over Border#Gear">
             <Setter Property="Opacity" Value="1" />
@@ -312,8 +316,8 @@
                         </overlay:Collapsing>
 
                         <!--
-                          The settings, one click away while the pointer is on the bar. Like the handle beside it,
-                          it shows only then, keeps its room otherwise, and has no tip that could take the press.
+                          The settings, one click away. Like the handle beside it, it is faint until the pointer
+                          is on the bar, and has no tip that could take the press.
                         -->
                         <Border Name="Gear"
                                 Background="Transparent"
@@ -330,7 +334,7 @@
 
                         <!--
                           The handle for moving the bar; everywhere else a press is a click that opens the panel.
-                          It shows while the pointer is on the bar, and keeps its room otherwise so that the bar does not jump.
+                          It is faint until the pointer is on the bar, and always there, so that the bar never changes its width.
                           It has no tip: while one was open, the press that was to begin the move did not reach the
                           handle. The cursor says what it is for, and so do the settings where the monitor is chosen.
                         -->

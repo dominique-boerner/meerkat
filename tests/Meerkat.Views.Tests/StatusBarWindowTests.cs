@@ -52,9 +52,9 @@ public class StatusBarWindowTests
         var viewModel = (StatusBarViewModel)window.DataContext!;
         var folded = window.FindControl<Control>("Bar")!.Bounds.Width;
         var grip = window.FindControl<Border>("Grip")!;
-        Assert.Equal(0, grip.Opacity);
+        Assert.Equal(0.5, grip.Opacity);
 
-        // The handle is there at once, the sources after the moment the bar waits.
+        // The handle is clear at once, the sources follow after the moment the bar waits.
         window.OnPointerOnBar(true);
         Headless.Settle();
         Assert.Equal(1, grip.Opacity);
@@ -74,7 +74,7 @@ public class StatusBarWindowTests
         window.OnPointerOnBar(false);
         window.Unfold(false);
         Headless.Settle();
-        Assert.Equal(0, grip.Opacity);
+        Assert.Equal(0.5, grip.Opacity);
         Assert.DoesNotContain("Git", ShownTexts(window));
         Assert.Contains("✓ 1", ShownTexts(window));
         Assert.Equal(folded, window.FindControl<Control>("Bar")!.Bounds.Width);
@@ -293,12 +293,15 @@ public class StatusBarWindowTests
         var gripStart = grip.TranslatePoint(default, window)!.Value.X;
         Assert.InRange(gripStart - gearEnd, 0, 4);
 
-        // Like the grip it shows only while the pointer is on the bar.
-        Assert.Equal(0, gear.Opacity);
+        // Like the grip it is always to be seen, faint, and clear while the pointer is on the bar.
+        Assert.Equal(0.5, gear.Opacity);
+        Assert.Equal(0.5, grip.Opacity);
+        Picture(window, "gear-at-rest");
         var middle = gear.TranslatePoint(new Point(gear.Bounds.Width / 2, gear.Bounds.Height / 2), window)!.Value;
         window.MouseMove(middle, RawInputModifiers.None);
         Headless.Settle();
         Assert.Equal(1, gear.Opacity);
+        Assert.Equal(1, grip.Opacity);
         Picture(window, "gear");
 
         window.MouseDown(middle, MouseButton.Left, RawInputModifiers.None);

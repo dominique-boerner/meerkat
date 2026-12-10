@@ -50,6 +50,9 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ### Changed
 
+- Status bar: the gear and the handle at its end are always to be seen, faint until the pointer is
+  on the bar. Until now they showed only then, and the room kept for them looked like a bar that
+  ends too late.
 - Git: what plugins read about a run that failed says more. It names why GitLab says a job failed,
   such as a script or a runner, and the step a job failed in on GitHub. Besides the end of a log it
   holds the lines further up that speak of an error, since the end is often only what was tidied
