@@ -138,15 +138,30 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl, HttpClient?
         var failed = jobs.RootElement.GetObject("jobs").Items()
             .Where(job => ToStatus(job.GetText("status"), job.GetText("conclusion")) == PipelineStatus.Failed)
             .Take(FailedJobsRead)
-            .Select(job => (Id: job.GetText("id"), Name: job.GetText("name")))
+            .Select(job => (Id: job.GetText("id"), Name: job.GetText("name"), Reason: FailedStep(job)))
             .ToList();
 
         // GitHub answers with a redirect to where the log lies; the client follows it without the token.
         return await Task.WhenAll(failed.Select(async job =>
         {
-            var log = await _api.GetTextAsync($"repos/{run.Project.Id}/actions/jobs/{job.Id}/logs", cancellationToken).ConfigureAwait(false);
-            return new FailedJob(job.Name, JobLog.Tail(log));
+            try
+            {
+                var log = await _api.GetTextAsync($"repos/{run.Project.Id}/actions/jobs/{job.Id}/logs", cancellationToken).ConfigureAwait(false);
+                return FailedJob.WithLog(job.Name, log, job.Reason);
+            }
+            catch (GitProviderException exception) when (exception.Kind == GitFailureKind.Other)
+            {
+                // One log that may not be read must not cost what the other jobs wrote.
+                return new FailedJob(job.Name, string.Empty, $"Its log could not be read: {exception.Message}") { Reason = job.Reason };
+            }
         })).ConfigureAwait(false);
+    }
+
+    /// <summary>The step a job failed in, which GitHub names with the job; null where it names none.</summary>
+    private static string? FailedStep(JsonElement job)
+    {
+        var step = job.GetObject("steps").Items().FirstOrDefault(step => step.GetText("conclusion") is "failure" or "timed_out");
+        return step.GetText("name") is { Length: > 0 } name ? $"in the step \"{name}\"" : null;
     }
 
     public Task<IReadOnlyList<ChangeRequest>> ListReviewRequestsAsync(CancellationToken cancellationToken) =>

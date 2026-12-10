@@ -9,7 +9,27 @@ namespace Meerkat.Widgets.Git.Providers;
 /// What there is to say about a job that has no log of its own, as a sentence: a job that was to start
 /// another pipeline, which could not be read or names nothing that failed. Null for a job with a log.
 /// </param>
-public sealed record FailedJob(string Name, string Log, string? Note = null);
+public sealed record FailedJob(string Name, string Log, string? Note = null)
+{
+    /// <summary>
+    /// Why the provider says the job failed, in a few words, where it says: "script failure" on GitLab,
+    /// the step that failed on GitHub. Null where it does not tell.
+    /// </summary>
+    public string? Reason { get; init; }
+
+    /// <summary>
+    /// Lines of the log before its end that speak of an error, with the lines around them, cleaned like
+    /// <see cref="Log"/>: the end of a log is often only what was tidied up after the failure. Empty if there are none.
+    /// </summary>
+    public string Errors { get; init; } = string.Empty;
+
+    /// <summary>A job with what its log says: the end of it, and the errors further up.</summary>
+    public static FailedJob WithLog(string name, string log, string? reason = null)
+    {
+        var (tail, errors) = JobLog.Read(log);
+        return new FailedJob(name, tail) { Reason = reason, Errors = errors };
+    }
+}
 
 /// <summary>
 /// Turns the log of a job into the few lines that say why it failed. A log is written for a terminal and
@@ -19,31 +39,88 @@ public static partial class JobLog
 {
     public const int DefaultLines = 40;
 
+    /// <summary>How many lines around errors further up are kept at most.</summary>
+    public const int DefaultErrorLines = 30;
+
+    /// <summary>Stands where lines between two that are kept were left out.</summary>
+    public const string LeftOut = "…";
+
     private const int MaxLineLength = 300;
+    private const int LinesBeforeAnError = 1;
+    private const int LinesAfterAnError = 2;
     private const string Hidden = "[hidden]";
 
     /// <summary>Returns the last lines of a log without colors, timestamps and what looks like a secret.</summary>
-    public static string Tail(string log, int lines = DefaultLines)
+    public static string Tail(string log, int lines = DefaultLines) => Read(log, lines, errorLines: 0).Tail;
+
+    /// <summary>
+    /// Returns the last lines of a log, and of what stands before them the lines that speak of an
+    /// error with the lines around them, the first ones first: the first error is most often the cause
+    /// of the others. Both without colors, timestamps and what looks like a secret.
+    /// </summary>
+    public static (string Tail, string Errors) Read(string log, int lines = DefaultLines, int errorLines = DefaultErrorLines)
     {
+        var raw = log.Split('\n');
         var kept = new List<string>();
-        foreach (var raw in log.Split('\n').Reverse())
+        var tailStart = raw.Length;
+        for (var index = raw.Length - 1; index >= 0 && kept.Count < lines; index--)
         {
-            var line = Clean(raw);
+            var line = Clean(raw[index]);
             if (line.Length == 0)
             {
                 continue;
             }
 
-            kept.Add(line.Length > MaxLineLength ? line[..MaxLineLength] + " …" : line);
-            if (kept.Count == lines)
-            {
-                break;
-            }
+            kept.Add(Shorten(line));
+            tailStart = index;
         }
 
         kept.Reverse();
-        return string.Join('\n', kept);
+
+        var chosen = new SortedSet<int>();
+        for (var index = 0; index < tailStart && chosen.Count < errorLines; index++)
+        {
+            // Asked of the line as it was written first: most lines of a long log speak of no error, and cleaning costs.
+            if (!ErrorWord().IsMatch(raw[index]))
+            {
+                continue;
+            }
+
+            var line = Clean(raw[index]);
+            if (!ErrorWord().IsMatch(line) || NoError().IsMatch(line))
+            {
+                continue;
+            }
+
+            for (var near = Math.Max(0, index - LinesBeforeAnError); near <= Math.Min(tailStart - 1, index + LinesAfterAnError); near++)
+            {
+                chosen.Add(near);
+            }
+        }
+
+        var errors = new List<string>();
+        var last = -1;
+        foreach (var index in chosen.Take(errorLines))
+        {
+            var line = Clean(raw[index]);
+            if (line.Length == 0)
+            {
+                continue;
+            }
+
+            if (last >= 0 && index > last + 1)
+            {
+                errors.Add(LeftOut);
+            }
+
+            errors.Add(Shorten(line));
+            last = index;
+        }
+
+        return (string.Join('\n', kept), string.Join('\n', errors));
     }
+
+    private static string Shorten(string line) => line.Length > MaxLineLength ? line[..MaxLineLength] + " …" : line;
 
     private static string Clean(string line)
     {
@@ -65,6 +142,14 @@ public static partial class JobLog
         line = UrlCredentials().Replace(line, match => $"{match.Groups[1].Value}{Hidden}@");
         return line.TrimEnd();
     }
+
+    // What tools write where something went wrong, in whatever case.
+    [GeneratedRegex(@"(?i)\b(errors?|exception|fatal|panic|traceback|fail(ed|ure|ures)?|denied|refused|not found|cannot|unable to)\b")]
+    private static partial Regex ErrorWord();
+
+    // "0 errors", "no failures": a summary that says all is well.
+    [GeneratedRegex(@"(?i)\b(0|no) (errors?|failures?|failed|tests? failed)\b|\bfailed: 0\b|\berrors?: 0\b|\bfailures?: 0\b")]
+    private static partial Regex NoError();
 
     [GeneratedRegex(@"\x1B\[[0-9;?]*[A-Za-z]")]
     private static partial Regex AnsiSequence();

@@ -74,8 +74,8 @@ as well, under the name of the plugin; the answer is shown below the run.
 ## What plugins can read
 
 Plugins you installed can read what this widget knows: the
-pipelines it shows, and for one that failed its stages and the last 40 lines of the log of up to
-three jobs that failed. On GitLab that includes the jobs of the pipelines a pipeline started, its
+pipelines it shows, and for one that failed its stages, why the provider says a job failed, and the
+last 40 lines of the log of up to three jobs that failed. On GitLab that includes the jobs of the pipelines a pipeline started, its
 child pipelines and those in other projects, as far as your token reaches them: a job of such a
 pipeline is named with the job that started it, as in `deploy · shop › test · unit`. The log is fetched when a plugin asks for it, not before. There is nothing
 to switch on for that; up to Meerkat 2.1 there was. What looks like a token or a password in a log is replaced by `[hidden]` before
@@ -86,6 +86,20 @@ What a plugin offers on a failed run, such as *Why did it fail?*, is in the menu
 it hands the report of the run to the plugin, and what the plugin said is shown below the run until
 you dismiss it or the run passes.
 
+Of the logs it hands on the last 40 lines, and of what stands before them up to 30 lines that speak
+of an error, with the lines around them: the end of a log is often only what was tidied up after
+the failure. Where a log cannot be read, the report says so of that job and why, and still holds the
+logs of the others.
+
 For plugins: a run that failed is reported with the kind `pipeline-failed`, the list of all runs
 with `pipelines`, and a server that cannot be reached or refuses the token with
-`git-connection-failed`.
+`git-connection-failed`. A report of the kind `pipeline-failed` is made of these sections, which a
+plugin may read one by one:
+
+| Section | Holds |
+|---|---|
+| `summary` | Which run failed, of which project and branch, and when |
+| `stages` | Its stages, or its jobs on GitHub, and how each ended |
+| `jobs` | The jobs that failed, and why the provider says they did: the reason GitLab gives, the step on GitHub, or why there is no log |
+| `log` | The end of the logs of the jobs that failed |
+| `log-errors` | Lines further up in those logs that speak of an error |

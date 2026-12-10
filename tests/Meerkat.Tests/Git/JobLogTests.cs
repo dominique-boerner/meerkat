@@ -78,4 +78,65 @@ public class JobLogTests
         Assert.Equal(302, tail.Length);
         Assert.EndsWith(" …", tail);
     }
+
+    [Fact]
+    public void Read_KeepsTheErrorsBeforeTheEnd_WithTheLinesAroundThem_AndMarksWhatWasLeftOut()
+    {
+        var log = string.Join('\n',
+        [
+            "$ gradle test",
+            "compiling",
+            "\u001b[31;1mOrderImportTests > imports an order FAILED\u001b[0;m",
+            "  expected 3 but was 2",
+            "  at OrderImportTests.java:41",
+            "more tests",
+            "more tests",
+            "more tests",
+            "BUILD FAILED in 12s",
+            "password=hunter2",
+            "uploading artifacts",
+            "cleaning up",
+        ]);
+
+        var (tail, errors) = JobLog.Read(log, lines: 2);
+
+        Assert.Equal("uploading artifacts\ncleaning up", tail);
+        Assert.Equal(
+            "compiling\nOrderImportTests > imports an order FAILED\n  expected 3 but was 2\n  at OrderImportTests.java:41\n…\nmore tests\nBUILD FAILED in 12s\npassword=[hidden]",
+            errors);
+    }
+
+    [Fact]
+    public void Read_DoesNotRepeatWhatTheEndOfTheLogShows()
+    {
+        var (tail, errors) = JobLog.Read("building\nerror: no space left on device\nERROR: Job failed: exit code 1");
+
+        Assert.Equal("building\nerror: no space left on device\nERROR: Job failed: exit code 1", tail);
+        Assert.Equal(string.Empty, errors);
+    }
+
+    [Theory]
+    [InlineData("42 tests completed, 0 failed")]
+    [InlineData("Build succeeded. 0 Warning(s) 0 Error(s)")]
+    [InlineData("no errors found")]
+    [InlineData("Tests run: 12, Failures: 0, Errors: 0")]
+    [InlineData("Downloading terraform-provider")]
+    public void Read_TakesNoLineForAnErrorThatSaysAllIsWell(string line)
+    {
+        var (_, errors) = JobLog.Read($"{line}\nlast line", lines: 1);
+
+        Assert.Equal(string.Empty, errors);
+    }
+
+    [Fact]
+    public void Read_KeepsOnlyTheFirstErrorsOfALogFullOfThem()
+    {
+        var log = string.Join('\n', Enumerable.Range(1, 500).Select(number => $"error {number}")) + "\nend";
+
+        var (_, errors) = JobLog.Read(log, lines: 1);
+
+        var lines = errors.Split('\n');
+        Assert.Equal(JobLog.DefaultErrorLines, lines.Length);
+        Assert.Equal("error 1", lines[0]);
+    }
 }

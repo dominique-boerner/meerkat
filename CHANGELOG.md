@@ -45,6 +45,12 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ### Changed
 
+- Git: what plugins read about a run that failed says more. It names why GitLab says a job failed,
+  such as a script or a runner, and the step a job failed in on GitHub. Besides the end of a log it
+  holds the lines further up that speak of an error, since the end is often only what was tidied
+  up afterwards. A log that cannot be read no longer costs the logs of the other jobs: the report
+  says of that job why its log is missing. The report is made of sections (`summary`, `stages`,
+  `jobs`, `log`, `log-errors`), so that a plugin can take only some of them.
 - The bar that scrolls a page of the settings can be taken hold of with the pointer: it grows wider
   once the pointer is on it, and no longer lies under the edge the window is resized by, which took
   the press on most of it.

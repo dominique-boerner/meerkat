@@ -142,10 +142,18 @@ public sealed class GitLabProvider(HttpClient client, Uri serverUrl, HttpClient?
                 return new FailedJob(job.Name, string.Empty, job.Note);
             }
 
-            var log = await _api
-                .GetTextAsync($"projects/{Uri.EscapeDataString(job.ProjectId)}/jobs/{job.Id}/trace", cancellationToken)
-                .ConfigureAwait(false);
-            return new FailedJob(job.Name, JobLog.Tail(log));
+            try
+            {
+                var log = await _api
+                    .GetTextAsync($"projects/{Uri.EscapeDataString(job.ProjectId)}/jobs/{job.Id}/trace", cancellationToken)
+                    .ConfigureAwait(false);
+                return FailedJob.WithLog(job.Name, log, job.Reason);
+            }
+            catch (GitProviderException exception) when (exception.Kind == GitFailureKind.Other)
+            {
+                // One log that may not be read must not cost what the other jobs wrote.
+                return new FailedJob(job.Name, string.Empty, $"Its log could not be read: {exception.Message}") { Reason = job.Reason };
+            }
         })).ConfigureAwait(false);
     }
 
@@ -164,7 +172,11 @@ public sealed class GitLabProvider(HttpClient client, Uri serverUrl, HttpClient?
     {
         var pipelineUrl = $"projects/{Uri.EscapeDataString(projectId)}/pipelines/{pipelineId}";
         using var jobs = await _api.GetAsync($"{pipelineUrl}/jobs?scope[]=failed&per_page=20", cancellationToken).ConfigureAwait(false);
-        found.AddRange(jobs.RootElement.Items().Select(job => new FoundJob(Id(job), projectId, startedBy + Name(job), Note: null)));
+        found.AddRange(jobs.RootElement.Items().Select(job => new FoundJob(Id(job), projectId, startedBy + Name(job), Note: null)
+        {
+            // "script_failure", "runner_system_failure", "stuck_or_timeout_failure": said in words.
+            Reason = job.GetText("failure_reason") is { Length: > 0 } reason ? reason.Replace('_', ' ') : null,
+        }));
 
         using var bridges = await FindBridgesAsync($"{pipelineUrl}/bridges?scope[]=failed&per_page=20", cancellationToken).ConfigureAwait(false);
         foreach (var bridge in (bridges?.RootElement.Items() ?? []).OrderBy(Id).Take(FailedJobsRead))
@@ -225,7 +237,10 @@ public sealed class GitLabProvider(HttpClient client, Uri serverUrl, HttpClient?
     private static string Name(JsonElement job) => $"{job.GetText("stage")} · {job.GetText("name")}";
 
     /// <param name="Note">What to say instead of a log; null for a job whose log is to be read.</param>
-    private sealed record FoundJob(long Id, string ProjectId, string Name, string? Note);
+    private sealed record FoundJob(long Id, string ProjectId, string Name, string? Note)
+    {
+        public string? Reason { get; init; }
+    }
 
     public async Task<IReadOnlyList<ChangeRequest>> ListReviewRequestsAsync(CancellationToken cancellationToken)
     {

@@ -96,9 +96,12 @@ public sealed class GitRedirectTests
         _server.Answer = request => LogServer(request, "http://logs.example.net/job/1");
         using var provider = CreateProvider(GitProviderKind.GitHub);
 
-        var exception = await Assert.ThrowsAsync<GitProviderException>(() => provider.GetFailedJobsAsync(Run(), CancellationToken.None));
+        // Said of the job whose log it is, so that the logs of the others are still read.
+        var job = Assert.Single(await provider.GetFailedJobsAsync(Run(), CancellationToken.None));
 
-        Assert.Contains("was not followed", exception.Message);
+        Assert.Equal(string.Empty, job.Log);
+        Assert.StartsWith("Its log could not be read: ", job.Note);
+        Assert.Contains("was not followed", job.Note);
         Assert.DoesNotContain(_server.Requests, request => request.Url.Contains("logs.example.net", StringComparison.Ordinal));
     }
 
@@ -110,10 +113,10 @@ public sealed class GitRedirectTests
             : LogServer(request, "https://logs.example.net/job/1");
         using var provider = CreateProvider(GitProviderKind.GitHub);
 
-        var exception = await Assert.ThrowsAsync<GitProviderException>(() => provider.GetFailedJobsAsync(Run(), CancellationToken.None));
+        // Not a failure of the widget's sign-in: the widget goes on, and the job says what is missing.
+        var job = Assert.Single(await provider.GetFailedJobsAsync(Run(), CancellationToken.None));
 
-        Assert.Equal(GitFailureKind.Other, exception.Kind);
-        Assert.Contains("logs.example.net responded with 401", exception.Message);
+        Assert.Equal("Its log could not be read: logs.example.net responded with 401.", job.Note);
     }
 
     private IGitProvider CreateProvider(GitProviderKind kind) =>
