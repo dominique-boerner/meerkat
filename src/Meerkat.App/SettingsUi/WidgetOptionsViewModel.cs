@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -338,6 +339,184 @@ public sealed partial class ActionRowViewModel(WidgetActionOption option, Action
     }
 }
 
+/// <summary>A field of the row that adds an entry to a list: one text of the entry that is being typed.</summary>
+public sealed partial class ListFieldViewModel(WidgetListColumn column) : ObservableObject
+{
+    [ObservableProperty]
+    private string _text = string.Empty;
+
+    /// <summary>What the text is, said in the field while it is empty.</summary>
+    public string Placeholder => column.Title;
+
+    public bool IsCode => column.IsCode;
+}
+
+/// <summary>An entry of a list, as a row with what removes it.</summary>
+public sealed partial class ListEntryViewModel(IReadOnlyList<string> texts, IReadOnlyList<WidgetListColumn> columns, double leadWidth, Action<ListEntryViewModel> remove)
+{
+    /// <summary>The texts of the entry, one for every column.</summary>
+    public IReadOnlyList<string> Texts => texts;
+
+    /// <summary>The first of two texts; null for a list of one column.</summary>
+    public string? Lead => columns.Count > 1 ? Text(0) : null;
+
+    /// <summary>The text that takes the room: the last one.</summary>
+    public string Main => Text(columns.Count - 1);
+
+    /// <summary>How wide the first of two texts is, so that the entries stand in columns.</summary>
+    public double LeadWidth => leadWidth;
+
+    public bool LeadIsCode => columns.Count > 1 && columns[0].IsCode;
+
+    public bool MainIsCode => columns[^1].IsCode;
+
+    [RelayCommand]
+    private void Remove() => remove(this);
+
+    // A widget that hands over fewer texts than it named columns leaves the rest empty.
+    private string Text(int index) => index < texts.Count ? texts[index] : string.Empty;
+}
+
+/// <summary>A list the user edits by typing: its entries, each with what removes it, and a row that adds one.</summary>
+public sealed partial class ListRowViewModel : OptionRowViewModel
+{
+    // A few characters, such as a port; and a text that leaves the other column most of the room.
+    private const double ShortWidth = 72;
+    private const double LeadWidth = 180;
+
+    private readonly WidgetListOption _option;
+    private IReadOnlyList<string>? _removed;
+
+    /// <summary>What is wrong with what was typed, as the widget says it; null once it is stored.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasError))]
+    private string? _error;
+
+    /// <summary>What was removed last, for as long as it can be put back: "Removed 8080 orders-api".</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRemoved))]
+    private string? _removedText;
+
+    public ListRowViewModel(WidgetListOption option)
+        : base(option)
+    {
+        if (option.Columns.Count is < 1 or > 2)
+        {
+            throw new NotSupportedException($"The list '{option.Title}' needs one column or two, and names {option.Columns.Count}.");
+        }
+
+        _option = option;
+        Lead = option.Columns.Count > 1 ? new ListFieldViewModel(option.Columns[0]) : null;
+        Main = new ListFieldViewModel(option.Columns[^1]);
+        Read();
+    }
+
+    public ObservableCollection<ListEntryViewModel> Entries { get; } = [];
+
+    /// <summary>The field for the first of two texts; null for a list of one column.</summary>
+    public ListFieldViewModel? Lead { get; }
+
+    /// <summary>The field for the text that takes the room: the last one.</summary>
+    public ListFieldViewModel Main { get; }
+
+    public bool HasLead => Lead is not null;
+
+    /// <summary>How wide the first of two columns is, in the entries and in the row that adds one.</summary>
+    public double LeadColumnWidth => _option.Columns[0].IsShort ? ShortWidth : LeadWidth;
+
+    public bool HasEntries => Entries.Count > 0;
+
+    public bool HasError => Error is not null;
+
+    public bool HasRemoved => RemovedText is not null;
+
+    // What a list holds is no value that has a default: setting the rest back leaves it as it is.
+    public override bool DiffersFromDefault => false;
+
+    /// <summary>Hands what was typed to the widget, which stores it as a new entry or says why not.</summary>
+    [RelayCommand]
+    private void Add()
+    {
+        IReadOnlyList<string> texts = Lead is null ? [Main.Text.Trim()] : [Lead.Text.Trim(), Main.Text.Trim()];
+        if (texts.All(text => text.Length == 0))
+        {
+            // Enter in empty fields is no entry, and nothing to complain about either.
+            Error = null;
+            return;
+        }
+
+        Error = _option.Add(texts);
+        if (Error is not null)
+        {
+            // What was refused stays in the fields, for the user to correct.
+            return;
+        }
+
+        Main.Text = string.Empty;
+        if (Lead is not null)
+        {
+            Lead.Text = string.Empty;
+        }
+
+        Forget();
+        Changed?.Invoke();
+    }
+
+    /// <summary>Puts back what was removed last. It comes back at the end: the widget only knows how to add.</summary>
+    [RelayCommand]
+    private void Undo()
+    {
+        if (_removed is not { } removed)
+        {
+            return;
+        }
+
+        Error = _option.Add(removed);
+        Forget();
+        Changed?.Invoke();
+    }
+
+    public override void Reset()
+    {
+    }
+
+    public override void Refresh()
+    {
+        Read();
+        base.Refresh();
+    }
+
+    private void Remove(ListEntryViewModel entry)
+    {
+        var index = Entries.IndexOf(entry);
+        if (index < 0)
+        {
+            return;
+        }
+
+        _option.Remove(index);
+        _removed = entry.Texts;
+        RemovedText = $"Removed {string.Join(' ', entry.Texts.Where(text => text.Length > 0))}";
+        Error = null;
+        Changed?.Invoke();
+    }
+
+    private void Forget()
+    {
+        _removed = null;
+        RemovedText = null;
+    }
+
+    private void Read()
+    {
+        Entries.Clear();
+        foreach (var texts in _option.Get())
+        {
+            Entries.Add(new ListEntryViewModel(texts, _option.Columns, LeadColumnWidth, Remove));
+        }
+    }
+}
+
 /// <summary>
 /// The settings page of a widget, drawn from what the widget says can be set: what the widget draws
 /// by itself, then the options most people set, then the options few change, folded away.
@@ -406,6 +585,7 @@ public sealed class WidgetOptionsViewModel : ObservableObject
         WidgetTextOption text => new TextRowViewModel(text),
         WidgetAccountOption account => new AccountRowViewModel(account, accounts),
         WidgetActionOption action => Action(action, openUrl),
+        WidgetListOption list => new ListRowViewModel(list),
         _ => throw new NotSupportedException($"The settings cannot draw an option of the kind {option.GetType().Name}."),
     };
 

@@ -99,6 +99,77 @@
                 </StackPanel>
             </local:SettingRow>
         </DataTemplate>
+
+        <!-- A list takes the width of the card: its title and hint stand above it, not beside it. -->
+        <DataTemplate DataType="local:ListRowViewModel">
+            <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0" IsVisible="{Binding IsAvailable}">
+                <StackPanel Margin="0,11">
+                    <TextBlock Text="{Binding Title}" FontSize="13" />
+                    <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                               Margin="0,2,0,0"
+                               Text="{Binding Hint}"
+                               TextWrapping="Wrap"
+                               TextTrimming="None"
+                               IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <Border Classes="list" Margin="0,8,0,0">
+                        <StackPanel>
+                            <ItemsControl Name="ListEntries" ItemsSource="{Binding Entries}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="local:ListEntryViewModel">
+                                        <Border Classes="entry">
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Theme="{DynamicResource ActionLink}" Margin="12,0,0,0" Content="Remove" Command="{Binding RemoveCommand}" />
+                                                <TextBlock DockPanel.Dock="Left"
+                                                           Classes.code="{Binding LeadIsCode}"
+                                                           Width="{Binding LeadWidth}"
+                                                           Text="{Binding Lead}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           VerticalAlignment="Center"
+                                                           IsVisible="{Binding Lead, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                                <TextBlock Classes.code="{Binding MainIsCode}" Text="{Binding Main}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <!-- An entry is typed here; Enter in either field adds it, as the word at the end does. -->
+                            <DockPanel Margin="8,6">
+                                <Button Name="ListAdd" DockPanel.Dock="Right" Classes="open" Theme="{DynamicResource ActionLink}" Margin="12,0,2,0" VerticalAlignment="Center" Content="Add" Command="{Binding AddCommand}" />
+                                <TextBox Name="ListLead"
+                                         DockPanel.Dock="Left"
+                                         Width="{Binding LeadColumnWidth}"
+                                         Margin="0,0,8,0"
+                                         Classes.code="{Binding Lead.IsCode, FallbackValue=False}"
+                                         Text="{Binding Lead.Text, FallbackValue=''}"
+                                         PlaceholderText="{Binding Lead.Placeholder, FallbackValue=''}"
+                                         IsVisible="{Binding HasLead}">
+                                    <TextBox.KeyBindings>
+                                        <KeyBinding Gesture="Enter" Command="{Binding AddCommand}" />
+                                    </TextBox.KeyBindings>
+                                </TextBox>
+                                <TextBox Name="ListMain"
+                                         Classes.code="{Binding Main.IsCode}"
+                                         Text="{Binding Main.Text}"
+                                         PlaceholderText="{Binding Main.Placeholder}">
+                                    <TextBox.KeyBindings>
+                                        <KeyBinding Gesture="Enter" Command="{Binding AddCommand}" />
+                                    </TextBox.KeyBindings>
+                                </TextBox>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+                    <!-- What was typed and refused stays in the fields, with what is wrong with it below. -->
+                    <TextBlock Name="ListError" Classes="refused" Margin="0,6,0,0" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding HasError}" />
+                    <!-- Nothing is asked before an entry goes; for as long as the page is open it can be put back. -->
+                    <Border Name="ListRemoved" Classes="removed" Margin="0,8,0,0" IsVisible="{Binding HasRemoved}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Classes="open" Theme="{DynamicResource ActionLink}" Margin="12,0,0,0" Content="Undo" Command="{Binding UndoCommand}" />
+                            <TextBlock Text="{Binding RemovedText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
     </UserControl.DataTemplates>
 
     <UserControl.Styles>
@@ -136,6 +207,24 @@
         </Style>
         <Style Selector="TextBlock.result.bad">
             <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <Style Selector="TextBlock.code">
+            <Setter Property="FontFamily" Value="{DynamicResource Overlay.MonoFont}" />
+        </Style>
+        <Style Selector="Border.list">
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+        </Style>
+        <Style Selector="Border.entry">
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="Padding" Value="12,7,10,7" />
+        </Style>
+        <Style Selector="Border.removed">
+            <Setter Property="Background" Value="{DynamicResource Overlay.Surface}" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="12,6,10,6" />
         </Style>
         <Style Selector="TextBlock.refused">
             <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />

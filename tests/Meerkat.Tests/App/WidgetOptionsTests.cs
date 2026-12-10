@@ -283,6 +283,98 @@ public sealed class WidgetOptionsTests
     }
 
     [Fact]
+    public void AList_AddsWhatIsTyped_AndSaysWhatIsWrongWithAnEntry()
+    {
+        var ports = new Ports();
+        var page = new WidgetOptionsViewModel(ports);
+        var list = Assert.IsType<ListRowViewModel>(Assert.Single(page.Options));
+        Assert.Equal("Ports to watch", list.Title);
+        Assert.Equal(("Port", "Name"), (list.Lead!.Placeholder, list.Main.Placeholder));
+        Assert.Equal((true, false), (list.Lead.IsCode, list.Main.IsCode));
+        Assert.Equal(72, list.LeadColumnWidth);
+        Assert.Equal(["5432 postgres"], Lines(list));
+
+        // What is typed is trimmed and handed over; the fields are empty for the next one.
+        list.Lead.Text = " 8080 ";
+        list.Main.Text = "orders-api ";
+        list.AddCommand.Execute(null);
+        Assert.Equal(["5432 postgres", "8080 orders-api"], Lines(list));
+        Assert.Equal((string.Empty, string.Empty), (list.Lead.Text, list.Main.Text));
+        Assert.False(list.HasError);
+
+        // What the widget refuses stays in the fields, with what is wrong with it.
+        list.Lead.Text = "80800";
+        list.Main.Text = "orders-api";
+        list.AddCommand.Execute(null);
+        Assert.Equal("Port must be a number between 1 and 65535.", list.Error);
+        Assert.Equal(("80800", "orders-api"), (list.Lead.Text, list.Main.Text));
+        Assert.Equal(2, list.Entries.Count);
+
+        // Corrected, it is taken and the complaint is gone.
+        list.Lead.Text = "8081";
+        list.AddCommand.Execute(null);
+        Assert.False(list.HasError);
+        Assert.Equal(["5432 postgres", "8080 orders-api", "8081 orders-api"], Lines(list));
+
+        // Enter in empty fields is no entry.
+        list.AddCommand.Execute(null);
+        Assert.False(list.HasError);
+        Assert.Equal(3, ports.Entries.Count);
+
+        // What a list holds counts as no change.
+        Assert.False(list.DiffersFromDefault);
+    }
+
+    [Fact]
+    public void AList_RemovesAnEntryWithoutAsking_AndPutsItBack()
+    {
+        var ports = new Ports();
+        ports.Entries.Add(("8080", "orders-api"));
+        ports.Entries.Add(("6379", "redis"));
+        var page = new WidgetOptionsViewModel(ports);
+        var list = Assert.IsType<ListRowViewModel>(Assert.Single(page.Options));
+        Assert.False(list.HasRemoved);
+
+        list.Entries[1].RemoveCommand.Execute(null);
+
+        Assert.Equal(["5432 postgres", "6379 redis"], Lines(list));
+        Assert.Equal("Removed 8080 orders-api", list.RemovedText);
+
+        // It comes back at the end, since the widget only knows how to add.
+        list.UndoCommand.Execute(null);
+        Assert.Equal(["5432 postgres", "6379 redis", "8080 orders-api"], Lines(list));
+        Assert.False(list.HasRemoved);
+
+        // Only the last one that was removed can be put back, and adding another entry settles it.
+        list.Entries[0].RemoveCommand.Execute(null);
+        list.Entries[0].RemoveCommand.Execute(null);
+        Assert.Equal("Removed 6379 redis", list.RemovedText);
+        list.Lead!.Text = "9000";
+        list.Main.Text = "minio";
+        list.AddCommand.Execute(null);
+        Assert.False(list.HasRemoved);
+        Assert.Equal(["8080 orders-api", "9000 minio"], Lines(list));
+    }
+
+    [Fact]
+    public void AList_HasOneColumnOrTwo()
+    {
+        var hosts = new Ports { ColumnCount = 1 };
+        var list = Assert.IsType<ListRowViewModel>(Assert.Single(new WidgetOptionsViewModel(hosts).Options));
+        Assert.False(list.HasLead);
+        Assert.Null(list.Lead);
+        list.Main.Text = "9090";
+        list.AddCommand.Execute(null);
+        Assert.Equal("9090", list.Entries[^1].Main);
+        Assert.Null(list.Entries[^1].Lead);
+
+        var wide = Assert.Throws<NotSupportedException>(() => new WidgetOptionsViewModel(new Ports { ColumnCount = 3 }));
+        Assert.Equal("The list 'Ports to watch' needs one column or two, and names 3.", wide.Message);
+    }
+
+    private static string[] Lines(ListRowViewModel list) => [.. list.Entries.Select(entry => string.Join(' ', entry.Texts))];
+
+    [Fact]
     public void AWidgetThatNamesNothing_HasNoPage()
     {
         Assert.False(new WidgetOptionsViewModel(new Nothing()).HasContent);
@@ -468,6 +560,44 @@ public sealed class WidgetOptionsTests
                 Label = "Test connection",
                 Run = Both ? _ => Task.FromResult(WidgetActionResult.Done) : null,
                 Url = Both ? new Uri("https://example.com") : null,
+            },
+        ];
+    }
+
+    /// <summary>What a widget that watches ports would let the user edit.</summary>
+    private sealed class Ports : IWidgetSettings
+    {
+        public int ColumnCount { get; init; } = 2;
+
+        public List<(string Port, string Name)> Entries { get; } = [("5432", "postgres")];
+
+        public IReadOnlyList<WidgetOption> Options =>
+        [
+            new WidgetListOption
+            {
+                Title = "Ports to watch",
+                Hint = "A dot turns red when nothing answers on the port.",
+                Columns =
+                [
+                    .. new[]
+                    {
+                        new WidgetListColumn("Port") { IsCode = true, IsShort = true },
+                        new WidgetListColumn("Name"),
+                        new WidgetListColumn("Owner"),
+                    }.Take(ColumnCount),
+                ],
+                Get = () => [.. Entries.Select(entry => (IReadOnlyList<string>)(ColumnCount == 1 ? [entry.Port] : [entry.Port, entry.Name]))],
+                Add = texts =>
+                {
+                    if (!int.TryParse(texts[0], out var port) || port is < 1 or > 65535)
+                    {
+                        return "Port must be a number between 1 and 65535.";
+                    }
+
+                    Entries.Add((texts[0], texts.Count > 1 ? texts[1] : string.Empty));
+                    return null;
+                },
+                Remove = Entries.RemoveAt,
             },
         ];
     }

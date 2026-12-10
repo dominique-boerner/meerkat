@@ -11,10 +11,13 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ### Added
 
-- For plugins: an action among the options of a widget. A `WidgetActionOption` is something to press
-  on the page Meerkat draws: a button such as "Test connection", which is busy while it runs and
-  then says below it what it came to, or a link that opens a page in the browser. A plugin needs no
-  section of its own for that any more (#261). This is the contracts 2.5.
+- For plugins: an action and a list among the options of a widget, drawn by Meerkat like a switch
+  or a choice, so that a plugin needs no section of its own for them (#261). A `WidgetActionOption`
+  is something to press: a button such as "Test connection", which is busy while it runs and then
+  says below it what it came to, or a link that opens a page in the browser. A `WidgetListOption` is
+  a list the user edits by typing, such as ports to watch: rows of one or two texts with *Remove*,
+  a row that adds an entry and says what is wrong with one, and *Undo* after one was removed. This
+  is the contracts 2.5.
 - A gear on the status bar, beside the handle that moves it: it shows while the pointer is on the bar
   and opens the settings with one click.
 - A page *Accounts* in the settings, for sign-in details: they are entered there once, with a name,

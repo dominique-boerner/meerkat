@@ -1206,6 +1206,87 @@ public sealed class SettingsWindowTests : IDisposable
     });
 
     [Fact]
+    public Task PageOfAWidget_DrawsAListAsRows_WithARowThatAddsAnEntry() => Headless.Run(() =>
+    {
+        var entries = new List<(string Port, string Name)>();
+        var options = new WidgetOptionsViewModel(new Pressable
+        {
+            Options =
+            [
+                new WidgetToggleOption { Title = "Show in the bar", Hint = "Only when a port stops answering.", Get = () => true, Set = _ => { } },
+                new WidgetListOption
+                {
+                    Title = "Ports to watch",
+                    Hint = "A dot turns red when nothing answers on the port.",
+                    Columns = [new WidgetListColumn("Port") { IsCode = true, IsShort = true }, new WidgetListColumn("Name")],
+                    Get = () => [.. entries.Select(entry => (IReadOnlyList<string>)[entry.Port, entry.Name])],
+                    Add = texts =>
+                    {
+                        if (!int.TryParse(texts[0], out var port) || port is < 1 or > 65535)
+                        {
+                            return "Port must be a number between 1 and 65535.";
+                        }
+
+                        entries.Add((texts[0], texts[1]));
+                        return null;
+                    },
+                    Remove = entries.RemoveAt,
+                },
+            ],
+        });
+        var (window, viewModel) = Show(notesPage: new WidgetOptionsView { DataContext = options });
+        viewModel.SelectWidget("notes");
+        Headless.Settle(window);
+
+        // Empty, it is only the row an entry is typed into, which says in its fields what goes where.
+        var lead = window.Visible<TextBox>().Single(box => box.Name == "ListLead");
+        var main = window.Visible<TextBox>().Single(box => box.Name == "ListMain");
+        Assert.Equal(("Port", "Name"), (lead.PlaceholderText, main.PlaceholderText));
+        Assert.True(lead.Bounds.Width < main.Bounds.Width);
+        Assert.DoesNotContain("Remove", window.Visible<Button>().Select(button => button.Content));
+        Picture(window, "list-empty");
+
+        foreach (var (port, name) in new[] { ("5432", "postgres"), ("8080", "orders-api"), ("6379", "redis") })
+        {
+            lead.Text = port;
+            main.Text = name;
+            window.Click(window.Visible<Button>().Single(button => button.Name == "ListAdd"));
+            Headless.Settle(window);
+        }
+
+        Assert.Equal([("5432", "postgres"), ("8080", "orders-api"), ("6379", "redis")], entries);
+        Assert.Equal(3, window.Visible<Button>().Count(button => Equals(button.Content, "Remove")));
+        Assert.Equal((string.Empty, string.Empty), (lead.Text ?? string.Empty, main.Text ?? string.Empty));
+        Picture(window, "list");
+
+        // Enter adds as well; what is refused stays in the fields with what is wrong below the list.
+        lead.Text = "80800";
+        main.Text = "orders-api";
+        main.Focus();
+        window.Press(Key.Enter);
+        Headless.Settle(window);
+        Assert.Equal("Port must be a number between 1 and 65535.", window.Visible<TextBlock>().Single(text => text.Name == "ListError").Text);
+        Assert.Equal("80800", lead.Text);
+        Assert.Equal(3, entries.Count);
+        Picture(window, "list-refused");
+
+        // An entry goes without a question, and can be put back for as long as the page is open.
+        lead.Text = string.Empty;
+        main.Text = string.Empty;
+        window.Click(window.Visible<Button>().Where(button => Equals(button.Content, "Remove")).ElementAt(1));
+        Headless.Settle(window);
+        Assert.Equal([("5432", "postgres"), ("6379", "redis")], entries);
+        Assert.Contains("Removed 8080 orders-api", Texts(window));
+        Picture(window, "list-removed");
+
+        window.Click(window.ButtonWith("Undo"));
+        Headless.Settle(window);
+        Assert.Equal([("5432", "postgres"), ("6379", "redis"), ("8080", "orders-api")], entries);
+        Assert.DoesNotContain(window.Visible<Border>(), border => border.Name == "ListRemoved");
+        window.Close();
+    });
+
+    [Fact]
     public Task PageOfAWidget_IsDrawnFromTheOptionsTheWidgetDescribes() => Headless.Run(() =>
     {
         var widget = new DescribedWidget();

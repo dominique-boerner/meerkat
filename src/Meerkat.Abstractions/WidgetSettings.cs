@@ -48,8 +48,9 @@ public interface IWidgetSettings
 
 /// <summary>
 /// Something that can be set about a widget. It is one of <see cref="WidgetToggleOption"/>,
-/// <see cref="WidgetChoiceOption"/>, <see cref="WidgetTextOption"/>, <see cref="WidgetAccountOption"/> and
-/// <see cref="WidgetActionOption"/>; the shell draws each as a row with the title, the hint below it and what sets the value at its right.
+/// <see cref="WidgetChoiceOption"/>, <see cref="WidgetTextOption"/>, <see cref="WidgetAccountOption"/>,
+/// <see cref="WidgetActionOption"/> and <see cref="WidgetListOption"/>; the shell draws each as a row with the title, the
+/// hint below it and what sets the value at its right, and a list below its title.
 /// </summary>
 public abstract class WidgetOption
 {
@@ -194,4 +195,43 @@ public sealed class WidgetActionOption : WidgetOption
 
     /// <summary>The address the link opens in the browser of the user. Nothing happens in Meerkat, so there is no result.</summary>
     public Uri? Url { get; init; }
+}
+
+/// <summary>A column of a <see cref="WidgetListOption"/>: one of the texts every entry has.</summary>
+/// <param name="Title">What the text is, in a word: "Port". It stands in the empty field a new entry is typed into.</param>
+public sealed record WidgetListColumn(string Title)
+{
+    /// <summary>True for what is read letter by letter, such as a port or an address: it is shown in the monospaced font.</summary>
+    public bool IsCode { get; init; }
+
+    /// <summary>True for a few characters, such as a port: the column is narrow then, and the other one takes the room.</summary>
+    public bool IsShort { get; init; }
+}
+
+/// <summary>
+/// A list the user edits by typing: ports to watch, each a number and a name. The shell draws the
+/// entries as rows with *Remove* in each, and below them a row of fields that adds one. An entry has
+/// one text or two, as many as there are <see cref="Columns"/>; it is not edited in place, but removed
+/// and added anew. It came with the contracts 2.5. "Reset to defaults" leaves a list as it is.
+/// </summary>
+public sealed class WidgetListOption : WidgetOption
+{
+    /// <summary>What the texts of an entry are, one or two, in the order they are shown.</summary>
+    public required IReadOnlyList<WidgetListColumn> Columns { get; init; }
+
+    /// <summary>Reads the entries the widget has stored, in the order they are shown; each has a text for every column.</summary>
+    public required Func<IReadOnlyList<IReadOnlyList<string>>> Get { get; init; }
+
+    /// <summary>
+    /// Stores a new entry at the end, or refuses it: return null once it is stored, and otherwise what
+    /// is wrong with it in a sentence, which the shell shows below the fields. What was typed stays in
+    /// the fields then, for the user to correct. The texts are trimmed, one for every column.
+    /// </summary>
+    public required Func<IReadOnlyList<string>, string?> Add { get; init; }
+
+    /// <summary>
+    /// Removes the entry at this place in what <see cref="Get"/> returned; the widget follows at once.
+    /// The shell asks nothing before, and offers to undo it: that hands the entry to <see cref="Add"/> again.
+    /// </summary>
+    public required Action<int> Remove { get; init; }
 }
