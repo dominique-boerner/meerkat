@@ -55,7 +55,121 @@ public class GitJobLogTests
         using var provider = new GitLabProvider(_http.CreateClient("https://gitlab.example.com/api/v4/"), new Uri("https://gitlab.example.com"));
 
         Assert.Empty(await provider.GetFailedJobsAsync(Run(GitLabProject, "102"), CancellationToken.None));
-        Assert.Single(_http.Requests);
+
+        // The jobs, and the jobs that start other pipelines, which GitLab lists apart.
+        Assert.Equal(2, _http.Requests.Count);
+    }
+
+    [Fact]
+    public async Task GitLab_APipelineThatFailedInOneItStarted_ReadsTheLogsOfThatOne()
+    {
+        _http.Respond("/api/v4/projects/7/pipelines/102/jobs?scope[]=failed", "[]")
+            .Respond("/api/v4/projects/7/pipelines/102/bridges?scope[]=failed", """
+                [{"id":510,"stage":"deploy","name":"shop","status":"failed","downstream_pipeline":{"id":900,"project_id":7,"status":"failed","web_url":"https://gitlab.example.com/p/900"}}]
+                """)
+            .Respond("/api/v4/projects/7/pipelines/900/jobs?scope[]=failed", """[{"id":520,"stage":"test","name":"unit","status":"failed"}]""")
+            .Respond("/api/v4/projects/7/pipelines/900/bridges?scope[]=failed", "[]")
+            .Respond("/api/v4/projects/7/jobs/520/trace", "1 test failed\n");
+        using var provider = new GitLabProvider(_http.CreateClient("https://gitlab.example.com/api/v4/"), new Uri("https://gitlab.example.com"));
+
+        var jobs = await provider.GetFailedJobsAsync(Run(GitLabProject, "102"), CancellationToken.None);
+
+        Assert.Equal([new FailedJob("deploy · shop › test · unit", "1 test failed")], jobs);
+    }
+
+    [Fact]
+    public async Task GitLab_APipelineStartedInAnotherProject_IsReadThere_AndSoIsTheOneItStarted()
+    {
+        _http.Respond("/api/v4/projects/7/pipelines/102/jobs?scope[]=failed", """[{"id":505,"stage":"test","name":"lint","status":"failed"}]""")
+            .Respond("/api/v4/projects/7/pipelines/102/bridges?scope[]=failed", """
+                [{"id":510,"stage":"deploy","name":"portal","status":"failed","downstream_pipeline":{"id":900,"project_id":9,"status":"failed"}}]
+                """)
+            .Respond("/api/v4/projects/9/pipelines/900/jobs?scope[]=failed", "[]")
+            .Respond("/api/v4/projects/9/pipelines/900/bridges?scope[]=failed", """
+                [{"id":530,"stage":"e2e","name":"browsers","status":"failed","downstream_pipeline":{"id":901,"project_id":9,"status":"failed"}}]
+                """)
+            .Respond("/api/v4/projects/9/pipelines/901/jobs?scope[]=failed", """[{"id":540,"stage":"run","name":"firefox","status":"failed"}]""")
+            .Respond("/api/v4/projects/7/jobs/505/trace", "unused import\n")
+            .Respond("/api/v4/projects/9/jobs/540/trace", "timeout\n");
+        using var provider = new GitLabProvider(_http.CreateClient("https://gitlab.example.com/api/v4/"), new Uri("https://gitlab.example.com"));
+
+        var jobs = await provider.GetFailedJobsAsync(Run(GitLabProject, "102"), CancellationToken.None);
+
+        Assert.Equal(
+            [
+                new FailedJob("test · lint", "unused import"),
+                new FailedJob("deploy · portal › e2e · browsers › run · firefox", "timeout"),
+            ],
+            jobs);
+    }
+
+    [Fact]
+    public async Task GitLab_APipelineItStartedThatMayNotBeRead_IsSaidSo_AndTheOtherJobsAreStillRead()
+    {
+        _http.Respond("/api/v4/projects/7/pipelines/102/jobs?scope[]=failed", """[{"id":505,"stage":"test","name":"lint","status":"failed"}]""")
+            .Respond("/api/v4/projects/7/pipelines/102/bridges?scope[]=failed", """
+                [{"id":510,"stage":"deploy","name":"portal","status":"failed","downstream_pipeline":{"id":900,"project_id":9,"status":"failed"}}]
+                """)
+            .Respond("/api/v4/projects/9/", "{}", HttpStatusCode.Forbidden)
+            .Respond("/api/v4/projects/7/jobs/505/trace", "unused import\n");
+        using var provider = new GitLabProvider(_http.CreateClient("https://gitlab.example.com/api/v4/"), new Uri("https://gitlab.example.com"));
+
+        var jobs = await provider.GetFailedJobsAsync(Run(GitLabProject, "102"), CancellationToken.None);
+
+        Assert.Equal(
+            [
+                new FailedJob("test · lint", "unused import"),
+                new FailedJob("deploy · portal", string.Empty, "The pipeline it started could not be read: GitLab responded with 403. The access token may lack the required scope."),
+            ],
+            jobs);
+    }
+
+    [Fact]
+    public async Task GitLab_AJobThatStartedNoPipeline_SaysWhy()
+    {
+        _http.Respond("/api/v4/projects/7/pipelines/102/jobs?scope[]=failed", "[]")
+            .Respond("/api/v4/projects/7/pipelines/102/bridges?scope[]=failed", """
+                [{"id":510,"stage":"deploy","name":"shop","status":"failed","failure_reason":"downstream_pipeline_creation_failed","downstream_pipeline":null}]
+                """);
+        using var provider = new GitLabProvider(_http.CreateClient("https://gitlab.example.com/api/v4/"), new Uri("https://gitlab.example.com"));
+
+        var jobs = await provider.GetFailedJobsAsync(Run(GitLabProject, "102"), CancellationToken.None);
+
+        Assert.Equal([new FailedJob("deploy · shop", string.Empty, "It was to start another pipeline and started none: downstream pipeline creation failed.")], jobs);
+    }
+
+    [Fact]
+    public async Task GitLab_PipelinesThatStartOneAnotherWithoutEnd_AreNotFollowedForever()
+    {
+        // Every pipeline of the project answers that it failed in the one it started.
+        _http.Respond("/api/v4/projects/7/pipelines/", "[]")
+            .Respond("/api/v4/projects/7/pipelines/102/bridges", Bridge(510, 103))
+            .Respond("/api/v4/projects/7/pipelines/103/bridges", Bridge(511, 104))
+            .Respond("/api/v4/projects/7/pipelines/104/bridges", Bridge(512, 105));
+        using var provider = new GitLabProvider(_http.CreateClient("https://gitlab.example.com/api/v4/"), new Uri("https://gitlab.example.com"));
+
+        var job = Assert.Single(await provider.GetFailedJobsAsync(Run(GitLabProject, "102"), CancellationToken.None));
+
+        Assert.Equal("deploy · next › deploy · next › deploy · next", job.Name);
+        Assert.Equal("The pipeline it started failed; Meerkat does not follow pipelines that deep. See https://gitlab.example.com/p/105", job.Note);
+        Assert.DoesNotContain(_http.Requests, request => request.Contains("/pipelines/105/"));
+
+        static string Bridge(int id, int started) =>
+            $$$"""[{"id":{{{id}}},"stage":"deploy","name":"next","status":"failed","downstream_pipeline":{"id":{{{started}}},"project_id":7,"web_url":"https://gitlab.example.com/p/{{{started}}}"}}]""";
+    }
+
+    [Fact]
+    public async Task GitLab_APipelineItStartedThatNamesNoFailedJob_IsSaidSo()
+    {
+        _http.Respond("/api/v4/projects/7/pipelines/", "[]")
+            .Respond("/api/v4/projects/7/pipelines/102/bridges", """
+                [{"id":510,"stage":"deploy","name":"shop","status":"failed","downstream_pipeline":{"id":900,"project_id":7}}]
+                """);
+        using var provider = new GitLabProvider(_http.CreateClient("https://gitlab.example.com/api/v4/"), new Uri("https://gitlab.example.com"));
+
+        var job = Assert.Single(await provider.GetFailedJobsAsync(Run(GitLabProject, "102"), CancellationToken.None));
+
+        Assert.Equal(new FailedJob("deploy · shop", string.Empty, "The pipeline it started failed, and GitLab names no job of it that failed."), job);
     }
 
     [Fact]

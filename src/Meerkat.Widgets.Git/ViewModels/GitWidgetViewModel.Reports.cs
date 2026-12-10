@@ -174,6 +174,12 @@ public sealed partial class GitWidgetViewModel
             foreach (var job in jobs)
             {
                 text.AppendLine();
+                if (job.Note is not null)
+                {
+                    text.AppendLine(CultureInfo.InvariantCulture, $"Job {job.Name} failed. {job.Note}");
+                    continue;
+                }
+
                 if (job.Log.Length == 0)
                 {
                     text.AppendLine(CultureInfo.InvariantCulture, $"Job {job.Name} failed and wrote no log.");

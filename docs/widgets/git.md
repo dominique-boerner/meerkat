@@ -9,7 +9,8 @@ The Git widget shows the pipelines of your GitLab projects or the workflow runs 
 - Shows the pipelines of your GitLab projects or the workflow runs of your GitHub repositories,
   one row per branch, with status and age: the newest ones, the newest of every project and every
   branch whose latest run failed, unless it is merged already or it is a tag and a newer tag succeeded
-- Explains failed runs with their stages, a link to the job log and a retry button
+- Explains failed runs with their stages, a link to the job log and a retry button; a stage of a
+  GitLab pipeline that failed in a pipeline it started links to that pipeline
 - Lists merge or pull requests waiting for your review and the ones you opened
 - Shows the pipeline schedules of your GitLab projects, or the workflows GitHub starts on a
   schedule, with the result of their last run, whoever owns them and whatever ran on the branch
@@ -74,7 +75,9 @@ as well, under the name of the plugin; the answer is shown below the run.
 
 Plugins you installed can read what this widget knows: the
 pipelines it shows, and for one that failed its stages and the last 40 lines of the log of up to
-three jobs that failed. The log is fetched when a plugin asks for it, not before. There is nothing
+three jobs that failed. On GitLab that includes the jobs of the pipelines a pipeline started, its
+child pipelines and those in other projects, as far as your token reaches them: a job of such a
+pipeline is named with the job that started it, as in `deploy · shop › test · unit`. The log is fetched when a plugin asks for it, not before. There is nothing
 to switch on for that; up to Meerkat 2.1 there was. What looks like a token or a password in a log is replaced by `[hidden]` before
 it is handed on, but a log may still hold what you would not want passed on, and a plugin that
 reads it may send it elsewhere.

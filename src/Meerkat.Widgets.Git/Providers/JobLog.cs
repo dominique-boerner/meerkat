@@ -5,7 +5,11 @@ namespace Meerkat.Widgets.Git.Providers;
 /// <summary>A job of a run that failed, with the end of what it wrote.</summary>
 /// <param name="Name">The name of the job, with its stage on GitLab: "test · unit".</param>
 /// <param name="Log">The last lines of its log, cleaned by <see cref="JobLog.Tail"/>; empty if it wrote nothing.</param>
-public sealed record FailedJob(string Name, string Log);
+/// <param name="Note">
+/// What there is to say about a job that has no log of its own, as a sentence: a job that was to start
+/// another pipeline, which could not be read or names nothing that failed. Null for a job with a log.
+/// </param>
+public sealed record FailedJob(string Name, string Log, string? Note = null);
 
 /// <summary>
 /// Turns the log of a job into the few lines that say why it failed. A log is written for a terminal and

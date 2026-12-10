@@ -51,6 +51,15 @@ The section of a version becomes the text of its GitHub release and is what Meer
   the account where a list is added that asks for a sign-in. A token that is stored for a list
   becomes an account named "Plugin list (host)" (#211).
 
+### Fixed
+
+- Git: a GitLab pipeline that failed in a pipeline it started, a child pipeline or one in another
+  project, shows the stage that started it as failed, and its link leads to that pipeline. Such a
+  stage was missing before. What plugins read about the failure now holds the jobs of that pipeline
+  with the end of their logs, where it said that GitLab names no job that failed; so *Why did it
+  fail?* of the AI plugin has a log to go by. Where the other pipeline cannot be read, the report
+  says so and why.
+
 ## [2.9.0] - 2026-12-10
 
 ### Added

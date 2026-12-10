@@ -137,6 +137,12 @@ public sealed class GitRedirectTests
             return RecordingGitServer.Redirect(HttpStatusCode.Found, logAt);
         }
 
+        // No job of the pipeline starts another one.
+        if (path.EndsWith("/bridges", StringComparison.Ordinal))
+        {
+            return RecordingGitServer.Json("[]");
+        }
+
         return RecordingGitServer.Json(path.Contains("/actions/", StringComparison.Ordinal)
             ? """{"jobs":[{"id":503,"name":"build","status":"completed","conclusion":"failure"}]}"""
             : """[{"id":503,"stage":"build","name":"image","status":"failed"}]""");

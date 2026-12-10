@@ -134,6 +134,32 @@ public class GitProviderTests
     }
 
     [Fact]
+    public async Task GitLab_AJobThatStartsAnotherPipeline_IsPartOfItsStage_AndLinksToThatPipeline()
+    {
+        _http.Respond("/api/v4/projects/7/pipelines/102/jobs", """
+            [{"id":501,"stage":"build","name":"compile","status":"success","web_url":"https://gitlab.example.com/j/501"}]
+            """)
+            .Respond("/api/v4/projects/7/pipelines/102/bridges", """
+            [
+              {"id":503,"stage":"deploy","name":"portal","status":"success","web_url":"https://gitlab.example.com/j/503","downstream_pipeline":{"id":901,"project_id":9,"web_url":"https://gitlab.example.com/p/901"}},
+              {"id":502,"stage":"test","name":"shop","status":"failed","web_url":"https://gitlab.example.com/j/502","downstream_pipeline":{"id":900,"project_id":7,"web_url":"https://gitlab.example.com/p/900"}}
+            ]
+            """);
+        using var provider = new GitLabProvider(_http.CreateClient(GitLabApi), new Uri("https://gitlab.example.com"));
+        var run = new PipelineRun(GitLabProject, "102", "#102", "main", null, PipelineStatus.Failed, DateTimeOffset.UtcNow, null, string.Empty);
+
+        var stages = await provider.GetStagesAsync(run, CancellationToken.None);
+
+        Assert.Equal(
+            [
+                new PipelineStage("build", PipelineStatus.Success, null),
+                new PipelineStage("test", PipelineStatus.Failed, "https://gitlab.example.com/p/900"),
+                new PipelineStage("deploy", PipelineStatus.Success, null),
+            ],
+            stages);
+    }
+
+    [Fact]
     public async Task GitLab_ListsMergeRequestsWaitingForReview()
     {
         _http.Respond("/api/v4/user", """{"username":"dev"}""")

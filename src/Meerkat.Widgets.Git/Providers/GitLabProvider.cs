@@ -14,6 +14,9 @@ public sealed class GitLabProvider(HttpClient client, Uri serverUrl, HttpClient?
     private const int SchedulesPerProject = 20;
     private const int FailedJobsRead = 3;
 
+    // A pipeline, the one it started, and the one that one started: deeper than that nobody builds them on purpose.
+    private const int MaxPipelineDepth = 3;
+
     private const string MergeRequestRefs = "refs/merge-requests/";
 
     private readonly GitApiClient _api = new(client, "GitLab", downloads);
@@ -109,36 +112,120 @@ public sealed class GitLabProvider(HttpClient client, Uri serverUrl, HttpClient?
 
     private async Task<IReadOnlyList<PipelineStage>> ReadStagesAsync(PipelineRun run, CancellationToken cancellationToken)
     {
-        using var jobs = await _api
-            .GetAsync($"projects/{Uri.EscapeDataString(run.Project.Id)}/pipelines/{run.Id}/jobs?per_page=100", cancellationToken)
-            .ConfigureAwait(false);
+        var pipelineUrl = $"projects/{Uri.EscapeDataString(run.Project.Id)}/pipelines/{run.Id}";
+        using var jobs = await _api.GetAsync($"{pipelineUrl}/jobs?per_page=100", cancellationToken).ConfigureAwait(false);
 
-        // Jobs are created stage by stage, so ascending ids give the order in which stages run.
+        // A job that starts another pipeline is no job to GitLab but a bridge, and listed apart. Without
+        // them a pipeline that failed in the one it started would show no stage that failed.
+        using var bridges = await FindBridgesAsync($"{pipelineUrl}/bridges?per_page=100", cancellationToken).ConfigureAwait(false);
+
+        // Jobs and bridges are created stage by stage and number from the same sequence, so ascending
+        // ids give the order in which stages run.
         return [.. jobs.RootElement.Items()
-            .OrderBy(job => long.TryParse(job.GetText("id"), out var id) ? id : 0)
+            .Concat(bridges?.RootElement.Items() ?? [])
+            .OrderBy(Id)
             .GroupBy(job => job.GetText("stage"))
             .Select(stage => ToStage(stage.Key, [.. stage]))];
     }
 
     public async Task<IReadOnlyList<FailedJob>> GetFailedJobsAsync(PipelineRun run, CancellationToken cancellationToken)
     {
-        var projectUrl = $"projects/{Uri.EscapeDataString(run.Project.Id)}";
-        using var jobs = await _api
-            .GetAsync($"{projectUrl}/pipelines/{run.Id}/jobs?scope[]=failed&per_page=20", cancellationToken)
-            .ConfigureAwait(false);
+        var found = new List<FoundJob>();
+        await FindFailedJobsAsync(run.Project.Id, run.Id, startedBy: string.Empty, depth: 0, found, cancellationToken).ConfigureAwait(false);
 
         // The job that failed first comes first: what fails after it often only follows from it.
-        var failed = jobs.RootElement.Items()
-            .OrderBy(job => long.TryParse(job.GetText("id"), out var id) ? id : 0)
-            .Take(FailedJobsRead)
-            .Select(job => (Id: job.GetText("id"), Name: $"{job.GetText("stage")} · {job.GetText("name")}"))
-            .ToList();
+        var failed = found.OrderBy(job => job.Id).Take(FailedJobsRead).ToList();
         return await Task.WhenAll(failed.Select(async job =>
         {
-            var log = await _api.GetTextAsync($"{projectUrl}/jobs/{job.Id}/trace", cancellationToken).ConfigureAwait(false);
+            if (job.Note is not null)
+            {
+                return new FailedJob(job.Name, string.Empty, job.Note);
+            }
+
+            var log = await _api
+                .GetTextAsync($"projects/{Uri.EscapeDataString(job.ProjectId)}/jobs/{job.Id}/trace", cancellationToken)
+                .ConfigureAwait(false);
             return new FailedJob(job.Name, JobLog.Tail(log));
         })).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Collects the jobs of a pipeline that failed, and those of the pipelines it started: a pipeline
+    /// that is put together from child pipelines fails in one of them, and has no failed job itself.
+    /// </summary>
+    /// <param name="startedBy">The jobs that led from the pipeline that is shown to this one, as the start of a name; empty for that pipeline itself.</param>
+    private async Task FindFailedJobsAsync(
+        string projectId,
+        string pipelineId,
+        string startedBy,
+        int depth,
+        List<FoundJob> found,
+        CancellationToken cancellationToken)
+    {
+        var pipelineUrl = $"projects/{Uri.EscapeDataString(projectId)}/pipelines/{pipelineId}";
+        using var jobs = await _api.GetAsync($"{pipelineUrl}/jobs?scope[]=failed&per_page=20", cancellationToken).ConfigureAwait(false);
+        found.AddRange(jobs.RootElement.Items().Select(job => new FoundJob(Id(job), projectId, startedBy + Name(job), Note: null)));
+
+        using var bridges = await FindBridgesAsync($"{pipelineUrl}/bridges?scope[]=failed&per_page=20", cancellationToken).ConfigureAwait(false);
+        foreach (var bridge in (bridges?.RootElement.Items() ?? []).OrderBy(Id).Take(FailedJobsRead))
+        {
+            var name = startedBy + Name(bridge);
+            var downstream = bridge.GetObject("downstream_pipeline");
+            var downstreamId = downstream.GetText("id");
+            var downstreamProject = downstream.GetText("project_id");
+            if (downstreamId.Length == 0 || downstreamProject.Length == 0)
+            {
+                var reason = bridge.GetText("failure_reason");
+                found.Add(new FoundJob(Id(bridge), projectId, name, reason.Length == 0
+                    ? "It was to start another pipeline and started none."
+                    : $"It was to start another pipeline and started none: {reason.Replace('_', ' ')}."));
+                continue;
+            }
+
+            if (depth + 1 >= MaxPipelineDepth)
+            {
+                found.Add(new FoundJob(Id(bridge), projectId, name, $"The pipeline it started failed; Meerkat does not follow pipelines that deep. See {downstream.GetText("web_url")}"));
+                continue;
+            }
+
+            var before = found.Count;
+            try
+            {
+                await FindFailedJobsAsync(downstreamProject, downstreamId, $"{name} › ", depth + 1, found, cancellationToken).ConfigureAwait(false);
+            }
+            catch (GitProviderException exception) when (exception.Kind == GitFailureKind.Other)
+            {
+                // The pipeline may run in a project the token does not reach. What the others say is still worth reading.
+                found.Add(new FoundJob(Id(bridge), projectId, name, $"The pipeline it started could not be read: {exception.Message}"));
+                continue;
+            }
+
+            if (found.Count == before)
+            {
+                found.Add(new FoundJob(Id(bridge), projectId, name, "The pipeline it started failed, and GitLab names no job of it that failed."));
+            }
+        }
+    }
+
+    /// <summary>The bridges of a pipeline; none where the server does not tell, as one before GitLab 12.3 does not.</summary>
+    private async Task<JsonDocument?> FindBridgesAsync(string url, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _api.GetAsync(url, cancellationToken).ConfigureAwait(false);
+        }
+        catch (GitProviderException exception) when (exception.Kind == GitFailureKind.Other)
+        {
+            return null;
+        }
+    }
+
+    private static long Id(JsonElement job) => long.TryParse(job.GetText("id"), out var id) ? id : 0;
+
+    private static string Name(JsonElement job) => $"{job.GetText("stage")} · {job.GetText("name")}";
+
+    /// <param name="Note">What to say instead of a log; null for a job whose log is to be read.</param>
+    private sealed record FoundJob(long Id, string ProjectId, string Name, string? Note);
 
     public async Task<IReadOnlyList<ChangeRequest>> ListReviewRequestsAsync(CancellationToken cancellationToken)
     {
@@ -320,7 +407,10 @@ public sealed class GitLabProvider(HttpClient client, Uri serverUrl, HttpClient?
             _ when statuses.Contains(PipelineStatus.Success) => PipelineStatus.Success,
             _ => PipelineStatus.Canceled,
         };
-        return new PipelineStage(name, status, status == PipelineStatus.Failed ? failedJob.GetText("web_url") : null);
+
+        // What a bridge wrote is the pipeline it started, so that is where its failure is read.
+        var startedUrl = failedJob.GetObject("downstream_pipeline").GetText("web_url");
+        return new PipelineStage(name, status, status == PipelineStatus.Failed ? startedUrl.Length > 0 ? startedUrl : failedJob.GetText("web_url") : null);
     }
 
     private static ChangeRequest ToChangeRequest(JsonElement mergeRequest)

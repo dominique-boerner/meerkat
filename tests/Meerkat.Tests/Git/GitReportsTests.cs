@@ -131,6 +131,19 @@ public sealed class GitReportsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Read_OfAJobThatStartedAPipelineThatCannotBeRead_SaysWhatIsMissing()
+    {
+        GitLab.Runs.Add(Run("11", "main", PipelineStatus.Failed, DateTimeOffset.Now));
+        GitLab.FailedJobs["11"] = [new FailedJob("deploy · portal", string.Empty, "The pipeline it started could not be read: GitLab responded with 403.")];
+        var viewModel = CreateViewModel(token: "secret");
+        await RefreshAsync(viewModel);
+
+        var text = await viewModel.Reports[0].Read(CancellationToken.None);
+
+        Assert.EndsWith("Job deploy · portal failed. The pipeline it started could not be read: GitLab responded with 403.", text);
+    }
+
+    [Fact]
     public async Task Read_OfTheOverview_ListsEveryPipelineWithItsState()
     {
         var now = DateTimeOffset.Now;
