@@ -405,12 +405,14 @@ public class GitListedRunsTests
         var again = await provider.GetStagesAsync(run, CancellationToken.None);
 
         Assert.Equal("test", Assert.Single(again).Name);
-        Assert.Single(_http.Requests);
+
+        // One request for the jobs and one for those that start other pipelines.
+        Assert.Equal(2, _http.Requests.Count);
 
         // Run again and failed again.
         await provider.GetStagesAsync(run with { UpdatedAt = Noon.AddMinutes(1) }, CancellationToken.None);
 
-        Assert.Equal(2, _http.Requests.Count);
+        Assert.Equal(4, _http.Requests.Count);
     }
 
     [Fact]

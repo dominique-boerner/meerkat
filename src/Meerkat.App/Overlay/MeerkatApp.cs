@@ -1,5 +1,7 @@
 using Meerkat.Abstractions;
+using Meerkat.Abstractions.Accounts;
 using Meerkat.Abstractions.Notes;
+using Meerkat.App.Accounts;
 using Meerkat.App.Diagnostics;
 
 namespace Meerkat.App.Overlay;
@@ -15,16 +17,20 @@ public sealed class MeerkatApps
 
     private readonly WidgetReports _reports;
     private readonly WidgetMachineActions _machines;
+    private readonly IMeerkatAccounts _accounts;
     private readonly ErrorLog _errorLog;
     private readonly List<OfferedAction> _actions = [];
     private readonly List<OfferedNoteEntry> _noteMenu = [];
     private INoteWriter? _noteWriter;
+    private INoteReader? _noteReader;
     private readonly Dictionary<RunKey, WidgetActionResult> _results = [];
     private readonly Dictionary<RunKey, Task<WidgetActionResult>> _running = [];
 
     /// <param name="machines">What is offered for a machine; without it, the apps keep a list of their own.</param>
-    public MeerkatApps(WidgetReports reports, ErrorLog errorLog, WidgetMachineActions? machines = null)
+    /// <param name="accounts">The accounts of the user; without them, the apps know of none and take none.</param>
+    public MeerkatApps(WidgetReports reports, ErrorLog errorLog, WidgetMachineActions? machines = null, IMeerkatAccounts? accounts = null)
     {
+        _accounts = accounts ?? new NoAccounts();
         _reports = reports;
         _machines = machines ?? new WidgetMachineActions(errorLog);
         _errorLog = errorLog;
@@ -119,6 +125,39 @@ public sealed class MeerkatApps
                 _noteWriter = null;
             }
         });
+    }
+
+    private IDisposable ProvideNoteReader(INoteReader reader)
+    {
+        ArgumentNullException.ThrowIfNull(reader);
+        _noteReader = reader;
+        return new Withdrawal(() =>
+        {
+            // Only the one who is still asked takes it back; a later one stays.
+            if (ReferenceEquals(_noteReader, reader))
+            {
+                _noteReader = null;
+            }
+        });
+    }
+
+    private IReadOnlyList<T> ReadNotes<T>(string owner, string what, Func<INoteReader, IReadOnlyList<T>> read)
+    {
+        if (_noteReader is not { } reader)
+        {
+            return [];
+        }
+
+        try
+        {
+            return read(reader);
+        }
+        catch (Exception exception)
+        {
+            // What the widget throws while it reads is its failure, not that of the plugin that asked.
+            _errorLog.Write($"{what} for '{owner}' failed", exception);
+            return [];
+        }
     }
 
     private NoteWriteResult WriteNote(string owner, string what, Func<INoteWriter, NoteWriteResult> write)
@@ -342,6 +381,15 @@ public sealed class MeerkatApps
 
         public IDisposable Provide(INoteWriter writer) => apps.ProvideNoteWriter(writer);
 
+        public bool CanRead => apps._noteReader is not null;
+
+        public IReadOnlyList<NoteSummary> ListNotes() => apps.ReadNotes(owner, "Listing the notes", reader => reader.ListNotes());
+
+        public IReadOnlyList<NoteMatch> SearchNotes(string text) =>
+            string.IsNullOrWhiteSpace(text) ? [] : apps.ReadNotes(owner, "Searching the notes", reader => reader.SearchNotes(text.Trim()));
+
+        public IDisposable Provide(INoteReader reader) => apps.ProvideNoteReader(reader);
+
         public IMeerkatMachines Machines => this;
 
         event EventHandler? IMeerkatMachines.Changed
@@ -355,5 +403,67 @@ public sealed class MeerkatApps
         public IReadOnlyList<WidgetMachineActionOffer> ActionsFor(WidgetMachine machine) => apps._machines.For(machine);
 
         public IDisposable Add(MachineAction action) => apps._machines.Add(owner, action);
+
+        public IMeerkatAccounts Accounts { get; } = new OwnedAccounts(apps._accounts, owner);
+    }
+
+    /// <summary>
+    /// The accounts as one plugin sees them: the same accounts, and Meerkat knows who asks. So the field
+    /// says who gets what is chosen, and the page Accounts says who uses what.
+    /// </summary>
+    private sealed class OwnedAccounts(IMeerkatAccounts accounts, string owner) : IMeerkatAccounts
+    {
+        public event EventHandler? Changed
+        {
+            add => accounts.Changed += value;
+            remove => accounts.Changed -= value;
+        }
+
+        public string? Recipient => owner == BuiltIn ? null : owner;
+
+        public bool CanShow => accounts.CanShow;
+
+        public void Show(string accountId) => accounts.Show(accountId);
+
+        public IReadOnlyList<Account> All() => accounts.All();
+
+        public IReadOnlyList<Account> All(AccountKind kind) => accounts.All(kind);
+
+        public Account? Find(string? id) => accounts.Find(id);
+
+        public AccountCredentials? Read(string? accountId) => accounts.Read(accountId);
+
+        public string? ReadToken(string? accountId) => accounts.ReadToken(accountId);
+
+        public bool HasSecret(string? accountId) => accounts.HasSecret(accountId);
+
+        public AccountAddResult Add(AccountDraft draft) => accounts.Add(draft);
+
+        public AccountAddResult Add(string name, string token) => accounts.Add(name, token);
+
+        public void Uses(IEnumerable<string?> accountIds, string? by = null)
+        {
+            // What belongs to Meerkat says what it is; a plugin is known by its name unless it names a widget of its own.
+            if (accounts is AccountRegistry registry && (by ?? Recipient) is { Length: > 0 } name)
+            {
+                registry.SetUses($"{owner}/{by}", name, accountIds);
+            }
+        }
+    }
+
+    /// <summary>Stands in where nothing keeps accounts, as in a test of something else.</summary>
+    private sealed class NoAccounts : IMeerkatAccounts
+    {
+        public event EventHandler? Changed
+        {
+            add { }
+            remove { }
+        }
+
+        public IReadOnlyList<Account> All() => [];
+
+        public AccountCredentials? Read(string? accountId) => null;
+
+        public AccountAddResult Add(AccountDraft draft) => AccountAddResult.Failed("Accounts cannot be kept here.");
     }
 }

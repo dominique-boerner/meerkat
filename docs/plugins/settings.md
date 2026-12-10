@@ -75,6 +75,9 @@ public sealed class DiskWidgetSettings(IWidgetSettingsStore store) : IWidgetSett
 | `WidgetToggleOption` | A switch | Something that is on or off. |
 | `WidgetChoiceOption` | Up to three answers as buttons side by side, more as a list | `Get` and `Set` speak of the `Id` of a `WidgetChoice`; the user reads its `Title`. |
 | `WidgetTextOption` | A field | Handed over when the user leaves the field or presses Enter. `Set` returns null once the value is stored, or what is wrong with it in a sentence, which is shown below the field; a value that was refused is not stored. `IsCode` is for what is read letter by letter, such as a path. |
+| `WidgetAccountOption` | The field for an account | For a widget that signs in somewhere: the user chooses one of their accounts of the `Kind` the widget names (a token unless it says otherwise) or adds one, see [Accounts](services.md#accounts). `Get` and `Set` speak of the `Id` of the account; `Set` gets null when the account was removed. *Reset to defaults* leaves it as it is. Needs the contracts 2.5. |
+| `WidgetActionOption` | A button, or a link | Something to press. With `Run` it is a button with the `Label`: it is busy while the action runs, and the message of the `WidgetActionResult` it returns stands below it, green for what went well and red for what did not, until something on the page changes. With `Url` it is a link that opens the address in the browser. Set one of the two. It needs the contracts 2.5. |
+| `WidgetListOption` | Rows, and a row that adds one | A list the user edits by typing, such as ports to watch. `Columns` names the one or two texts of an entry; a column that `IsShort` is narrow, and the last one takes the room. `Get` reads the entries, `Add` stores a new one at the end and returns null or what is wrong with it in a sentence, which is shown below the list while the entry stays in its fields. `Remove` takes the entry at a place; nothing is asked before, and *Undo* hands it to `Add` again. An entry is not edited in place. It needs the contracts 2.5. |
 
 Every option has a `Title` and may have a `Hint`, a line below the title that says what the option
 means. That line is where an explanation goes; there are no tooltips to find.
@@ -96,6 +99,59 @@ means. That line is where an explanation goes; there are no tooltips to find.
 
 `Options` is read once when the settings window opens, and `Get` whenever the page is drawn anew, so
 keep both cheap. The setters run on the UI thread.
+
+### Something to press, and a list
+
+An action and a list set no single value, so they have no `Get` and `Set` and no `Default`; *Reset to
+defaults* passes them by.
+
+```csharp
+new WidgetActionOption
+{
+    Title = "Connection",
+    Hint = "Signs in with the chosen account and reads one repository.",
+    Label = "Test connection",
+    Run = async cancellationToken => await client.CanSignInAsync(cancellationToken)
+        ? WidgetActionResult.Success("Connected")
+        : WidgetActionResult.Failure("The token was rejected."),
+},
+new WidgetActionOption
+{
+    Title = "Where to get a token",
+    Hint = "Needs the scope repo.",
+    Label = "Create a token on github.com",
+    Url = new Uri("https://github.com/settings/tokens/new?scopes=repo"),
+},
+new WidgetListOption
+{
+    Title = "Ports to watch",
+    Hint = "A dot turns red when nothing answers on the port.",
+    Columns = [new WidgetListColumn("Port") { IsCode = true, IsShort = true }, new WidgetListColumn("Name")],
+    Get = () => [.. _settings.Ports.Select(port => (IReadOnlyList<string>)[port.Number, port.Name])],
+    Add = texts =>
+    {
+        if (!int.TryParse(texts[0], out var number) || number is < 1 or > 65535)
+        {
+            return "Port must be a number between 1 and 65535.";
+        }
+
+        Store(() => _settings.Ports.Add(new(texts[0], texts[1])));
+        return null;
+    },
+    Remove = index => Store(() => _settings.Ports.RemoveAt(index)),
+},
+```
+
+- An action runs when the user presses it, not when the page opens. A widget that wants to say how it
+  is doing without a click says so in its chip or on its page in the panel.
+- The result of an action is a sentence. It goes away once an option on the page or an account
+  changes, since it may no longer hold then.
+- Keep the entries of a list in the order `Get` returns them, with a new one at the end: `Remove`
+  names an entry by its place, and *Undo* hands a removed entry to `Add` again.
+- An entry of a list is not edited in place, and has no more than two texts. A list with more to
+  it, such as a form per entry, is drawn by the widget in `CreateSection()`.
+- Steps that explain a setup go into the `Hint` of the option they belong to, as a few sentences.
+  There is no option that is only text.
 
 ## A page the widget draws by itself
 

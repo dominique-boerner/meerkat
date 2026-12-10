@@ -98,6 +98,7 @@ public sealed class OverlayShellShortcutsTests : IDisposable
             reports,
             apps,
             machineActions,
+            new Meerkat.App.Accounts.AccountRegistry(store, store),
             widgets,
             _shortcuts,
             new TrayIconService(state, _updates.ViewModel),

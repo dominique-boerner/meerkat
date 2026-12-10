@@ -1,3 +1,4 @@
+using Meerkat.Abstractions.Accounts;
 using Meerkat.Abstractions.Notes;
 
 namespace Meerkat.Abstractions;
@@ -23,6 +24,12 @@ public interface IMeerkatApp
     /// interface before, such as a stand-in in the tests of a plugin, still builds; that one has none.
     /// </summary>
     IMeerkatMachines Machines => throw new NotSupportedException("This IMeerkatApp does not offer Machines, which came with the contracts 2.1.");
+
+    /// <summary>
+    /// The accounts the user entered once for everything that needs an access token. Meerkat always has
+    /// it. It came with the contracts 2.5 and has a body for the same reason as <see cref="Machines"/>.
+    /// </summary>
+    IMeerkatAccounts Accounts => throw new NotSupportedException("This IMeerkatApp does not offer Accounts, which came with the contracts 2.5.");
 }
 
 /// <summary>

@@ -355,6 +355,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 {
     private const string GeneralTitle = "General";
     private const string MachinesTitle = "Machines";
+    private const string AccountsTitle = "Accounts";
     private const string ShortcutsTitle = "Shortcuts";
     private const string PluginsTitle = "Plugins";
     private const string AboutTitle = "About";
@@ -378,7 +379,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly bool _isLoading = true;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsGeneralSelected), nameof(IsMachinesSelected), nameof(IsShortcutsSelected), nameof(IsPluginsSelected), nameof(IsAboutSelected), nameof(SelectedWidget), nameof(PageTitle), nameof(PageSubtitle))]
+    [NotifyPropertyChangedFor(nameof(IsGeneralSelected), nameof(IsMachinesSelected), nameof(IsAccountsSelected), nameof(IsShortcutsSelected), nameof(IsPluginsSelected), nameof(IsAboutSelected), nameof(SelectedWidget), nameof(PageTitle), nameof(PageSubtitle))]
     private NavigationItem _selectedItem;
 
     [ObservableProperty]
@@ -439,6 +440,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private string? _errorMessage;
 
     /// <param name="machines">The page on which the machines for all widgets are entered; null leaves it out.</param>
+    /// <param name="accounts">The page on which access tokens are entered once for everything that needs one; null leaves it out.</param>
     public SettingsViewModel(
         SettingsService settings,
         IReadOnlyList<MonitorOption> monitors,
@@ -451,7 +453,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         IReadOnlyList<PluginViewModel>? plugins = null,
         bool canHideFromScreenCapture = true,
         ShortcutAssignment shortcutAssignment = ShortcutAssignment.ByApplication,
-        bool canSwitchOffStatusBar = true)
+        bool canSwitchOffStatusBar = true,
+        AccountsPageViewModel? accounts = null)
     {
         CanHideFromScreenCapture = canHideFromScreenCapture;
         CanSwitchOffStatusBar = canSwitchOffStatusBar;
@@ -496,6 +499,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         Monitors = monitors;
         Widgets = widgets;
         Machines = machines;
+        Accounts = accounts;
         Update = update;
 
         // The shell has its pages, and each widget has its own. What plugins are there and what others
@@ -507,6 +511,13 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             var entry = new NavigationItem(MachinesTitle) { Count = CountOf(machines.Machines.Count) };
             machines.Machines.CollectionChanged += (_, _) => entry.Count = CountOf(machines.Machines.Count);
+            NavigationItems.Add(entry);
+        }
+
+        if (accounts is not null)
+        {
+            var entry = new NavigationItem(AccountsTitle) { Count = CountOf(accounts.Accounts.Count) };
+            accounts.Accounts.CollectionChanged += (_, _) => entry.Count = CountOf(accounts.Accounts.Count);
             NavigationItems.Add(entry);
         }
 
@@ -657,6 +668,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public MachinesPageViewModel? Machines { get; }
 
+    public AccountsPageViewModel? Accounts { get; }
+
     public UpdateViewModel Update { get; }
 
     public bool CanStartWithWindows => _autostart is not null;
@@ -670,6 +683,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool IsGeneralSelected => SelectedItem.Title == GeneralTitle && SelectedItem.Widget is null;
 
     public bool IsMachinesSelected => SelectedItem.Title == MachinesTitle && SelectedItem.Widget is null;
+
+    public bool IsAccountsSelected => SelectedItem.Title == AccountsTitle && SelectedItem.Widget is null;
 
     public bool IsShortcutsSelected => SelectedItem.Title == ShortcutsTitle && SelectedItem.Widget is null;
 
@@ -686,6 +701,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string? PageSubtitle =>
         IsGeneralSelected ? "How Meerkat starts and stays out of your way."
         : IsMachinesSelected ? "Servers Meerkat connects to over SSH. Docker and Server use them."
+        : IsAccountsSelected ? "Sign-in details, entered once. Widgets and plugins only ask which account to use."
         : IsShortcutsSelected ? ShortcutsSubtitle
         : IsPluginsSelected ? PluginSubtitle
         : IsAboutSelected ? "Your version, updates and where to get help."
@@ -780,6 +796,24 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             SelectedItem = item;
         }
+    }
+
+    /// <summary>Shows the page of the accounts.</summary>
+    public void SelectAccounts()
+    {
+        // Who uses an account may have changed on another page since this one was filled.
+        Accounts?.Refresh();
+        if (NavigationItems.FirstOrDefault(item => item.Title == AccountsTitle && item.Widget is null) is { } item)
+        {
+            SelectedItem = item;
+        }
+    }
+
+    /// <summary>Shows the page of the accounts with one of them open, for its secret to be entered again.</summary>
+    public void SelectAccount(string accountId)
+    {
+        SelectAccounts();
+        Accounts?.Accounts.FirstOrDefault(account => account.Id == accountId)?.EnterAgain();
     }
 
     /// <summary>Shows the page of the shortcuts.</summary>

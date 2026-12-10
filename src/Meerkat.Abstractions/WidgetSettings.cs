@@ -48,8 +48,9 @@ public interface IWidgetSettings
 
 /// <summary>
 /// Something that can be set about a widget. It is one of <see cref="WidgetToggleOption"/>,
-/// <see cref="WidgetChoiceOption"/> and <see cref="WidgetTextOption"/>; the shell draws each as a row
-/// with the title, the hint below it and what sets the value at its right.
+/// <see cref="WidgetChoiceOption"/>, <see cref="WidgetTextOption"/>, <see cref="WidgetAccountOption"/>,
+/// <see cref="WidgetActionOption"/> and <see cref="WidgetListOption"/>; the shell draws each as a row with the title, the
+/// hint below it and what sets the value at its right, and a list below its title.
 /// </summary>
 public abstract class WidgetOption
 {
@@ -136,4 +137,101 @@ public sealed class WidgetTextOption : WidgetOption
 
     /// <summary>True for what is read letter by letter, such as a path or an address: the field then uses the monospaced font.</summary>
     public bool IsCode { get; init; }
+}
+
+/// <summary>
+/// An account of the user, for a widget that signs in somewhere: the shell draws the field that
+/// offers the accounts of the <see cref="Kind"/> and adds one, see <see cref="Accounts.AccountInput"/>.
+/// The widget stores which account was chosen and asks <see cref="Accounts.IMeerkatAccounts.Read"/>
+/// for its sign-in details when it needs them. It came with the contracts 2.5. "Reset to defaults" leaves an account as it is: nobody
+/// wants to lose access by setting an interval back.
+/// </summary>
+public sealed class WidgetAccountOption : WidgetOption
+{
+    /// <summary>Which kind of account the widget needs; the field offers no other. Left out, a token.</summary>
+    public Accounts.AccountKind Kind { get; init; }
+
+    /// <summary>
+    /// For <see cref="Accounts.AccountKind.KeyFile"/>: what the IDs that go with the file are called,
+    /// at most two, such as "Issuer ID" and "Key ID". Left out, the field asks for a first and a second ID.
+    /// </summary>
+    public IReadOnlyList<string>? IdLabels { get; init; }
+
+    /// <summary>
+    /// Which of the <see cref="IdLabels"/> may be left empty, such as "Issuer ID" where a key of one
+    /// person has none. Left out, every ID that is named has to be entered.
+    /// </summary>
+    public IReadOnlyList<string>? OptionalIdLabels { get; init; }
+
+    /// <summary>Reads the <see cref="Accounts.Account.Id"/> of the account the widget has stored; null while it has none.</summary>
+    public required Func<string?> Get { get; init; }
+
+    /// <summary>
+    /// Stores the account by its <see cref="Accounts.Account.Id"/>; the widget follows at once. Null
+    /// when the account that was chosen is gone, such as after the user removed it.
+    /// </summary>
+    public required Action<string?> Set { get; init; }
+}
+
+/// <summary>
+/// Something to press on the page: "Test connection", which answers with a line, or a link that opens
+/// a page in the browser, such as the one a token is made on. Set either <see cref="Run"/>, drawn as a
+/// button, or <see cref="Url"/>, drawn as a link. It came with the contracts 2.5. An action sets
+/// nothing, so "Reset to defaults" passes it by.
+/// </summary>
+public sealed class WidgetActionOption : WidgetOption
+{
+    /// <summary>What the button or the link says: "Test connection", "Create a token on github.com".</summary>
+    public required string Label { get; init; }
+
+    /// <summary>
+    /// What the button does. While it runs the button is busy and cannot be pressed again; the rest of
+    /// the page stays usable. The <see cref="WidgetActionResult.Message"/> of what it returns is shown
+    /// below the button, as good or as bad, until something on the page changes, since it may no longer
+    /// hold then; a result without a message shows nothing. An exception is shown as what went wrong,
+    /// with its message. The token is cancelled when the settings are closed.
+    /// </summary>
+    public Func<CancellationToken, Task<WidgetActionResult>>? Run { get; init; }
+
+    /// <summary>The address the link opens in the browser of the user. Nothing happens in Meerkat, so there is no result.</summary>
+    public Uri? Url { get; init; }
+}
+
+/// <summary>A column of a <see cref="WidgetListOption"/>: one of the texts every entry has.</summary>
+/// <param name="Title">What the text is, in a word: "Port". It stands in the empty field a new entry is typed into.</param>
+public sealed record WidgetListColumn(string Title)
+{
+    /// <summary>True for what is read letter by letter, such as a port or an address: it is shown in the monospaced font.</summary>
+    public bool IsCode { get; init; }
+
+    /// <summary>True for a few characters, such as a port: the column is narrow then, and the other one takes the room.</summary>
+    public bool IsShort { get; init; }
+}
+
+/// <summary>
+/// A list the user edits by typing: ports to watch, each a number and a name. The shell draws the
+/// entries as rows with *Remove* in each, and below them a row of fields that adds one. An entry has
+/// one text or two, as many as there are <see cref="Columns"/>; it is not edited in place, but removed
+/// and added anew. It came with the contracts 2.5. "Reset to defaults" leaves a list as it is.
+/// </summary>
+public sealed class WidgetListOption : WidgetOption
+{
+    /// <summary>What the texts of an entry are, one or two, in the order they are shown.</summary>
+    public required IReadOnlyList<WidgetListColumn> Columns { get; init; }
+
+    /// <summary>Reads the entries the widget has stored, in the order they are shown; each has a text for every column.</summary>
+    public required Func<IReadOnlyList<IReadOnlyList<string>>> Get { get; init; }
+
+    /// <summary>
+    /// Stores a new entry at the end, or refuses it: return null once it is stored, and otherwise what
+    /// is wrong with it in a sentence, which the shell shows below the fields. What was typed stays in
+    /// the fields then, for the user to correct. The texts are trimmed, one for every column.
+    /// </summary>
+    public required Func<IReadOnlyList<string>, string?> Add { get; init; }
+
+    /// <summary>
+    /// Removes the entry at this place in what <see cref="Get"/> returned; the widget follows at once.
+    /// The shell asks nothing before, and offers to undo it: that hands the entry to <see cref="Add"/> again.
+    /// </summary>
+    public required Action<int> Remove { get; init; }
 }

@@ -2,6 +2,7 @@
         xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="using:Meerkat.App.SettingsUi"
+        xmlns:accounts="using:Meerkat.Abstractions.Accounts"
         xmlns:updates="using:Meerkat.App.Updates"
         Title="Meerkat – Settings"
         Icon="/Assets/meerkat-app.ico"
@@ -302,6 +303,37 @@
     </Window.Resources>
 
     <Window.Styles>
+        <!--
+          A page of the settings is scrolled with the pointer too. Its bar looks as thin as everywhere, and grows
+          wide enough to take hold of once the pointer is on it. The room it takes is the wide one from the
+          start, so that the pointer finds it and the page does not move when it grows.
+        -->
+        <Style Selector="ScrollViewer /template/ ScrollBar:vertical">
+            <Setter Property="Width" Value="12" />
+            <Setter Property="MinWidth" Value="12" />
+        </Style>
+        <!-- The bar of the page stands clear of the edge the window is resized by, which lay over most of it and took the press. -->
+        <Style Selector="ScrollViewer#PageScroll /template/ ScrollBar:vertical">
+            <Setter Property="Margin" Value="0,0,5,0" />
+        </Style>
+        <Style Selector="ScrollViewer /template/ ScrollBar:vertical /template/ Thumb">
+            <Setter Property="Margin" Value="4,0,0,0" />
+        </Style>
+        <Style Selector="ScrollViewer /template/ ScrollBar:vertical:pointerover /template/ Thumb">
+            <Setter Property="Margin" Value="0" />
+        </Style>
+        <!-- While it is dragged the pointer may leave the bar; it stays wide until it is let go of. -->
+        <Style Selector="ScrollViewer /template/ ScrollBar:vertical /template/ Thumb:pressed">
+            <Setter Property="Margin" Value="0" />
+        </Style>
+        <!-- It grows and shrinks softly, unless the system asks for no motion. -->
+        <Style Selector="Window.animated ScrollViewer /template/ ScrollBar:vertical /template/ Thumb">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <ThicknessTransition Property="Margin" Duration="0:0:0.15" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+        </Style>
         <!-- A switch shows that it moves, unless the system asks for no motion. -->
         <Style Selector="Window.animated ToggleButton /template/ Border#Knob">
             <Setter Property="Transitions">
@@ -762,6 +794,10 @@
                                 <local:MachinesView Name="Machines" DataContext="{Binding Machines}" />
                             </Border>
 
+                            <Border IsVisible="{Binding IsAccountsSelected}">
+                                <local:AccountsView Name="Accounts" DataContext="{Binding Accounts}" />
+                            </Border>
+
                             <!-- What plugins are there, and what others built. -->
                             <StackPanel IsVisible="{Binding IsPluginsSelected}">
                                 <!-- A plugin is loaded when Meerkat starts, so what was chosen here waits for that. -->
@@ -952,10 +988,10 @@
                                                                                 <!-- A list on a server of one's own is often only read after a sign-in. -->
                                                                                 <Button DockPanel.Dock="Right"
                                                                                         Theme="{StaticResource ActionLink}"
-                                                                                        Content="{Binding TokenText}"
+                                                                                        Content="{Binding AccountText}"
                                                                                         Margin="16,0,0,0"
                                                                                         VerticalAlignment="Center"
-                                                                                        Command="{Binding EditTokenCommand}"
+                                                                                        Command="{Binding ChooseAccountCommand}"
                                                                                         IsVisible="{Binding CanSignIn}" />
                                                                                 <TextBlock DockPanel.Dock="Right"
                                                                                            Classes="fine"
@@ -977,40 +1013,30 @@
                                                                                     <TextBlock Classes="fine" Margin="0,2,0,0" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Address}" />
                                                                                 </StackPanel>
                                                                             </DockPanel>
-                                                                            <!-- The token of the list: typed here, kept by the system, and never shown again. -->
-                                                                            <StackPanel Margin="44,0,10,10" IsVisible="{Binding IsEditingToken}">
+                                                                            <!-- The token is entered once, as an account: the list only says which account it signs in with. -->
+                                                                            <StackPanel Margin="44,0,10,10" IsVisible="{Binding IsChoosingAccount}">
                                                                                 <DockPanel>
                                                                                     <Button DockPanel.Dock="Right"
                                                                                             Theme="{StaticResource ActionLink}"
                                                                                             Classes="strong"
-                                                                                            Content="Cancel"
+                                                                                            Content="Close"
                                                                                             Margin="16,0,6,0"
-                                                                                            VerticalAlignment="Center"
-                                                                                            Command="{Binding CancelTokenCommand}" />
+                                                                                            VerticalAlignment="Top"
+                                                                                            Command="{Binding CloseAccountCommand}" />
                                                                                     <Button DockPanel.Dock="Right"
-                                                                                            Theme="{DynamicResource Overlay.PrimaryButton}"
-                                                                                            Margin="8,0,0,0"
-                                                                                            Content="Save"
-                                                                                            Command="{Binding SaveTokenCommand}" />
-                                                                                    <TextBox PasswordChar="●"
-                                                                                             PlaceholderText="Access token"
-                                                                                             Text="{Binding NewToken}">
-                                                                                        <TextBox.KeyBindings>
-                                                                                            <KeyBinding Gesture="Enter" Command="{Binding SaveTokenCommand}" />
-                                                                                            <KeyBinding Gesture="Escape" Command="{Binding CancelTokenCommand}" />
-                                                                                        </TextBox.KeyBindings>
-                                                                                    </TextBox>
+                                                                                            Theme="{StaticResource ActionLink}"
+                                                                                            Content="No account"
+                                                                                            Margin="16,0,0,0"
+                                                                                            VerticalAlignment="Top"
+                                                                                            ToolTip.Tip="Reads the list without a token. The account stays on the page Accounts."
+                                                                                            Command="{Binding SignOutCommand}"
+                                                                                            IsVisible="{Binding HasToken}" />
+                                                                                    <accounts:AccountInput Label="" Accounts="{Binding Accounts}" AccountId="{Binding AccountId}" />
                                                                                 </DockPanel>
-                                                                                <Panel Margin="2,8,0,0">
-                                                                                    <TextBlock Theme="{DynamicResource Overlay.Hint}"
-                                                                                               Text="{Binding TokenHint}"
-                                                                                               TextWrapping="Wrap"
-                                                                                               IsVisible="{Binding TokenError, Converter={x:Static ObjectConverters.IsNull}}" />
-                                                                                    <TextBlock Foreground="{DynamicResource Overlay.Danger}"
-                                                                                               Text="{Binding TokenError}"
-                                                                                               TextWrapping="Wrap"
-                                                                                               IsVisible="{Binding TokenError, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                                                                                </Panel>
+                                                                                <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                                                                                           Margin="2,8,0,0"
+                                                                                           Text="{Binding AccountHint}"
+                                                                                           TextWrapping="Wrap" />
                                                                             </StackPanel>
                                                                             </StackPanel>
                                                                             <!-- A list that was added just now is marked for a moment. -->
@@ -1057,17 +1083,12 @@
                                                                             </TextBox>
                                                                         </DockPanel>
                                                                         <!-- Only there once the address answered as one does that wants a sign-in first. -->
-                                                                        <TextBox Name="NewPluginListToken"
-                                                                                 Margin="0,8,0,0"
-                                                                                 PasswordChar="●"
-                                                                                 PlaceholderText="Access token"
-                                                                                 Text="{Binding NewToken}"
-                                                                                 IsVisible="{Binding AsksForToken}">
-                                                                            <TextBox.KeyBindings>
-                                                                                <KeyBinding Gesture="Enter" Command="{Binding AddListCommand}" />
-                                                                                <KeyBinding Gesture="Escape" Command="{Binding CancelAddCommand}" />
-                                                                            </TextBox.KeyBindings>
-                                                                        </TextBox>
+                                                                        <accounts:AccountInput Name="NewPluginListAccount"
+                                                                                               Purpose="This list asks for a sign-in before it can be read."
+                                                                                               Margin="0,8,0,0"
+                                                                                               Accounts="{Binding Accounts}"
+                                                                                               AccountId="{Binding NewAccountId}"
+                                                                                               IsVisible="{Binding AsksForAccount}" />
                                                                         <!-- One line below the field: what adding a list means, then what Meerkat found at the address. -->
                                                                         <Panel Margin="2,8,0,0">
                                                                             <TextBlock Theme="{DynamicResource Overlay.Hint}"

@@ -20,13 +20,19 @@ public sealed record GitFailureViewModel(
     bool CanOpenSettings,
     WidgetSeverity? AlertSeverity)
 {
+    /// <summary>What the button that opens the settings says: what there is to do there, where that is one thing.</summary>
+    public string SettingsLabel { get; init; } = "Settings";
+
     public static GitFailureViewModel NotConfigured(GitTerminology terminology) => new(
         $"Connect {terminology.ProviderName}",
-        $"Add a personal access token in the settings to see your {terminology.PipelinesTitle.ToLowerInvariant()} and reviews.",
+        $"Choose an account in the settings to see your {terminology.PipelinesTitle.ToLowerInvariant()} and reviews.",
         GitFailureIcon.Key,
         CanRenewToken: false,
         CanOpenSettings: true,
-        AlertSeverity: null);
+        AlertSeverity: null)
+    {
+        SettingsLabel = "Choose account",
+    };
 
     /// <param name="lastRefreshed">When data was last loaded successfully; null if never.</param>
     public static GitFailureViewModel From(Exception exception, GitTerminology terminology, DateTimeOffset? lastRefreshed)

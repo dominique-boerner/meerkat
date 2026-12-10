@@ -73,7 +73,7 @@ for widgets that reach other machines. The assemblies in them are named `Meerkat
   </PropertyGroup>
   <ItemGroup>
     <!-- Meerkat brings the contracts itself, so they are built against but not copied. -->
-    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="2.4.0" ExcludeAssets="runtime" />
+    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="2.5.0" ExcludeAssets="runtime" />
   </ItemGroup>
 </Project>
 ```
@@ -113,8 +113,8 @@ does. Meerkat loads a plugin built against the same major version and a minor ve
 
 | Built against | Meerkat brings | |
 |---|---|---|
-| 2.0 | 2.4 | Loaded: a minor version only adds |
-| 2.5 | 2.4 | Refused: the plugin may use what this Meerkat lacks; update Meerkat |
+| 2.0 | 2.5 | Loaded: a minor version only adds |
+| 2.6 | 2.5 | Refused: the plugin may use what this Meerkat lacks; update Meerkat |
 | 1.x | 2.0 | Refused: something a plugin may use changed; rebuild the plugin against 2.0, see [Moving a plugin to 2.0](moving-to-2.md) |
 
 ## Trust

@@ -79,6 +79,44 @@ public sealed class NotesMenuTests : IDisposable
     }
 
     [Fact]
+    public void APlugin_ListsTheNotesOfAllFolders_WithoutTheArchive()
+    {
+        _store.Write(NotesWidgetViewModel.ScratchpadName, "## Tasks\n- [ ] renew the token");
+        _store.Write(NotesWidgetViewModel.ArchiveName, "- [x] done long ago");
+
+        Assert.True(_plugin.Notes.CanRead);
+        var notes = _plugin.Notes.ListNotes();
+
+        Assert.Equal(
+            [("Acme", "Work/Clients"), ("Ideas", string.Empty), ("Scratchpad", string.Empty)],
+            notes.Select(listed => (listed.Note.Title, listed.Note.Folder)).Order());
+        Assert.All(notes, listed => Assert.Equal(_store.GetFilePath(listed.Note.Folder.Length == 0 && listed.Note.Title == "Scratchpad"
+            ? NotesWidgetViewModel.ScratchpadName
+            : listed.Note.Folder.Length == 0 ? listed.Note.Title : $"{listed.Note.Folder}/{listed.Note.Title}"), listed.Note.FilePath));
+    }
+
+    [Fact]
+    public void APlugin_SearchesTheNotes_AsThePageDoes()
+    {
+        _store.Write(NotesWidgetViewModel.ArchiveName, "notes on Acme, put away");
+
+        var found = Assert.Single(_plugin.Notes.SearchNotes("ACME"));
+
+        Assert.Equal(("Acme", "Work/Clients", "notes on Acme"), (found.Note.Title, found.Note.Folder, found.Snippet));
+        Assert.Empty(_plugin.Notes.SearchNotes("nowhere to be found"));
+    }
+
+    [Fact]
+    public void AStoppedWidget_ListsNothing()
+    {
+        _viewModel.Stop();
+
+        Assert.False(_plugin.Notes.CanRead);
+        Assert.Empty(_plugin.Notes.ListNotes());
+        Assert.Empty(_plugin.Notes.SearchNotes("Acme"));
+    }
+
+    [Fact]
     public void APlugin_IsToldWhyANoteWasNotWritten()
     {
         // The names Meerkat writes to itself are taken, even where no such note is there yet.

@@ -14,6 +14,73 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - The status bar can be dragged onto another monitor (#258). Dragged by its handle over the edge of
   the screen, it goes on to the monitor the pointer is on. Where it is let go is the monitor Meerkat
   appears on from then on, and what *Monitor* in the settings shows.
+- For plugins: an action and a list among the options of a widget, drawn by Meerkat like a switch
+  or a choice, so that a plugin needs no section of its own for them (#261). A `WidgetActionOption`
+  is something to press: a button such as "Test connection", which is busy while it runs and then
+  says below it what it came to, or a link that opens a page in the browser. A `WidgetListOption` is
+  a list the user edits by typing, such as ports to watch: rows of one or two texts with *Remove*,
+  a row that adds an entry and says what is wrong with one, and *Undo* after one was removed. This
+  is the contracts 2.5.
+- A gear on the status bar, beside the handle that moves it: it shows while the pointer is on the bar
+  and opens the settings with one click.
+- A page *Accounts* in the settings, for sign-in details: they are entered there once, with a name,
+  and the secret is kept in the keyring of your system. An account is one of four kinds: a token, a
+  user name and password, an ID and secret, or a key file with up to two IDs. It can be renewed,
+  renamed and removed there, and what uses it has the new details at once. The row of an account
+  says who uses it, removing names who loses access, and an account whose secret the keyring no
+  longer holds says so and is entered again in its row (#211).
+- For plugins: accounts. A widget that signs in somewhere no longer asks for a token or a password:
+  it describes a `WidgetAccountOption`, or shows the field `AccountInput` on a page it draws itself,
+  with the `AccountKind` it needs, and the user chooses one of their accounts of that kind or adds
+  one on the spot. The widget keeps which account it was given and reads its details through
+  `IMeerkatApp.Accounts.Read` when it needs them, so what was renewed is the new one everywhere.
+  For a key file the plugin names the IDs that go with it, such as "Issuer ID" and "Key ID", and
+  which of them may be left empty. With
+  `Uses` a plugin says which accounts it uses. Where a plugin asks, the field says that the plugin
+  gets the details of the account that is chosen. It names the kind it asks for and what the account
+  is needed for, says when the account that was chosen is gone, and where the keyring lost the
+  secret of an account it opens the page *Accounts* at it (#211). This is the contracts 2.5.
+
+- For plugins: a report can be made of sections. A widget names the parts of what it reports, such
+  as the stages of a pipeline and the end of its logs, as `Sections` of the `WidgetReport`, each
+  with an id and a title, and a plugin that reads the report can take only the ones it wants, or
+  let its user choose. `Read` still returns all of it. This is the contracts 2.5.
+- For plugins: the notes can be listed and searched. `IMeerkatApp.Notes.ListNotes` names every note
+  with its folder, its file and when it last changed, and `SearchNotes` the ones whose text holds
+  what is searched for, as the search of the Notes widget finds them. A plugin that answers
+  questions can so find the notes that hold the answer, where it got only the one note the user
+  chose it on before. Both work while the Notes widget runs. This is the contracts 2.5.
+
+### Changed
+
+- Status bar: the gear and the handle at its end are always to be seen, faint until the pointer is
+  on the bar. Until now they showed only then, and the room kept for them looked like a bar that
+  ends too late.
+- Git: what plugins read about a run that failed says more. It names why GitLab says a job failed,
+  such as a script or a runner, and the step a job failed in on GitHub. Besides the end of a log it
+  holds the lines further up that speak of an error, since the end is often only what was tidied
+  up afterwards. A log that cannot be read no longer costs the logs of the other jobs: the report
+  says of that job why its log is missing. The report is made of sections (`summary`, `stages`,
+  `jobs`, `log`, `log-errors`), so that a plugin can take only some of them.
+- The bar that scrolls a page of the settings can be taken hold of with the pointer: it grows wider
+  once the pointer is on it, and no longer lies under the edge the window is resized by, which took
+  the press on most of it.
+- The Git widget signs in with an account instead of a token of its own: its settings have a field
+  to choose one, and *New account …* adds one on the spot. The widget remembers which provider and
+  server the account was chosen for and sends its token nowhere else. A token that is stored
+  already becomes an account named after the server, so nothing has to be entered again (#211).
+- A plugin list behind a sign-in uses an account too: *Choose account* in its row, and a field for
+  the account where a list is added that asks for a sign-in. A token that is stored for a list
+  becomes an account named "Plugin list (host)" (#211).
+
+### Fixed
+
+- Git: a GitLab pipeline that failed in a pipeline it started, a child pipeline or one in another
+  project, shows the stage that started it as failed, and its link leads to that pipeline. Such a
+  stage was missing before. What plugins read about the failure now holds the jobs of that pipeline
+  with the end of their logs, where it said that GitLab names no job that failed; so *Why did it
+  fail?* of the AI plugin has a log to go by. Where the other pipeline cannot be read, the report
+  says so and why.
 
 ## [2.9.0] - 2026-12-10
 

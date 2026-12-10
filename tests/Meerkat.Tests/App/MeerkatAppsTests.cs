@@ -267,6 +267,74 @@ public sealed class MeerkatAppsTests : IDisposable
         Assert.True(_plugin.Notes.CanWrite);
     }
 
+    [Fact]
+    public void TheNotes_AreListedAndSearchedByWhoeverOfferedTo_AndThereAreNoneOtherwise()
+    {
+        Assert.False(_plugin.Notes.CanRead);
+        Assert.Empty(_plugin.Notes.ListNotes());
+        Assert.Empty(_plugin.Notes.SearchNotes("release"));
+
+        var reader = new FixedReader();
+        var offer = _widget.Notes.Provide(reader);
+
+        Assert.True(_plugin.Notes.CanRead);
+        Assert.Equal(["Release 2.10", "scratchpad"], _plugin.Notes.ListNotes().Select(note => note.Note.Title));
+        var found = Assert.Single(_plugin.Notes.SearchNotes("  release "));
+        Assert.Equal(("Release 2.10", "found: release"), (found.Note.Title, found.Snippet));
+
+        // Nothing to search for is not handed on.
+        Assert.Empty(_plugin.Notes.SearchNotes("  "));
+        Assert.Equal(["release"], reader.Searched);
+
+        offer.Dispose();
+        Assert.False(_plugin.Notes.CanRead);
+        Assert.Empty(_plugin.Notes.ListNotes());
+    }
+
+    [Fact]
+    public void NotesThatCouldNotBeRead_AreNoneForThePlugin_AndTheLastOfferIsAsked()
+    {
+        var first = new FixedReader();
+        var firstOffer = _widget.Notes.Provide(first);
+        _widget.Notes.Provide(new FixedReader { Fails = new IOException("The folder is gone.") });
+
+        Assert.Empty(_plugin.Notes.ListNotes());
+        Assert.Empty(_plugin.Notes.SearchNotes("release"));
+
+        Assert.Empty(first.Searched);
+        var log = File.ReadAllText(Path.Combine(_directory, "error.log"));
+        Assert.Contains("Listing the notes for 'Acme.Hints' failed", log, StringComparison.Ordinal);
+        Assert.Contains("Searching the notes for 'Acme.Hints' failed", log, StringComparison.Ordinal);
+
+        // The one who offered first takes back only its own offer.
+        firstOffer.Dispose();
+        Assert.True(_plugin.Notes.CanRead);
+    }
+
+    private sealed class FixedReader : INoteReader
+    {
+        private static readonly NoteContext Release = new("Release 2.10", "Plans", "Plans/Release 2.10.md");
+
+        public List<string> Searched { get; } = [];
+
+        public Exception? Fails { get; init; }
+
+        public IReadOnlyList<NoteSummary> ListNotes() => Fails is null
+            ? [new(Release, DateTimeOffset.UnixEpoch.AddDays(2)), new(new NoteContext("scratchpad", string.Empty, "scratchpad.md"), DateTimeOffset.UnixEpoch)]
+            : throw Fails;
+
+        public IReadOnlyList<NoteMatch> SearchNotes(string text)
+        {
+            if (Fails is not null)
+            {
+                throw Fails;
+            }
+
+            Searched.Add(text);
+            return [new(Release, $"found: {text}")];
+        }
+    }
+
     private sealed class RecordingWriter : INoteWriter
     {
         public List<string> Written { get; } = [];

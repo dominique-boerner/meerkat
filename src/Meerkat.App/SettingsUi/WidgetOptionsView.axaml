@@ -1,7 +1,8 @@
 <UserControl x:Class="Meerkat.App.SettingsUi.WidgetOptionsView"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="using:Meerkat.App.SettingsUi">
+             xmlns:local="using:Meerkat.App.SettingsUi"
+             xmlns:accounts="using:Meerkat.Abstractions.Accounts">
     <!--
       The settings page of a widget, drawn from its options. The rows, the switch and the fold are those
       of the settings window this view stands in, so a widget's page looks like the pages of the shell.
@@ -60,11 +61,170 @@
                 </StackPanel>
             </local:SettingRow>
         </DataTemplate>
+
+        <DataTemplate DataType="local:AccountRowViewModel">
+            <local:SettingRow Title="{Binding Title}" Hint="{Binding Hint}" IsChanged="{Binding IsChanged}" IsVisible="{Binding IsAvailable}">
+                <!-- The same field a widget shows on a page it draws itself. -->
+                <accounts:AccountInput Width="240" Label="" Kind="{Binding Kind}" IdLabels="{Binding IdLabels}" OptionalIdLabels="{Binding OptionalIdLabels}" Accounts="{Binding Accounts}" AccountId="{Binding AccountId}" />
+            </local:SettingRow>
+        </DataTemplate>
+
+        <DataTemplate DataType="local:ActionRowViewModel">
+            <local:SettingRow Title="{Binding Title}" Hint="{Binding Hint}" IsVisible="{Binding IsAvailable}">
+                <StackPanel HorizontalAlignment="Right">
+                    <!-- A link leaves Meerkat for the browser; nothing happens here, so it has no result. -->
+                    <Button Name="ActionLinkButton"
+                            Classes="open"
+                            Theme="{DynamicResource ActionLink}"
+                            HorizontalAlignment="Right"
+                            Content="{Binding LinkLabel}"
+                            Command="{Binding OpenCommand}"
+                            IsVisible="{Binding IsLink}" />
+                    <Button Name="ActionButton"
+                            HorizontalAlignment="Right"
+                            Command="{Binding RunCommand}"
+                            IsEnabled="{Binding CanRun}"
+                            IsVisible="{Binding IsButton}">
+                        <StackPanel Orientation="Horizontal">
+                            <!-- While it runs, the button says so and cannot be pressed again. -->
+                            <Arc Classes="busy" Width="11" Height="11" Margin="0,0,7,0" StartAngle="0" SweepAngle="270" StrokeThickness="1.5" VerticalAlignment="Center" IsVisible="{Binding IsRunning}" />
+                            <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <!-- What it came to stands below the button until something on the page changes. -->
+                    <StackPanel Name="ActionResult" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0" MaxWidth="260" IsVisible="{Binding HasResult}">
+                        <Ellipse Classes="result" Classes.good="{Binding IsGood}" Classes.bad="{Binding IsBad}" Width="6" Height="6" Margin="0,0,7,0" VerticalAlignment="Center" />
+                        <TextBlock Classes="result" Classes.bad="{Binding IsBad}" Text="{Binding ResultText}" TextWrapping="Wrap" MaxWidth="246" />
+                    </StackPanel>
+                </StackPanel>
+            </local:SettingRow>
+        </DataTemplate>
+
+        <!-- A list takes the width of the card: its title and hint stand above it, not beside it. -->
+        <DataTemplate DataType="local:ListRowViewModel">
+            <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0" IsVisible="{Binding IsAvailable}">
+                <StackPanel Margin="0,11">
+                    <TextBlock Text="{Binding Title}" FontSize="13" />
+                    <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                               Margin="0,2,0,0"
+                               Text="{Binding Hint}"
+                               TextWrapping="Wrap"
+                               TextTrimming="None"
+                               IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <Border Classes="list" Margin="0,8,0,0">
+                        <StackPanel>
+                            <ItemsControl Name="ListEntries" ItemsSource="{Binding Entries}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="local:ListEntryViewModel">
+                                        <Border Classes="entry">
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Theme="{DynamicResource ActionLink}" Margin="12,0,0,0" Content="Remove" Command="{Binding RemoveCommand}" />
+                                                <TextBlock DockPanel.Dock="Left"
+                                                           Classes.code="{Binding LeadIsCode}"
+                                                           Width="{Binding LeadWidth}"
+                                                           Text="{Binding Lead}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           VerticalAlignment="Center"
+                                                           IsVisible="{Binding Lead, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                                <TextBlock Classes.code="{Binding MainIsCode}" Text="{Binding Main}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <!-- An entry is typed here; Enter in either field adds it, as the word at the end does. -->
+                            <DockPanel Margin="8,6">
+                                <Button Name="ListAdd" DockPanel.Dock="Right" Classes="open" Theme="{DynamicResource ActionLink}" Margin="12,0,2,0" VerticalAlignment="Center" Content="Add" Command="{Binding AddCommand}" />
+                                <TextBox Name="ListLead"
+                                         DockPanel.Dock="Left"
+                                         Width="{Binding LeadColumnWidth}"
+                                         Margin="0,0,8,0"
+                                         Classes.code="{Binding Lead.IsCode, FallbackValue=False}"
+                                         Text="{Binding Lead.Text, FallbackValue=''}"
+                                         PlaceholderText="{Binding Lead.Placeholder, FallbackValue=''}"
+                                         IsVisible="{Binding HasLead}">
+                                    <TextBox.KeyBindings>
+                                        <KeyBinding Gesture="Enter" Command="{Binding AddCommand}" />
+                                    </TextBox.KeyBindings>
+                                </TextBox>
+                                <TextBox Name="ListMain"
+                                         Classes.code="{Binding Main.IsCode}"
+                                         Text="{Binding Main.Text}"
+                                         PlaceholderText="{Binding Main.Placeholder}">
+                                    <TextBox.KeyBindings>
+                                        <KeyBinding Gesture="Enter" Command="{Binding AddCommand}" />
+                                    </TextBox.KeyBindings>
+                                </TextBox>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+                    <!-- What was typed and refused stays in the fields, with what is wrong with it below. -->
+                    <TextBlock Name="ListError" Classes="refused" Margin="0,6,0,0" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding HasError}" />
+                    <!-- Nothing is asked before an entry goes; for as long as the page is open it can be put back. -->
+                    <Border Name="ListRemoved" Classes="removed" Margin="0,8,0,0" IsVisible="{Binding HasRemoved}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Classes="open" Theme="{DynamicResource ActionLink}" Margin="12,0,0,0" Content="Undo" Command="{Binding UndoCommand}" />
+                            <TextBlock Text="{Binding RemovedText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
     </UserControl.DataTemplates>
 
     <UserControl.Styles>
         <Style Selector="TextBox.code">
             <Setter Property="FontFamily" Value="{DynamicResource Overlay.MonoFont}" />
+        </Style>
+        <Style Selector="Button.open">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Accent}" />
+        </Style>
+        <Style Selector="Arc.busy">
+            <Setter Property="Stroke" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <!-- It turns, unless the system asks for no motion: then the button being off says that it runs. -->
+        <Style Selector="Window.animated Arc.busy">
+            <Style.Animations>
+                <Animation Duration="0:0:0.9" IterationCount="INFINITE">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="RotateTransform.Angle" Value="0" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="RotateTransform.Angle" Value="360" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+        <Style Selector="Ellipse.result.good">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+        <Style Selector="Ellipse.result.bad">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <Style Selector="TextBlock.result">
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+        </Style>
+        <Style Selector="TextBlock.result.bad">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <Style Selector="TextBlock.code">
+            <Setter Property="FontFamily" Value="{DynamicResource Overlay.MonoFont}" />
+        </Style>
+        <Style Selector="Border.list">
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+        </Style>
+        <Style Selector="Border.entry">
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="Padding" Value="12,7,10,7" />
+        </Style>
+        <Style Selector="Border.removed">
+            <Setter Property="Background" Value="{DynamicResource Overlay.Surface}" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="12,6,10,6" />
         </Style>
         <Style Selector="TextBlock.refused">
             <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />

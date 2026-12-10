@@ -58,7 +58,10 @@ public static class GitWidgetServiceCollectionExtensions
     public static IServiceCollection AddGitWidget(this IServiceCollection services)
     {
         services.AddSingleton<IGitProviderFactory, GitProviderFactory>();
-        services.AddSingleton<GitSettingsSource>();
+        services.AddSingleton(provider => new GitSettingsSource(
+            provider.GetRequiredService<IWidgetSettingsStore>(),
+            provider.GetRequiredService<IWidgetSecretStore>(),
+            provider.GetService<IMeerkatApp>()?.Accounts));
         services.AddSingleton(provider => new GitWidgetViewModel(
             provider.GetRequiredService<IGitProviderFactory>(),
             provider.GetRequiredService<GitSettingsSource>(),

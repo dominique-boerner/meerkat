@@ -120,7 +120,7 @@ Two lines of the project file are what makes it a plugin:
 <EnableDynamicLoading>true</EnableDynamicLoading>
 
 <!-- Meerkat brings the contracts itself, so they are built against but not copied. -->
-<PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="2.4.0" ExcludeAssets="runtime" />
+<PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="2.5.0" ExcludeAssets="runtime" />
 ```
 
 Avalonia comes with the contracts, in the version Meerkat uses; do not reference it yourself in
@@ -254,13 +254,18 @@ public sealed class CertificatesWidgetSettings(IWidgetSettingsStore store, strin
 ```
 
 An option has a title, a hint that says what it means, and two functions: `Get` reads the value that
-is stored, `Set` stores a new one. There are three kinds:
+is stored, `Set` stores a new one. These are the kinds that set a value:
 
 | Option | Drawn as |
 |---|---|
 | `WidgetToggleOption` | A switch, for what is on or off |
 | `WidgetChoiceOption` | Up to three answers side by side, more as a list |
 | `WidgetTextOption` | A field, handed over when the user leaves it or presses Enter |
+| `WidgetAccountOption` | The field for an account, for a widget that signs in somewhere |
+
+Two more set no value: a `WidgetActionOption` is a button with its result or a link, and a
+`WidgetListOption` is a list the user edits by typing. [Settings of a widget](settings.md) describes
+all six.
 
 The settings window of Meerkat has **no save button**, so every change is stored at once:
 

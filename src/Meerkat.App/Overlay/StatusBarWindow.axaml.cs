@@ -48,6 +48,7 @@ public partial class StatusBarWindow : Window
     private PixelPoint? _dragStartCursor;
     private Point _dragStartBar;
     private bool _hasMoved;
+    private bool _isGearPressed;
 
     private Control? _menuCardElement;
     private AlertCardViewModel? _menuCard;
@@ -74,6 +75,10 @@ public partial class StatusBarWindow : Window
         Grip.PointerMoved += OnGripMoved;
         Grip.PointerReleased += OnGripReleased;
         Grip.PointerCaptureLost += (_, _) => EndDrag();
+
+        Gear.PointerPressed += OnGearPressed;
+        Gear.PointerReleased += OnGearReleased;
+        Gear.PointerCaptureLost += (_, _) => _isGearPressed = false;
 
         Collapsing.SetMoves(this, animations is null ? null : () => animations.AreEnabled);
         Bar.PointerEntered += (_, _) => OnPointerOnBar(true);
@@ -437,6 +442,37 @@ public partial class StatusBarWindow : Window
         _menuCard = null;
         _menuCardElement = null;
         CardMenu.IsOpen = false;
+    }
+
+    // The press is kept from the bar, as that on the grip is: a click on the gear opens the settings and not the panel.
+    private void OnGearPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(Gear).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        e.Pointer.Capture(Gear);
+        _unfoldTimer.Stop();
+        _isGearPressed = true;
+    }
+
+    // A click is a press that is let go of on the gear; one that was dragged off it is taken back.
+    private void OnGearReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (!_isGearPressed)
+        {
+            return;
+        }
+
+        _isGearPressed = false;
+        e.Handled = true;
+        e.Pointer.Capture(null);
+        if (new Rect(Gear.Bounds.Size).Contains(e.GetPosition(Gear)) && DataContext is StatusBarViewModel bar)
+        {
+            bar.OpenSettingsCommand.Execute(null);
+        }
     }
 
     // Marking the press as handled keeps it from the bar, which would otherwise take it as the start of a click.

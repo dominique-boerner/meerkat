@@ -64,7 +64,7 @@ public sealed record NoteSearchResult(string Name, string Title, string Snippet)
 /// <param name="Line">The first line of the note that has the link.</param>
 public sealed record Backlink(string Name, string Title, string Folder, string Line);
 
-public sealed partial class NotesWidgetViewModel : ObservableObject, INoteWriter
+public sealed partial class NotesWidgetViewModel : ObservableObject, INoteWriter, INoteReader
 {
     public const string ScratchpadName = "scratchpad";
     public const string ArchiveName = "archive";
@@ -99,6 +99,7 @@ public sealed partial class NotesWidgetViewModel : ObservableObject, INoteWriter
     // The folders whose content is listed; kept in the settings so the list looks the same after a restart.
     private readonly IMeerkatApp? _app;
     private IDisposable? _writerOffer;
+    private IDisposable? _readerOffer;
     private HashSet<string> _expanded = new(NotePath.Comparer);
     private string? _renamingFolder;
 
@@ -285,6 +286,8 @@ public sealed partial class NotesWidgetViewModel : ObservableObject, INoteWriter
     {
         _writerOffer?.Dispose();
         _writerOffer = null;
+        _readerOffer?.Dispose();
+        _readerOffer = null;
         CommitEditing();
         _store.Changed -= OnStoreChanged;
         _settings.Changed -= OnSettingsChanged;
@@ -712,12 +715,42 @@ public sealed partial class NotesWidgetViewModel : ObservableObject, INoteWriter
     {
         try
         {
-            _writerOffer = _app?.Notes.Provide(this);
+            _writerOffer = _app?.Notes.Provide((INoteWriter)this);
+        }
+        catch (NotSupportedException)
+        {
+        }
+
+        // Listing and searching came later, with the contracts 2.5.
+        try
+        {
+            _readerOffer = _app?.Notes.Provide((INoteReader)this);
         }
         catch (NotSupportedException)
         {
         }
     }
+
+    /// <summary>
+    /// Names the notes for a plugin, the ones changed last first. The archive is left out, as the search
+    /// leaves it out: it holds what was put away.
+    /// </summary>
+    IReadOnlyList<NoteSummary> INoteReader.ListNotes()
+    {
+        IReadOnlyList<NoteSummary> notes = [];
+        Guard(() => notes =
+        [
+            .. _store.List()
+                .Where(note => !IsName(note, ArchiveName))
+                .OrderByDescending(note => note.LastModified)
+                .Select(note => new NoteSummary(CreateContext(IsName(note, ScratchpadName) ? ScratchpadName : note.Name), new DateTimeOffset(note.LastModified))),
+        ]);
+        return notes;
+    }
+
+    /// <summary>Searches the notes for a plugin, as the search of the page does.</summary>
+    IReadOnlyList<NoteMatch> INoteReader.SearchNotes(string text) =>
+        [.. Search(text).Select(found => new NoteMatch(CreateContext(found.Name), found.Snippet))];
 
     /// <summary>Adds a quick note for a plugin. Unlike what is typed into the capture field, the text is taken as it is: a leading dash makes no task of it.</summary>
     NoteWriteResult INoteWriter.AddQuickNote(string text) =>

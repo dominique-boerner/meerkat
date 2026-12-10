@@ -3,6 +3,8 @@ using Avalonia.Headless;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Meerkat.Abstractions;
+using Meerkat.Abstractions.Accounts;
+using Meerkat.App.Accounts;
 using Meerkat.App.Diagnostics;
 using Meerkat.App.Overlay;
 using Meerkat.Widgets.Git;
@@ -23,6 +25,10 @@ public sealed class GitViewTests
     private readonly GitSettingsStore _store = new();
     private readonly InMemorySecretStore _secrets = new();
     private readonly Commands _commands = new();
+    private AccountRegistry? _accounts;
+
+    // The accounts keep their names in a store of their own and their tokens where the widget keeps its secrets.
+    private AccountRegistry Accounts => _accounts ??= new AccountRegistry(new FakeStore(), _secrets);
 
     [Fact]
     public Task TheButtonsOfAFailedPipeline_ReachTheWidget() => Run(() =>
@@ -208,7 +214,7 @@ public sealed class GitViewTests
         var (window, view, model) = ShowSettings(token: null);
         Assert.True(view.FindControl<RadioButton>("GitLabChoice")!.IsChecked);
         Assert.True(view.FindControl<TextBlock>("NoProjectsHint")!.IsVisible);
-        Assert.False(view.FindControl<Button>("RemoveTokenButton")!.IsVisible);
+        Assert.False(view.FindControl<Button>("SignOutButton")!.IsVisible);
         Assert.False(view.FindControl<TextBlock>("ConnectionStatusText")!.IsVisible);
 
         window.Click(view.FindControl<Button>("CreateTokenButton")!);
@@ -228,19 +234,30 @@ public sealed class GitViewTests
     });
 
     [Fact]
-    public Task ATypedToken_IsTestedAndStored() => Run(() =>
+    public Task AnAccountThatIsChosen_SignsIn() => Run(() =>
     {
         _factory.Providers[GitProviderKind.GitLab].Projects.AddRange([Project, new GitProject("2", "acme/web")]);
+        var account = Accounts.Add("GitLab Acme", "secret").Account!;
         var (window, view, model) = ShowSettings(token: null);
-        var box = view.FindControl<TextBox>("TokenBox")!;
 
-        box.Focus();
-        window.Type("secret");
-        Assert.Equal("secret", model.Token);
+        // No token is typed here: the field offers the accounts, and what adds one.
+        Assert.DoesNotContain(view.Visible<TextBox>(), box => box.Name == "TokenBox");
+        var choice = view.FindControl<AccountInput>("AccountBox")!.Visible<ComboBox>().Single();
+        Assert.Equal(2, choice.ItemCount);
+        Assert.Null(model.AccountId);
+
+        choice.SelectedIndex = 0;
+        Settle();
+
+        // Choosing the account connects at once, with its token.
+        Assert.Equal(account.Id, model.AccountId);
+        Assert.Equal(account.Id, _store.Git.AccountId);
+        Assert.Equal("secret", _factory.Tokens[^1]);
+        Assert.Equal("Connected as dev", view.FindControl<TextBlock>("ConnectionStatusText")!.Text);
         window.Click(view.FindControl<Button>("TestButton")!);
 
         Assert.Equal("secret", Assert.Single(_secrets.Secrets).Value);
-        Assert.True(view.FindControl<Button>("RemoveTokenButton")!.IsVisible);
+        Assert.True(view.FindControl<Button>("SignOutButton")!.IsVisible);
         Assert.True(view.FindControl<TextBlock>("ConnectionStatusText")!.IsVisible);
         Assert.False(view.FindControl<TextBlock>("NoProjectsHint")!.IsVisible);
 
@@ -281,8 +298,7 @@ public sealed class GitViewTests
         window.Type("cf-secret");
         Assert.Equal("0123.access", model.CloudflareClientId);
         Assert.Equal("cf-secret", model.CloudflareSecret);
-        view.FindControl<TextBox>("TokenBox")!.Focus();
-        window.Type("secret");
+        _secrets.Write("git/gitlab/git.example.com", "secret");
 
         // Another server URL takes what was typed for the last one away.
         model.ServerUrl = "https://git.example.com";
@@ -340,7 +356,7 @@ public sealed class GitViewTests
         // The page connected with what is stored, and leaving a field changes none of it.
         Assert.Equal("cf-secret", _factory.CloudflareAccesses[^1]!.ClientSecret);
         view.FindControl<TextBox>("CloudflareClientIdBox")!.Focus();
-        view.FindControl<TextBox>("TokenBox")!.Focus();
+        view.FindControl<Button>("TestButton")!.Focus();
         Settle();
         Assert.Equal("0123.access", _store.Git.CloudflareAccessClientId);
         Assert.Equal("cf-secret", _secrets.Secrets["git/cloudflare-access/git.example.com:443"]);
@@ -402,7 +418,7 @@ public sealed class GitViewTests
             _secrets.Write(_store.Git.SecretKey, token);
         }
 
-        var view = (GitSettingsView)new GitSettingsPage(new GitSettingsSource(_store, _secrets), _factory, _commands).CreateSection();
+        var view = (GitSettingsView)new GitSettingsPage(new GitSettingsSource(_store, _secrets, Accounts), _factory, _commands).CreateSection();
         return (Show(view, 620, 900), view, (GitSettingsPageViewModel)view.DataContext!);
     }
 

@@ -150,7 +150,7 @@ public sealed class GitCloudflareAccessTests
         var source = new GitSettingsSource(_store, _secrets);
         var settings = Settings("https://Git.Example.com");
 
-        source.Update(settings, Token, $" {Secret}\n");
+        source.Update(settings, $" {Secret}\n");
 
         Assert.Equal(Secret, _secrets.Secrets["git/cloudflare-access/git.example.com:443"]);
         Assert.Equal(Secret, source.ReadCloudflareAccess(settings)!.ClientSecret);
@@ -173,13 +173,13 @@ public sealed class GitCloudflareAccessTests
         var page = CreatePage(factory);
         page.ServerUrl = "https://git.example.com";
         page.CloudflareClientId = ClientId;
-        page.Token = Token;
+        _secrets.Write("git/gitlab/git.example.com", Token);
         page.CloudflareSecret = Secret;
         factory.Providers[GitProviderKind.GitLab].Failure = new GitProviderException(GitFailureKind.Other, "Blocked.");
 
         await page.TestConnectionCommand.ExecuteAsync(null);
 
-        Assert.Empty(_secrets.Secrets);
+        Assert.Equal(["git/gitlab/git.example.com"], _secrets.Secrets.Keys);
         Assert.Equal(Secret, factory.CloudflareAccesses[^1]!.ClientSecret);
 
         factory.Providers[GitProviderKind.GitLab].Failure = null;
@@ -210,7 +210,7 @@ public sealed class GitCloudflareAccessTests
         page.CloudflareSecret = "typed-for-the-first-server";
 
         page.ServerUrl = "https://other.example.com";
-        page.Token = Token;
+        _secrets.Write("git/gitlab/other.example.com", Token);
         await page.TestConnectionCommand.ExecuteAsync(null);
 
         Assert.Empty(page.CloudflareSecret);
@@ -224,14 +224,14 @@ public sealed class GitCloudflareAccessTests
     {
         var factory = new FakeGitProviderFactory();
         var page = CreatePage(factory);
-        page.Token = Token;
+        _secrets.Write("git/gitlab/gitlab.com", Token);
         page.CloudflareSecret = Secret;
 
         await page.TestConnectionCommand.ExecuteAsync(null);
 
         Assert.Equal("Enter the Cloudflare Access client id too.", page.ConnectionStatus);
         Assert.Empty(factory.Tokens);
-        Assert.Empty(_secrets.Secrets);
+        Assert.Equal(["git/gitlab/gitlab.com"], _secrets.Secrets.Keys);
     }
 
     private GitSettingsPageViewModel CreatePage(IGitProviderFactory factory) => new(new GitSettingsSource(_store, _secrets), factory);

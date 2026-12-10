@@ -4,6 +4,8 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Meerkat.Abstractions;
+using Meerkat.Abstractions.Accounts;
+using Meerkat.App.Accounts;
 using Meerkat.App.Overlay;
 using Meerkat.App.Settings;
 using Meerkat.App.SettingsUi;
@@ -40,6 +42,41 @@ public sealed class SettingsWindowTests : IDisposable
         Assert.Contains("Monitor", texts);
         Assert.DoesNotContain("page of the notes", texts);
         Assert.False(window.FindControl<ToggleButton>("WidgetSwitch")!.IsEffectivelyVisible);
+
+        // The bar that scrolls a page has room enough to take hold of with the pointer, looks thin, and grows under it.
+        var scrollBar = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window.FindControl<ScrollViewer>("PageScroll")!).OfType<ScrollBar>().First(bar => bar.Orientation == Avalonia.Layout.Orientation.Vertical);
+        Assert.Equal(12, scrollBar.Width);
+        viewModel.GeneralAdvanced.IsOpen = true;
+        window.Height = window.MinHeight;
+        Headless.Settle(window);
+        Assert.True(scrollBar.IsEffectivelyVisible);
+        var thumb = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(scrollBar).OfType<Thumb>().Single();
+        Assert.Equal(8, thumb.Bounds.Width);
+
+        // It stands clear of the edge the window is resized by: a press anywhere on it is the bar's.
+        Assert.Equal(5, window.FindControl<Border>("ResizeRight")!.Width);
+        Assert.Equal(5, scrollBar.Margin.Right);
+        Picture(window, "scroll-thin");
+        window.MouseMove(scrollBar.TranslatePoint(new Point(11, scrollBar.Bounds.Height / 2), window)!.Value, RawInputModifiers.None);
+        Headless.Settle(window);
+        Assert.True(scrollBar.IsPointerOver);
+
+        // It grows softly: on its way it is between thin and wide.
+        Assert.IsType<Avalonia.Animation.ThicknessTransition>(Assert.Single(thumb.Transitions!));
+        var grown = DateTime.UtcNow.AddSeconds(5);
+        while (thumb.Bounds.Width < 12 && DateTime.UtcNow < grown)
+        {
+            Thread.Sleep(20);
+            Headless.Settle();
+            Headless.Settle(window);
+        }
+
+        Assert.Equal(12, thumb.Bounds.Width);
+        Picture(window, "scroll-wide");
+        window.MouseMove(new Point(400, 150), RawInputModifiers.None);
+        viewModel.GeneralAdvanced.IsOpen = false;
+        window.Height = 560;
+        Headless.Settle(window);
 
         viewModel.SelectWidget("notes");
         Headless.Settle(window);
@@ -267,6 +304,172 @@ public sealed class SettingsWindowTests : IDisposable
     });
 
     [Fact]
+    public Task AccountsPage_EntersSignInDetailsOnce_AndRenewsRenamesAndRemovesThem() => Headless.Run(() =>
+    {
+        var accounts = new AccountRegistry(new FakeStore(), new Secrets());
+        var (window, viewModel) = Show(accounts: accounts);
+        Assert.Empty(window.Visible<AccountsView>());
+
+        viewModel.SelectAccounts();
+        Headless.Settle(window);
+
+        var page = Assert.Single(window.Visible<AccountsView>());
+        var texts = Texts(window);
+        Assert.Contains("Sign-in details, entered once. Widgets and plugins only ask which account to use.", texts);
+        Assert.Contains("No accounts yet", texts);
+
+        // With no account, the page shows the four kinds by their signs and one button in its middle.
+        Assert.Equal(4, page.FindControl<Border>("NoAccounts")!.Visible<AccountKindIcon>().Count());
+        Assert.False(IsShown(window, "AddAccount"));
+
+        // The page says where a secret is kept, and that a plugin that is given an account gets its data.
+        Assert.Contains("Secrets stay in your system's keyring, never in settings.json. Choosing an account for a plugin gives that plugin its data.", texts);
+        Picture(window, "accounts-empty");
+
+        // First the kind, with what each is for.
+        window.Click(page.FindControl<Button>("AddFirstAccount")!);
+        Assert.True(IsShown(window, "KindChooser"));
+        Assert.False(IsShown(window, "NoAccounts"));
+        texts = Texts(window);
+        Assert.Contains("What do you have?", texts);
+        Assert.Contains("App Store Connect (.p8)", texts);
+        Picture(window, "accounts-kind");
+        window.Click(window.ButtonWith("Next"));
+
+        // Then its fields, and what is wrong below each of them.
+        Assert.True(IsShown(window, "NewAccountForm"));
+        Assert.Contains("New account · Token", Texts(window));
+        window.Click(window.ButtonWith("Add account"));
+        texts = Texts(window);
+        Assert.Contains("Give the account a name.", texts);
+        Assert.Contains("Enter the access token.", texts);
+        Picture(window, "accounts-errors");
+        page.FindControl<TextBox>("NewNameBox")!.Text = "GitLab Acme, read only";
+        var token = page.FindControl<TextBox>("NewSecretBox")!;
+        Assert.Equal((char)0x25CF, token.PasswordChar);
+        token.Text = "glpat-old";
+        Picture(window, "accounts-new");
+        window.Click(window.ButtonWith("Add account"));
+
+        var account = Assert.Single(accounts.All());
+        Assert.Equal("glpat-old", accounts.ReadToken(account.Id));
+        Assert.False(IsShown(window, "NewAccount"));
+        Assert.True(IsShown(window, "AddAccount"));
+        texts = Texts(window);
+        Assert.Contains("GitLab Acme, read only", texts);
+        Assert.Contains("Token · stored", texts);
+        Assert.DoesNotContain("No accounts yet", texts);
+        Assert.DoesNotContain(texts, text => text is not null && text.Contains("glpat"));
+
+        // The navigation says how many there are.
+        Assert.Equal("1", Assert.Single(window.Visible<TextBlock>(), text => text.Classes.Contains("count")).Text);
+
+        // Another kind has other fields: a key file is chosen, and its IDs may be left out here.
+        window.Click(page.FindControl<Button>("AddAccount")!);
+        window.Click(window.Visible<Button>().Single(button => button.DataContext is AccountKindChoice { Kind: AccountKind.KeyFile }));
+        window.Click(window.ButtonWith("Next"));
+        texts = Texts(window);
+        Assert.Contains("New account · Key file", texts);
+        Assert.Contains("First ID (optional)", texts);
+        Assert.Contains("No file chosen", texts);
+        Assert.False(IsShown(window, "NewSecretBox"));
+        page.FindControl<TextBox>("NewNameBox")!.Text = "App Store Connect";
+        viewModel.Accounts!.SetKeyFile("AuthKey_2X9R4HXF52.p8", "-----BEGIN PRIVATE KEY-----\nMIGT\n-----END PRIVATE KEY-----\n");
+        Headless.Settle(window);
+        Picture(window, "accounts-key-file");
+        window.Click(window.ButtonWith("Add account"));
+        Assert.Equal(2, accounts.All().Count);
+        Assert.Contains("Key file · file stored", Texts(window));
+
+        // A line stands between two accounts and none below the last, where the card ends.
+        var rows = window.Visible<Border>().Where(border => border.Classes.Contains("row")).ToList();
+        Assert.Equal([0d, 1d], rows.Select(row => row.BorderThickness.Top));
+        Assert.All(rows, row => Assert.Equal(0, row.BorderThickness.Bottom));
+        Picture(window, "accounts-two");
+        accounts.Remove(accounts.All(AccountKind.KeyFile)[0].Id);
+        Headless.Settle(window);
+
+        // Who uses an account stands in its row.
+        accounts.Uses([account.Id], "Git");
+        Headless.Settle(window);
+        Assert.Contains("Token · stored · used by Git", Texts(window));
+        Picture(window, "accounts");
+
+        // A token that ran out is renewed in the row of its account, and is the new one for whatever uses it.
+        window.Click(window.ButtonWith("Renew"));
+        Assert.DoesNotContain(window.Visible<Button>(), button => button.Content as string == "Rename");
+        Assert.Contains("New token", Texts(window));
+        window.Click(window.ButtonWith("Renew"));
+        Assert.Contains("Enter the access token.", Texts(window));
+        window.Visible<TextBox>().Single(box => box.Name == "RenewBox").Text = "glpat-new";
+        Picture(window, "accounts-renew");
+        window.Click(window.ButtonWith("Renew"));
+        Assert.Equal("glpat-new", accounts.ReadToken(account.Id));
+        Assert.NotNull(window.ButtonWith("Rename"));
+
+        // The name turns into its field where it stands.
+        window.Click(window.ButtonWith("Rename"));
+        var name = window.Visible<TextBox>().Single(box => box.Name == "RenameBox");
+        Assert.Equal("GitLab Acme, read only", name.Text);
+        Picture(window, "accounts-rename");
+        name.Text = "GitLab Acme";
+        window.Click(window.ButtonWith("Save"));
+        Assert.Equal("GitLab Acme", accounts.Find(account.Id)?.Name);
+        Assert.Contains("GitLab Acme", Texts(window));
+
+        // Removing asks first, in the row, and names who loses access.
+        window.Click(window.ButtonWith("Remove …"));
+        texts = Texts(window);
+        Assert.Contains("Remove “GitLab Acme”?", texts);
+        Assert.Contains("Git uses it and will lose access until you choose another account.", texts);
+        Picture(window, "accounts-remove");
+        window.Click(window.ButtonWith("Cancel"));
+        Assert.Single(accounts.All());
+        window.Click(window.ButtonWith("Remove …"));
+        window.Click(window.ButtonWith("Remove"));
+
+        Assert.Empty(accounts.All());
+        Assert.Null(accounts.ReadToken(account.Id));
+        Assert.Contains("No accounts yet", Texts(window));
+        window.Close();
+    });
+
+    [Fact]
+    public Task AccountsPage_SaysWhenTheKeyringHoldsNoSecretForAnAccount() => Headless.Run(() =>
+    {
+        var secrets = new Secrets();
+        var accounts = new AccountRegistry(new FakeStore(), secrets);
+        var account = accounts.Add(new AccountDraft { Name = "Cloudflare Access", Kind = AccountKind.IdAndSecret, Ids = ["8c1e.access"], Secret = "cf-1" }).Account!;
+        accounts.Uses([account.Id], "Services");
+
+        // The keyring was emptied, or the settings came from another computer.
+        secrets.Delete("account/" + account.Id);
+        var (window, viewModel) = Show(accounts: accounts);
+        viewModel.SelectAccounts();
+        Headless.Settle(window);
+
+        var texts = Texts(window);
+        Assert.Contains("The secret is no longer in your system's keyring. Services can't sign in.", texts);
+        Assert.Contains("ID and secret · ID 8c1e.access · used by Services", texts);
+        Assert.DoesNotContain(window.Visible<Button>(), button => button.Content as string == "Renew");
+        Picture(window, "accounts-missing");
+
+        // "Enter again" is renewing: the ID stands there already, the secret is asked for.
+        window.Click(window.ButtonWith("Enter again …"));
+        texts = Texts(window);
+        Assert.Contains("New secret", texts);
+        Assert.Contains("Stays as it is unless you change it.", texts);
+        window.Visible<TextBox>().Single(box => box.Name == "RenewBox").Text = "cf-2";
+        window.Click(window.ButtonWith("Renew"));
+
+        texts = Texts(window);
+        Assert.Contains("ID and secret · ID 8c1e.access · secret stored · used by Services", texts);
+        Assert.DoesNotContain(texts, text => text is not null && text.StartsWith("The secret is no longer", StringComparison.Ordinal));
+        Assert.Equal("cf-2", accounts.Read(account.Id)!.Secret);
+        window.Close();
+    });
+
+    [Fact]
     public Task MachinesPage_IsShownWhenItIsChosen() => Headless.Run(() =>
     {
         var (window, viewModel) = Show();
@@ -471,13 +674,14 @@ public sealed class SettingsWindowTests : IDisposable
     });
 
     [Fact]
-    public Task PluginsPage_AsksForAToken_WhereAListWantsASignIn() => Headless.Run(() =>
+    public Task PluginsPage_AsksForAnAccount_WhereAListWantsASignIn() => Headless.Run(() =>
     {
         var source = new ListSource { Token = "glpat-of-the-team" };
-        var secrets = new Secrets();
+        var settings = new FakeStore();
+        var accounts = new AccountRegistry(settings, new Secrets());
         var registry = new PluginRegistryViewModel(
-            source, [], "windows", 2, _ => { }, wait: (_, _) => Task.CompletedTask, tokens: new Meerkat.App.Plugins.PluginListTokens(secrets));
-        var (window, viewModel) = Show(registry: registry);
+            source, [], "windows", 2, _ => { }, wait: (_, _) => Task.CompletedTask, tokens: new Meerkat.App.Plugins.PluginListTokens(new Secrets(), settings, accounts));
+        var (window, viewModel) = Show(registry: registry, accounts: accounts);
         viewModel.SelectPlugins();
         Headless.Settle(window);
         window.Click(window.FindControl<Avalonia.Controls.Primitives.ToggleButton>("PluginListsButton")!);
@@ -485,8 +689,8 @@ public sealed class SettingsWindowTests : IDisposable
         List<string?> Shown() => [.. lists.Visible<TextBlock>().Select(text => text.Text)];
         Button Link(string content) => lists.Visible<Button>().Single(button => button.Content as string == content);
 
-        // The list of Meerkat is read by everybody, so nothing about a token stands in its row.
-        Assert.DoesNotContain("Add token", lists.Visible<Button>().Select(button => button.Content as string));
+        // The list of Meerkat is read by everybody, so nothing about an account stands in its row.
+        Assert.DoesNotContain("Choose account", lists.Visible<Button>().Select(button => button.Content as string));
 
         // There is one field until the address answered as one does that wants a sign-in.
         Headless.Click(window, window.FindControl<Button>("StartAddPluginList")!);
@@ -497,15 +701,24 @@ public sealed class SettingsWindowTests : IDisposable
 
         Picture(window, "lists-sign-in");
         Assert.Contains(
-            "No plugin list at this address · the server answered 404 Not Found. If the list needs a sign-in, enter an access token for git.acme.example.",
+            "No plugin list at this address · the server answered 404 Not Found. If the list needs a sign-in, choose an account with an access token for git.acme.example.",
             Shown());
-        var token = window.FindControl<TextBox>("NewPluginListToken")!;
-        Assert.True(token.IsEffectivelyVisible);
-        Assert.Equal('●', token.PasswordChar);
-        Assert.False(window.FindControl<Button>("AddPluginList")!.IsEffectivelyEnabled);
 
-        token.Text = "glpat-of-the-team";
+        // No token is typed for the list: the field offers the accounts, and what adds one on the spot.
+        var account = window.FindControl<AccountInput>("NewPluginListAccount")!;
+        Assert.True(account.IsEffectivelyVisible);
+        Assert.False(window.FindControl<Button>("AddPluginList")!.IsEffectivelyEnabled);
+        Headless.Click(window, account.Visible<Button>().Single(button => button.Name == "NewAccountButton"));
         Headless.Settle(window);
+        var boxes = account.Visible<TextBox>().ToList();
+        Assert.Equal(2, boxes.Count);
+        Assert.Equal('●', boxes[1].PasswordChar);
+        boxes[0].Text = "GitLab Acme";
+        boxes[1].Text = "glpat-of-the-team";
+        Headless.Click(window, account.Visible<Button>().Single(button => button.Content as string == "Add and use"));
+        Headless.Settle(window);
+
+        Assert.Equal("GitLab Acme", Assert.Single(accounts.All()).Name);
         Assert.Contains("· 2 plugins", Shown());
         Headless.Click(window, window.FindControl<Button>("AddPluginList")!);
         Headless.Settle(window);
@@ -517,22 +730,20 @@ public sealed class SettingsWindowTests : IDisposable
         Assert.Empty(lists.Visible<TextBox>());
         Assert.True(registry.Lists[1].HasToken);
 
-        // The token is changed where the list stands, in a field that does not show the one that is kept.
-        Headless.Click(window, Link("Change token"));
+        // The account is changed where the list stands, and let go of there.
+        Headless.Click(window, Link("Change account"));
         Headless.Settle(window);
-        Picture(window, "lists-token");
-        var change = Assert.Single(lists.Visible<TextBox>());
-        Assert.True(string.IsNullOrEmpty(change.Text));
-        Assert.Equal('●', change.PasswordChar);
-        Assert.Contains("Sent to git.acme.example only. Save it empty to read the list without a token.", Shown());
+        Picture(window, "lists-account");
+        Assert.Empty(lists.Visible<TextBox>());
+        Assert.Contains("The token of this account is sent to git.acme.example only. It is renewed on the page Accounts.", Shown());
 
-        Headless.Click(window, Link("Save"));
+        Headless.Click(window, Link("No account"));
         Headless.Settle(window);
 
         Assert.False(registry.Lists[1].HasToken);
         Assert.DoesNotContain("signs in", Shown());
-        Assert.Empty(lists.Visible<TextBox>());
-        _ = Link("Add token");
+        Assert.Single(accounts.All());
+        _ = Link("Choose account");
         window.Close();
     });
 
@@ -924,6 +1135,154 @@ public sealed class SettingsWindowTests : IDisposable
         viewModel.SelectWidget("notes");
         Headless.Settle(window);
         Assert.False(IsShown(window, "PluginFoot"));
+        window.Close();
+    });
+
+    [Fact]
+    public Task PageOfAWidget_DrawsAnActionAsAButtonWithWhatItCameTo_AndALinkThatOpensAPage() => Headless.Run(() =>
+    {
+        var opened = new List<Uri>();
+        var answer = new TaskCompletionSource<WidgetActionResult>();
+        var options = new WidgetOptionsViewModel(
+            new Pressable
+            {
+                Options =
+                [
+                    new WidgetActionOption
+                    {
+                        Title = "Connection",
+                        Hint = "Signs in with the chosen account and reads one repository.",
+                        Label = "Test connection",
+                        Run = _ => answer.Task,
+                    },
+                    new WidgetActionOption
+                    {
+                        Title = "Token",
+                        Hint = "Needs the scope repo.",
+                        Label = "Create a token on github.com",
+                        Url = new Uri("https://github.com/settings/tokens/new?scopes=repo"),
+                    },
+                ],
+            },
+            openUrl: opened.Add);
+        var (window, viewModel) = Show(notesPage: new WidgetOptionsView { DataContext = options });
+        viewModel.SelectWidget("notes");
+        Headless.Settle(window);
+
+        // Title and hint at the left, the button at the right, as every other row; nothing is said before it ran.
+        var button = window.Visible<Button>().Single(candidate => candidate.Name == "ActionButton");
+        Assert.Contains("Test connection", Texts(window));
+        Assert.DoesNotContain(window.Visible<StackPanel>(), panel => panel.Name == "ActionResult");
+        Assert.Empty(window.Visible<Avalonia.Controls.Shapes.Arc>());
+        Picture(window, "action");
+
+        // While it runs, the button turns and is off.
+        window.Click(button);
+        Headless.Settle(window);
+        Assert.False(button.IsEnabled);
+        Assert.Single(window.Visible<Avalonia.Controls.Shapes.Arc>());
+        Picture(window, "action-running");
+
+        answer.SetResult(WidgetActionResult.Success("Connected as dominique-boerner"));
+        Headless.Settle(window);
+        Assert.True(button.IsEnabled);
+        Assert.Empty(window.Visible<Avalonia.Controls.Shapes.Arc>());
+        Assert.Contains("Connected as dominique-boerner", Texts(window));
+        Picture(window, "action-good");
+
+        // A link says that it leaves Meerkat, and opens the address.
+        var link = window.Visible<Button>().Single(candidate => candidate.Name == "ActionLinkButton");
+        Assert.Equal("Create a token on github.com ↗", link.Content);
+        window.Click(link);
+        Assert.Equal([new Uri("https://github.com/settings/tokens/new?scopes=repo")], opened);
+
+        answer = new TaskCompletionSource<WidgetActionResult>();
+        window.Click(button);
+        answer.SetResult(WidgetActionResult.Failure("401 · The token was rejected."));
+        Headless.Settle(window);
+        Assert.Contains("401 · The token was rejected.", Texts(window));
+        Picture(window, "action-bad");
+        window.Close();
+    });
+
+    [Fact]
+    public Task PageOfAWidget_DrawsAListAsRows_WithARowThatAddsAnEntry() => Headless.Run(() =>
+    {
+        var entries = new List<(string Port, string Name)>();
+        var options = new WidgetOptionsViewModel(new Pressable
+        {
+            Options =
+            [
+                new WidgetToggleOption { Title = "Show in the bar", Hint = "Only when a port stops answering.", Get = () => true, Set = _ => { } },
+                new WidgetListOption
+                {
+                    Title = "Ports to watch",
+                    Hint = "A dot turns red when nothing answers on the port.",
+                    Columns = [new WidgetListColumn("Port") { IsCode = true, IsShort = true }, new WidgetListColumn("Name")],
+                    Get = () => [.. entries.Select(entry => (IReadOnlyList<string>)[entry.Port, entry.Name])],
+                    Add = texts =>
+                    {
+                        if (!int.TryParse(texts[0], out var port) || port is < 1 or > 65535)
+                        {
+                            return "Port must be a number between 1 and 65535.";
+                        }
+
+                        entries.Add((texts[0], texts[1]));
+                        return null;
+                    },
+                    Remove = entries.RemoveAt,
+                },
+            ],
+        });
+        var (window, viewModel) = Show(notesPage: new WidgetOptionsView { DataContext = options });
+        viewModel.SelectWidget("notes");
+        Headless.Settle(window);
+
+        // Empty, it is only the row an entry is typed into, which says in its fields what goes where.
+        var lead = window.Visible<TextBox>().Single(box => box.Name == "ListLead");
+        var main = window.Visible<TextBox>().Single(box => box.Name == "ListMain");
+        Assert.Equal(("Port", "Name"), (lead.PlaceholderText, main.PlaceholderText));
+        Assert.True(lead.Bounds.Width < main.Bounds.Width);
+        Assert.DoesNotContain("Remove", window.Visible<Button>().Select(button => button.Content));
+        Picture(window, "list-empty");
+
+        foreach (var (port, name) in new[] { ("5432", "postgres"), ("8080", "orders-api"), ("6379", "redis") })
+        {
+            lead.Text = port;
+            main.Text = name;
+            window.Click(window.Visible<Button>().Single(button => button.Name == "ListAdd"));
+            Headless.Settle(window);
+        }
+
+        Assert.Equal([("5432", "postgres"), ("8080", "orders-api"), ("6379", "redis")], entries);
+        Assert.Equal(3, window.Visible<Button>().Count(button => Equals(button.Content, "Remove")));
+        Assert.Equal((string.Empty, string.Empty), (lead.Text ?? string.Empty, main.Text ?? string.Empty));
+        Picture(window, "list");
+
+        // Enter adds as well; what is refused stays in the fields with what is wrong below the list.
+        lead.Text = "80800";
+        main.Text = "orders-api";
+        main.Focus();
+        window.Press(Key.Enter);
+        Headless.Settle(window);
+        Assert.Equal("Port must be a number between 1 and 65535.", window.Visible<TextBlock>().Single(text => text.Name == "ListError").Text);
+        Assert.Equal("80800", lead.Text);
+        Assert.Equal(3, entries.Count);
+        Picture(window, "list-refused");
+
+        // An entry goes without a question, and can be put back for as long as the page is open.
+        lead.Text = string.Empty;
+        main.Text = string.Empty;
+        window.Click(window.Visible<Button>().Where(button => Equals(button.Content, "Remove")).ElementAt(1));
+        Headless.Settle(window);
+        Assert.Equal([("5432", "postgres"), ("6379", "redis")], entries);
+        Assert.Contains("Removed 8080 orders-api", Texts(window));
+        Picture(window, "list-removed");
+
+        window.Click(window.ButtonWith("Undo"));
+        Headless.Settle(window);
+        Assert.Equal([("5432", "postgres"), ("6379", "redis"), ("8080", "orders-api")], entries);
+        Assert.DoesNotContain(window.Visible<Border>(), border => border.Name == "ListRemoved");
         window.Close();
     });
 
@@ -1491,7 +1850,8 @@ public sealed class SettingsWindowTests : IDisposable
         Action? openSettingsFile = null,
         PluginViewModel? widgetPlugin = null,
         Control? notesPage = null,
-        string? notesSubtitle = null)
+        string? notesSubtitle = null,
+        AccountRegistry? accounts = null)
     {
         updates ??= _updates;
         var store = new FakeStore();
@@ -1517,7 +1877,8 @@ public sealed class SettingsWindowTests : IDisposable
             hotkeyWarning: hotkeyWarning,
             plugins: plugins,
             canHideFromScreenCapture: canHideFromScreenCapture,
-            canSwitchOffStatusBar: canSwitchOffStatusBar)
+            canSwitchOffStatusBar: canSwitchOffStatusBar,
+            accounts: accounts is null ? null : new AccountsPageViewModel(accounts))
         {
             SuspendHotkeys = suspendHotkeys,
             OpenSettingsFile = openSettingsFile,
@@ -1581,6 +1942,12 @@ public sealed class SettingsWindowTests : IDisposable
     // The page a widget draws itself is obsolete; that Meerkat still shows it is what this widget is for.
 #pragma warning disable CS0618
     /// <summary>A widget that says what can be set about it, and still has the page it drew before.</summary>
+    /// <summary>A widget whose settings are what the test says.</summary>
+    private sealed class Pressable : IWidgetSettings
+    {
+        public IReadOnlyList<WidgetOption> Options { get; init; } = [];
+    }
+
     private sealed class DescribedWidget : IOverlayWidget, IWidgetSettings, IWidgetSettingsPage
     {
         /// <summary>False for a widget built before options could be described.</summary>

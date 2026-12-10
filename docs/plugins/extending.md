@@ -107,3 +107,36 @@ if (app.Notes.CanWrite)
   `Error`, in words for the user.
 - Write only what the user asked for, and tell them where it went: Meerkat does not mark a note as
   written by a plugin.
+
+## Reading notes
+
+A plugin can list and search the notes, for something that answers from them. It needs the
+contracts 2.5:
+
+```csharp
+if (app.Notes.CanRead)
+{
+    // Every note with its folder, its file and when it last changed, the newest first.
+    foreach (var listed in app.Notes.ListNotes())
+    {
+        // listed.Note.Title, listed.Note.Folder, listed.Note.FilePath, listed.LastModified
+    }
+
+    // The notes whose text holds this, each with the first line that does.
+    foreach (var found in app.Notes.SearchNotes("release"))
+    {
+        var text = await File.ReadAllTextAsync(found.Note.FilePath, cancellationToken);
+    }
+}
+```
+
+- `CanRead` is true while the Notes widget runs. Without it both lists are empty, and nothing throws.
+- A list names the notes without their text. The text is in the file of the note, as it was last
+  saved; read only the notes you need.
+- The scratchpad is among the notes, the archive of the scratchpad is not.
+- `SearchNotes` finds what the search of the Notes widget finds: the text as it is typed, in
+  whatever case.
+- There is nothing the user has to allow first: whoever installed a plugin gave it their rights.
+  So leave it to the user whether you read their notes, with a setting of your own that says what
+  is read and where it goes, above all if it leaves the computer, and say afterwards which notes
+  you read.

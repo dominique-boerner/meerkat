@@ -7,6 +7,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using Meerkat.Abstractions;
+using Meerkat.App.Accounts;
 using Meerkat.App.Actions;
 using Meerkat.App.Diagnostics;
 using Meerkat.App.Plugins;
@@ -29,6 +30,7 @@ public sealed class OverlayShell(
     WidgetReports widgetReports,
     MeerkatApps apps,
     WidgetMachineActions machineActions,
+    AccountRegistry accounts,
     IEnumerable<IOverlayWidget> widgets,
     IGlobalShortcuts shortcuts,
     TrayIconService tray,
@@ -109,6 +111,7 @@ public sealed class OverlayShell(
             }
         };
         statusBar.PanelToggleRequested += (_, _) => TogglePanel();
+        statusBar.SettingsRequested += (_, _) => OpenSettings();
         statusBar.WidgetRequested += (_, widgetId) =>
         {
             // What the shell itself reports is put right in the settings.
@@ -132,6 +135,9 @@ public sealed class OverlayShell(
         tray.ExitRequested += async (_, _) => await ExitAsync(restart: false);
         commands.SettingsRequested += (_, _) => OpenSettings();
         commands.MachinesRequested += (_, _) => OpenSettings(onMachines: true);
+
+        // The field for an account asks for this where the keyring no longer holds the secret of the one that is chosen.
+        accounts.ShowRequested += (_, accountId) => OpenSettings(accountId: accountId);
         commands.WidgetRequested += (_, widgetId) => ShowWidget(widgetId);
         updates.RestartRequested += async (_, _) => await ExitAsync(restart: true);
         updateViewModel.PropertyChanged += (_, _) => RefreshStatus();
@@ -152,6 +158,13 @@ public sealed class OverlayShell(
         machineActions.Attach(() => _hostedWidgets
             .Where(hosted => hosted.IsActive && hosted.Entry.Failure is null)
             .Select(hosted => hosted.Widget));
+
+        // An account that a widget chose through an option it describes is in use by that widget, which the page Accounts says.
+        accounts.AddUses(() => _hostedWidgets
+            .Where(hosted => hosted.IsActive && hosted.Entry.Failure is null)
+            .SelectMany(hosted => (hosted.Widget.Settings?.Options ?? [])
+                .OfType<WidgetAccountOption>()
+                .Select(option => (hosted.Widget.Title, option.Get()))));
 
         // Only what runs and works is read.
         widgetReports.Attach(() => _hostedWidgets
@@ -789,10 +802,10 @@ public sealed class OverlayShell(
         }
     }
 
-    private void OpenSettings(bool onMachines = false)
+    private void OpenSettings(bool onMachines = false, string? accountId = null)
     {
         // Asked for from the panel, the settings open where the user is: on the page of the widget shown there.
-        var widgetId = state.IsPanelOpen && !onMachines ? panel.SelectedWidget?.Id : null;
+        var widgetId = state.IsPanelOpen && !onMachines && accountId is null ? panel.SelectedWidget?.Id : null;
         if (_settingsWindow is null)
         {
             var window = new SettingsWindow { IsAnimated = animations.AreEnabled, DataContext = CreateSettingsViewModel() };
@@ -809,6 +822,10 @@ public sealed class OverlayShell(
             {
                 viewModel.SelectMachines();
             }
+            else if (accountId is not null)
+            {
+                viewModel.SelectAccount(accountId);
+            }
             else if (widgetId is not null)
             {
                 viewModel.SelectWidget(widgetId);
@@ -822,8 +839,6 @@ public sealed class OverlayShell(
     {
         // A widget belongs to the plugin whose assembly holds it.
         var pluginNames = new HashSet<string>(plugins.Plugins.Select(plugin => plugin.Name), StringComparer.OrdinalIgnoreCase);
-        string? PluginOf(HostedWidget hosted) =>
-            hosted.Widget.GetType().Assembly.GetName().Name is { } assembly && pluginNames.Contains(assembly) ? assembly : null;
 
         var registry = new PluginRegistryViewModel(
             pluginList,
@@ -896,7 +911,8 @@ public sealed class OverlayShell(
             described,
             captureExclusion.IsSupported,
             shortcuts.Assignment,
-            notifications.IsSupported)
+            notifications.IsSupported,
+            new AccountsPageViewModel(accounts))
         {
             SuspendHotkeys = shortcuts.Suspend,
             OpenSettingsFile = OpenSettingsFile,
@@ -922,11 +938,19 @@ public sealed class OverlayShell(
         return viewModel;
     }
 
+    /// <summary>The plugin a widget comes from: the one whose assembly holds it. Null for a widget of Meerkat.</summary>
+    private string? PluginOf(HostedWidget hosted) =>
+        hosted.Widget.GetType().Assembly.GetName().Name is { } assembly
+        && plugins.Plugins.Any(plugin => string.Equals(plugin.Name, assembly, StringComparison.OrdinalIgnoreCase))
+            ? assembly
+            : null;
+
     private (Control? View, string? Description) CreateSettingsView(HostedWidget hosted)
     {
         try
         {
-            return WidgetSettingsPages.Create(hosted.Widget);
+            // The field says whom an account is given to: the plugin the widget comes from, and nobody for a widget of Meerkat.
+            return WidgetSettingsPages.Create(hosted.Widget, apps.For(PluginOf(hosted) ?? MeerkatApps.BuiltIn).Accounts, commands.OpenUrl);
         }
         catch (Exception exception)
         {

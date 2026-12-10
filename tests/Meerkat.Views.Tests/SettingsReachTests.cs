@@ -36,6 +36,8 @@ public partial class SettingsReachTests
         ["MachinesPageViewModel.IsFormOpen"] = "Opened and closed by the commands; where the form shows is bound through EditedMachineId, IsAdding and AddForm.",
         ["MachinesPageViewModel.Authentication"] = "Chosen through UsesAgent, UsesKeyFile and UsesPassword, which are bound.",
         ["MachinesPageViewModel.HasStoredPassword"] = "Set by the form when a machine is edited; what it means for the user is shown through ShowStoredPasswordPlaceholder.",
+        ["AccountViewModel.Edit"] = "Set by the commands of the row; what the row is busy with is bound through IsIdle, IsRenaming, IsRenewing and IsRemoving.",
+        ["AccountViewModel.HasSecret"] = "Read from the keyring; what it means for the user is bound through IsMissing and CanRenew.",
         ["UpdateViewModel.DismissCardCommand"] = "Belongs to the card in the status bar, not to the settings.",
         ["UpdateViewModel.IsCardDismissed"] = "Belongs to the card in the status bar, not to the settings.",
     };
@@ -44,7 +46,7 @@ public partial class SettingsReachTests
 
     private static Dictionary<string, (Type ViewModel, string[] Markup)> AllPages => new()
     {
-        ["Meerkat"] = (typeof(SettingsViewModel), ["src/Meerkat.App/SettingsUi/SettingsWindow.axaml", "src/Meerkat.App/SettingsUi/MachinesView.axaml", "src/Meerkat.App/SettingsUi/MachineFormView.axaml"]),
+        ["Meerkat"] = (typeof(SettingsViewModel), ["src/Meerkat.App/SettingsUi/SettingsWindow.axaml", "src/Meerkat.App/SettingsUi/MachinesView.axaml", "src/Meerkat.App/SettingsUi/MachineFormView.axaml", "src/Meerkat.App/SettingsUi/AccountsView.axaml"]),
         ["Docker"] = (typeof(DockerSettingsPageViewModel), ["src/Meerkat.Widgets.Docker/Views/DockerSettingsView.axaml", "src/Meerkat.Widgets.Docker/Settings/DockerSettingsPage.cs"]),
         ["Git"] = (typeof(GitSettingsPageViewModel), ["src/Meerkat.Widgets.Git/Views/GitSettingsView.axaml", "src/Meerkat.Widgets.Git/Settings/GitSettingsPage.cs"]),
         ["Notes"] = (typeof(NotesSettingsPageViewModel), ["src/Meerkat.Widgets.Notes/Views/NotesSettingsView.axaml", "src/Meerkat.Widgets.Notes/Settings/NotesSettingsPage.cs"]),

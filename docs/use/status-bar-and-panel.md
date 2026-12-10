@@ -27,6 +27,8 @@ All of them are changed on the *Shortcuts* page of the settings.
   windows. Its place is remembered relative to the screen, so it is the same on every monitor and
   resolution. Dragged over the edge of the screen, it goes on to the next monitor; where you let go
   of it is the monitor Meerkat appears on from then on, as if chosen in the settings.
+- The gear beside the handle opens the settings. Like the handle, it is faint until the pointer is
+  on the bar.
 
 ## The panel
 

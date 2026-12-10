@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Meerkat.Abstractions;
+using Meerkat.Abstractions.Accounts;
 using Meerkat.Widgets.Git.Providers;
 using Meerkat.Widgets.Git.ViewModels;
 
@@ -50,7 +51,8 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsGitLab))]
     [NotifyPropertyChangedFor(nameof(IsGitHub))]
-    [NotifyPropertyChangedFor(nameof(TokenLabel))]
+    [NotifyPropertyChangedFor(nameof(AccountLabel))]
+    [NotifyPropertyChangedFor(nameof(AccountPurpose))]
     [NotifyPropertyChangedFor(nameof(ProjectsLabel))]
     [NotifyPropertyChangedFor(nameof(ProjectsHeading))]
     [NotifyPropertyChangedFor(nameof(AddProjectLabel))]
@@ -62,14 +64,13 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanCreateToken))]
     private string _serverUrl;
 
-    /// <summary>A newly entered token; empty keeps the stored one.</summary>
+    /// <summary>True while there is a token to sign in with at the provider and server that are set.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowStoredTokenPlaceholder))]
-    private string _token = string.Empty;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowStoredTokenPlaceholder))]
     private bool _hasStoredToken;
+
+    // Which account signs in, and the provider and server it was chosen for.
+    private string? _accountId;
+    private string? _accountChosenFor;
 
     [ObservableProperty]
     private string _cloudflareClientId;
@@ -118,6 +119,8 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
         _onlyMyBranches = current.OnlyMyBranches;
         _intervalSeconds = current.IntervalSeconds;
         _cloudflareClientId = current.CloudflareAccessClientId;
+        _accountId = current.AccountId;
+        _accountChosenFor = current.AccountChosenFor;
         foreach (var project in current.Projects)
         {
             AddProject(project, isSelected: true);
@@ -126,7 +129,7 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
         _hasStoredToken = !string.IsNullOrEmpty(settingsSource.ReadToken(current));
         _hasStoredCloudflareSecret = !string.IsNullOrEmpty(settingsSource.ReadCloudflareSecret(current));
 
-        // Without a token the first thing to do here is to enter one.
+        // Without a token the first thing to do here is to choose an account.
         _isSignInOpen = !_hasStoredToken;
 
         // With a stored token the page connects right away, so the connection and all projects are visible
@@ -154,7 +157,49 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
         set => SelectProvider(value, GitProviderKind.GitHub);
     }
 
-    public string TokenLabel => $"Personal access token ({GitTerminology.For(Provider).TokenScopeHint})";
+    /// <summary>The accounts the field offers; null where there are none to choose from.</summary>
+    public IMeerkatAccounts? Accounts => _settingsSource.Accounts;
+
+    /// <summary>
+    /// The account that signs in at the provider and server as they are set; null while none was chosen for
+    /// them. Choosing one connects right away, so that it shows at once whether its token works.
+    /// </summary>
+    public string? AccountId
+    {
+        get => ToSettings().BoundAccountId;
+        set
+        {
+            if (value == AccountId)
+            {
+                return;
+            }
+
+            _accountId = value;
+            _accountChosenFor = value is null ? null : ToSettings().SecretKey;
+            OnPropertyChanged();
+            HasStoredToken = !string.IsNullOrEmpty(_settingsSource.ReadToken(ToSettings()));
+            Changed?.Invoke(this, EventArgs.Empty);
+            if (value is null)
+            {
+                // The account is gone, or the user signed out: nothing is connected any more.
+                ConnectionState = GitConnectionState.NotConnected;
+                ConnectionStatus = string.Empty;
+            }
+            else
+            {
+                Connection = ConnectAsync();
+            }
+        }
+    }
+
+    /// <summary>Completes when the attempt to connect that choosing an account started has finished.</summary>
+    public Task Connection { get; private set; } = Task.CompletedTask;
+
+    public string AccountLabel => $"Account with a personal access token ({GitTerminology.For(Provider).TokenScopeHint})";
+
+    /// <summary>What the account is needed for; the field says it while none is chosen.</summary>
+    public string AccountPurpose =>
+        $"Git signs in to {GitTerminology.For(Provider).ProviderName} with this account to read your {GitTerminology.For(Provider).PipelinesTitle.ToLowerInvariant()} and reviews.";
 
     /// <summary>Null without a shell to open it, and for a server whose address is none or not https.</summary>
     public Uri? TokenPageUrl =>
@@ -175,9 +220,6 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
 
     public string AddProjectLabel => Provider == GitProviderKind.GitHub ? "+ Add a repository …" : "+ Add a project …";
 
-    /// <summary>The token itself is never read back into the page; dots stand in for it.</summary>
-    public bool ShowStoredTokenPlaceholder => HasStoredToken && Token.Length == 0;
-
     public bool ShowStoredCloudflareSecretPlaceholder => HasStoredCloudflareSecret && CloudflareSecret.Length == 0;
 
     /// <summary>False for github.com, whose API is on another host and never gets the service token.</summary>
@@ -197,6 +239,8 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
         OnlyMyBranches = OnlyMyBranches,
         IntervalSeconds = IntervalSeconds,
         CloudflareAccessClientId = CloudflareClientId?.Trim() ?? string.Empty,
+        AccountId = _accountId,
+        AccountChosenFor = _accountChosenFor,
     };
 
     [RelayCommand]
@@ -215,16 +259,19 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
         }
     }
 
+    /// <summary>Lets go of the account, which stays on the page Accounts, and removes what else the connection stored.</summary>
     [RelayCommand]
-    private void RemoveToken()
+    private void SignOut()
     {
         _settingsSource.RemoveToken(ToSettings());
+        _accountId = null;
+        _accountChosenFor = null;
+        OnPropertyChanged(nameof(AccountId));
         HasStoredToken = false;
-        Token = string.Empty;
         HasStoredCloudflareSecret = false;
         CloudflareSecret = string.Empty;
         ConnectionState = GitConnectionState.NotConnected;
-        ConnectionStatus = "The token was removed.";
+        ConnectionStatus = "Signed out. The account is still on the page Accounts.";
 
         // The widget still works with the token it was started with; announcing the settings makes it let go.
         Changed?.Invoke(this, EventArgs.Empty);
@@ -260,6 +307,7 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
 
         OnPropertyChanged(nameof(CloudflareServerHint));
         OnPropertyChanged(nameof(CanUseCloudflareAccess));
+        FollowDestination();
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -278,7 +326,7 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
         try
         {
             var settings = ToSettings();
-            var token = string.IsNullOrWhiteSpace(Token) ? _settingsSource.ReadToken(settings) : Token;
+            var token = _settingsSource.ReadToken(settings);
             var newSecret = CloudflareSecret.Trim();
             if (newSecret.Length > 0 && settings.CloudflareAccessClientId.Length == 0)
             {
@@ -289,7 +337,7 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
                 ? new CloudflareAccessCredentials(settings.CloudflareAccessClientId, newSecret)
                 : _settingsSource.ReadCloudflareAccess(settings);
             using var provider = _providerFactory.Create(settings, token, cloudflareAccess)
-                ?? throw new GitProviderException(GitFailureKind.Unauthorized, "Enter an access token first.");
+                ?? throw new GitProviderException(GitFailureKind.Unauthorized, "Choose an account first.");
 
             var userName = await provider.GetUserNameAsync(CancellationToken.None);
             var available = await provider.ListProjectsAsync(CancellationToken.None);
@@ -306,24 +354,13 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
             ConnectionState = GitConnectionState.Connected;
             ConnectionStatus = $"Connected as {userName}";
 
-            // A token that just proved itself is kept; one that failed never reaches the secret store.
-            // Likewise the client secret, unless the server URL was changed meanwhile and so emptied it.
-            var newToken = string.IsNullOrWhiteSpace(Token) ? null : Token;
-            var provenSecret = newSecret.Length > 0 && CloudflareSecret.Trim() == newSecret ? newSecret : null;
-            if (newToken is not null || provenSecret is not null)
+            // A client secret that just proved itself is kept; one that failed never reaches the secret store.
+            // Nor does one whose server URL was changed meanwhile, which emptied it.
+            if (newSecret.Length > 0 && CloudflareSecret.Trim() == newSecret)
             {
-                _settingsSource.Update(settings, newToken, provenSecret);
-                if (newToken is not null)
-                {
-                    HasStoredToken = true;
-                    Token = string.Empty;
-                }
-
-                if (provenSecret is not null)
-                {
-                    HasStoredCloudflareSecret = true;
-                    CloudflareSecret = string.Empty;
-                }
+                _settingsSource.Update(settings, newSecret);
+                HasStoredCloudflareSecret = true;
+                CloudflareSecret = string.Empty;
             }
         }
         catch (Exception exception)
@@ -349,6 +386,24 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
         Projects.Add(option);
     }
 
+    /// <summary>
+    /// Provider or server are others now: the account that was chosen for the last ones does not sign in
+    /// here, and the field shows the one chosen for these, if any. A token that an earlier version stored
+    /// for them becomes an account on the way.
+    /// </summary>
+    private void FollowDestination()
+    {
+        var settings = ToSettings();
+        if (_settingsSource.TakeOverToken(settings))
+        {
+            _accountId = settings.AccountId;
+            _accountChosenFor = settings.AccountChosenFor;
+        }
+
+        OnPropertyChanged(nameof(AccountId));
+        HasStoredToken = !string.IsNullOrEmpty(_settingsSource.ReadToken(ToSettings()));
+    }
+
     private void SelectProvider(bool isSelected, GitProviderKind kind)
     {
         if (!isSelected || Provider == kind)
@@ -367,8 +422,8 @@ public sealed partial class GitSettingsPageViewModel : ObservableObject
         Provider = kind;
         OnPropertyChanged(nameof(CanUseCloudflareAccess));
 
-        // Tokens are stored per provider and server, so the other provider may or may not have one.
-        HasStoredToken = !string.IsNullOrEmpty(_settingsSource.ReadToken(ToSettings()));
+        // An account is chosen for one provider and server, so the other provider may or may not have one.
+        FollowDestination();
         ConnectionState = GitConnectionState.NotConnected;
         ConnectionStatus = string.Empty;
         OnPropertyChanged(nameof(ProjectsCount));

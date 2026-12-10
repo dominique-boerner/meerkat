@@ -52,9 +52,9 @@ public class StatusBarWindowTests
         var viewModel = (StatusBarViewModel)window.DataContext!;
         var folded = window.FindControl<Control>("Bar")!.Bounds.Width;
         var grip = window.FindControl<Border>("Grip")!;
-        Assert.Equal(0, grip.Opacity);
+        Assert.Equal(0.5, grip.Opacity);
 
-        // The handle is there at once, the sources after the moment the bar waits.
+        // The handle is clear at once, the sources follow after the moment the bar waits.
         window.OnPointerOnBar(true);
         Headless.Settle();
         Assert.Equal(1, grip.Opacity);
@@ -74,7 +74,7 @@ public class StatusBarWindowTests
         window.OnPointerOnBar(false);
         window.Unfold(false);
         Headless.Settle();
-        Assert.Equal(0, grip.Opacity);
+        Assert.Equal(0.5, grip.Opacity);
         Assert.DoesNotContain("Git", ShownTexts(window));
         Assert.Contains("✓ 1", ShownTexts(window));
         Assert.Equal(folded, window.FindControl<Control>("Bar")!.Bounds.Width);
@@ -335,6 +335,60 @@ public class StatusBarWindowTests
         [.. window.All<TextBlock>()
             .Where(text => text.IsEffectivelyVisible && text.FindAncestorOfType<Collapsing>() is not { Progress: 0 })
             .Select(text => text.Text)];
+
+    [Fact]
+    public Task TheGearOnTheBar_OpensTheSettings_AndNotThePanel() => Headless.Run(() =>
+    {
+        var window = Show(Report("Docker", "4", WidgetSeverity.Ok));
+        var viewModel = (StatusBarViewModel)window.DataContext!;
+        var gear = window.FindControl<Border>("Gear")!;
+        var grip = window.FindControl<Border>("Grip")!;
+        var (settings, panel) = (0, 0);
+        viewModel.SettingsRequested += (_, _) => settings++;
+        viewModel.PanelToggleRequested += (_, _) => panel++;
+
+        // It stands right before the grip, and like it has no tip that could take the press.
+        Assert.Null(ToolTip.GetTip(gear));
+        var gearEnd = gear.TranslatePoint(new Point(gear.Bounds.Width, 0), window)!.Value.X;
+        var gripStart = grip.TranslatePoint(default, window)!.Value.X;
+        Assert.InRange(gripStart - gearEnd, 0, 4);
+
+        // Like the grip it is always to be seen, faint, and clear while the pointer is on the bar.
+        Assert.Equal(0.5, gear.Opacity);
+        Assert.Equal(0.5, grip.Opacity);
+        Picture(window, "gear-at-rest");
+        var middle = gear.TranslatePoint(new Point(gear.Bounds.Width / 2, gear.Bounds.Height / 2), window)!.Value;
+        window.MouseMove(middle, RawInputModifiers.None);
+        Headless.Settle();
+        Assert.Equal(1, gear.Opacity);
+        Assert.Equal(1, grip.Opacity);
+        Picture(window, "gear");
+
+        window.MouseDown(middle, MouseButton.Left, RawInputModifiers.None);
+        window.MouseUp(middle, MouseButton.Left, RawInputModifiers.None);
+        Headless.Settle();
+        Assert.Equal((1, 0), (settings, panel));
+
+        // A press that is dragged off the gear is taken back.
+        var beside = window.FindControl<Button>("Bar")!.TranslatePoint(new Point(12, 8), window)!.Value;
+        window.MouseDown(middle, MouseButton.Left, RawInputModifiers.None);
+        window.MouseMove(beside, RawInputModifiers.None);
+        window.MouseUp(beside, MouseButton.Left, RawInputModifiers.None);
+        Headless.Settle();
+        Assert.Equal((1, 0), (settings, panel));
+        window.Close();
+    });
+
+    // Set MEERKAT_PICTURES to a folder to see what the tests see.
+    private static void Picture(Window window, string name)
+    {
+        if (Environment.GetEnvironmentVariable("MEERKAT_PICTURES") is { Length: > 0 } folder)
+        {
+            Headless.Settle();
+            using var file = File.Create(Path.Combine(folder, $"bar-{name}.png"));
+            window.CaptureRenderedFrame()?.Save(file, new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        }
+    }
 
     private static StatusBarWindow Show(params WidgetSnapshot[] reports) => Show(null, reports);
 

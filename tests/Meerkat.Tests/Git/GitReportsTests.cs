@@ -80,14 +80,78 @@ public sealed class GitReportsTests : IAsyncLifetime
             """
             Pipeline #11 of shop/shop-core on feature/import failed on GitLab.
             Last change: 2026-12-02 13:55
+
             Stages: build successful · test failed · package not run
 
-            Job test · unit failed. The end of its log:
+            Jobs that failed:
+            - test · unit
+
+            Job test · unit, the end of its log:
               npm ERR! code ENOSPC
               npm ERR! ENOSPC: no space left on device, write
             """.ReplaceLineEndings(),
             text.ReplaceLineEndings());
+
+        // The sections share what was fetched: the logs are asked for once.
         Assert.Equal(["11"], GitLab.LogRequests);
+    }
+
+    [Fact]
+    public async Task AFailedPipeline_IsReadInSections_AndAReaderMayLeaveTheLogsOut()
+    {
+        GitLab.Runs.Add(Run("11", "main", PipelineStatus.Failed, DateTimeOffset.Now));
+        GitLab.Stages["11"] = [new("test", PipelineStatus.Failed, null)];
+        GitLab.FailedJobs["11"] =
+        [
+            new FailedJob("test · unit", "Cleaning up\nERROR: Job failed: exit code 1") { Reason = "script failure", Errors = "OrderTests > imports FAILED\n…\n1 test failed" },
+        ];
+        var viewModel = CreateViewModel(token: "secret");
+        await RefreshAsync(viewModel);
+        var report = viewModel.Reports[0];
+
+        Assert.Equal(
+            [GitWidgetViewModel.SummarySection, GitWidgetViewModel.StagesSection, GitWidgetViewModel.JobsSection, GitWidgetViewModel.LogSection, GitWidgetViewModel.LogErrorsSection],
+            report.Sections.Select(section => section.Id));
+        Assert.All(report.Sections, section => Assert.NotEmpty(section.Title));
+
+        var withoutLogs = await WidgetReport.ReadSectionsAsync(
+            report.Sections.Where(section => section.Id is not (GitWidgetViewModel.LogSection or GitWidgetViewModel.LogErrorsSection)),
+            CancellationToken.None);
+        var errors = await report.Sections.Single(section => section.Id == GitWidgetViewModel.LogErrorsSection).Read(CancellationToken.None);
+
+        Assert.EndsWith(
+            """
+            Stages: test failed
+
+            Jobs that failed:
+            - test · unit (script failure)
+            """.ReplaceLineEndings(),
+            withoutLogs.ReplaceLineEndings());
+        Assert.Equal(
+            """
+            Job test · unit, lines further up in its log that speak of an error (… stands for lines left out):
+              OrderTests > imports FAILED
+              …
+              1 test failed
+            """.ReplaceLineEndings(),
+            errors.ReplaceLineEndings());
+        Assert.EndsWith(errors, await report.Read(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Read_AfterAReaderGaveUp_AsksAgain()
+    {
+        GitLab.Runs.Add(Run("11", "main", PipelineStatus.Failed, DateTimeOffset.Now));
+        GitLab.FailedJobs["11"] = [new FailedJob("test · unit", "boom")];
+        var viewModel = CreateViewModel(token: "secret");
+        await RefreshAsync(viewModel);
+        var report = viewModel.Reports[0];
+        GitLab.LogFailure = new OperationCanceledException();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => report.Read(CancellationToken.None));
+        GitLab.LogFailure = null;
+
+        Assert.EndsWith("  boom", await report.Read(CancellationToken.None));
     }
 
     [Fact]
@@ -102,7 +166,7 @@ public sealed class GitReportsTests : IAsyncLifetime
         var text = await viewModel.Reports[0].Read(CancellationToken.None);
 
         Assert.Contains("Stages: test failed", text);
-        Assert.EndsWith("The log could not be read: GitLab responded with 403. The access token may lack the required scope.", text);
+        Assert.EndsWith("The jobs that failed and their logs could not be read: GitLab responded with 403. The access token may lack the required scope.", text);
     }
 
     [Fact]
@@ -127,7 +191,20 @@ public sealed class GitReportsTests : IAsyncLifetime
 
         var text = await viewModel.Reports[0].Read(CancellationToken.None);
 
-        Assert.EndsWith("Job build · image failed and wrote no log.", text);
+        Assert.EndsWith("- build · image: It wrote no log.", text);
+    }
+
+    [Fact]
+    public async Task Read_OfAJobThatStartedAPipelineThatCannotBeRead_SaysWhatIsMissing()
+    {
+        GitLab.Runs.Add(Run("11", "main", PipelineStatus.Failed, DateTimeOffset.Now));
+        GitLab.FailedJobs["11"] = [new FailedJob("deploy · portal", string.Empty, "The pipeline it started could not be read: GitLab responded with 403.")];
+        var viewModel = CreateViewModel(token: "secret");
+        await RefreshAsync(viewModel);
+
+        var text = await viewModel.Reports[0].Read(CancellationToken.None);
+
+        Assert.EndsWith("- deploy · portal: The pipeline it started could not be read: GitLab responded with 403.", text);
     }
 
     [Fact]
