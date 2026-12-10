@@ -762,6 +762,10 @@
                                 <local:MachinesView Name="Machines" DataContext="{Binding Machines}" />
                             </Border>
 
+                            <Border IsVisible="{Binding IsAccountsSelected}">
+                                <local:AccountsView Name="Accounts" DataContext="{Binding Accounts}" />
+                            </Border>
+
                             <!-- What plugins are there, and what others built. -->
                             <StackPanel IsVisible="{Binding IsPluginsSelected}">
                                 <!-- A plugin is loaded when Meerkat starts, so what was chosen here waits for that. -->

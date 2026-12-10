@@ -11,6 +11,9 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ### Added
 
+- A page *Accounts* in the settings, for access tokens: a token is entered there once, with a name,
+  and kept in the keyring of your system. It can be renewed, renamed and removed there. What uses an
+  account has a renewed token at once (#211).
 - For plugins: accounts. A widget that needs an access token no longer asks for one: it describes a
   `WidgetAccountOption`, or shows the field `AccountInput` on a page it draws itself, and the user
   chooses one of their accounts or adds one on the spot. The widget keeps which account it was given

@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Meerkat.Abstractions;
+using Meerkat.App.Accounts;
 using Meerkat.App.Overlay;
 using Meerkat.App.Settings;
 using Meerkat.App.SettingsUi;
@@ -263,6 +264,109 @@ public sealed class SettingsWindowTests : IDisposable
         Headless.Settle(window);
         Assert.Contains("off", dot.Classes);
         Picture(window, "navigation");
+        window.Close();
+    });
+
+    [Fact]
+    public Task AccountsPage_EntersATokenOnce_AndRenewsRenamesAndRemovesIt() => Headless.Run(() =>
+    {
+        var accounts = new AccountRegistry(new FakeStore(), new Secrets());
+        var (window, viewModel) = Show(accounts: accounts);
+        Assert.Empty(window.Visible<AccountsView>());
+
+        viewModel.SelectAccounts();
+        Headless.Settle(window);
+
+        var page = Assert.Single(window.Visible<AccountsView>());
+        var texts = Texts(window);
+        Assert.Contains("Access tokens, entered once. Widgets and plugins use the account you choose for them.", texts);
+        Assert.Contains("No accounts yet.", texts);
+
+        // The page says where a token is kept, and that a plugin that is given an account gets its token.
+        Assert.Contains(texts, text => text is not null && text.Contains("keyring of your system") && text.Contains("a plugin as well"));
+        Picture(window, "accounts-empty");
+
+        // A new account is entered below the rows, and what is no account is said there.
+        window.Click(page.FindControl<Button>("AddAccount")!);
+        Assert.True(IsShown(window, "NewAccount"));
+        Assert.False(IsShown(window, "AddAccount"));
+        window.Click(window.ButtonWith("Add account"));
+        Assert.Contains("Give the account a name.", Texts(window));
+        page.FindControl<TextBox>("NewNameBox")!.Text = "GitLab Acme, read only";
+        var token = page.FindControl<TextBox>("NewTokenBox")!;
+        Assert.Equal((char)0x25CF, token.PasswordChar);
+        token.Text = "glpat-old";
+        Picture(window, "accounts-new");
+        window.Click(window.ButtonWith("Add account"));
+
+        var account = Assert.Single(accounts.All());
+        Assert.Equal("glpat-old", accounts.ReadToken(account.Id));
+        Assert.False(IsShown(window, "NewAccount"));
+        texts = Texts(window);
+        Assert.Contains("GitLab Acme, read only", texts);
+        Assert.Contains("Token kept in the keyring of your system", texts);
+        Assert.DoesNotContain("No accounts yet.", texts);
+        Assert.DoesNotContain(texts, text => text is not null && text.Contains("glpat"));
+
+        // The navigation says how many there are.
+        Assert.Equal("1", Assert.Single(window.Visible<TextBlock>(), text => text.Classes.Contains("count")).Text);
+        Picture(window, "accounts");
+
+        // A token that ran out is renewed in the row of its account, and is the new one for whatever uses it.
+        window.Click(window.ButtonWith("Renew token"));
+        Assert.DoesNotContain(window.Visible<Button>(), button => button.Content as string == "Rename");
+        window.Click(window.ButtonWith("Renew"));
+        Assert.Contains("Enter the access token.", Texts(window));
+        window.Visible<TextBox>().Single(box => box.Name == "RenewBox").Text = "glpat-new";
+        Picture(window, "accounts-renew");
+        window.Click(window.ButtonWith("Renew"));
+        Assert.Equal("glpat-new", accounts.ReadToken(account.Id));
+        Assert.NotNull(window.ButtonWith("Renew token"));
+
+        window.Click(window.ButtonWith("Rename"));
+        var name = window.Visible<TextBox>().Single(box => box.Name == "RenameBox");
+        Assert.Equal("GitLab Acme, read only", name.Text);
+        name.Text = "GitLab Acme";
+        window.Click(window.Visible<Button>().Single(button => button.Content as string == "Rename"));
+        Assert.Equal("GitLab Acme", accounts.Find(account.Id)?.Name);
+        Assert.Contains("GitLab Acme", Texts(window));
+
+        // Removing asks first, in the row, and says what it costs.
+        window.Click(window.ButtonWith("Remove …"));
+        Assert.Contains("Remove GitLab Acme? Its token is deleted, and whatever uses the account loses access.", Texts(window));
+        Picture(window, "accounts-remove");
+        window.Click(window.ButtonWith("Cancel"));
+        Assert.Single(accounts.All());
+        window.Click(window.ButtonWith("Remove …"));
+        window.Click(window.ButtonWith("Remove"));
+
+        Assert.Empty(accounts.All());
+        Assert.Null(accounts.ReadToken(account.Id));
+        Assert.Contains("No accounts yet.", Texts(window));
+        window.Close();
+    });
+
+    [Fact]
+    public Task AccountsPage_SaysWhenTheKeyringHoldsNoTokenForAnAccount() => Headless.Run(() =>
+    {
+        var secrets = new Secrets();
+        var accounts = new AccountRegistry(new FakeStore(), secrets);
+        var account = accounts.Add("GitLab Acme", "glpat-1").Account!;
+
+        // The keyring was emptied, or the settings came from another computer.
+        secrets.Delete("account/" + account.Id);
+        var (window, viewModel) = Show(accounts: accounts);
+        viewModel.SelectAccounts();
+        Headless.Settle(window);
+
+        var state = window.Visible<TextBlock>().Single(text => text.Classes.Contains("state") && text.Classes.Contains("missing"));
+        Assert.Equal("The keyring of your system holds no token for this account. Renew it.", state.Text);
+
+        window.Click(window.ButtonWith("Renew token"));
+        window.Visible<TextBox>().Single(box => box.Name == "RenewBox").Text = "glpat-2";
+        window.Click(window.ButtonWith("Renew"));
+
+        Assert.Contains("Token kept in the keyring of your system", Texts(window));
         window.Close();
     });
 
@@ -1491,7 +1595,8 @@ public sealed class SettingsWindowTests : IDisposable
         Action? openSettingsFile = null,
         PluginViewModel? widgetPlugin = null,
         Control? notesPage = null,
-        string? notesSubtitle = null)
+        string? notesSubtitle = null,
+        AccountRegistry? accounts = null)
     {
         updates ??= _updates;
         var store = new FakeStore();
@@ -1517,7 +1622,8 @@ public sealed class SettingsWindowTests : IDisposable
             hotkeyWarning: hotkeyWarning,
             plugins: plugins,
             canHideFromScreenCapture: canHideFromScreenCapture,
-            canSwitchOffStatusBar: canSwitchOffStatusBar)
+            canSwitchOffStatusBar: canSwitchOffStatusBar,
+            accounts: accounts is null ? null : new AccountsPageViewModel(accounts))
         {
             SuspendHotkeys = suspendHotkeys,
             OpenSettingsFile = openSettingsFile,

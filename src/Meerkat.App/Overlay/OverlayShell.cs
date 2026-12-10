@@ -875,7 +875,8 @@ public sealed class OverlayShell(
             described,
             captureExclusion.IsSupported,
             shortcuts.Assignment,
-            notifications.IsSupported)
+            notifications.IsSupported,
+            new AccountsPageViewModel(accounts))
         {
             SuspendHotkeys = shortcuts.Suspend,
             OpenSettingsFile = OpenSettingsFile,

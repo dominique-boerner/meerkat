@@ -1,0 +1,148 @@
+<UserControl x:Class="Meerkat.App.SettingsUi.AccountsView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:Meerkat.App.SettingsUi">
+    <UserControl.Resources>
+        <!-- Something to do with a row, said in a word: no frame, and no line below it. -->
+        <ControlTheme x:Key="QuietLink" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="Button">
+                    <Border Background="Transparent" Padding="0,2">
+                        <ContentPresenter Name="PART_ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover">
+                <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+            </Style>
+            <Style Selector="^.accent">
+                <Setter Property="Foreground" Value="{DynamicResource Overlay.Accent}" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+        </ControlTheme>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.state">
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <!-- An account without a token gives no access, which is what the row has to say first. -->
+        <Style Selector="TextBlock.state.missing">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="TextBlock.refused">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Margin" Value="0,6,0,0" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel>
+        <!-- The accounts as the rows of a card, and below them the way to enter another. -->
+        <Border Padding="16,0"
+                CornerRadius="8"
+                BorderThickness="1"
+                BorderBrush="{DynamicResource Overlay.Border}"
+                Background="{DynamicResource Overlay.SurfaceRaised}">
+            <StackPanel>
+                <ItemsControl Name="Accounts" ItemsSource="{Binding Accounts}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="local:AccountViewModel">
+                            <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1" Padding="0,10">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center" IsVisible="{Binding IsIdle}">
+                                            <Button Theme="{StaticResource QuietLink}" Content="Renew token" Command="{Binding RenewTokenCommand}" />
+                                            <Button Theme="{StaticResource QuietLink}" Content="Rename" Command="{Binding RenameCommand}" />
+                                            <Button Theme="{StaticResource QuietLink}" Content="Remove …" Command="{Binding RemoveCommand}" />
+                                        </StackPanel>
+                                        <StackPanel Margin="0,0,10,0">
+                                            <TextBlock Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Classes="state" Classes.missing="{Binding LacksToken}" Text="{Binding State}" />
+                                        </StackPanel>
+                                    </DockPanel>
+
+                                    <!-- An account is changed where it stands, so that it is plain which one the field belongs to. -->
+                                    <DockPanel Margin="0,8,0,2" IsVisible="{Binding IsRenaming}">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="8,0,0,0">
+                                            <Button Content="Cancel" Command="{Binding CancelCommand}" />
+                                            <Button Theme="{DynamicResource Overlay.PrimaryButton}" Content="Rename" Command="{Binding ConfirmRenameCommand}" />
+                                        </StackPanel>
+                                        <TextBox Name="RenameBox" Text="{Binding NewName}">
+                                            <TextBox.KeyBindings>
+                                                <KeyBinding Gesture="Enter" Command="{Binding ConfirmRenameCommand}" />
+                                            </TextBox.KeyBindings>
+                                        </TextBox>
+                                    </DockPanel>
+
+                                    <DockPanel Margin="0,8,0,2" IsVisible="{Binding IsRenewingToken}">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="8,0,0,0">
+                                            <Button Content="Cancel" Command="{Binding CancelCommand}" />
+                                            <Button Theme="{DynamicResource Overlay.PrimaryButton}" Content="Renew" Command="{Binding ConfirmTokenCommand}" />
+                                        </StackPanel>
+                                        <!-- The token that is stored is never loaded into the page; the new one takes its place. -->
+                                        <TextBox Name="RenewBox" PasswordChar="●" PlaceholderText="New access token" Text="{Binding NewToken}">
+                                            <TextBox.KeyBindings>
+                                                <KeyBinding Gesture="Enter" Command="{Binding ConfirmTokenCommand}" />
+                                            </TextBox.KeyBindings>
+                                        </TextBox>
+                                    </DockPanel>
+
+                                    <!-- Removing asks first, in the row: the token is gone with it. -->
+                                    <DockPanel Margin="0,8,0,2" IsVisible="{Binding IsRemoving}">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="12,0,0,0">
+                                            <Button Content="Cancel" Command="{Binding CancelCommand}" />
+                                            <Button Theme="{DynamicResource Overlay.PrimaryButton}" Content="Remove" Command="{Binding ConfirmRemovalCommand}" />
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding RemovalQuestion}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    </DockPanel>
+
+                                    <TextBlock Classes="refused" Text="{Binding Error}" IsVisible="{Binding HasError}" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Name="NoAccounts" Theme="{DynamicResource Overlay.Hint}" Text="No accounts yet." Margin="0,12,0,0" IsVisible="{Binding !HasAccounts, FallbackValue=False}" />
+                <Button Name="AddAccount"
+                        Theme="{StaticResource QuietLink}"
+                        Classes="accent"
+                        HorizontalAlignment="Left"
+                        Margin="0,11"
+                        Content="+ Add an account …"
+                        Command="{Binding AddCommand}"
+                        IsVisible="{Binding !IsAdding, FallbackValue=True}" />
+                <StackPanel Name="NewAccount" Margin="0,12,0,14" IsVisible="{Binding IsAdding, FallbackValue=False}">
+                    <TextBlock Text="New account" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,8" />
+                    <TextBox Name="NewNameBox" PlaceholderText="Name, such as GitLab Acme, read only" Text="{Binding NewName}" />
+                    <TextBox Name="NewTokenBox" Margin="0,6,0,0" PasswordChar="●" PlaceholderText="Access token" Text="{Binding NewToken}">
+                        <TextBox.KeyBindings>
+                            <KeyBinding Gesture="Enter" Command="{Binding ConfirmAddCommand}" />
+                        </TextBox.KeyBindings>
+                    </TextBox>
+                    <TextBlock Classes="refused" Text="{Binding Error}" IsVisible="{Binding HasError}" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,10,0,0">
+                        <Button Content="Cancel" Command="{Binding CancelAddCommand}" />
+                        <Button Theme="{DynamicResource Overlay.PrimaryButton}" Content="Add account" Command="{Binding ConfirmAddCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- What the page promises about a token, and what it does not. -->
+        <TextBlock Name="AccountsInfo"
+                   Theme="{DynamicResource Overlay.Hint}"
+                   Margin="2,10,2,0"
+                   TextWrapping="Wrap"
+                   TextTrimming="None"
+                   Text="{Binding Info}" />
+    </StackPanel>
+</UserControl>

@@ -19,6 +19,13 @@ lower edge, and opens at that size the next time.
 - *Shortcuts* holds all hotkeys: those of Meerkat and those the widgets bring.
 - *Machines* is where other machines are entered, once for all widgets: name, address, user, port
   and how to sign in. See [Other machines](machines.md).
+- *Accounts* is where access tokens are entered, once for everything that needs one: a name and the
+  token, such as "GitLab Acme, read only". A widget or a plugin that needs a token then only asks
+  which account to use. A token is kept in the keyring of your system, never in the settings file,
+  and is not shown again once it is entered. *Renew token* puts a new one in the place of one that
+  ran out, for everything that uses the account; *Remove* deletes the token, and whatever used the
+  account says that it lacks access. Whatever you choose an account for gets its token, a plugin as
+  well.
 - *About* says which version runs and holds everything about updates: looking for one, the release
   notes of a newer version, and how updates are looked for. See [Updates](updates.md).
 - Every widget has a page of its own, with the switch that turns the widget on and off. A widget
