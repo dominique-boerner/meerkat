@@ -65,6 +65,20 @@ Set the environment variable `MEERKAT_GIT_DEMO=1` before starting Meerkat to fil
 made-up pipelines and reviews. No account and no network access are needed, which helps when working
 on the layout or taking screenshots.
 
+## The pictures of the documentation
+
+The pictures under `docs/images` are not screenshots. The tests of the views draw the windows of
+Meerkat with sample data, in the dark and in the light look, and write them where the variable
+`MEERKAT_DOCS_PICTURES` points:
+
+```powershell
+$env:MEERKAT_DOCS_PICTURES = "$PWD/docs/images"
+dotnet test tests/Meerkat.Views.Tests --filter "FullyQualifiedName~DocsPicturesTests"
+```
+
+Run this after a change to what a window looks like, and commit the pictures with it. The scenes are
+in `tests/Meerkat.Views.Tests/DocsPicturesTests.cs`; a new picture is a new test there.
+
 ## On Linux
 
 The program for Linux is built from the project of the application:

@@ -2,6 +2,8 @@
 
 The Notes widget keeps notes as plain Markdown files in a folder of yours, and a scratchpad that takes a task or a quick note on a hotkey, without leaving what you work on.
 
+![The Notes page with the list of notes, and a note with tasks and a link to another note](../images/notes-dark.png)
+
 ## At a glance
 
 - Notes as plain Markdown files in a folder of your choice, shown rendered and edited block by block

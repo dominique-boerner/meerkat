@@ -2,6 +2,8 @@
 
 As long as everything works, Meerkat is one quiet line in the corner of the screen. It names what broke, grows into a panel with the details, and never takes the keyboard focus from the application you work in.
 
+![The status bar names Git, counts three sources that are fine, and shows a card for a pipeline that failed](../images/status-bar-dark.png)
+
 ## Hotkeys
 
 | Action | Default hotkey |

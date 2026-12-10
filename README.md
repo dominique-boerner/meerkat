@@ -27,7 +27,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/meerkat.gif" width="920" alt="The status bar is one quiet line, shows a card when a pipeline fails, and the action search runs the pipeline again">
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/status-bar-light.png">
+  <img src="docs/images/status-bar-dark.png" width="413" alt="The status bar names Git, counts three sources that are fine, and shows a card for a pipeline that failed">
+</picture>
 </p>
 
 ## Quick start
@@ -90,20 +93,29 @@ them. [All of it](docs/use/privacy.md) is on one page.
 **Act without leaving your editor.** `Ctrl+Alt+A` finds what the widgets can do. Actions that change
 something ask before they touch another machine, and cannot be chosen where you only allowed reading.
 
-<img src="docs/images/action-search-targets.png" width="700" alt="The action search asking which container to restart, with the containers of three machines">
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/action-search-light.png">
+  <img src="docs/images/action-search-dark.png" width="720" alt="The action search asking which container to restart, with the containers of three machines">
+</picture>
 
 **Know what is in your images.** The Docker widget scans the images of your containers with Trivy,
 on this computer and on the machines you choose, and reports critical vulnerabilities in the status
 bar.
 
-<img src="docs/images/docker-security.png" width="700" alt="The Security tab of the Docker page with the images of three systems and their findings">
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/docker-security-light.png">
+  <img src="docs/images/docker-security-dark.png" width="640" alt="The Security tab of the Docker page with the images of two systems and their findings">
+</picture>
 
 **Set up once.** Other machines are entered a single time and chosen by each widget. Every change
 applies at once, and everything is kept in one readable file.
 
-<img src="docs/images/settings-docker.png" width="700" alt="The Docker page of the settings with a machine that is read-only and scanned">
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/settings-light.png">
+  <img src="docs/images/settings-dark.png" width="720" alt="The settings window on its page General">
+</picture>
 
-The pictures show sample data.
+The pictures show sample data, in the dark or the light look, whichever your GitHub is set to. Meerkat has both.
 
 ## Documentation
 
