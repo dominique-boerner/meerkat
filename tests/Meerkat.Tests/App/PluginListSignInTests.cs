@@ -348,6 +348,11 @@ public sealed class PluginListSignInTests : IDisposable
         Assert.Equal("Plugin list (git.acme.example)", account.Name);
         Assert.Equal(account.Id, registry.Lists[1].AccountId);
         Assert.Equal(Token, accounts.ReadToken(account.Id));
+
+        // The page Accounts says that the lists use it.
+        var tokens = new PluginListTokens(secrets, _settings, accounts);
+        accounts.AddUses(tokens.Used);
+        Assert.Equal(["Plugin lists"], accounts.UsedBy(account.Id));
         Assert.Equal([$"account/{account.Id}"], secrets.Secrets.Keys);
 
         registry.Lists[1].RemoveCommand.Execute(null);

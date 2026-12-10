@@ -32,6 +32,10 @@ public sealed class PluginListTokens(IWidgetSecretStore secrets, IWidgetSettings
     /// <summary>The accounts a list can sign in with; null where there are none to choose from.</summary>
     public IMeerkatAccounts? Accounts => settings is null ? null : accounts;
 
+    /// <summary>The accounts that lists sign in with, for the page Accounts to say that they are in use.</summary>
+    public IEnumerable<(string By, string? AccountId)> Used() =>
+        Accounts is null ? [] : [.. settings!.Load<PluginListAccounts>(SettingsId).Lists.Values.Select(id => ("Plugin lists", (string?)id))];
+
     /// <summary>The token of the list; null if it is read without one. The list of Meerkat never has one.</summary>
     public string? Of(Uri list)
     {

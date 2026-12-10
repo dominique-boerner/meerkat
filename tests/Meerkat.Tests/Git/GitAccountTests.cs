@@ -33,6 +33,9 @@ public sealed class GitAccountTests
 
         var account = Assert.Single(_accounts.All());
         Assert.Equal("GitLab (git.example.com)", account.Name);
+
+        // The page Accounts says that Git uses it.
+        Assert.Equal(["Git"], _accounts.UsedBy(account.Id));
         Assert.Equal(account.Id, settings.BoundAccountId);
         Assert.Equal("glpat-old", _source.ReadToken(settings));
 
@@ -136,6 +139,8 @@ public sealed class GitAccountTests
         Assert.Null(page.AccountId);
         Assert.Null(page.ToSettings().AccountId);
         Assert.False(page.HasStoredToken);
+        _source.Update(page.ToSettings());
+        Assert.Empty(_accounts.UsedBy(account.Id));
         Assert.Equal(GitConnectionState.NotConnected, page.ConnectionState);
         Assert.Equal("glpat-1", _accounts.ReadToken(account.Id));
     }

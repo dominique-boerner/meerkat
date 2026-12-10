@@ -154,6 +154,13 @@ public sealed class OverlayShell(
             .Where(hosted => hosted.IsActive && hosted.Entry.Failure is null)
             .Select(hosted => hosted.Widget));
 
+        // An account that a widget chose through an option it describes is in use by that widget, which the page Accounts says.
+        accounts.AddUses(() => _hostedWidgets
+            .Where(hosted => hosted.IsActive && hosted.Entry.Failure is null)
+            .SelectMany(hosted => (hosted.Widget.Settings?.Options ?? [])
+                .OfType<WidgetAccountOption>()
+                .Select(option => (hosted.Widget.Title, option.Get()))));
+
         // Only what runs and works is read.
         widgetReports.Attach(() => _hostedWidgets
             .Where(hosted => hosted.IsActive && hosted.Entry.Failure is null)

@@ -127,6 +127,8 @@ public sealed class GitSettingsSource
                 {
                     _store.Save(GitWidget.WidgetId, _current);
                 }
+
+                TellUse(_current);
             }
 
             return _current;
@@ -223,6 +225,10 @@ public sealed class GitSettingsSource
 
         _current = settings;
         _store.Save(GitWidget.WidgetId, settings);
+        TellUse(settings);
         Changed?.Invoke(this, EventArgs.Empty);
     }
+
+    // The page Accounts says who uses an account, and names Git before the account is removed.
+    private void TellUse(GitWidgetSettings settings) => _accounts?.Uses([settings.BoundAccountId], "Git");
 }
