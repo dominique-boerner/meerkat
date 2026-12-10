@@ -45,6 +45,35 @@ public IReadOnlyList<WidgetReport> Reports =>
 - Leave out what must not leave the widget. Whoever reads a report may pass it on, to a file or to a
   service on the internet, so remove tokens and passwords from logs before handing them out.
 
+### Sections
+
+A report that is made of parts a reader may not want all of, such as the stages of a pipeline and
+the end of its logs, names them as `Sections`. This needs the contracts 2.5.
+
+```csharp
+var sections = new WidgetReportSection[]
+{
+    new() { Id = "summary", Title = "Which drive, and how full it is", Read = _ => Task.FromResult(Describe()) },
+    new() { Id = "largest", Title = "The largest folders on it", Read = MeasureFoldersAsync },
+};
+
+new WidgetReport
+{
+    // …
+    Sections = sections,
+    Read = cancellationToken => WidgetReport.ReadSectionsAsync(sections, cancellationToken),
+};
+```
+
+- `Read` still returns all of the report, so a reader that knows nothing of sections loses nothing.
+  `WidgetReport.ReadSectionsAsync` puts sections together, with an empty line between them.
+- The `Id` of a section stays the same for every report of a kind, and belongs to what you document
+  about that kind: a reader lets its user choose among the sections before there is such a report.
+  The `Title` says what the section holds, in words a user can choose by.
+- A section returns an empty text when it has nothing to say about this report; it is left out then.
+- Sections of one report often need the same request. Make it once and share the answer between
+  them, as a reader may ask for each of them.
+
 ## Reading reports
 
 `app.Reports` reads what the widgets share:
@@ -67,6 +96,9 @@ foreach (var source in app.Reports.All())
   or offers something else, and when an action was added, started or finished. Do not answer it by
   raising `StatusChanged` unless your status did change.
 - `Read` may take a while and may throw; a report you cannot read must not take yours down.
+- A report with `Sections` can be read in part: hand the ones you want to
+  `WidgetReport.ReadSectionsAsync`, chosen by their `Id`, which the widget documents. Read a section
+  you do not know rather than leaving it out, so that what a widget adds later is not lost.
 - Say in your own settings or on your page where what you read goes, above all if it leaves the
   computer.
 

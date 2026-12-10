@@ -32,6 +32,57 @@ public sealed class WidgetReport
     /// tokens: the reader may pass the text on. It may throw; the reader has to cope with that.
     /// </summary>
     public required Func<CancellationToken, Task<string>> Read { get; init; }
+
+    /// <summary>
+    /// The parts the report is made of, in the order they are read, for a reader that wants only some
+    /// of them: the stages of a pipeline without its logs. Empty for a report that is one piece, which
+    /// is read with <see cref="Read"/> as before. A report with sections still offers all of it through
+    /// <see cref="Read"/>, as <see cref="ReadSectionsAsync"/> puts them together. It came with the contracts 2.5.
+    /// </summary>
+    public IReadOnlyList<WidgetReportSection> Sections { get; init; } = [];
+
+    /// <summary>
+    /// Reads the sections handed in, one after the other, and returns their texts with an empty line
+    /// between them; a section that has nothing to say is left out. A widget makes its
+    /// <see cref="Read"/> of it, and a reader hands in the sections it wants. It throws what a section throws.
+    /// </summary>
+    public static async Task<string> ReadSectionsAsync(IEnumerable<WidgetReportSection> sections, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(sections);
+        var texts = new List<string>();
+        foreach (var section in sections)
+        {
+            var text = (await section.Read(cancellationToken).ConfigureAwait(true)).Trim('\r', '\n');
+            if (text.Trim().Length > 0)
+            {
+                texts.Add(text.TrimEnd());
+            }
+        }
+
+        return string.Join(Environment.NewLine + Environment.NewLine, texts);
+    }
+}
+
+/// <summary>
+/// A part of a <see cref="WidgetReport"/> that can be read by itself or left out: the stages of a
+/// pipeline, the end of its logs. The widget documents the ids of the sections next to the
+/// <see cref="WidgetReport.Kind"/> they belong to, so that a reader can let its user choose among
+/// them before there is such a report.
+/// </summary>
+public sealed class WidgetReportSection
+{
+    /// <summary>Identifies the section within reports of this kind, and stays the same: "stages", "log".</summary>
+    public required string Id { get; init; }
+
+    /// <summary>What the section holds, in a few words a user can choose by: "The end of the logs of the jobs that failed".</summary>
+    public required string Title { get; init; }
+
+    /// <summary>
+    /// Returns the section as plain text; empty when it has nothing to say about this report. As with
+    /// <see cref="WidgetReport.Read"/>, it is called only when somebody asks for it, may take a
+    /// request, may throw, and leaves out what must not leave the widget.
+    /// </summary>
+    public required Func<CancellationToken, Task<string>> Read { get; init; }
 }
 
 /// <summary>A running widget that has something to share, and what it shares right now.</summary>

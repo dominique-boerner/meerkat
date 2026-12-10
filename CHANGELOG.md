@@ -38,6 +38,11 @@ The section of a version becomes the text of its GitHub release and is what Meer
   is needed for, says when the account that was chosen is gone, and where the keyring lost the
   secret of an account it opens the page *Accounts* at it (#211). This is the contracts 2.5.
 
+- For plugins: a report can be made of sections. A widget names the parts of what it reports, such
+  as the stages of a pipeline and the end of its logs, as `Sections` of the `WidgetReport`, each
+  with an id and a title, and a plugin that reads the report can take only the ones it wants, or
+  let its user choose. `Read` still returns all of it. This is the contracts 2.5.
+
 ### Changed
 
 - The bar that scrolls a page of the settings can be taken hold of with the pointer: it grows wider
