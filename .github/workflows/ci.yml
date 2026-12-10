@@ -1,4 +1,4 @@
-name: CI
+﻿name: CI
 
 on:
   push:
@@ -40,8 +40,9 @@ jobs:
         run: dotnet run --project tools/Docs --configuration Release --no-build -- check docs
 
       # Creates a plugin with "dotnet new" from the template and builds it against the contracts
-      # from nuget.org, as somebody outside this repository does.
-      - name: Check that the plugin template builds
+      # from nuget.org, as somebody outside this repository does. The code of the guide for plugins
+      # is built the same way, so the guide cannot fall behind the contracts.
+      - name: Check that the plugin template and the guide build
         shell: pwsh
         run: ./build/Test-Template.ps1
 

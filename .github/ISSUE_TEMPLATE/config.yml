@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/dominique-boerner/meerkat/security/advisories/new
     about: Reported in private, so that only the maintainer sees it.
   - name: Building a widget of your own
-    url: https://github.com/dominique-boerner/meerkat/blob/main/docs/building-widgets.md
+    url: https://dominique-boerner.github.io/meerkat/docs/plugins/
     about: How a widget is written and shipped as a plugin.

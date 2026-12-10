@@ -6,7 +6,7 @@ class in it that implements `IOverlayWidget` becomes a widget.
 
 The contracts come from the package `DominiqueBoerner.Meerkat.Abstractions` (namespace
 `Meerkat.Abstractions`). Read its types instead of guessing them, and
-[Building widgets](https://github.com/dominique-boerner/meerkat/blob/main/docs/building-widgets.md)
+[the documentation for plugins](https://dominique-boerner.github.io/meerkat/docs/plugins/)
 for how they are meant to be used.
 
 ## Commands

@@ -20,5 +20,5 @@ it afterwards.
 The project references the contracts as the package `DominiqueBoerner.Meerkat.Abstractions`, in the
 version the template was published with.
 
-[Building widgets](https://github.com/dominique-boerner/meerkat/blob/main/docs/building-widgets.md)
+[The documentation for plugins](https://dominique-boerner.github.io/meerkat/docs/plugins/)
 describes the interface, the services of the shell and the theme.

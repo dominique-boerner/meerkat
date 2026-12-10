@@ -25,7 +25,7 @@ Linux below `~/.local/share/Meerkat/plugins`, on macOS below
 The template `DominiqueBoerner.Meerkat.Templates` creates such a project with a first widget:
 `dotnet new install DominiqueBoerner.Meerkat.Templates`, then `dotnet new meerkat-plugin -n Acme.Deploys`.
 
-[Building widgets](https://github.com/dominique-boerner/meerkat/blob/main/docs/building-widgets.md)
+[The documentation for plugins](https://dominique-boerner.github.io/meerkat/docs/plugins/)
 describes the interface, the services of the shell and the theme.
 
 ## What is in it

@@ -13,7 +13,7 @@ entry names. An entry says nothing about whether a plugin can be trusted: read i
 before you install it.
 
 To add a plugin of yours, see
-[Getting listed](../docs/building-widgets.md#getting-listed). To check the entries as CI does:
+[Getting listed](../docs/plugins/publishing.md#getting-listed). To check the entries as CI does:
 
 ```
 dotnet run --project tools/Registry -- check registry

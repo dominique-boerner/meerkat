@@ -59,11 +59,11 @@ A view is a file `*.axaml` with a code-behind `*.axaml.cs`:
 - Triggers become selectors: `IsMouseOver` is `:pointerover`, a `DataTrigger` is a class that is
   bound (`Classes.failed="{Binding HasFailed}"`) with a style for it.
 - Icons keep their glyph strings. They now come from a font of Meerkat that has only the icons listed
-  under [Icons](building-widgets.md#icons); another code point shows nothing.
+  under [Icons](styling.md#icons); another code point shows nothing.
 - Do not name `Segoe UI` or `Consolas`: use `Overlay.UiFont` and `Overlay.MonoFont`, which also
   name fonts other systems have.
 
-[Porting a view to Avalonia](porting-views.md) lists the translations in full, with the defaults
+[Porting a view to Avalonia](../porting-views.md) lists the translations in full, with the defaults
 that differ and what silently behaves differently. It was written for the views of Meerkat itself
 and applies to those of a plugin just the same.
 

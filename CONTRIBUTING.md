@@ -11,7 +11,7 @@ useful contributions are the ones that are easy to understand and to check.
 - **Suggest something.** An idea for a widget, an action or a setting is welcome as an issue, also
   when you do not plan to build it yourself.
 - **Build a widget.** A widget of your own does not have to become part of Meerkat: it can be a
-  plugin in a repository of your own. See [Building widgets](docs/building-widgets.md). If your
+  plugin in a repository of your own. See [Plugins](docs/plugins/README.md). If your
   plugin does not load, the contracts lack something it needs, or you published one and would like
   it listed, there is an issue form for that: *Building a plugin*.
 - **Change the code.** Fixes are welcome as a pull request right away. For anything larger, open an

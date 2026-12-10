@@ -8,7 +8,7 @@ body:
         tell its author first; Meerkat only loads it.
 
         To have a plugin of yours listed, no issue is needed: add an entry to the registry with a
-        pull request, as [Getting listed](https://github.com/dominique-boerner/meerkat/blob/main/docs/building-widgets.md#getting-listed)
+        pull request, as [Getting listed](https://dominique-boerner.github.io/meerkat/docs/plugins/publishing/#getting-listed)
         describes.
   - type: dropdown
     id: kind
