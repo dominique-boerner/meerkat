@@ -43,6 +43,41 @@ public sealed class SettingsWindowTests : IDisposable
         Assert.DoesNotContain("page of the notes", texts);
         Assert.False(window.FindControl<ToggleButton>("WidgetSwitch")!.IsEffectivelyVisible);
 
+        // The bar that scrolls a page has room enough to take hold of with the pointer, looks thin, and grows under it.
+        var scrollBar = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window.FindControl<ScrollViewer>("PageScroll")!).OfType<ScrollBar>().First(bar => bar.Orientation == Avalonia.Layout.Orientation.Vertical);
+        Assert.Equal(12, scrollBar.Width);
+        viewModel.GeneralAdvanced.IsOpen = true;
+        window.Height = window.MinHeight;
+        Headless.Settle(window);
+        Assert.True(scrollBar.IsEffectivelyVisible);
+        var thumb = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(scrollBar).OfType<Thumb>().Single();
+        Assert.Equal(8, thumb.Bounds.Width);
+
+        // It stands clear of the edge the window is resized by: a press anywhere on it is the bar's.
+        Assert.Equal(5, window.FindControl<Border>("ResizeRight")!.Width);
+        Assert.Equal(5, scrollBar.Margin.Right);
+        Picture(window, "scroll-thin");
+        window.MouseMove(scrollBar.TranslatePoint(new Point(11, scrollBar.Bounds.Height / 2), window)!.Value, RawInputModifiers.None);
+        Headless.Settle(window);
+        Assert.True(scrollBar.IsPointerOver);
+
+        // It grows softly: on its way it is between thin and wide.
+        Assert.IsType<Avalonia.Animation.ThicknessTransition>(Assert.Single(thumb.Transitions!));
+        var grown = DateTime.UtcNow.AddSeconds(5);
+        while (thumb.Bounds.Width < 12 && DateTime.UtcNow < grown)
+        {
+            Thread.Sleep(20);
+            Headless.Settle();
+            Headless.Settle(window);
+        }
+
+        Assert.Equal(12, thumb.Bounds.Width);
+        Picture(window, "scroll-wide");
+        window.MouseMove(new Point(400, 150), RawInputModifiers.None);
+        viewModel.GeneralAdvanced.IsOpen = false;
+        window.Height = 560;
+        Headless.Settle(window);
+
         viewModel.SelectWidget("notes");
         Headless.Settle(window);
 

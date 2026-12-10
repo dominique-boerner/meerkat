@@ -208,6 +208,18 @@
         <Style Selector="Button#Bar.over Border#Grip">
             <Setter Property="Opacity" Value="1" />
         </Style>
+        <Style Selector="Border#Gear">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="Button#Bar.over Border#Gear">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="TextBlock.gear">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <Style Selector="Border#Gear:pointerover TextBlock.gear">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+        </Style>
 
         <!-- A source that turned to an error says so once; it does not go on beating. -->
         <Style Selector="overlay|Collapsing.pulse Ellipse.dot">
@@ -298,6 +310,23 @@
                                            Foreground="{DynamicResource Overlay.TextMuted}" />
                             </Border>
                         </overlay:Collapsing>
+
+                        <!--
+                          The settings, one click away while the pointer is on the bar. Like the handle beside it,
+                          it shows only then, keeps its room otherwise, and has no tip that could take the press.
+                        -->
+                        <Border Name="Gear"
+                                Background="Transparent"
+                                Padding="6,2,3,2"
+                                Margin="2,0,0,0"
+                                Cursor="Hand"
+                                AutomationProperties.Name="Settings">
+                            <TextBlock Classes="gear"
+                                       Text="&#xE713;"
+                                       FontFamily="{DynamicResource Overlay.IconFont}"
+                                       FontSize="12"
+                                       VerticalAlignment="Center" />
+                        </Border>
 
                         <!--
                           The handle for moving the bar; everywhere else a press is a click that opens the panel.

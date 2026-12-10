@@ -119,6 +119,9 @@ public sealed partial class StatusBarViewModel : ObservableObject
     /// <summary>Raised when the bar itself was clicked.</summary>
     public event EventHandler? PanelToggleRequested;
 
+    /// <summary>Raised when the gear on the bar was clicked.</summary>
+    public event EventHandler? SettingsRequested;
+
     /// <summary>Raised when the cards the user put away changed, for the shell to remember them.</summary>
     public event EventHandler? HiddenAlertsChanged;
 
@@ -283,6 +286,9 @@ public sealed partial class StatusBarViewModel : ObservableObject
 
     [RelayCommand]
     private void TogglePanel() => PanelToggleRequested?.Invoke(this, EventArgs.Empty);
+
+    [RelayCommand]
+    private void OpenSettings() => SettingsRequested?.Invoke(this, EventArgs.Empty);
 
     /// <summary>Puts a card away until its alert has something new to say.</summary>
     [RelayCommand]

@@ -110,6 +110,7 @@ public sealed class OverlayShell(
             }
         };
         statusBar.PanelToggleRequested += (_, _) => TogglePanel();
+        statusBar.SettingsRequested += (_, _) => OpenSettings();
         statusBar.WidgetRequested += (_, widgetId) =>
         {
             // What the shell itself reports is put right in the settings.

@@ -303,6 +303,37 @@
     </Window.Resources>
 
     <Window.Styles>
+        <!--
+          A page of the settings is scrolled with the pointer too. Its bar looks as thin as everywhere, and grows
+          wide enough to take hold of once the pointer is on it. The room it takes is the wide one from the
+          start, so that the pointer finds it and the page does not move when it grows.
+        -->
+        <Style Selector="ScrollViewer /template/ ScrollBar:vertical">
+            <Setter Property="Width" Value="12" />
+            <Setter Property="MinWidth" Value="12" />
+        </Style>
+        <!-- The bar of the page stands clear of the edge the window is resized by, which lay over most of it and took the press. -->
+        <Style Selector="ScrollViewer#PageScroll /template/ ScrollBar:vertical">
+            <Setter Property="Margin" Value="0,0,5,0" />
+        </Style>
+        <Style Selector="ScrollViewer /template/ ScrollBar:vertical /template/ Thumb">
+            <Setter Property="Margin" Value="4,0,0,0" />
+        </Style>
+        <Style Selector="ScrollViewer /template/ ScrollBar:vertical:pointerover /template/ Thumb">
+            <Setter Property="Margin" Value="0" />
+        </Style>
+        <!-- While it is dragged the pointer may leave the bar; it stays wide until it is let go of. -->
+        <Style Selector="ScrollViewer /template/ ScrollBar:vertical /template/ Thumb:pressed">
+            <Setter Property="Margin" Value="0" />
+        </Style>
+        <!-- It grows and shrinks softly, unless the system asks for no motion. -->
+        <Style Selector="Window.animated ScrollViewer /template/ ScrollBar:vertical /template/ Thumb">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <ThicknessTransition Property="Margin" Duration="0:0:0.15" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+        </Style>
         <!-- A switch shows that it moves, unless the system asks for no motion. -->
         <Style Selector="Window.animated ToggleButton /template/ Border#Knob">
             <Setter Property="Transitions">

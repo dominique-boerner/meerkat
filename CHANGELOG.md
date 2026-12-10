@@ -11,6 +11,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ### Added
 
+- A gear on the status bar, beside the handle that moves it: it shows while the pointer is on the bar
+  and opens the settings with one click.
 - A page *Accounts* in the settings, for sign-in details: they are entered there once, with a name,
   and the secret is kept in the keyring of your system. An account is one of four kinds: a token, a
   user name and password, an ID and secret, or a key file with up to two IDs. It can be renewed,
@@ -30,6 +32,9 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ### Changed
 
+- The bar that scrolls a page of the settings can be taken hold of with the pointer: it grows wider
+  once the pointer is on it, and no longer lies under the edge the window is resized by, which took
+  the press on most of it.
 - The Git widget signs in with an account instead of a token of its own: its settings have a field
   to choose one, and *New account …* adds one on the spot. The widget remembers which provider and
   server the account was chosen for and sends its token nowhere else. A token that is stored
