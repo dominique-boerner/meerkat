@@ -1,12 +1,17 @@
 <#
 .SYNOPSIS
-    Checks that the template for plugins still creates a project that builds.
+    Checks that the template for plugins still creates a project that builds, and that the code of
+    the guide for plugins does.
 
 .DESCRIPTION
     Packs templates/Meerkat.Templates, creates a plugin from the package the way "dotnet new
     meerkat-plugin" does, and builds it. The plugin is built against the contracts as a package, as
     a plugin outside this repository is: from nuget.org, or packed from this repository where their
     version is not published yet, as on the way to a release that raises ContractVersion.
+
+    The guide, docs/plugins/first-widget.md, builds a widget step by step. Every file it shows is
+    written into a second plugin from the template, as somebody who follows the guide does, and that
+    plugin is built as well. A guide that fell behind the contracts fails here.
 
     The template is installed into a folder of its own, so the templates of the user are left alone.
 
@@ -96,6 +101,23 @@ try {
     if (Test-Path (Join-Path $output 'Meerkat.Abstractions.dll')) {
         throw 'The build copied Meerkat.Abstractions.dll next to the plugin.'
     }
+
+    # The guide names each file in bold above the block that holds it.
+    $guideName = 'Acme.Certificates'
+    $guidePlugin = Join-Path $work $guideName
+    Invoke-Dotnet new meerkat-plugin --name $guideName --output $guidePlugin --debug:custom-hive $hive
+
+    $guide = [System.IO.File]::ReadAllText((Join-Path $repositoryRoot 'docs\plugins\first-widget.md')) -replace "`r`n", "`n"
+    $files = [regex]::Matches($guide, '(?ms)^\*\*`(?<file>[^`]+)`\*\*\n\n```\w*\n(?<code>.*?)\n```')
+    if ($files.Count -lt 5) {
+        throw "The guide shows $($files.Count) files; it is expected to show the five of its widget."
+    }
+    foreach ($file in $files) {
+        [System.IO.File]::WriteAllText((Join-Path $guidePlugin $file.Groups['file'].Value), $file.Groups['code'].Value + "`n")
+    }
+
+    Invoke-Dotnet build $guidePlugin --configuration Release --nologo -warnaserror --disable-build-servers `
+        "-p:RestorePackagesPath=$(Join-Path $work 'packages')"
 }
 finally {
     if (Test-Path $work) {
@@ -103,4 +125,4 @@ finally {
     }
 }
 
-Write-Host 'The template creates a plugin that builds.'
+Write-Host 'The template creates a plugin that builds, and so does the guide.'

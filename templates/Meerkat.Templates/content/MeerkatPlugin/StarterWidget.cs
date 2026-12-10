@@ -21,7 +21,7 @@ public sealed class StarterWidget(IOverlayState overlayState) : IOverlayWidget
 
     public string Title => "Starter";
 
-    // A glyph of the icon font of the theme; docs/building-widgets.md says which there are.
+    // A glyph of the icon font of the theme; the documentation for plugins, under Styling, says which there are.
     public string Icon => "";
 
     // Asked for on the UI thread when the page is first shown; always the same instance.

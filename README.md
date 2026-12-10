@@ -137,11 +137,12 @@ dotnet new meerkat-plugin -n Acme.Deploys
 dotnet build -t:InstallPlugin
 ```
 
-- [Build a widget for Meerkat](https://dominique-boerner.github.io/meerkat/plugins/) goes step by
-  step from the template to a complete widget.
-- [Building widgets](docs/building-widgets.md) is the reference, also for getting a plugin
-  [listed](docs/building-widgets.md#getting-listed) so that Meerkat installs it from its settings,
-  and for [a list of your own](docs/building-widgets.md#a-list-of-your-own) for a team.
+- [Plugins](docs/plugins/README.md) says what a plugin can add and how it works.
+- [Build your first widget](docs/plugins/first-widget.md) goes step by step from the template to a
+  complete widget.
+- [Giving a plugin to others](docs/plugins/publishing.md) gets it
+  [listed](docs/plugins/publishing.md#getting-listed), so that Meerkat installs it from its settings,
+  or into [a list of your own](docs/plugins/publishing.md#a-list-of-your-own) for a team.
 
 Plugins run with all your rights, like any program you start. Only install those you trust.
 

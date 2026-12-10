@@ -30,11 +30,25 @@ widget does, and how to build on it.
 ## Plugins
 
 A plugin adds a widget of its own, or adds to what is there, without the source of Meerkat.
-[Build a widget for Meerkat](https://dominique-boerner.github.io/meerkat/plugins/) on the website goes
-step by step from the template to a complete widget.
 
-- [Building widgets](building-widgets.md): the reference for a plugin and for a built-in widget
-- [Moving a plugin to 2.0](moving-plugins-to-2.md): what a plugin built against 1.x has to change
+- [Overview](plugins/README.md): what a plugin can add, and how it works
+- [Build your first widget](plugins/first-widget.md): step by step from the template to a complete widget
+- [The project of a plugin](plugins/project.md): the plugins folder, the project, versions and trust
+- [Giving a plugin to others](plugins/publishing.md): a release, the registry, and a list of your own
+- [When a plugin does not work](plugins/troubleshooting.md): what Meerkat says, and what to do
+- [Moving a plugin to 2.0](plugins/moving-to-2.md): what a plugin built against 1.x has to change
+
+## Plugin reference
+
+- [The widget](plugins/widget.md): the interface, status and alerts, cards and hotkeys
+- [Actions](plugins/actions.md): for the action search, and for a machine
+- [Settings of a widget](plugins/settings.md): options Meerkat draws, and a section of your own
+- [Services of the shell](plugins/services.md): what a constructor may ask for
+- [Extending Meerkat](plugins/extending.md): a plugin without a widget, and the menu of a note
+- [Reports](plugins/reports.md): what plugins read, and the actions they offer on it
+- [Styling](plugins/styling.md): colours, fonts, control themes and icons
+- [A widget built into Meerkat](plugins/built-in.md): a widget in this repository
+- [Building widgets](building-widgets.md): where the parts of the former reference are now
 
 ## Contributing
 

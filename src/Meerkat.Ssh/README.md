@@ -20,5 +20,5 @@ The constructor of a widget may then ask for:
 - `MachineRegistry`, the machines the user entered in Meerkat. Store the ids of those you use
   instead of keeping addresses yourself.
 
-[Building widgets](https://github.com/dominique-boerner/meerkat/blob/main/docs/building-widgets.md)
+[The documentation for plugins](https://dominique-boerner.github.io/meerkat/docs/plugins/)
 describes how a plugin is built and installed.

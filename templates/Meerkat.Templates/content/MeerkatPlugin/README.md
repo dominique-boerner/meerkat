@@ -22,7 +22,7 @@ one does not work.
 
 - `StarterWidget.cs` is the widget: what it reports to the status bar, and when.
 - `StarterView.axaml` is its page in the panel.
-- [Building widgets](https://github.com/dominique-boerner/meerkat/blob/main/docs/building-widgets.md)
+- [The documentation for plugins](https://dominique-boerner.github.io/meerkat/docs/plugins/)
   describes everything a widget can do: alerts, actions for the action search, settings, hotkeys,
   secrets, and reaching other machines over SSH.
 - `Acme.Plugin.xml` is what the plugin says about itself: its name, its author and what it does.
@@ -38,7 +38,7 @@ computer, the folder goes into `plugins` next to the program of Meerkat instead.
 On GitHub, `.github/workflows/release.yml` does the packing: push a tag that names the version of
 `Acme.Plugin.csproj`, such as `v1.0.0`, and it publishes a release with `Acme.Plugin.zip`. The
 release also says what an entry in the
-[registry of Meerkat](https://github.com/dominique-boerner/meerkat/blob/main/docs/building-widgets.md#getting-listed)
+[registry of Meerkat](https://dominique-boerner.github.io/meerkat/docs/plugins/publishing/#getting-listed)
 has to name, so that Meerkat can install the plugin from its settings. Started by hand, the workflow
 builds and packs without publishing.
 
