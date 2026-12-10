@@ -98,3 +98,16 @@ entry. Tasks you completed stay visible for the rest of the day and move to `arc
 one, or are deleted if you prefer that.
 
 The pin button of the scratchpad shows its tasks below the status bar; a click on them opens the scratchpad.
+
+## What plugins can do with the notes
+
+Plugins you installed can add to the notes and read them, while the widget runs:
+
+- add an entry to the menu of a note, which gets the note you chose it on
+- write a line to the quick notes of the scratchpad, or a note of its own; a note is never replaced
+- list the notes and search them, and read their files, to answer a question from what you wrote
+  down, for example. The archive of the scratchpad is not listed.
+
+There is nothing to switch on for that in Meerkat: a plugin you installed has your rights. A plugin
+that reads your notes should say so in its own settings and let you choose, as the AI plugin does;
+what it reads may leave your computer.
