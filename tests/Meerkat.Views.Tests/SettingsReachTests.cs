@@ -36,7 +36,8 @@ public partial class SettingsReachTests
         ["MachinesPageViewModel.IsFormOpen"] = "Opened and closed by the commands; where the form shows is bound through EditedMachineId, IsAdding and AddForm.",
         ["MachinesPageViewModel.Authentication"] = "Chosen through UsesAgent, UsesKeyFile and UsesPassword, which are bound.",
         ["MachinesPageViewModel.HasStoredPassword"] = "Set by the form when a machine is edited; what it means for the user is shown through ShowStoredPasswordPlaceholder.",
-        ["AccountViewModel.Edit"] = "Set by the commands of the row; what the row is busy with is bound through IsIdle, IsRenaming, IsRenewingToken and IsRemoving.",
+        ["AccountViewModel.Edit"] = "Set by the commands of the row; what the row is busy with is bound through IsIdle, IsRenaming, IsRenewing and IsRemoving.",
+        ["AccountViewModel.HasSecret"] = "Read from the keyring; what it means for the user is bound through IsMissing and CanRenew.",
         ["UpdateViewModel.DismissCardCommand"] = "Belongs to the card in the status bar, not to the settings.",
         ["UpdateViewModel.IsCardDismissed"] = "Belongs to the card in the status bar, not to the settings.",
     };

@@ -35,8 +35,8 @@ for how they are meant to be used.
   title, the folders and the file of the note the user chose it on.
 - `IMeerkatApp.Notes.AddQuickNote` and `CreateNote` write a line to the scratchpad or a new note,
   while `CanWrite` is true. They need the contracts 2.2.
-- For an access token, do not add a field of your own: describe a `WidgetAccountOption` or show
-  `AccountInput`, keep the id of the account, and read the token with `IMeerkatApp.Accounts.ReadToken`
+- For a token, a password or a key file, do not add a field of your own: describe a `WidgetAccountOption` or show
+  `AccountInput` with the `Kind` you need, keep the id of the account, and read its details with `IMeerkatApp.Accounts.Read`
   when a request is made. It needs the contracts 2.5.
 - A plugin does not need a widget: a public class that implements `IMeerkatPlugin` gets the
   `IMeerkatApp` in `Load` and adds what the plugin contributes there.

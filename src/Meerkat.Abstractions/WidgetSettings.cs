@@ -139,14 +139,23 @@ public sealed class WidgetTextOption : WidgetOption
 }
 
 /// <summary>
-/// An account of the user, for a widget that needs an access token: the shell draws the field that
-/// offers the accounts and adds one, see <see cref="Accounts.AccountInput"/>. The widget stores which
-/// account was chosen and asks <see cref="Accounts.IMeerkatAccounts.ReadToken"/> for the token when it
-/// needs it. It came with the contracts 2.5. "Reset to defaults" leaves an account as it is: nobody
+/// An account of the user, for a widget that signs in somewhere: the shell draws the field that
+/// offers the accounts of the <see cref="Kind"/> and adds one, see <see cref="Accounts.AccountInput"/>.
+/// The widget stores which account was chosen and asks <see cref="Accounts.IMeerkatAccounts.Read"/>
+/// for its sign-in details when it needs them. It came with the contracts 2.5. "Reset to defaults" leaves an account as it is: nobody
 /// wants to lose access by setting an interval back.
 /// </summary>
 public sealed class WidgetAccountOption : WidgetOption
 {
+    /// <summary>Which kind of account the widget needs; the field offers no other. Left out, a token.</summary>
+    public Accounts.AccountKind Kind { get; init; }
+
+    /// <summary>
+    /// For <see cref="Accounts.AccountKind.KeyFile"/>: what the IDs that go with the file are called,
+    /// at most two, such as "Issuer ID" and "Key ID". Left out, the field asks for a first and a second ID.
+    /// </summary>
+    public IReadOnlyList<string>? IdLabels { get; init; }
+
     /// <summary>Reads the <see cref="Accounts.Account.Id"/> of the account the widget has stored; null while it has none.</summary>
     public required Func<string?> Get { get; init; }
 

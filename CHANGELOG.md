@@ -11,14 +11,20 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ### Added
 
-- A page *Accounts* in the settings, for access tokens: a token is entered there once, with a name,
-  and kept in the keyring of your system. It can be renewed, renamed and removed there. What uses an
-  account has a renewed token at once (#211).
-- For plugins: accounts. A widget that needs an access token no longer asks for one: it describes a
-  `WidgetAccountOption`, or shows the field `AccountInput` on a page it draws itself, and the user
-  chooses one of their accounts or adds one on the spot. The widget keeps which account it was given
-  and reads the token through `IMeerkatApp.Accounts` when it needs it, so a token that was renewed is
-  the new one everywhere (#211). This is the contracts 2.5.
+- A page *Accounts* in the settings, for sign-in details: they are entered there once, with a name,
+  and the secret is kept in the keyring of your system. An account is one of four kinds: a token, a
+  user name and password, an ID and secret, or a key file with up to two IDs. It can be renewed,
+  renamed and removed there, and what uses it has the new details at once. The row of an account
+  says who uses it, removing names who loses access, and an account whose secret the keyring no
+  longer holds says so and is entered again in its row (#211).
+- For plugins: accounts. A widget that signs in somewhere no longer asks for a token or a password:
+  it describes a `WidgetAccountOption`, or shows the field `AccountInput` on a page it draws itself,
+  with the `AccountKind` it needs, and the user chooses one of their accounts of that kind or adds
+  one on the spot. The widget keeps which account it was given and reads its details through
+  `IMeerkatApp.Accounts.Read` when it needs them, so what was renewed is the new one everywhere.
+  For a key file the plugin names the IDs that go with it, such as "Issuer ID" and "Key ID". With
+  `Uses` a plugin says which accounts it uses. Where a plugin asks, the field says that the plugin
+  gets the details of the account that is chosen (#211). This is the contracts 2.5.
 
 ### Changed
 

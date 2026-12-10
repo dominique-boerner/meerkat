@@ -75,7 +75,7 @@ public sealed class DiskWidgetSettings(IWidgetSettingsStore store) : IWidgetSett
 | `WidgetToggleOption` | A switch | Something that is on or off. |
 | `WidgetChoiceOption` | Up to three answers as buttons side by side, more as a list | `Get` and `Set` speak of the `Id` of a `WidgetChoice`; the user reads its `Title`. |
 | `WidgetTextOption` | A field | Handed over when the user leaves the field or presses Enter. `Set` returns null once the value is stored, or what is wrong with it in a sentence, which is shown below the field; a value that was refused is not stored. `IsCode` is for what is read letter by letter, such as a path. |
-| `WidgetAccountOption` | The field for an account | For a widget that needs an access token: the user chooses one of their accounts or adds one, see [Accounts](services.md#accounts). `Get` and `Set` speak of the `Id` of the account; `Set` gets null when the account was removed. *Reset to defaults* leaves it as it is. Needs the contracts 2.5. |
+| `WidgetAccountOption` | The field for an account | For a widget that signs in somewhere: the user chooses one of their accounts of the `Kind` the widget names (a token unless it says otherwise) or adds one, see [Accounts](services.md#accounts). `Get` and `Set` speak of the `Id` of the account; `Set` gets null when the account was removed. *Reset to defaults* leaves it as it is. Needs the contracts 2.5. |
 
 Every option has a `Title` and may have a `Hint`, a line below the title that says what the option
 means. That line is where an explanation goes; there are no tooltips to find.

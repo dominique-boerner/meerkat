@@ -1,6 +1,7 @@
 <UserControl x:Class="Meerkat.App.SettingsUi.AccountsView"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:accounts="using:Meerkat.Abstractions.Accounts"
              xmlns:local="using:Meerkat.App.SettingsUi">
     <UserControl.Resources>
         <!-- Something to do with a row, said in a word: no frame, and no line below it. -->
@@ -21,7 +22,32 @@
             </Style>
             <Style Selector="^.accent">
                 <Setter Property="Foreground" Value="{DynamicResource Overlay.Accent}" />
-                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+        </ControlTheme>
+
+        <!-- A kind of account to choose: a tile with its sign, its name and what it is for. -->
+        <ControlTheme x:Key="KindTile" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="12,9">
+                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover">
+                <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
+            </Style>
+            <Style Selector="^.chosen">
+                <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Accent}" />
+                <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
             </Style>
         </ControlTheme>
     </UserControl.Resources>
@@ -33,111 +59,240 @@
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
         </Style>
-        <!-- An account without a token gives no access, which is what the row has to say first. -->
-        <Style Selector="TextBlock.state.missing">
-            <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
-        </Style>
         <Style Selector="TextBlock.refused">
             <Setter Property="FontSize" Value="11" />
-            <Setter Property="Margin" Value="0,6,0,0" />
+            <Setter Property="Margin" Value="0,4,0,0" />
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+        <Style Selector="TextBlock.field">
+            <Setter Property="Margin" Value="0,10,0,4" />
+        </Style>
+        <Style Selector="Border.card">
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
+            <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceRaised}" />
+        </Style>
+        <Style Selector="accounts|AccountKindIcon">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
         </Style>
     </UserControl.Styles>
 
     <StackPanel>
-        <!-- The accounts as the rows of a card, and below them the way to enter another. -->
-        <Border Padding="16,0"
-                CornerRadius="8"
-                BorderThickness="1"
-                BorderBrush="{DynamicResource Overlay.Border}"
-                Background="{DynamicResource Overlay.SurfaceRaised}">
-            <StackPanel>
-                <ItemsControl Name="Accounts" ItemsSource="{Binding Accounts}" Focusable="False">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="local:AccountViewModel">
-                            <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1" Padding="0,10">
-                                <StackPanel>
-                                    <DockPanel>
-                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center" IsVisible="{Binding IsIdle}">
-                                            <Button Theme="{StaticResource QuietLink}" Content="Renew token" Command="{Binding RenewTokenCommand}" />
-                                            <Button Theme="{StaticResource QuietLink}" Content="Rename" Command="{Binding RenameCommand}" />
-                                            <Button Theme="{StaticResource QuietLink}" Content="Remove …" Command="{Binding RemoveCommand}" />
-                                        </StackPanel>
-                                        <StackPanel Margin="0,0,10,0">
-                                            <TextBlock Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Classes="state" Classes.missing="{Binding LacksToken}" Text="{Binding State}" />
-                                        </StackPanel>
-                                    </DockPanel>
+        <!-- With accounts, the way to add another is at the top, where the eye starts. -->
+        <Button Name="AddAccount"
+                HorizontalAlignment="Right"
+                Margin="0,0,0,8"
+                Content="+ Add account"
+                Command="{Binding AddCommand}"
+                IsVisible="{Binding ShowsAdd, FallbackValue=False}" />
 
-                                    <!-- An account is changed where it stands, so that it is plain which one the field belongs to. -->
-                                    <DockPanel Margin="0,8,0,2" IsVisible="{Binding IsRenaming}">
+        <!-- No account yet: what goes here, and one button in the middle. -->
+        <Border Name="NoAccounts" Classes="card" Padding="16,22" IsVisible="{Binding ShowsEmpty, FallbackValue=False}">
+            <StackPanel HorizontalAlignment="Center">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="12">
+                    <accounts:AccountKindIcon Kind="Token" />
+                    <accounts:AccountKindIcon Kind="UsernameAndPassword" />
+                    <accounts:AccountKindIcon Kind="IdAndSecret" />
+                    <accounts:AccountKindIcon Kind="KeyFile" />
+                </StackPanel>
+                <TextBlock Text="No accounts yet" FontSize="13" HorizontalAlignment="Center" Margin="0,12,0,6" />
+                <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                           MaxWidth="300"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"
+                           Text="Add a token, a username and password, an ID and secret or a key file. Widgets ask for one when they need it." />
+                <Button Name="AddFirstAccount"
+                        Theme="{DynamicResource Overlay.PrimaryButton}"
+                        HorizontalAlignment="Center"
+                        Margin="0,12,0,0"
+                        Content="+ Add account"
+                        Command="{Binding AddCommand}" />
+            </StackPanel>
+        </Border>
+
+        <!-- The accounts as the rows of a card. -->
+        <Border Classes="card" Padding="16,0" IsVisible="{Binding HasAccounts, FallbackValue=False}">
+            <ItemsControl Name="Accounts" ItemsSource="{Binding Accounts}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="local:AccountViewModel">
+                        <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1" Padding="0,10">
+                            <StackPanel>
+                                <DockPanel>
+                                    <accounts:AccountKindIcon DockPanel.Dock="Left" Kind="{Binding Kind}" Margin="0,0,12,0" />
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center" IsVisible="{Binding IsIdle}">
+                                        <Button Theme="{StaticResource QuietLink}" Content="Renew" Command="{Binding RenewCommand}" IsVisible="{Binding CanRenew}" />
+                                        <Button Theme="{StaticResource QuietLink}" Content="Rename" Command="{Binding RenameCommand}" />
+                                        <Button Theme="{StaticResource QuietLink}" Content="Remove …" Command="{Binding RemoveCommand}" />
+                                    </StackPanel>
+
+                                    <!-- The name turns into its field where it stands. -->
+                                    <DockPanel IsVisible="{Binding IsRenaming}">
                                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="8,0,0,0">
+                                            <Button Theme="{DynamicResource Overlay.PrimaryButton}" Content="Save" Command="{Binding ConfirmRenameCommand}" />
                                             <Button Content="Cancel" Command="{Binding CancelCommand}" />
-                                            <Button Theme="{DynamicResource Overlay.PrimaryButton}" Content="Rename" Command="{Binding ConfirmRenameCommand}" />
                                         </StackPanel>
                                         <TextBox Name="RenameBox" Text="{Binding NewName}">
                                             <TextBox.KeyBindings>
                                                 <KeyBinding Gesture="Enter" Command="{Binding ConfirmRenameCommand}" />
+                                                <KeyBinding Gesture="Escape" Command="{Binding CancelCommand}" />
                                             </TextBox.KeyBindings>
                                         </TextBox>
                                     </DockPanel>
+                                    <StackPanel Margin="0,0,10,0" IsVisible="{Binding !IsRenaming}">
+                                        <TextBlock Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Classes="state" Text="{Binding Detail}" />
+                                    </StackPanel>
+                                </DockPanel>
+                                <TextBlock Classes="refused" Margin="28,4,0,0" Text="{Binding NameError}" IsVisible="{Binding HasNameError}" />
 
-                                    <DockPanel Margin="0,8,0,2" IsVisible="{Binding IsRenewingToken}">
-                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="8,0,0,0">
-                                            <Button Content="Cancel" Command="{Binding CancelCommand}" />
-                                            <Button Theme="{DynamicResource Overlay.PrimaryButton}" Content="Renew" Command="{Binding ConfirmTokenCommand}" />
-                                        </StackPanel>
-                                        <!-- The token that is stored is never loaded into the page; the new one takes its place. -->
-                                        <TextBox Name="RenewBox" PasswordChar="●" PlaceholderText="New access token" Text="{Binding NewToken}">
-                                            <TextBox.KeyBindings>
-                                                <KeyBinding Gesture="Enter" Command="{Binding ConfirmTokenCommand}" />
-                                            </TextBox.KeyBindings>
-                                        </TextBox>
+                                <!-- The secret is gone, as after Meerkat was installed anew: said where the account stands, with the way out. -->
+                                <Border Margin="28,8,0,0"
+                                        Padding="10,7"
+                                        CornerRadius="6"
+                                        Background="{DynamicResource Overlay.WarningSurface}"
+                                        IsVisible="{Binding IsMissing}">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right"
+                                                Theme="{StaticResource QuietLink}"
+                                                Classes="accent"
+                                                Margin="12,0,0,0"
+                                                VerticalAlignment="Center"
+                                                Content="Enter again …"
+                                                Command="{Binding RenewCommand}"
+                                                IsVisible="{Binding IsIdle}" />
+                                        <TextBlock Text="{Binding MissingText}" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource Overlay.Warning}" />
                                     </DockPanel>
+                                </Border>
 
-                                    <!-- Removing asks first, in the row: the token is gone with it. -->
-                                    <DockPanel Margin="0,8,0,2" IsVisible="{Binding IsRemoving}">
-                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="12,0,0,0">
-                                            <Button Content="Cancel" Command="{Binding CancelCommand}" />
-                                            <Button Theme="{DynamicResource Overlay.PrimaryButton}" Content="Remove" Command="{Binding ConfirmRemovalCommand}" />
-                                        </StackPanel>
-                                        <TextBlock Text="{Binding RemovalQuestion}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                <!-- Renewing asks for the secret anew. What is no secret stands there already. -->
+                                <StackPanel Margin="28,2,0,2" IsVisible="{Binding IsRenewing}">
+                                    <ItemsControl ItemsSource="{Binding Ids}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="local:AccountIdField">
+                                                <StackPanel>
+                                                    <TextBlock Classes="field" Theme="{DynamicResource Overlay.FormLabel}" Text="{Binding Label}" />
+                                                    <TextBox Text="{Binding Value}" />
+                                                    <TextBlock Classes="refused" Text="{Binding Error}" IsVisible="{Binding HasError}" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Theme="{DynamicResource Overlay.Hint}" Margin="0,4,0,0" Text="Stays as it is unless you change it." IsVisible="{Binding HasIds}" />
+                                    <TextBlock Classes="field" Theme="{DynamicResource Overlay.FormLabel}" Text="{Binding NewSecretLabel}" />
+                                    <!-- The secret that is stored is never loaded into the page; the new one takes its place. -->
+                                    <TextBox Name="RenewBox" PasswordChar="●" Text="{Binding NewSecret}" IsVisible="{Binding !IsKeyFile}">
+                                        <TextBox.KeyBindings>
+                                            <KeyBinding Gesture="Enter" Command="{Binding ConfirmRenewCommand}" />
+                                            <KeyBinding Gesture="Escape" Command="{Binding CancelCommand}" />
+                                        </TextBox.KeyBindings>
+                                    </TextBox>
+                                    <DockPanel IsVisible="{Binding IsKeyFile}">
+                                        <Button DockPanel.Dock="Right" Margin="12,0,0,0" Content="Choose a file …" Click="OnChooseRenewedKeyFile" />
+                                        <TextBlock Text="{Binding NewKeyFileName}" FontFamily="{DynamicResource Overlay.MonoFont}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                     </DockPanel>
+                                    <TextBlock Classes="refused" Text="{Binding SecretError}" IsVisible="{Binding HasSecretError}" />
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,10,0,0">
+                                        <Button Content="Cancel" Command="{Binding CancelCommand}" />
+                                        <Button Theme="{DynamicResource Overlay.PrimaryButton}" Content="Renew" Command="{Binding ConfirmRenewCommand}" />
+                                    </StackPanel>
+                                </StackPanel>
 
+                                <!-- Removing asks first, in the row, and names who loses access. -->
+                                <StackPanel Margin="28,8,0,2" IsVisible="{Binding IsRemoving}">
+                                    <TextBlock Text="{Binding RemovalQuestion}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <TextBlock Classes="state" FontSize="11" Text="{Binding RemovalConsequence}" />
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,8,0,0">
+                                        <Button Content="Cancel" Command="{Binding CancelCommand}" />
+                                        <Button Content="Remove"
+                                                Background="{DynamicResource Overlay.Danger}"
+                                                Foreground="{DynamicResource Overlay.OnAccent}"
+                                                Command="{Binding ConfirmRemovalCommand}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
+
+        <!-- A new account: first what it is, then its fields. -->
+        <Border Name="NewAccount" Classes="card" Padding="16,14" Margin="0,10,0,0" IsVisible="{Binding IsAdding, FallbackValue=False}">
+            <StackPanel>
+                <StackPanel Name="KindChooser" IsVisible="{Binding IsChoosingKind}">
+                    <TextBlock Text="New account" FontSize="13" FontWeight="SemiBold" />
+                    <TextBlock Classes="field" Theme="{DynamicResource Overlay.FormLabel}" Text="What do you have?" />
+                    <ItemsControl ItemsSource="{Binding Kinds}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="2" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="local:AccountKindChoice">
+                                <Button Theme="{StaticResource KindTile}" Classes.chosen="{Binding IsChosen}" Margin="0,0,8,8" Command="{Binding ChooseCommand}">
+                                    <DockPanel>
+                                        <accounts:AccountKindIcon DockPanel.Dock="Left" Kind="{Binding Kind}" Margin="0,0,10,0" />
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" />
+                                            <TextBlock Classes="state" Text="{Binding Examples}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,2,8,0">
+                        <Button Content="Cancel" Command="{Binding CancelAddCommand}" />
+                        <Button Name="NextButton" Theme="{DynamicResource Overlay.PrimaryButton}" Content="Next" Command="{Binding NextCommand}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Name="NewAccountForm" IsVisible="{Binding IsEntering}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Theme="{StaticResource QuietLink}" Content="‹ Type" Command="{Binding BackToKindCommand}" />
+                        <accounts:AccountKindIcon DockPanel.Dock="Left" Kind="{Binding NewKind}" Margin="0,0,10,0" />
+                        <TextBlock Name="NewTitle" Text="{Binding NewTitle}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <TextBlock Classes="field" Theme="{DynamicResource Overlay.FormLabel}" Text="Name" />
+                    <TextBox Name="NewNameBox" PlaceholderText="Such as GitLab Acme, read only" Text="{Binding NewName}" />
+                    <TextBlock Classes="refused" Text="{Binding NameError}" IsVisible="{Binding HasNameError}" />
+                    <ItemsControl Name="NewIds" ItemsSource="{Binding NewIds}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="local:AccountIdField">
+                                <StackPanel>
+                                    <TextBlock Classes="field" Theme="{DynamicResource Overlay.FormLabel}" Text="{Binding Label}" />
+                                    <TextBox Text="{Binding Value}" FontFamily="{DynamicResource Overlay.MonoFont}" />
                                     <TextBlock Classes="refused" Text="{Binding Error}" IsVisible="{Binding HasError}" />
                                 </StackPanel>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <TextBlock Name="NoAccounts" Theme="{DynamicResource Overlay.Hint}" Text="No accounts yet." Margin="0,12,0,0" IsVisible="{Binding !HasAccounts, FallbackValue=False}" />
-                <Button Name="AddAccount"
-                        Theme="{StaticResource QuietLink}"
-                        Classes="accent"
-                        HorizontalAlignment="Left"
-                        Margin="0,11"
-                        Content="+ Add an account …"
-                        Command="{Binding AddCommand}"
-                        IsVisible="{Binding !IsAdding, FallbackValue=True}" />
-                <StackPanel Name="NewAccount" Margin="0,12,0,14" IsVisible="{Binding IsAdding, FallbackValue=False}">
-                    <TextBlock Text="New account" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,8" />
-                    <TextBox Name="NewNameBox" PlaceholderText="Name, such as GitLab Acme, read only" Text="{Binding NewName}" />
-                    <TextBox Name="NewTokenBox" Margin="0,6,0,0" PasswordChar="●" PlaceholderText="Access token" Text="{Binding NewToken}">
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Classes="field" Theme="{DynamicResource Overlay.FormLabel}" Text="{Binding NewSecretLabel}" />
+                    <TextBox Name="NewSecretBox" PasswordChar="●" Text="{Binding NewSecret}" IsVisible="{Binding !IsKeyFile}">
                         <TextBox.KeyBindings>
                             <KeyBinding Gesture="Enter" Command="{Binding ConfirmAddCommand}" />
                         </TextBox.KeyBindings>
                     </TextBox>
-                    <TextBlock Classes="refused" Text="{Binding Error}" IsVisible="{Binding HasError}" />
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,10,0,0">
+                    <StackPanel IsVisible="{Binding IsKeyFile}">
+                        <DockPanel>
+                            <Button Name="ChooseKeyFile" DockPanel.Dock="Right" Margin="12,0,0,0" Content="Choose a file …" Click="OnChooseNewKeyFile" />
+                            <TextBlock Name="NewKeyFileName" Text="{Binding NewKeyFileName}" FontFamily="{DynamicResource Overlay.MonoFont}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                        <TextBlock Theme="{DynamicResource Overlay.Hint}" Margin="0,6,0,0" TextWrapping="Wrap" Text="Meerkat stores the content. You can delete or move the file afterwards." />
+                    </StackPanel>
+                    <TextBlock Classes="refused" Text="{Binding SecretError}" IsVisible="{Binding HasSecretError}" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,12,0,0">
                         <Button Content="Cancel" Command="{Binding CancelAddCommand}" />
-                        <Button Theme="{DynamicResource Overlay.PrimaryButton}" Content="Add account" Command="{Binding ConfirmAddCommand}" />
+                        <Button Name="ConfirmAdd" Theme="{DynamicResource Overlay.PrimaryButton}" Content="Add account" Command="{Binding ConfirmAddCommand}" />
                     </StackPanel>
                 </StackPanel>
             </StackPanel>
         </Border>
 
-        <!-- What the page promises about a token, and what it does not. -->
+        <!-- What the page promises about a secret, and what it does not. -->
         <TextBlock Name="AccountsInfo"
                    Theme="{DynamicResource Overlay.Hint}"
                    Margin="2,10,2,0"

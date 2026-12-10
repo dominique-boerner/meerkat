@@ -1,6 +1,7 @@
 using Meerkat.Abstractions;
 using Meerkat.Abstractions.Accounts;
 using Meerkat.Abstractions.Notes;
+using Meerkat.App.Accounts;
 using Meerkat.App.Diagnostics;
 
 namespace Meerkat.App.Overlay;
@@ -360,7 +361,47 @@ public sealed class MeerkatApps
 
         public IDisposable Add(MachineAction action) => apps._machines.Add(owner, action);
 
-        public IMeerkatAccounts Accounts => apps._accounts;
+        public IMeerkatAccounts Accounts { get; } = new OwnedAccounts(apps._accounts, owner);
+    }
+
+    /// <summary>
+    /// The accounts as one plugin sees them: the same accounts, and Meerkat knows who asks. So the field
+    /// says who gets what is chosen, and the page Accounts says who uses what.
+    /// </summary>
+    private sealed class OwnedAccounts(IMeerkatAccounts accounts, string owner) : IMeerkatAccounts
+    {
+        public event EventHandler? Changed
+        {
+            add => accounts.Changed += value;
+            remove => accounts.Changed -= value;
+        }
+
+        public string? Recipient => owner == BuiltIn ? null : owner;
+
+        public IReadOnlyList<Account> All() => accounts.All();
+
+        public IReadOnlyList<Account> All(AccountKind kind) => accounts.All(kind);
+
+        public Account? Find(string? id) => accounts.Find(id);
+
+        public AccountCredentials? Read(string? accountId) => accounts.Read(accountId);
+
+        public string? ReadToken(string? accountId) => accounts.ReadToken(accountId);
+
+        public bool HasSecret(string? accountId) => accounts.HasSecret(accountId);
+
+        public AccountAddResult Add(AccountDraft draft) => accounts.Add(draft);
+
+        public AccountAddResult Add(string name, string token) => accounts.Add(name, token);
+
+        public void Uses(IEnumerable<string?> accountIds, string? by = null)
+        {
+            // What belongs to Meerkat says what it is; a plugin is known by its name unless it names a widget of its own.
+            if (accounts is AccountRegistry registry && (by ?? Recipient) is { Length: > 0 } name)
+            {
+                registry.SetUses($"{owner}/{by}", name, accountIds);
+            }
+        }
     }
 
     /// <summary>Stands in where nothing keeps accounts, as in a test of something else.</summary>
@@ -374,8 +415,8 @@ public sealed class MeerkatApps
 
         public IReadOnlyList<Account> All() => [];
 
-        public string? ReadToken(string? accountId) => null;
+        public AccountCredentials? Read(string? accountId) => null;
 
-        public AccountAddResult Add(string name, string token) => AccountAddResult.Failed("Accounts cannot be kept here.");
+        public AccountAddResult Add(AccountDraft draft) => AccountAddResult.Failed("Accounts cannot be kept here.");
     }
 }

@@ -701,7 +701,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string? PageSubtitle =>
         IsGeneralSelected ? "How Meerkat starts and stays out of your way."
         : IsMachinesSelected ? "Servers Meerkat connects to over SSH. Docker and Server use them."
-        : IsAccountsSelected ? "Access tokens, entered once. Widgets and plugins use the account you choose for them."
+        : IsAccountsSelected ? "Sign-in details, entered once. Widgets and plugins only ask which account to use."
         : IsShortcutsSelected ? ShortcutsSubtitle
         : IsPluginsSelected ? PluginSubtitle
         : IsAboutSelected ? "Your version, updates and where to get help."
@@ -801,6 +801,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Shows the page of the accounts.</summary>
     public void SelectAccounts()
     {
+        // Who uses an account may have changed on another page since this one was filled.
+        Accounts?.Refresh();
         if (NavigationItems.FirstOrDefault(item => item.Title == AccountsTitle && item.Widget is null) is { } item)
         {
             SelectedItem = item;

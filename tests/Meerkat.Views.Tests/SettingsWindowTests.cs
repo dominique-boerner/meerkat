@@ -269,7 +269,7 @@ public sealed class SettingsWindowTests : IDisposable
     });
 
     [Fact]
-    public Task AccountsPage_EntersATokenOnce_AndRenewsRenamesAndRemovesIt() => Headless.Run(() =>
+    public Task AccountsPage_EntersSignInDetailsOnce_AndRenewsRenamesAndRemovesThem() => Headless.Run(() =>
     {
         var accounts = new AccountRegistry(new FakeStore(), new Secrets());
         var (window, viewModel) = Show(accounts: accounts);
@@ -280,21 +280,37 @@ public sealed class SettingsWindowTests : IDisposable
 
         var page = Assert.Single(window.Visible<AccountsView>());
         var texts = Texts(window);
-        Assert.Contains("Access tokens, entered once. Widgets and plugins use the account you choose for them.", texts);
-        Assert.Contains("No accounts yet.", texts);
+        Assert.Contains("Sign-in details, entered once. Widgets and plugins only ask which account to use.", texts);
+        Assert.Contains("No accounts yet", texts);
 
-        // The page says where a token is kept, and that a plugin that is given an account gets its token.
-        Assert.Contains(texts, text => text is not null && text.Contains("keyring of your system") && text.Contains("a plugin as well"));
+        // With no account, the page shows the four kinds by their signs and one button in its middle.
+        Assert.Equal(4, page.FindControl<Border>("NoAccounts")!.Visible<AccountKindIcon>().Count());
+        Assert.False(IsShown(window, "AddAccount"));
+
+        // The page says where a secret is kept, and that a plugin that is given an account gets its data.
+        Assert.Contains("Secrets stay in your system's keyring, never in settings.json. Choosing an account for a plugin gives that plugin its data.", texts);
         Picture(window, "accounts-empty");
 
-        // A new account is entered below the rows, and what is no account is said there.
-        window.Click(page.FindControl<Button>("AddAccount")!);
-        Assert.True(IsShown(window, "NewAccount"));
-        Assert.False(IsShown(window, "AddAccount"));
+        // First the kind, with what each is for.
+        window.Click(page.FindControl<Button>("AddFirstAccount")!);
+        Assert.True(IsShown(window, "KindChooser"));
+        Assert.False(IsShown(window, "NoAccounts"));
+        texts = Texts(window);
+        Assert.Contains("What do you have?", texts);
+        Assert.Contains("App Store Connect (.p8)", texts);
+        Picture(window, "accounts-kind");
+        window.Click(window.ButtonWith("Next"));
+
+        // Then its fields, and what is wrong below each of them.
+        Assert.True(IsShown(window, "NewAccountForm"));
+        Assert.Contains("New account · Token", Texts(window));
         window.Click(window.ButtonWith("Add account"));
-        Assert.Contains("Give the account a name.", Texts(window));
+        texts = Texts(window);
+        Assert.Contains("Give the account a name.", texts);
+        Assert.Contains("Enter the access token.", texts);
+        Picture(window, "accounts-errors");
         page.FindControl<TextBox>("NewNameBox")!.Text = "GitLab Acme, read only";
-        var token = page.FindControl<TextBox>("NewTokenBox")!;
+        var token = page.FindControl<TextBox>("NewSecretBox")!;
         Assert.Equal((char)0x25CF, token.PasswordChar);
         token.Text = "glpat-old";
         Picture(window, "accounts-new");
@@ -303,38 +319,68 @@ public sealed class SettingsWindowTests : IDisposable
         var account = Assert.Single(accounts.All());
         Assert.Equal("glpat-old", accounts.ReadToken(account.Id));
         Assert.False(IsShown(window, "NewAccount"));
+        Assert.True(IsShown(window, "AddAccount"));
         texts = Texts(window);
         Assert.Contains("GitLab Acme, read only", texts);
-        Assert.Contains("Token kept in the keyring of your system", texts);
-        Assert.DoesNotContain("No accounts yet.", texts);
+        Assert.Contains("Token · stored", texts);
+        Assert.DoesNotContain("No accounts yet", texts);
         Assert.DoesNotContain(texts, text => text is not null && text.Contains("glpat"));
 
         // The navigation says how many there are.
         Assert.Equal("1", Assert.Single(window.Visible<TextBlock>(), text => text.Classes.Contains("count")).Text);
+
+        // Another kind has other fields: a key file is chosen, and its IDs may be left out here.
+        window.Click(page.FindControl<Button>("AddAccount")!);
+        window.Click(window.Visible<Button>().Single(button => button.DataContext is AccountKindChoice { Kind: AccountKind.KeyFile }));
+        window.Click(window.ButtonWith("Next"));
+        texts = Texts(window);
+        Assert.Contains("New account · Key file", texts);
+        Assert.Contains("First ID (optional)", texts);
+        Assert.Contains("No file chosen", texts);
+        Assert.False(IsShown(window, "NewSecretBox"));
+        page.FindControl<TextBox>("NewNameBox")!.Text = "App Store Connect";
+        viewModel.Accounts!.SetKeyFile("AuthKey_2X9R4HXF52.p8", "-----BEGIN PRIVATE KEY-----\nMIGT\n-----END PRIVATE KEY-----\n");
+        Headless.Settle(window);
+        Picture(window, "accounts-key-file");
+        window.Click(window.ButtonWith("Add account"));
+        Assert.Equal(2, accounts.All().Count);
+        Assert.Contains("Key file · file stored", Texts(window));
+        accounts.Remove(accounts.All(AccountKind.KeyFile)[0].Id);
+        Headless.Settle(window);
+
+        // Who uses an account stands in its row.
+        accounts.Uses([account.Id], "Git");
+        Headless.Settle(window);
+        Assert.Contains("Token · stored · used by Git", Texts(window));
         Picture(window, "accounts");
 
         // A token that ran out is renewed in the row of its account, and is the new one for whatever uses it.
-        window.Click(window.ButtonWith("Renew token"));
+        window.Click(window.ButtonWith("Renew"));
         Assert.DoesNotContain(window.Visible<Button>(), button => button.Content as string == "Rename");
+        Assert.Contains("New token", Texts(window));
         window.Click(window.ButtonWith("Renew"));
         Assert.Contains("Enter the access token.", Texts(window));
         window.Visible<TextBox>().Single(box => box.Name == "RenewBox").Text = "glpat-new";
         Picture(window, "accounts-renew");
         window.Click(window.ButtonWith("Renew"));
         Assert.Equal("glpat-new", accounts.ReadToken(account.Id));
-        Assert.NotNull(window.ButtonWith("Renew token"));
+        Assert.NotNull(window.ButtonWith("Rename"));
 
+        // The name turns into its field where it stands.
         window.Click(window.ButtonWith("Rename"));
         var name = window.Visible<TextBox>().Single(box => box.Name == "RenameBox");
         Assert.Equal("GitLab Acme, read only", name.Text);
+        Picture(window, "accounts-rename");
         name.Text = "GitLab Acme";
-        window.Click(window.Visible<Button>().Single(button => button.Content as string == "Rename"));
+        window.Click(window.ButtonWith("Save"));
         Assert.Equal("GitLab Acme", accounts.Find(account.Id)?.Name);
         Assert.Contains("GitLab Acme", Texts(window));
 
-        // Removing asks first, in the row, and says what it costs.
+        // Removing asks first, in the row, and names who loses access.
         window.Click(window.ButtonWith("Remove …"));
-        Assert.Contains("Remove GitLab Acme? Its token is deleted, and whatever uses the account loses access.", Texts(window));
+        texts = Texts(window);
+        Assert.Contains("Remove “GitLab Acme”?", texts);
+        Assert.Contains("Git uses it and will lose access until you choose another account.", texts);
         Picture(window, "accounts-remove");
         window.Click(window.ButtonWith("Cancel"));
         Assert.Single(accounts.All());
@@ -343,16 +389,17 @@ public sealed class SettingsWindowTests : IDisposable
 
         Assert.Empty(accounts.All());
         Assert.Null(accounts.ReadToken(account.Id));
-        Assert.Contains("No accounts yet.", Texts(window));
+        Assert.Contains("No accounts yet", Texts(window));
         window.Close();
     });
 
     [Fact]
-    public Task AccountsPage_SaysWhenTheKeyringHoldsNoTokenForAnAccount() => Headless.Run(() =>
+    public Task AccountsPage_SaysWhenTheKeyringHoldsNoSecretForAnAccount() => Headless.Run(() =>
     {
         var secrets = new Secrets();
         var accounts = new AccountRegistry(new FakeStore(), secrets);
-        var account = accounts.Add("GitLab Acme", "glpat-1").Account!;
+        var account = accounts.Add(new AccountDraft { Name = "Cloudflare Access", Kind = AccountKind.IdAndSecret, Ids = ["8c1e.access"], Secret = "cf-1" }).Account!;
+        accounts.Uses([account.Id], "Services");
 
         // The keyring was emptied, or the settings came from another computer.
         secrets.Delete("account/" + account.Id);
@@ -360,14 +407,24 @@ public sealed class SettingsWindowTests : IDisposable
         viewModel.SelectAccounts();
         Headless.Settle(window);
 
-        var state = window.Visible<TextBlock>().Single(text => text.Classes.Contains("state") && text.Classes.Contains("missing"));
-        Assert.Equal("The keyring of your system holds no token for this account. Renew it.", state.Text);
+        var texts = Texts(window);
+        Assert.Contains("The secret is no longer in your system's keyring. Services can't sign in.", texts);
+        Assert.Contains("ID and secret · ID 8c1e.access · used by Services", texts);
+        Assert.DoesNotContain(window.Visible<Button>(), button => button.Content as string == "Renew");
+        Picture(window, "accounts-missing");
 
-        window.Click(window.ButtonWith("Renew token"));
-        window.Visible<TextBox>().Single(box => box.Name == "RenewBox").Text = "glpat-2";
+        // "Enter again" is renewing: the ID stands there already, the secret is asked for.
+        window.Click(window.ButtonWith("Enter again …"));
+        texts = Texts(window);
+        Assert.Contains("New secret", texts);
+        Assert.Contains("Stays as it is unless you change it.", texts);
+        window.Visible<TextBox>().Single(box => box.Name == "RenewBox").Text = "cf-2";
         window.Click(window.ButtonWith("Renew"));
 
-        Assert.Contains("Token kept in the keyring of your system", Texts(window));
+        texts = Texts(window);
+        Assert.Contains("ID and secret · ID 8c1e.access · secret stored · used by Services", texts);
+        Assert.DoesNotContain(texts, text => text is not null && text.StartsWith("The secret is no longer", StringComparison.Ordinal));
+        Assert.Equal("cf-2", accounts.Read(account.Id)!.Secret);
         window.Close();
     });
 
@@ -610,16 +667,14 @@ public sealed class SettingsWindowTests : IDisposable
         var account = window.FindControl<AccountInput>("NewPluginListAccount")!;
         Assert.True(account.IsEffectivelyVisible);
         Assert.False(window.FindControl<Button>("AddPluginList")!.IsEffectivelyEnabled);
-        var choice = account.Visible<ComboBox>().Single();
-        Assert.Equal(1, choice.ItemCount);
-        choice.SelectedIndex = 0;
+        Headless.Click(window, account.Visible<Button>().Single(button => button.Name == "NewAccountButton"));
         Headless.Settle(window);
         var boxes = account.Visible<TextBox>().ToList();
         Assert.Equal(2, boxes.Count);
         Assert.Equal('●', boxes[1].PasswordChar);
         boxes[0].Text = "GitLab Acme";
         boxes[1].Text = "glpat-of-the-team";
-        Headless.Click(window, account.Visible<Button>().Single(button => button.Content as string == "Add account"));
+        Headless.Click(window, account.Visible<Button>().Single(button => button.Content as string == "Add and use"));
         Headless.Settle(window);
 
         Assert.Equal("GitLab Acme", Assert.Single(accounts.All()).Name);

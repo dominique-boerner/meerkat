@@ -201,6 +201,12 @@ public sealed class AccountRowViewModel(WidgetAccountOption option, IMeerkatAcco
     /// <summary>Where the field takes the accounts from; null where the page is shown without any, and the field offers nothing then.</summary>
     public IMeerkatAccounts? Accounts => accounts;
 
+    /// <summary>Which kind of account the widget needs; the field offers no other.</summary>
+    public AccountKind Kind => option.Kind;
+
+    /// <summary>What the IDs of a key file are called, where the widget names them.</summary>
+    public IReadOnlyList<string>? IdLabels => option.IdLabels;
+
     public string? AccountId
     {
         get => option.Get();

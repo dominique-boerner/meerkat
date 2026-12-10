@@ -19,13 +19,17 @@ lower edge, and opens at that size the next time.
 - *Shortcuts* holds all hotkeys: those of Meerkat and those the widgets bring.
 - *Machines* is where other machines are entered, once for all widgets: name, address, user, port
   and how to sign in. See [Other machines](machines.md).
-- *Accounts* is where access tokens are entered, once for everything that needs one: a name and the
-  token, such as "GitLab Acme, read only". A widget or a plugin that needs a token then only asks
-  which account to use. A token is kept in the keyring of your system, never in the settings file,
-  and is not shown again once it is entered. *Renew token* puts a new one in the place of one that
-  ran out, for everything that uses the account; *Remove* deletes the token, and whatever used the
-  account says that it lacks access. Whatever you choose an account for gets its token, a plugin as
-  well.
+- *Accounts* is where sign-in details are entered, once for everything that needs them. An account
+  has a name, such as "GitLab Acme, read only", and one of four kinds: a token, a user name and
+  password, an ID and secret, or a key file with up to two IDs. A widget or a plugin that signs in
+  somewhere then only asks which account to use, and offers the accounts of the kind it needs. A
+  secret is kept in the keyring of your system, never in the settings file, and is not shown again
+  once it is entered; of a key file Meerkat keeps the content, so the file can go afterwards. The
+  row of an account says who uses it. *Renew* puts new details in the place of ones that ran out,
+  for everything that uses the account; *Remove* names who loses access before it deletes the
+  secret. Where the keyring no longer holds the secret, as after moving to another computer, the
+  row says so and *Enter again* takes it anew. Whatever you choose an account for gets its
+  details, a plugin as well.
 - *About* says which version runs and holds everything about updates: looking for one, the release
   notes of a newer version, and how updates are looked for. See [Updates](updates.md).
 - Every widget has a page of its own, with the switch that turns the widget on and off. A widget
