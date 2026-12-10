@@ -13,7 +13,8 @@ public static class WidgetSettingsPages
     /// widget that describes none is shown with its own. Null for a widget that has nothing to set.
     /// </summary>
     /// <param name="accounts">The accounts of the user, for a widget that asks for one among its options.</param>
-    public static (Control? View, string? Description) Create(IOverlayWidget widget, IMeerkatAccounts? accounts = null)
+    /// <param name="openUrl">Opens an address in the browser of the user, for an action that is a link.</param>
+    public static (Control? View, string? Description) Create(IOverlayWidget widget, IMeerkatAccounts? accounts = null, Action<Uri>? openUrl = null)
     {
         if (widget.Settings is not { } described)
         {
@@ -23,7 +24,7 @@ public static class WidgetSettingsPages
 #pragma warning restore CS0618
         }
 
-        var page = new WidgetOptionsViewModel(described, accounts);
+        var page = new WidgetOptionsViewModel(described, accounts, openUrl);
         return (page.HasContent ? new WidgetOptionsView { DataContext = page } : null, described.Description);
     }
 }

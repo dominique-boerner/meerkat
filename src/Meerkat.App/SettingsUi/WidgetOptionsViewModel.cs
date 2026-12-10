@@ -228,6 +228,114 @@ public sealed class AccountRowViewModel(WidgetAccountOption option, IMeerkatAcco
     }
 }
 
+/// <summary>Something to press: a button that answers with a line, or a link that opens a page in the browser.</summary>
+public sealed partial class ActionRowViewModel(WidgetActionOption option, Action<Uri>? openUrl) : OptionRowViewModel(option)
+{
+    private CancellationTokenSource? _running;
+
+    /// <summary>What the action came to; null before it ran, and again once something on the page changed.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasResult))]
+    [NotifyPropertyChangedFor(nameof(ResultText))]
+    [NotifyPropertyChangedFor(nameof(IsGood))]
+    [NotifyPropertyChangedFor(nameof(IsBad))]
+    private WidgetActionResult? _result;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanRun))]
+    private bool _isRunning;
+
+    public string Label => option.Label;
+
+    /// <summary>What the link says: that it leaves Meerkat is said by the arrow.</summary>
+    public string LinkLabel => $"{option.Label} ↗";
+
+    /// <summary>True for an action that only opens an address; it is drawn as a link and has no result.</summary>
+    public bool IsLink => option.Run is null && option.Url is not null;
+
+    public bool IsButton => option.Run is not null;
+
+    public bool CanRun => !IsRunning;
+
+    /// <summary>False for a result that says nothing, such as that of an action that is simply done.</summary>
+    public bool HasResult => Result is { Message.Length: > 0 };
+
+    public string? ResultText => Result?.Message;
+
+    public bool IsGood => Result is { Succeeded: true };
+
+    public bool IsBad => Result is { Succeeded: false };
+
+    /// <summary>What ran last, for whoever waits for it.</summary>
+    public Task Running { get; private set; } = Task.CompletedTask;
+
+    // An action sets nothing, so there is nothing to set back.
+    public override bool DiffersFromDefault => false;
+
+    [RelayCommand]
+    private void Run()
+    {
+        if (option.Run is not null && !IsRunning)
+        {
+            Running = RunAsync(option.Run);
+        }
+    }
+
+    [RelayCommand]
+    private void Open()
+    {
+        if (option.Url is { } url)
+        {
+            openUrl?.Invoke(url);
+        }
+    }
+
+    public override void Reset()
+    {
+    }
+
+    // What the action said may no longer hold once something on the page changed, so it is taken away.
+    public override void Refresh()
+    {
+        if (!IsRunning)
+        {
+            Result = null;
+        }
+
+        base.Refresh();
+    }
+
+    /// <summary>Ends what still runs; the page is going away.</summary>
+    internal void Cancel() => _running?.Cancel();
+
+    private async Task RunAsync(Func<CancellationToken, Task<WidgetActionResult>> run)
+    {
+        var running = _running = new CancellationTokenSource();
+        Result = null;
+        IsRunning = true;
+        try
+        {
+            Result = await run(running.Token);
+        }
+        catch (OperationCanceledException) when (running.IsCancellationRequested)
+        {
+            // The settings were closed while it ran: nobody is there to read an answer.
+        }
+#pragma warning disable CA1031 // What a plugin throws is told on the page; it must not take the settings down.
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            Result = WidgetActionResult.Failure(exception.Message);
+        }
+        finally
+        {
+            IsRunning = false;
+            _running = null;
+            running.Dispose();
+        }
+    }
+}
+
 /// <summary>
 /// The settings page of a widget, drawn from what the widget says can be set: what the widget draws
 /// by itself, then the options most people set, then the options few change, folded away.
@@ -237,9 +345,10 @@ public sealed class WidgetOptionsViewModel : ObservableObject
     private readonly List<OptionRowViewModel> _rows;
 
     /// <param name="accounts">The accounts of the user, for an option that asks for one.</param>
-    public WidgetOptionsViewModel(IWidgetSettings settings, IMeerkatAccounts? accounts = null)
+    /// <param name="openUrl">Opens an address in the browser of the user, for an action that is a link.</param>
+    public WidgetOptionsViewModel(IWidgetSettings settings, IMeerkatAccounts? accounts = null, Action<Uri>? openUrl = null)
     {
-        _rows = [.. settings.Options.Select(option => Row(option, accounts))];
+        _rows = [.. settings.Options.Select(option => Row(option, accounts, openUrl))];
         foreach (var row in _rows)
         {
             row.Changed = Refresh;
@@ -255,6 +364,11 @@ public sealed class WidgetOptionsViewModel : ObservableObject
 
         // The widget lives as long as Meerkat, this page as long as the settings window: the widget must not keep it alive.
         RefreshWhenChanged(settings, new WeakReference<WidgetOptionsViewModel>(this));
+        if (accounts is not null)
+        {
+            // An account that was renewed or removed changes what an option says of it, and what an action found.
+            RefreshWhenChanged(accounts, new WeakReference<WidgetOptionsViewModel>(this));
+        }
     }
 
     /// <summary>What most people set, shown at once.</summary>
@@ -283,14 +397,20 @@ public sealed class WidgetOptionsViewModel : ObservableObject
     /// <summary>False for a widget that says it has settings and then names none.</summary>
     public bool HasContent => _rows.Count > 0 || HasSection;
 
-    private static OptionRowViewModel Row(WidgetOption option, IMeerkatAccounts? accounts) => option switch
+    private static OptionRowViewModel Row(WidgetOption option, IMeerkatAccounts? accounts, Action<Uri>? openUrl) => option switch
     {
         WidgetToggleOption toggle => new ToggleRowViewModel(toggle),
         WidgetChoiceOption choice => new ChoiceRowViewModel(choice),
         WidgetTextOption text => new TextRowViewModel(text),
         WidgetAccountOption account => new AccountRowViewModel(account, accounts),
+        WidgetActionOption action => Action(action, openUrl),
         _ => throw new NotSupportedException($"The settings cannot draw an option of the kind {option.GetType().Name}."),
     };
+
+    private static ActionRowViewModel Action(WidgetActionOption action, Action<Uri>? openUrl) =>
+        (action.Run is null) == (action.Url is null)
+            ? throw new NotSupportedException($"The action '{action.Title}' needs either Run or Url, and not both.")
+            : new ActionRowViewModel(action, openUrl);
 
     private static void RefreshWhenChanged(IWidgetSettings settings, WeakReference<WidgetOptionsViewModel> page)
     {
@@ -306,6 +426,32 @@ public sealed class WidgetOptionsViewModel : ObservableObject
             {
                 settings.Changed -= OnChanged;
             }
+        }
+    }
+
+    private static void RefreshWhenChanged(IMeerkatAccounts accounts, WeakReference<WidgetOptionsViewModel> page)
+    {
+        accounts.Changed += OnChanged;
+
+        void OnChanged(object? sender, EventArgs e)
+        {
+            if (page.TryGetTarget(out var alive))
+            {
+                alive.Refresh();
+            }
+            else
+            {
+                accounts.Changed -= OnChanged;
+            }
+        }
+    }
+
+    /// <summary>Ends the actions that still run; the settings are being closed.</summary>
+    public void Close()
+    {
+        foreach (var action in _rows.OfType<ActionRowViewModel>())
+        {
+            action.Cancel();
         }
     }
 

@@ -35,6 +35,8 @@ for how they are meant to be used.
   title, the folders and the file of the note the user chose it on.
 - `IMeerkatApp.Notes.AddQuickNote` and `CreateNote` write a line to the scratchpad or a new note,
   while `CanWrite` is true. They need the contracts 2.2.
+- For something to press in the settings, such as "Test connection" or a link to the page a token is
+  made on, describe a `WidgetActionOption` instead of drawing a button. It needs the contracts 2.5.
 - For a token, a password or a key file, do not add a field of your own: describe a `WidgetAccountOption` or show
   `AccountInput` with the `Kind` you need, keep the id of the account, and read its details with `IMeerkatApp.Accounts.Read`
   when a request is made. It needs the contracts 2.5.

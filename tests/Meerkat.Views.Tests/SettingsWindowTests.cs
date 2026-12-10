@@ -1139,6 +1139,73 @@ public sealed class SettingsWindowTests : IDisposable
     });
 
     [Fact]
+    public Task PageOfAWidget_DrawsAnActionAsAButtonWithWhatItCameTo_AndALinkThatOpensAPage() => Headless.Run(() =>
+    {
+        var opened = new List<Uri>();
+        var answer = new TaskCompletionSource<WidgetActionResult>();
+        var options = new WidgetOptionsViewModel(
+            new Pressable
+            {
+                Options =
+                [
+                    new WidgetActionOption
+                    {
+                        Title = "Connection",
+                        Hint = "Signs in with the chosen account and reads one repository.",
+                        Label = "Test connection",
+                        Run = _ => answer.Task,
+                    },
+                    new WidgetActionOption
+                    {
+                        Title = "Token",
+                        Hint = "Needs the scope repo.",
+                        Label = "Create a token on github.com",
+                        Url = new Uri("https://github.com/settings/tokens/new?scopes=repo"),
+                    },
+                ],
+            },
+            openUrl: opened.Add);
+        var (window, viewModel) = Show(notesPage: new WidgetOptionsView { DataContext = options });
+        viewModel.SelectWidget("notes");
+        Headless.Settle(window);
+
+        // Title and hint at the left, the button at the right, as every other row; nothing is said before it ran.
+        var button = window.Visible<Button>().Single(candidate => candidate.Name == "ActionButton");
+        Assert.Contains("Test connection", Texts(window));
+        Assert.DoesNotContain(window.Visible<StackPanel>(), panel => panel.Name == "ActionResult");
+        Assert.Empty(window.Visible<Avalonia.Controls.Shapes.Arc>());
+        Picture(window, "action");
+
+        // While it runs, the button turns and is off.
+        window.Click(button);
+        Headless.Settle(window);
+        Assert.False(button.IsEnabled);
+        Assert.Single(window.Visible<Avalonia.Controls.Shapes.Arc>());
+        Picture(window, "action-running");
+
+        answer.SetResult(WidgetActionResult.Success("Connected as dominique-boerner"));
+        Headless.Settle(window);
+        Assert.True(button.IsEnabled);
+        Assert.Empty(window.Visible<Avalonia.Controls.Shapes.Arc>());
+        Assert.Contains("Connected as dominique-boerner", Texts(window));
+        Picture(window, "action-good");
+
+        // A link says that it leaves Meerkat, and opens the address.
+        var link = window.Visible<Button>().Single(candidate => candidate.Name == "ActionLinkButton");
+        Assert.Equal("Create a token on github.com ↗", link.Content);
+        window.Click(link);
+        Assert.Equal([new Uri("https://github.com/settings/tokens/new?scopes=repo")], opened);
+
+        answer = new TaskCompletionSource<WidgetActionResult>();
+        window.Click(button);
+        answer.SetResult(WidgetActionResult.Failure("401 · The token was rejected."));
+        Headless.Settle(window);
+        Assert.Contains("401 · The token was rejected.", Texts(window));
+        Picture(window, "action-bad");
+        window.Close();
+    });
+
+    [Fact]
     public Task PageOfAWidget_IsDrawnFromTheOptionsTheWidgetDescribes() => Headless.Run(() =>
     {
         var widget = new DescribedWidget();
@@ -1794,6 +1861,12 @@ public sealed class SettingsWindowTests : IDisposable
     // The page a widget draws itself is obsolete; that Meerkat still shows it is what this widget is for.
 #pragma warning disable CS0618
     /// <summary>A widget that says what can be set about it, and still has the page it drew before.</summary>
+    /// <summary>A widget whose settings are what the test says.</summary>
+    private sealed class Pressable : IWidgetSettings
+    {
+        public IReadOnlyList<WidgetOption> Options { get; init; } = [];
+    }
+
     private sealed class DescribedWidget : IOverlayWidget, IWidgetSettings, IWidgetSettingsPage
     {
         /// <summary>False for a widget built before options could be described.</summary>

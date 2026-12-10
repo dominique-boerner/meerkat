@@ -76,6 +76,7 @@ public sealed class DiskWidgetSettings(IWidgetSettingsStore store) : IWidgetSett
 | `WidgetChoiceOption` | Up to three answers as buttons side by side, more as a list | `Get` and `Set` speak of the `Id` of a `WidgetChoice`; the user reads its `Title`. |
 | `WidgetTextOption` | A field | Handed over when the user leaves the field or presses Enter. `Set` returns null once the value is stored, or what is wrong with it in a sentence, which is shown below the field; a value that was refused is not stored. `IsCode` is for what is read letter by letter, such as a path. |
 | `WidgetAccountOption` | The field for an account | For a widget that signs in somewhere: the user chooses one of their accounts of the `Kind` the widget names (a token unless it says otherwise) or adds one, see [Accounts](services.md#accounts). `Get` and `Set` speak of the `Id` of the account; `Set` gets null when the account was removed. *Reset to defaults* leaves it as it is. Needs the contracts 2.5. |
+| `WidgetActionOption` | A button, or a link | Something to press. With `Run` it is a button with the `Label`: it is busy while the action runs, and the message of the `WidgetActionResult` it returns stands below it, green for what went well and red for what did not, until something on the page changes. With `Url` it is a link that opens the address in the browser. Set one of the two. It needs the contracts 2.5. |
 
 Every option has a `Title` and may have a `Hint`, a line below the title that says what the option
 means. That line is where an explanation goes; there are no tooltips to find.

@@ -191,6 +191,98 @@ public sealed class WidgetOptionsTests
     }
 
     [Fact]
+    public async Task AnAction_SaysWhatItCameTo_UntilSomethingOnThePageChanges()
+    {
+        var accounts = new AccountRegistry(new InMemoryWidgetSettingsStore(), new InMemorySecretStore());
+        var connected = new Connected();
+        var page = new WidgetOptionsViewModel(connected, accounts);
+        var test = Assert.IsType<ActionRowViewModel>(page.Options[0]);
+        Assert.Equal(("Connection", "Test connection"), (test.Title, test.Label));
+        Assert.True(test.IsButton);
+        Assert.False(test.IsLink);
+        Assert.False(test.HasResult);
+
+        // While it runs the button is busy, and a second press starts nothing.
+        test.RunCommand.Execute(null);
+        Assert.True(test.IsRunning);
+        Assert.False(test.CanRun);
+        test.RunCommand.Execute(null);
+        connected.Answer.SetResult(WidgetActionResult.Success("Connected as dana"));
+        await test.Running;
+        Assert.Equal(1, connected.Runs);
+        Assert.False(test.IsRunning);
+        Assert.Equal((true, "Connected as dana", true, false), (test.HasResult, test.ResultText, test.IsGood, test.IsBad));
+
+        // It may no longer hold once an option changed, or the account it signed in with.
+        Assert.IsType<ToggleRowViewModel>(page.Options[2]).Value = true;
+        Assert.False(test.HasResult);
+
+        connected.Answer = new TaskCompletionSource<WidgetActionResult>();
+        test.RunCommand.Execute(null);
+        connected.Answer.SetResult(WidgetActionResult.Failure("401 · The token was rejected."));
+        await test.Running;
+        Assert.Equal((true, "401 · The token was rejected.", false, true), (test.HasResult, test.ResultText, test.IsGood, test.IsBad));
+        accounts.Add("GitLab", "glpat-1");
+        Assert.False(test.HasResult);
+
+        // What the widget throws is told as what went wrong; an action that is simply done says nothing.
+        connected.Answer = new TaskCompletionSource<WidgetActionResult>();
+        test.RunCommand.Execute(null);
+        connected.Answer.SetException(new InvalidOperationException("No server is set."));
+        await test.Running;
+        Assert.Equal(("No server is set.", true), (test.ResultText, test.IsBad));
+
+        connected.Answer = new TaskCompletionSource<WidgetActionResult>();
+        test.RunCommand.Execute(null);
+        connected.Answer.SetResult(WidgetActionResult.Done);
+        await test.Running;
+        Assert.False(test.HasResult);
+
+        // An action sets nothing: it counts as no change, and setting the rest back passes it by.
+        Assert.False(test.DiffersFromDefault);
+    }
+
+    [Fact]
+    public async Task AnActionThatStillRuns_IsCancelledWhenTheSettingsClose()
+    {
+        var connected = new Connected { WaitsForCancel = true };
+        var page = new WidgetOptionsViewModel(connected);
+        var test = Assert.IsType<ActionRowViewModel>(page.Options[0]);
+
+        test.RunCommand.Execute(null);
+        page.Close();
+        await test.Running;
+
+        Assert.True(connected.WasCancelled);
+        Assert.False(test.IsRunning);
+        Assert.False(test.HasResult);
+    }
+
+    [Fact]
+    public void AnActionWithAnAddress_IsALinkThatOpensIt()
+    {
+        var opened = new List<Uri>();
+        var page = new WidgetOptionsViewModel(new Connected(), openUrl: opened.Add);
+        var link = Assert.IsType<ActionRowViewModel>(page.Options[1]);
+        Assert.True(link.IsLink);
+        Assert.False(link.IsButton);
+        Assert.Equal("Create a token on github.com ↗", link.LinkLabel);
+
+        link.OpenCommand.Execute(null);
+
+        Assert.Equal([new Uri("https://github.com/settings/tokens/new?scopes=repo")], opened);
+        Assert.False(link.HasResult);
+    }
+
+    [Fact]
+    public void AnAction_IsEitherAButtonOrALink()
+    {
+        var neither = Assert.Throws<NotSupportedException>(() => new WidgetOptionsViewModel(new Unclear { Both = false }));
+        Assert.Equal("The action 'Connection' needs either Run or Url, and not both.", neither.Message);
+        Assert.Throws<NotSupportedException>(() => new WidgetOptionsViewModel(new Unclear { Both = true }));
+    }
+
+    [Fact]
     public void AWidgetThatNamesNothing_HasNoPage()
     {
         Assert.False(new WidgetOptionsViewModel(new Nothing()).HasContent);
@@ -305,6 +397,77 @@ public sealed class WidgetOptionsTests
                     AccountId = id;
                     Stored++;
                 },
+            },
+        ];
+    }
+
+    /// <summary>What a widget that signs in somewhere would offer to press.</summary>
+    private sealed class Connected : IWidgetSettings
+    {
+        public TaskCompletionSource<WidgetActionResult> Answer { get; set; } = new();
+
+        public int Runs { get; private set; }
+
+        public bool WaitsForCancel { get; init; }
+
+        public bool WasCancelled { get; private set; }
+
+        public bool Verbose { get; private set; }
+
+        public IReadOnlyList<WidgetOption> Options =>
+        [
+            new WidgetActionOption
+            {
+                Title = "Connection",
+                Hint = "Signs in with the chosen account and reads one repository.",
+                Label = "Test connection",
+                Run = RunAsync,
+            },
+            new WidgetActionOption
+            {
+                Title = "Token",
+                Hint = "Needs the scope repo.",
+                Label = "Create a token on github.com",
+                Url = new Uri("https://github.com/settings/tokens/new?scopes=repo"),
+            },
+            new WidgetToggleOption { Title = "Verbose", Get = () => Verbose, Set = value => Verbose = value },
+        ];
+
+        private async Task<WidgetActionResult> RunAsync(CancellationToken cancellationToken)
+        {
+            Runs++;
+            if (!WaitsForCancel)
+            {
+                return await Answer.Task;
+            }
+
+            try
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                WasCancelled = true;
+                throw;
+            }
+
+            return WidgetActionResult.Done;
+        }
+    }
+
+    /// <summary>An action that does not say what it is.</summary>
+    private sealed class Unclear : IWidgetSettings
+    {
+        public bool Both { get; init; }
+
+        public IReadOnlyList<WidgetOption> Options =>
+        [
+            new WidgetActionOption
+            {
+                Title = "Connection",
+                Label = "Test connection",
+                Run = Both ? _ => Task.FromResult(WidgetActionResult.Done) : null,
+                Url = Both ? new Uri("https://example.com") : null,
             },
         ];
     }

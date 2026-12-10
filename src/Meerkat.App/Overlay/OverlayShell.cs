@@ -927,7 +927,7 @@ public sealed class OverlayShell(
         try
         {
             // The field says whom an account is given to: the plugin the widget comes from, and nobody for a widget of Meerkat.
-            return WidgetSettingsPages.Create(hosted.Widget, apps.For(PluginOf(hosted) ?? MeerkatApps.BuiltIn).Accounts);
+            return WidgetSettingsPages.Create(hosted.Widget, apps.For(PluginOf(hosted) ?? MeerkatApps.BuiltIn).Accounts, commands.OpenUrl);
         }
         catch (Exception exception)
         {

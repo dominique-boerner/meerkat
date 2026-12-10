@@ -48,8 +48,8 @@ public interface IWidgetSettings
 
 /// <summary>
 /// Something that can be set about a widget. It is one of <see cref="WidgetToggleOption"/>,
-/// <see cref="WidgetChoiceOption"/>, <see cref="WidgetTextOption"/> and <see cref="WidgetAccountOption"/>;
-/// the shell draws each as a row with the title, the hint below it and what sets the value at its right.
+/// <see cref="WidgetChoiceOption"/>, <see cref="WidgetTextOption"/>, <see cref="WidgetAccountOption"/> and
+/// <see cref="WidgetActionOption"/>; the shell draws each as a row with the title, the hint below it and what sets the value at its right.
 /// </summary>
 public abstract class WidgetOption
 {
@@ -164,4 +164,28 @@ public sealed class WidgetAccountOption : WidgetOption
     /// when the account that was chosen is gone, such as after the user removed it.
     /// </summary>
     public required Action<string?> Set { get; init; }
+}
+
+/// <summary>
+/// Something to press on the page: "Test connection", which answers with a line, or a link that opens
+/// a page in the browser, such as the one a token is made on. Set either <see cref="Run"/>, drawn as a
+/// button, or <see cref="Url"/>, drawn as a link. It came with the contracts 2.5. An action sets
+/// nothing, so "Reset to defaults" passes it by.
+/// </summary>
+public sealed class WidgetActionOption : WidgetOption
+{
+    /// <summary>What the button or the link says: "Test connection", "Create a token on github.com".</summary>
+    public required string Label { get; init; }
+
+    /// <summary>
+    /// What the button does. While it runs the button is busy and cannot be pressed again; the rest of
+    /// the page stays usable. The <see cref="WidgetActionResult.Message"/> of what it returns is shown
+    /// below the button, as good or as bad, until something on the page changes, since it may no longer
+    /// hold then; a result without a message shows nothing. An exception is shown as what went wrong,
+    /// with its message. The token is cancelled when the settings are closed.
+    /// </summary>
+    public Func<CancellationToken, Task<WidgetActionResult>>? Run { get; init; }
+
+    /// <summary>The address the link opens in the browser of the user. Nothing happens in Meerkat, so there is no result.</summary>
+    public Uri? Url { get; init; }
 }
