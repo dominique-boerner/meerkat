@@ -7,6 +7,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using Meerkat.Abstractions;
+using Meerkat.App.Accounts;
 using Meerkat.App.Actions;
 using Meerkat.App.Diagnostics;
 using Meerkat.App.Plugins;
@@ -29,6 +30,7 @@ public sealed class OverlayShell(
     WidgetReports widgetReports,
     MeerkatApps apps,
     WidgetMachineActions machineActions,
+    AccountRegistry accounts,
     IEnumerable<IOverlayWidget> widgets,
     IGlobalShortcuts shortcuts,
     TrayIconService tray,
@@ -903,7 +905,7 @@ public sealed class OverlayShell(
     {
         try
         {
-            return WidgetSettingsPages.Create(hosted.Widget);
+            return WidgetSettingsPages.Create(hosted.Widget, accounts);
         }
         catch (Exception exception)
         {

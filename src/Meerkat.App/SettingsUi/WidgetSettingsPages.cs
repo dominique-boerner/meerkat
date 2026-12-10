@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Meerkat.Abstractions;
+using Meerkat.Abstractions.Accounts;
 
 namespace Meerkat.App.SettingsUi;
 
@@ -11,7 +12,8 @@ public static class WidgetSettingsPages
     /// page the shell draws from them, and the page it may also draw by itself is not asked for; a
     /// widget that describes none is shown with its own. Null for a widget that has nothing to set.
     /// </summary>
-    public static (Control? View, string? Description) Create(IOverlayWidget widget)
+    /// <param name="accounts">The accounts of the user, for a widget that asks for one among its options.</param>
+    public static (Control? View, string? Description) Create(IOverlayWidget widget, IMeerkatAccounts? accounts = null)
     {
         if (widget.Settings is not { } described)
         {
@@ -21,7 +23,7 @@ public static class WidgetSettingsPages
 #pragma warning restore CS0618
         }
 
-        var page = new WidgetOptionsViewModel(described);
+        var page = new WidgetOptionsViewModel(described, accounts);
         return (page.HasContent ? new WidgetOptionsView { DataContext = page } : null, described.Description);
     }
 }

@@ -1,4 +1,5 @@
 using Meerkat.Abstractions;
+using Meerkat.Abstractions.Accounts;
 using Meerkat.Abstractions.Notes;
 using Meerkat.App.Diagnostics;
 
@@ -15,6 +16,7 @@ public sealed class MeerkatApps
 
     private readonly WidgetReports _reports;
     private readonly WidgetMachineActions _machines;
+    private readonly IMeerkatAccounts _accounts;
     private readonly ErrorLog _errorLog;
     private readonly List<OfferedAction> _actions = [];
     private readonly List<OfferedNoteEntry> _noteMenu = [];
@@ -23,8 +25,10 @@ public sealed class MeerkatApps
     private readonly Dictionary<RunKey, Task<WidgetActionResult>> _running = [];
 
     /// <param name="machines">What is offered for a machine; without it, the apps keep a list of their own.</param>
-    public MeerkatApps(WidgetReports reports, ErrorLog errorLog, WidgetMachineActions? machines = null)
+    /// <param name="accounts">The accounts of the user; without them, the apps know of none and take none.</param>
+    public MeerkatApps(WidgetReports reports, ErrorLog errorLog, WidgetMachineActions? machines = null, IMeerkatAccounts? accounts = null)
     {
+        _accounts = accounts ?? new NoAccounts();
         _reports = reports;
         _machines = machines ?? new WidgetMachineActions(errorLog);
         _errorLog = errorLog;
@@ -355,5 +359,23 @@ public sealed class MeerkatApps
         public IReadOnlyList<WidgetMachineActionOffer> ActionsFor(WidgetMachine machine) => apps._machines.For(machine);
 
         public IDisposable Add(MachineAction action) => apps._machines.Add(owner, action);
+
+        public IMeerkatAccounts Accounts => apps._accounts;
+    }
+
+    /// <summary>Stands in where nothing keeps accounts, as in a test of something else.</summary>
+    private sealed class NoAccounts : IMeerkatAccounts
+    {
+        public event EventHandler? Changed
+        {
+            add { }
+            remove { }
+        }
+
+        public IReadOnlyList<Account> All() => [];
+
+        public string? ReadToken(string? accountId) => null;
+
+        public AccountAddResult Add(string name, string token) => AccountAddResult.Failed("Accounts cannot be kept here.");
     }
 }

@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Meerkat.Abstractions;
+using Meerkat.Abstractions.Accounts;
 
 namespace Meerkat.App.SettingsUi;
 
@@ -194,6 +195,33 @@ public sealed partial class TextRowViewModel(WidgetTextOption option) : OptionRo
     }
 }
 
+/// <summary>An account for a widget that needs an access token, chosen from those the user entered.</summary>
+public sealed class AccountRowViewModel(WidgetAccountOption option, IMeerkatAccounts? accounts) : OptionRowViewModel(option)
+{
+    /// <summary>Where the field takes the accounts from; null where the page is shown without any, and the field offers nothing then.</summary>
+    public IMeerkatAccounts? Accounts => accounts;
+
+    public string? AccountId
+    {
+        get => option.Get();
+        set
+        {
+            if (value != option.Get())
+            {
+                option.Set(value);
+                Changed?.Invoke();
+            }
+        }
+    }
+
+    // Which account is used is no value that has a default: setting the rest back leaves the access as it is.
+    public override bool DiffersFromDefault => false;
+
+    public override void Reset()
+    {
+    }
+}
+
 /// <summary>
 /// The settings page of a widget, drawn from what the widget says can be set: what the widget draws
 /// by itself, then the options most people set, then the options few change, folded away.
@@ -202,9 +230,10 @@ public sealed class WidgetOptionsViewModel : ObservableObject
 {
     private readonly List<OptionRowViewModel> _rows;
 
-    public WidgetOptionsViewModel(IWidgetSettings settings)
+    /// <param name="accounts">The accounts of the user, for an option that asks for one.</param>
+    public WidgetOptionsViewModel(IWidgetSettings settings, IMeerkatAccounts? accounts = null)
     {
-        _rows = [.. settings.Options.Select(Row)];
+        _rows = [.. settings.Options.Select(option => Row(option, accounts))];
         foreach (var row in _rows)
         {
             row.Changed = Refresh;
@@ -248,11 +277,12 @@ public sealed class WidgetOptionsViewModel : ObservableObject
     /// <summary>False for a widget that says it has settings and then names none.</summary>
     public bool HasContent => _rows.Count > 0 || HasSection;
 
-    private static OptionRowViewModel Row(WidgetOption option) => option switch
+    private static OptionRowViewModel Row(WidgetOption option, IMeerkatAccounts? accounts) => option switch
     {
         WidgetToggleOption toggle => new ToggleRowViewModel(toggle),
         WidgetChoiceOption choice => new ChoiceRowViewModel(choice),
         WidgetTextOption text => new TextRowViewModel(text),
+        WidgetAccountOption account => new AccountRowViewModel(account, accounts),
         _ => throw new NotSupportedException($"The settings cannot draw an option of the kind {option.GetType().Name}."),
     };
 

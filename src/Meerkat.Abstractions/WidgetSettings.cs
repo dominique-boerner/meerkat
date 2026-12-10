@@ -48,8 +48,8 @@ public interface IWidgetSettings
 
 /// <summary>
 /// Something that can be set about a widget. It is one of <see cref="WidgetToggleOption"/>,
-/// <see cref="WidgetChoiceOption"/> and <see cref="WidgetTextOption"/>; the shell draws each as a row
-/// with the title, the hint below it and what sets the value at its right.
+/// <see cref="WidgetChoiceOption"/>, <see cref="WidgetTextOption"/> and <see cref="WidgetAccountOption"/>;
+/// the shell draws each as a row with the title, the hint below it and what sets the value at its right.
 /// </summary>
 public abstract class WidgetOption
 {
@@ -136,4 +136,23 @@ public sealed class WidgetTextOption : WidgetOption
 
     /// <summary>True for what is read letter by letter, such as a path or an address: the field then uses the monospaced font.</summary>
     public bool IsCode { get; init; }
+}
+
+/// <summary>
+/// An account of the user, for a widget that needs an access token: the shell draws the field that
+/// offers the accounts and adds one, see <see cref="Accounts.AccountInput"/>. The widget stores which
+/// account was chosen and asks <see cref="Accounts.IMeerkatAccounts.ReadToken"/> for the token when it
+/// needs it. It came with the contracts 2.5. "Reset to defaults" leaves an account as it is: nobody
+/// wants to lose access by setting an interval back.
+/// </summary>
+public sealed class WidgetAccountOption : WidgetOption
+{
+    /// <summary>Reads the <see cref="Accounts.Account.Id"/> of the account the widget has stored; null while it has none.</summary>
+    public required Func<string?> Get { get; init; }
+
+    /// <summary>
+    /// Stores the account by its <see cref="Accounts.Account.Id"/>; the widget follows at once. Null
+    /// when the account that was chosen is gone, such as after the user removed it.
+    /// </summary>
+    public required Action<string?> Set { get; init; }
 }

@@ -3,6 +3,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Meerkat.Abstractions;
+using Meerkat.App.Accounts;
 using Meerkat.App.Diagnostics;
 using Meerkat.App.Overlay;
 using Meerkat.App.Plugins;
@@ -172,12 +173,14 @@ public sealed partial class App : Application
         services.AddSingleton<IOverlayCommands>(provider => provider.GetRequiredService<OverlayCommands>());
         services.AddSingleton<WidgetReports>();
         services.AddSingleton<WidgetMachineActions>();
+        services.AddSingleton<AccountRegistry>();
 
         // The apps add to the one list of machine actions that the shell fills and widgets read.
         services.AddSingleton(provider => new MeerkatApps(
             provider.GetRequiredService<WidgetReports>(),
             provider.GetRequiredService<ErrorLog>(),
-            provider.GetRequiredService<WidgetMachineActions>()));
+            provider.GetRequiredService<WidgetMachineActions>(),
+            provider.GetRequiredService<AccountRegistry>()));
         services.AddSingleton(provider => provider.GetRequiredService<MeerkatApps>().For(MeerkatApps.BuiltIn));
 
         // Plugins built against the contracts 2.0 still ask for the service by its earlier name.

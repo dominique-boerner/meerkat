@@ -1,5 +1,9 @@
 using Meerkat.Abstractions;
+using Meerkat.Abstractions.Accounts;
+using Meerkat.App.Accounts;
 using Meerkat.App.SettingsUi;
+using Meerkat.Tests.Docker;
+using Meerkat.Tests.Git;
 
 namespace Meerkat.Tests.App;
 
@@ -156,6 +160,37 @@ public sealed class WidgetOptionsTests
     }
 
     [Fact]
+    public void AnAccount_IsStoredByItsId_AndIsNoValueThatIsSetBack()
+    {
+        var accounts = new AccountRegistry(new InMemoryWidgetSettingsStore(), new InMemorySecretStore());
+        var gitLab = accounts.Add("GitLab", "glpat-1").Account!;
+        var signedIn = new SignedIn();
+        var page = new WidgetOptionsViewModel(signedIn, accounts);
+        var row = Assert.IsType<AccountRowViewModel>(Assert.Single(page.AdvancedOptions));
+        Assert.Same(accounts, row.Accounts);
+        Assert.Null(row.AccountId);
+
+        row.AccountId = gitLab.Id;
+
+        Assert.Equal(gitLab.Id, signedIn.AccountId);
+        Assert.Equal(1, signedIn.Stored);
+
+        // Setting it to what it is asks nothing of the widget.
+        row.AccountId = gitLab.Id;
+        Assert.Equal(1, signedIn.Stored);
+
+        // Which account is used counts as no change, and setting the rest back keeps the access.
+        Assert.False(row.IsChanged);
+        Assert.Null(page.Advanced.ChangedText);
+        page.Advanced.ResetCommand.Execute(null);
+        Assert.Equal(gitLab.Id, signedIn.AccountId);
+
+        // The field lets go of an account that was removed, which the widget stores as none.
+        row.AccountId = null;
+        Assert.Null(signedIn.AccountId);
+    }
+
+    [Fact]
     public void AWidgetThatNamesNothing_HasNoPage()
     {
         Assert.False(new WidgetOptionsViewModel(new Nothing()).HasContent);
@@ -248,6 +283,30 @@ public sealed class WidgetOptionsTests
             store();
             Stored++;
         }
+    }
+
+    /// <summary>What a widget that needs an access token would let the user set.</summary>
+    private sealed class SignedIn : IWidgetSettings
+    {
+        public string? AccountId { get; private set; }
+
+        public int Stored { get; private set; }
+
+        public IReadOnlyList<WidgetOption> Options =>
+        [
+            new WidgetAccountOption
+            {
+                Title = "Account",
+                Hint = "The access token the deployments are read with.",
+                IsAdvanced = true,
+                Get = () => AccountId,
+                Set = id =>
+                {
+                    AccountId = id;
+                    Stored++;
+                },
+            },
+        ];
     }
 
     private sealed class Nothing : IWidgetSettings;

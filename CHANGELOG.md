@@ -9,6 +9,14 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Added
+
+- For plugins: accounts. A widget that needs an access token no longer asks for one: it describes a
+  `WidgetAccountOption`, or shows the field `AccountInput` on a page it draws itself, and the user
+  chooses one of their accounts or adds one on the spot. The widget keeps which account it was given
+  and reads the token through `IMeerkatApp.Accounts` when it needs it, so a token that was renewed is
+  the new one everywhere (#211). This is the contracts 2.5.
+
 ## [2.9.0] - 2026-12-10
 
 ### Added

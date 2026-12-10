@@ -1,7 +1,8 @@
 <UserControl x:Class="Meerkat.App.SettingsUi.WidgetOptionsView"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="using:Meerkat.App.SettingsUi">
+             xmlns:local="using:Meerkat.App.SettingsUi"
+             xmlns:accounts="using:Meerkat.Abstractions.Accounts">
     <!--
       The settings page of a widget, drawn from its options. The rows, the switch and the fold are those
       of the settings window this view stands in, so a widget's page looks like the pages of the shell.
@@ -58,6 +59,13 @@
                                TextWrapping="Wrap"
                                IsVisible="{Binding HasError}" />
                 </StackPanel>
+            </local:SettingRow>
+        </DataTemplate>
+
+        <DataTemplate DataType="local:AccountRowViewModel">
+            <local:SettingRow Title="{Binding Title}" Hint="{Binding Hint}" IsChanged="{Binding IsChanged}" IsVisible="{Binding IsAvailable}">
+                <!-- The same field a widget shows on a page it draws itself. -->
+                <accounts:AccountInput Width="240" Accounts="{Binding Accounts}" AccountId="{Binding AccountId}" />
             </local:SettingRow>
         </DataTemplate>
     </UserControl.DataTemplates>
