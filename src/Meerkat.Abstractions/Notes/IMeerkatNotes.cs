@@ -111,4 +111,58 @@ public interface IMeerkatNotes
     IDisposable Provide(INoteWriter writer) => throw new NotSupportedException(NotOffered);
 
     private const string NotOffered = "This IMeerkatNotes does not write notes, which came with the contracts 2.2.";
+
+    // What follows came with the contracts 2.5, with a body each for the same reason.
+
+    /// <summary>
+    /// True while the notes can be listed and searched for a plugin, which is while the Notes widget
+    /// runs. As with reports, there is nothing the user has to allow first: say in your own settings
+    /// what you read of the notes and where it goes, and leave it to the user whether you do.
+    /// </summary>
+    bool CanRead => false;
+
+    /// <summary>
+    /// The notes of all folders, the ones changed last first, without their text: the scratchpad is
+    /// among them, the archive of the scratchpad is not. The text of a note is in its file,
+    /// <see cref="NoteContext.FilePath"/>, as it was last saved. Empty while <see cref="CanRead"/> is
+    /// false. Call it on the UI thread.
+    /// </summary>
+    IReadOnlyList<NoteSummary> ListNotes() => [];
+
+    /// <summary>
+    /// The notes whose text holds the given text, whatever its case, as the search of the Notes widget
+    /// finds them: each with the first line that holds it. Empty for an empty text and while
+    /// <see cref="CanRead"/> is false. Call it on the UI thread.
+    /// </summary>
+    IReadOnlyList<NoteMatch> SearchNotes(string text) => [];
+
+    /// <summary>
+    /// For the Notes widget: says who lists and searches the notes for plugins. Dispose what is
+    /// returned when the widget stops. The one who offered last is asked.
+    /// </summary>
+    IDisposable Provide(INoteReader reader) => throw new NotSupportedException("This IMeerkatNotes does not read notes, which came with the contracts 2.5.");
+}
+
+/// <summary>A note as a list names it: which one it is and when it last changed, without its text.</summary>
+/// <param name="Note">The note, with the file its text is in.</param>
+/// <param name="LastModified">When the file was last written.</param>
+public sealed record NoteSummary(NoteContext Note, DateTimeOffset LastModified);
+
+/// <summary>A note a search found.</summary>
+/// <param name="Note">The note, with the file its text is in.</param>
+/// <param name="Snippet">The first line of the note that holds what was searched for, cut to a length that fits a list.</param>
+public sealed record NoteMatch(NoteContext Note, string Snippet);
+
+/// <summary>
+/// Whoever lists and searches the notes for plugins. The Notes widget does, while it runs: it knows
+/// the folder of the notes and which files in it are notes. A plugin does not implement this; it
+/// asks <see cref="IMeerkatNotes"/>.
+/// </summary>
+public interface INoteReader
+{
+    /// <summary>See <see cref="IMeerkatNotes.ListNotes"/>.</summary>
+    IReadOnlyList<NoteSummary> ListNotes();
+
+    /// <summary>See <see cref="IMeerkatNotes.SearchNotes"/>.</summary>
+    IReadOnlyList<NoteMatch> SearchNotes(string text);
 }

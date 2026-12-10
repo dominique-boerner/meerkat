@@ -22,6 +22,7 @@ public sealed class MeerkatApps
     private readonly List<OfferedAction> _actions = [];
     private readonly List<OfferedNoteEntry> _noteMenu = [];
     private INoteWriter? _noteWriter;
+    private INoteReader? _noteReader;
     private readonly Dictionary<RunKey, WidgetActionResult> _results = [];
     private readonly Dictionary<RunKey, Task<WidgetActionResult>> _running = [];
 
@@ -124,6 +125,39 @@ public sealed class MeerkatApps
                 _noteWriter = null;
             }
         });
+    }
+
+    private IDisposable ProvideNoteReader(INoteReader reader)
+    {
+        ArgumentNullException.ThrowIfNull(reader);
+        _noteReader = reader;
+        return new Withdrawal(() =>
+        {
+            // Only the one who is still asked takes it back; a later one stays.
+            if (ReferenceEquals(_noteReader, reader))
+            {
+                _noteReader = null;
+            }
+        });
+    }
+
+    private IReadOnlyList<T> ReadNotes<T>(string owner, string what, Func<INoteReader, IReadOnlyList<T>> read)
+    {
+        if (_noteReader is not { } reader)
+        {
+            return [];
+        }
+
+        try
+        {
+            return read(reader);
+        }
+        catch (Exception exception)
+        {
+            // What the widget throws while it reads is its failure, not that of the plugin that asked.
+            _errorLog.Write($"{what} for '{owner}' failed", exception);
+            return [];
+        }
     }
 
     private NoteWriteResult WriteNote(string owner, string what, Func<INoteWriter, NoteWriteResult> write)
@@ -346,6 +380,15 @@ public sealed class MeerkatApps
         public NoteWriteResult CreateNote(string title, string markdown, string folder = "") => apps.CreateNote(owner, title, markdown, folder);
 
         public IDisposable Provide(INoteWriter writer) => apps.ProvideNoteWriter(writer);
+
+        public bool CanRead => apps._noteReader is not null;
+
+        public IReadOnlyList<NoteSummary> ListNotes() => apps.ReadNotes(owner, "Listing the notes", reader => reader.ListNotes());
+
+        public IReadOnlyList<NoteMatch> SearchNotes(string text) =>
+            string.IsNullOrWhiteSpace(text) ? [] : apps.ReadNotes(owner, "Searching the notes", reader => reader.SearchNotes(text.Trim()));
+
+        public IDisposable Provide(INoteReader reader) => apps.ProvideNoteReader(reader);
 
         public IMeerkatMachines Machines => this;
 

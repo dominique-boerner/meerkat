@@ -42,6 +42,11 @@ The section of a version becomes the text of its GitHub release and is what Meer
   as the stages of a pipeline and the end of its logs, as `Sections` of the `WidgetReport`, each
   with an id and a title, and a plugin that reads the report can take only the ones it wants, or
   let its user choose. `Read` still returns all of it. This is the contracts 2.5.
+- For plugins: the notes can be listed and searched. `IMeerkatApp.Notes.ListNotes` names every note
+  with its folder, its file and when it last changed, and `SearchNotes` the ones whose text holds
+  what is searched for, as the search of the Notes widget finds them. A plugin that answers
+  questions can so find the notes that hold the answer, where it got only the one note the user
+  chose it on before. Both work while the Notes widget runs. This is the contracts 2.5.
 
 ### Changed
 

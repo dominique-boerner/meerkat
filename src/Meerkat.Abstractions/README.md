@@ -38,7 +38,7 @@ describes the interface, the services of the shell and the theme.
 | `IWidgetSettings`, `WidgetOption` | What can be set about a widget, for Meerkat to draw the page: `WidgetToggleOption`, `WidgetChoiceOption`, `WidgetTextOption`, `WidgetAccountOption`, `WidgetActionOption` (a button with its result, or a link) and `WidgetListOption` (a list the user edits by typing) |
 | `IMeerkatApp`, `IMeerkatPlugin` | The places where a plugin adds to what Meerkat and its widgets show, and the entry of a plugin without a widget |
 | `Contribution<TContext>` | The shape of everything a plugin adds: a label, and what to do once the user asked for it |
-| `Notes.IMeerkatNotes`, `Notes.NoteContext` | The menu of a note in the Notes widget, for a plugin to add entries to, and writing a quick note or a new note |
+| `Notes.IMeerkatNotes`, `Notes.NoteContext` | The menu of a note in the Notes widget, for a plugin to add entries to, writing a quick note or a new note, and listing and searching the notes |
 | `WidgetReport`, `IMeerkatReports` | What a widget lets plugins read, and the actions plugins offer on it |
 | `MachineAction`, `IMeerkatMachines` | What a plugin does for one of the shared machines, offered where the machine is shown |
 | `Accounts.IMeerkatAccounts`, `Accounts.AccountInput`, `WidgetAccountOption` | The accounts the user entered once, and the field a widget shows to have one chosen in place of asking for a token |
