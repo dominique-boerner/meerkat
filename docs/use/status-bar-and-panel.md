@@ -25,7 +25,8 @@ All of them are changed on the *Shortcuts* page of the settings.
   means known.
 - Drag it by the handle at its end to move it, for example away from the buttons of maximized
   windows. Its place is remembered relative to the screen, so it is the same on every monitor and
-  resolution.
+  resolution. Dragged over the edge of the screen, it goes on to the next monitor; where you let go
+  of it is the monitor Meerkat appears on from then on, as if chosen in the settings.
 
 ## The panel
 

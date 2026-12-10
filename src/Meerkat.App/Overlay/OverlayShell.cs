@@ -89,6 +89,7 @@ public sealed class OverlayShell(
     {
         _statusBarWindow = new StatusBarWindow(overlayWindows, animations) { DataContext = statusBar };
         _statusBarWindow.BarMoved += (_, position) => SaveStatusBarPosition(position.X, position.Y);
+        _statusBarWindow.WorkingAreaAt = point => GetScreens().FirstOrDefault(screen => screen.Bounds.Contains(point))?.WorkingArea;
         _statusBarWindow.Closing += (_, e) => KeepOpen(e, () => { });
         _panelWindow = new PanelWindow(overlayWindows, animations) { DataContext = panel };
         _panelWindow.Dismissed += (_, _) => SetPanelOpen(false);
@@ -715,6 +716,14 @@ public sealed class OverlayShell(
     {
         settings.Current.StatusBarX = x;
         settings.Current.StatusBarY = y;
+
+        // The bar may have been dragged onto another monitor, which is then the one Meerkat appears on.
+        var movedTo = MonitorLocator.DraggedTo(GetScreens(), _statusBarWindow?.WorkingArea, settings.Current.Monitor);
+        if (movedTo is not null)
+        {
+            settings.Current.Monitor = movedTo.Name;
+        }
+
         try
         {
             settings.Save();
@@ -722,6 +731,20 @@ public sealed class OverlayShell(
         catch (Exception exception)
         {
             errorLog.Write("Saving the status bar position failed", exception);
+        }
+
+        if (movedTo is null)
+        {
+            return;
+        }
+
+        // The panel and the action search follow the bar, and settings that are open show the monitor
+        // it is on now, which they would otherwise write back with the next change.
+        ApplyBounds();
+        if (_settingsWindow?.DataContext is SettingsViewModel openSettings
+            && openSettings.Monitors.FirstOrDefault(option => option.DeviceName == movedTo.Name) is { } option)
+        {
+            openSettings.SelectedMonitor = option;
         }
     }
 

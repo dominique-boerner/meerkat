@@ -90,6 +90,15 @@ public partial class StatusBarWindow : Window
     /// <summary>Raised when the user has dragged the bar by its handle to a new place, with the position as fractions of the screen.</summary>
     public event EventHandler<(double X, double Y)>? BarMoved;
 
+    /// <summary>
+    /// The working area of the monitor a point of the screen lies on, in pixels; null where no monitor
+    /// is. With it the bar can be dragged onto another monitor; without it, it stays on its own.
+    /// </summary>
+    public Func<PixelPoint, PixelRect?>? WorkingAreaAt { get; set; }
+
+    /// <summary>The part of the monitor the bar is on, which another one may be after it was dragged.</summary>
+    public PixelRect? WorkingArea => _workingArea;
+
     /// <summary>Opacity of the bar and its cards; the menu is always opaque.</summary>
     public double BarOpacity
     {
@@ -461,6 +470,20 @@ public partial class StatusBarWindow : Window
         }
 
         _hasMoved = true;
+
+        // Over the edge of its monitor the bar goes on to the one the pointer is on. It is measured from
+        // there on, and from where the pointer is now, so that it stays under the pointer as it crosses.
+        if (WorkingAreaAt?.Invoke(cursor) is { } entered && entered != workingArea)
+        {
+            var bar = _dragStartBar + offset;
+            _dragStartBar = new Point(
+                bar.X + ((workingArea.X - entered.X) / DesktopScaling),
+                bar.Y + ((workingArea.Y - entered.Y) / DesktopScaling));
+            _dragStartCursor = cursor;
+            _workingArea = workingArea = entered;
+            offset = default;
+        }
+
         (_positionX, _positionY) = StatusBarPlacement.FromBarPosition(
             _dragStartBar + offset,
             ScreenGeometry.ToUnits(workingArea, DesktopScaling),

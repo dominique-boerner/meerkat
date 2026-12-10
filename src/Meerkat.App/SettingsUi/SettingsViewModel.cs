@@ -749,7 +749,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>How the keys are changed, which differs with who decides about them.</summary>
     public string HotkeyInfo { get; }
 
-    public string MonitorInfo => "Status bar and panel appear here. To move the bar, drag it by the handle at its end.";
+    public string MonitorInfo => "Status bar and panel appear here. To move the bar, drag it by the handle at its end, also onto another monitor.";
 
     public string StatusBarInfo =>
         $"Off: Meerkat only appears on its shortcuts and from {(OperatingSystem.IsMacOS() ? "its icon in the menu bar" : "the tray icon")}, and tells problems by a notification.";

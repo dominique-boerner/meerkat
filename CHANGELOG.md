@@ -9,6 +9,12 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Added
+
+- The status bar can be dragged onto another monitor (#258). Dragged by its handle over the edge of
+  the screen, it goes on to the monitor the pointer is on. Where it is let go is the monitor Meerkat
+  appears on from then on, and what *Monitor* in the settings shows.
+
 ## [2.9.0] - 2026-12-10
 
 ### Added

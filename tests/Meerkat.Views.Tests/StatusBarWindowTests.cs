@@ -261,6 +261,66 @@ public class StatusBarWindowTests
     });
 
     [Fact]
+    public Task TheBar_DraggedOverTheEdgeOfItsMonitor_GoesOnToTheOneThePointerIsOn() => Headless.Run(() =>
+    {
+        var window = Show(Report("Docker", "4", WidgetSeverity.Ok));
+        var second = new PixelRect(-2560, 0, 2560, 1400);
+        window.WorkingAreaAt = point => point.X < 0 ? second : point.X < WorkingArea.Width ? WorkingArea : null;
+        var moved = new List<(double X, double Y)>();
+        window.BarMoved += (_, position) => moved.Add(position);
+        var grip = window.FindControl<Border>("Grip")!;
+        var bar = window.FindControl<Control>("Bar")!;
+        Point Middle() => grip.TranslatePoint(new Point(grip.Bounds.Width / 2, grip.Bounds.Height / 2), window)!.Value;
+
+        // Within its monitor the bar stays on it, and follows the pointer at the distance it was taken at.
+        window.MouseMove(Middle(), RawInputModifiers.None);
+        window.MouseDown(Middle(), MouseButton.Left, RawInputModifiers.None);
+        var pointer = window.PointToScreen(Middle()) + new PixelVector(-300, 200);
+        window.MouseMove(Middle() + new Vector(-300, 200), RawInputModifiers.None);
+        Headless.Settle();
+        Assert.Equal(WorkingArea, window.WorkingArea);
+        var distance = pointer - bar.PointToScreen(default);
+
+        // The pointer crosses to the monitor on the left: the bar is there, as far from the pointer as before.
+        var across = -(pointer.X + 500);
+        var from = window.PointToScreen(Middle());
+        pointer += new PixelVector(across, 100);
+        window.MouseMove(Middle() + new Vector(pointer.X - from.X, pointer.Y - from.Y), RawInputModifiers.None);
+        Headless.Settle();
+        Assert.Equal(-500, pointer.X);
+        Assert.Equal(second, window.WorkingArea);
+        var now = pointer - bar.PointToScreen(default);
+        Assert.InRange(now.X - distance.X, -1, 1);
+        Assert.InRange(now.Y - distance.Y, -1, 1);
+
+        // Let go, it tells where it is: fractions of the working area of the monitor it is on now.
+        window.MouseUp(Middle(), MouseButton.Left, RawInputModifiers.None);
+        Headless.Settle();
+        var (x, y) = Assert.Single(moved);
+        Assert.InRange(x, 0.6, 0.95);
+        Assert.InRange(y, 0.1, 0.4);
+        Assert.Equal(second, window.WorkingArea);
+        window.Close();
+    });
+
+    [Fact]
+    public Task TheBar_StaysOnItsMonitor_WhereNothingTellsItOfAnother() => Headless.Run(() =>
+    {
+        var window = Show(Report("Docker", "4", WidgetSeverity.Ok));
+        var grip = window.FindControl<Border>("Grip")!;
+
+        var middle = grip.TranslatePoint(new Point(grip.Bounds.Width / 2, grip.Bounds.Height / 2), window)!.Value;
+        window.MouseMove(middle, RawInputModifiers.None);
+        window.MouseDown(middle, MouseButton.Left, RawInputModifiers.None);
+        window.MouseMove(middle + new Vector(600, 0), RawInputModifiers.None);
+        Headless.Settle();
+
+        Assert.Equal(WorkingArea, window.WorkingArea);
+        Assert.True(window.Position.X + window.Bounds.Width <= WorkingArea.Width);
+        window.Close();
+    });
+
+    [Fact]
     public Task Notice_IsShownBelowTheBar() => Headless.Run(() =>
     {
         var window = Show(notice: "Update ready", Report("Docker", "4", WidgetSeverity.Ok));

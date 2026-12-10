@@ -39,6 +39,17 @@ public static class MonitorLocator
         (point is { } at ? monitors.FirstOrDefault(monitor => monitor.Bounds.Contains(at)) : null)
         ?? Resolve(monitors, name);
 
+    /// <summary>
+    /// The monitor the bar was dragged onto, given the working area it is on now; null when that is the
+    /// monitor of that name, as before. A monitor the system has no name for cannot be chosen, unless
+    /// it is the primary one, which is what no name means.
+    /// </summary>
+    public static ScreenInfo? DraggedTo(IReadOnlyList<ScreenInfo> monitors, PixelRect? workingArea, string? name)
+    {
+        var now = workingArea is { } area ? monitors.FirstOrDefault(monitor => monitor.WorkingArea == area) : null;
+        return now is null || now == Resolve(monitors, name) || (now.Name is null && !now.IsPrimary) ? null : now;
+    }
+
     public static IReadOnlyList<MonitorOption> GetOptions(IReadOnlyList<ScreenInfo> monitors)
     {
         var options = new List<MonitorOption> { new(null, "Primary monitor") };

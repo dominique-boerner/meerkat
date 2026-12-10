@@ -53,6 +53,27 @@ public sealed class MonitorLocatorTests
     }
 
     [Fact]
+    public void MonitorTheBarWasDraggedTo_IsTheOneItsWorkingAreaBelongsTo_UnlessItIsTheOneOfTheSettings()
+    {
+        var left = new ScreenInfo("DP-1", Left, new PixelRect(0, 0, 3840, 2100), 2, IsPrimary: true);
+        var right = new ScreenInfo("HDMI-1", Right, new PixelRect(3840, 0, 1920, 1040), 1, IsPrimary: false);
+        var unnamed = new ScreenInfo(null, new PixelRect(-1920, 0, 1920, 1080), new PixelRect(-1920, 0, 1920, 1040), 1, IsPrimary: false);
+        IReadOnlyList<ScreenInfo> monitors = [left, right, unnamed];
+
+        Assert.Same(right, MonitorLocator.DraggedTo(monitors, right.WorkingArea, null));
+        Assert.Same(left, MonitorLocator.DraggedTo(monitors, left.WorkingArea, "HDMI-1"));
+
+        // Where it was: by its name, and as the primary one, which no name means.
+        Assert.Null(MonitorLocator.DraggedTo(monitors, right.WorkingArea, "HDMI-1"));
+        Assert.Null(MonitorLocator.DraggedTo(monitors, left.WorkingArea, null));
+
+        // Nothing to store: an area no monitor has, none at all, and a monitor that cannot be named.
+        Assert.Null(MonitorLocator.DraggedTo(monitors, new PixelRect(0, 0, 10, 10), null));
+        Assert.Null(MonitorLocator.DraggedTo(monitors, null, null));
+        Assert.Null(MonitorLocator.DraggedTo(monitors, unnamed.WorkingArea, null));
+    }
+
+    [Fact]
     public void MonitorOfThePointer_IsTheOneThePointerIsOn_AndTheOneOfTheSettingsWhereThatIsNotKnown()
     {
         ScreenInfo[] monitors =
