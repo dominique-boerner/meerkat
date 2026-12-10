@@ -1,7 +1,8 @@
 <UserControl x:Class="Meerkat.Widgets.Git.Views.GitSettingsView"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:settings="using:Meerkat.Widgets.Git.Settings">
+             xmlns:settings="using:Meerkat.Widgets.Git.Settings"
+             xmlns:accounts="using:Meerkat.Abstractions.Accounts">
     <!--
       What the options of the Git widget cannot say, shown above them in the settings: where the widget
       signs in and which projects it shows. The options themselves are drawn by the shell.
@@ -174,22 +175,13 @@
 
                             <DockPanel Margin="0,14,0,0">
                                 <ContentControl DockPanel.Dock="Right" Theme="{DynamicResource Overlay.Info}" VerticalAlignment="Top" Margin="6,2,0,0"
-                                                ToolTip.Tip="The token is stored in the keyring of your system, not in the settings file, as soon as a connection proved that it works. Type a new token and test the connection to replace the stored one." />
-                                <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="{Binding TokenLabel}" TextWrapping="Wrap" />
+                                                ToolTip.Tip="The widget signs in with the token of the account you choose. Accounts are entered once, on the page Accounts of the settings or right here with New account …, and their tokens are kept in the keyring of your system. A token that ran out is renewed on the page Accounts." />
+                                <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="{Binding AccountLabel}" TextWrapping="Wrap" />
                             </DockPanel>
                             <DockPanel Margin="0,6,0,0">
-                                <Button x:Name="TestButton" DockPanel.Dock="Right" Content="Test connection" Margin="8,0,0,0" Command="{Binding TestConnectionCommand}" />
-                                <Grid>
-                                    <TextBox x:Name="TokenBox" PasswordChar="●" TextChanged="OnTokenChanged" />
-                                    <!-- The stored token is never loaded into the page; dots show that there is one. -->
-                                    <TextBlock x:Name="StoredTokenPlaceholder"
-                                               Text="••••••••••••••••••••"
-                                               Margin="8,0,0,0"
-                                               VerticalAlignment="Center"
-                                               IsHitTestVisible="False"
-                                               Foreground="{DynamicResource Overlay.TextMuted}"
-                                               IsVisible="{Binding ShowStoredTokenPlaceholder}" />
-                                </Grid>
+                                <Button x:Name="TestButton" DockPanel.Dock="Right" Content="Test connection" Margin="8,0,0,0" VerticalAlignment="Top" Command="{Binding TestConnectionCommand}" />
+                                <!-- The token is entered once, as an account; here it is only said which account signs in. -->
+                                <accounts:AccountInput x:Name="AccountBox" Accounts="{Binding Accounts}" AccountId="{Binding AccountId}" />
                             </DockPanel>
 
                             <Button x:Name="CreateTokenButton"
@@ -202,13 +194,13 @@
                                     Command="{Binding CreateTokenCommand}"
                                     IsVisible="{Binding CanCreateToken}" />
 
-                            <Button x:Name="RemoveTokenButton"
+                            <Button x:Name="SignOutButton"
                                     Theme="{StaticResource LinkButton}"
-                                    Content="Remove stored token"
+                                    Content="Sign out"
                                     FontSize="11"
                                     HorizontalAlignment="Left"
                                     Margin="0,8,0,0"
-                                    Command="{Binding RemoveTokenCommand}"
+                                    Command="{Binding SignOutCommand}"
                                     IsVisible="{Binding HasStoredToken}" />
 
                             <StackPanel x:Name="CloudflareSection" Margin="0,14,0,0" IsVisible="{Binding CanUseCloudflareAccess}">

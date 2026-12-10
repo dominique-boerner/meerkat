@@ -3,8 +3,10 @@ using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
+using Meerkat.App.Accounts;
 using Meerkat.App.Plugins;
 using Meerkat.App.SettingsUi;
+using Meerkat.Tests.Docker;
 using Meerkat.Tests.Git;
 using static Meerkat.Tests.App.PluginListTests;
 
@@ -123,38 +125,36 @@ public sealed class PluginListSignInTests : IDisposable
     }
 
     [Fact]
-    public async Task AListBehindASignIn_AsksForAToken_AndIsAddedWithIt()
+    public async Task AListBehindASignIn_AsksForAnAccount_AndIsAddedWithIt()
     {
         var server = new Server();
         var secrets = new InMemorySecretStore();
         var store = new FakeStore();
         var registry = Create(server, secrets, store: store);
+        var accounts = AccountsOn(secrets);
         registry.StartAddCommand.Execute(null);
-        Assert.False(registry.AsksForToken);
+        Assert.False(registry.AsksForAccount);
+        Assert.Same(accounts, registry.Accounts);
 
         // The server tells a stranger that there is nothing, as GitLab does for what is not public.
         registry.NewList = Team.AbsoluteUri;
         await registry.Checked;
 
-        Assert.True(registry.AsksForToken);
+        Assert.True(registry.AsksForAccount);
         Assert.False(registry.CanAdd);
         Assert.Equal(
-            "No plugin list at this address · the server answered 404 Not Found. If the list needs a sign-in, enter an access token for git.acme.example.",
+            "No plugin list at this address · the server answered 404 Not Found. If the list needs a sign-in, choose an account with an access token for git.acme.example.",
             registry.ListError);
 
-        registry.NewToken = "glpat-of-somebody-else";
+        registry.NewAccountId = accounts.Add("Somebody else", "glpat-of-somebody-else").Account!.Id;
         await registry.Checked;
 
         Assert.Equal("git.acme.example did not take the access token · the server answered 401 Unauthorized", registry.ListError);
         Assert.False(registry.CanAdd);
-        Assert.True(registry.AsksForToken);
+        Assert.True(registry.AsksForAccount);
 
-        registry.NewToken = "two words";
-        await registry.Checked;
-        Assert.Equal("This is no access token: it has a blank or another character in it that no token has.", registry.ListError);
-        Assert.Equal(2, server.Asked.Count);
-
-        registry.NewToken = $" {Token} ";
+        var team = accounts.Add("GitLab Acme", Token).Account!;
+        registry.NewAccountId = team.Id;
         await registry.Checked;
 
         Assert.Null(registry.ListError);
@@ -162,20 +162,23 @@ public sealed class PluginListSignInTests : IDisposable
         Assert.Equal("1 plugin", registry.FoundDetail);
         Assert.Equal((Team, Token), server.Asked[^1]);
 
-        // Nothing is kept before the user says so, the token least of all.
-        Assert.Empty(secrets.Secrets);
+        // Nothing is kept before the user says so: not the list, and not which account it signs in with.
+        Assert.Empty(Chosen);
         Assert.Empty(store.Further);
         Assert.DoesNotContain("access token", registry.Info, StringComparison.Ordinal);
 
         registry.AddListCommand.Execute(null);
 
-        Assert.Equal(Token, Assert.Single(secrets.Secrets).Value);
+        // The list says which account it is; the token stays where the account keeps it, once.
+        Assert.Equal(team.Id, Assert.Single(Chosen).Value);
+        Assert.Equal(2, secrets.Secrets.Count);
         Assert.True(registry.Lists[1].HasToken);
-        Assert.Equal("Change token", registry.Lists[1].TokenText);
+        Assert.Equal(team.Id, registry.Lists[1].AccountId);
+        Assert.Equal("Change account", registry.Lists[1].AccountText);
         Assert.Equal(["Rollouts"], registry.Listed.Select(plugin => plugin.Name).Where(name => name == "Rollouts"));
-        Assert.False(registry.AsksForToken);
-        Assert.Equal(string.Empty, registry.NewToken);
-        Assert.Contains("sent to the host of that list only", registry.Info, StringComparison.Ordinal);
+        Assert.False(registry.AsksForAccount);
+        Assert.Null(registry.NewAccountId);
+        Assert.Contains("to the host of that list only", registry.Info, StringComparison.Ordinal);
 
         // Read again, each list is asked the way it is read: the one of Meerkat without anything.
         server.Asked.Clear();
@@ -186,21 +189,22 @@ public sealed class PluginListSignInTests : IDisposable
     }
 
     [Fact]
-    public async Task AnotherAddress_GetsNothingOfATokenThatWasTypedForTheFirst()
+    public async Task AnotherAddress_GetsNothingOfAnAccountThatWasChosenForTheFirst()
     {
         var server = new Server();
-        var registry = Create(server, new InMemorySecretStore());
+        var secrets = new InMemorySecretStore();
+        var registry = Create(server, secrets);
         registry.StartAddCommand.Execute(null);
         registry.NewList = Team.AbsoluteUri;
         await registry.Checked;
-        registry.NewToken = Token;
+        registry.NewAccountId = AccountsOn(secrets).Add("GitLab Acme", Token).Account!.Id;
         await registry.Checked;
         Assert.True(registry.CanAdd);
 
         registry.NewList = "https://elsewhere.example/PluginList.xml";
         await registry.Checked;
 
-        Assert.Equal(string.Empty, registry.NewToken);
+        Assert.Null(registry.NewAccountId);
         Assert.False(registry.CanAdd);
         Assert.Equal((new Uri("https://elsewhere.example/PluginList.xml"), null), server.Asked[^1]);
         Assert.DoesNotContain(server.Asked, asked => asked.Address.Host != Team.Host && asked.Token is not null);
@@ -222,12 +226,12 @@ public sealed class PluginListSignInTests : IDisposable
             "A list behind a sign-in is read from an address that takes an access token",
             registry.ListError);
 
-        // A token would not help there, so none is asked for.
-        Assert.False(registry.AsksForToken);
+        // A token would not help there, so no account is asked for.
+        Assert.False(registry.AsksForAccount);
     }
 
     [Fact]
-    public async Task WhereNoListIsSignedInTo_NoTokenIsAskedFor()
+    public async Task WhereNoListIsSignedInTo_NoAccountIsAskedFor()
     {
         var registry = new PluginRegistryViewModel(new Server(), [], "windows", 2, _ => { }, wait: NoWait);
         registry.StartAddCommand.Execute(null);
@@ -235,70 +239,69 @@ public sealed class PluginListSignInTests : IDisposable
         registry.NewList = Team.AbsoluteUri;
         await registry.Checked;
 
-        Assert.False(registry.AsksForToken);
+        Assert.False(registry.AsksForAccount);
         Assert.Equal("No plugin list at this address · the server answered 404 Not Found", registry.ListError);
     }
 
     [Fact]
-    public async Task TheTokenOfAList_IsChangedAndTakenAway_WhereTheListStands()
+    public async Task TheAccountOfAList_IsChosenAndLetGo_WhereTheListStands()
     {
         var server = new Server();
         var secrets = new InMemorySecretStore();
         var registry = Create(server, secrets, new PluginListChoice(true, [Team.AbsoluteUri]));
+        var accounts = AccountsOn(secrets);
         var list = registry.Lists[1];
         Assert.False(registry.Lists[0].CanSignIn);
         Assert.True(list.CanSignIn);
         Assert.False(list.HasToken);
-        Assert.Equal("Add token", list.TokenText);
+        Assert.Equal("Choose account", list.AccountText);
 
-        // Without a token the server wants a sign-in, and the page says where to enter one.
+        // Without a token the server wants a sign-in, and the page says where to choose an account.
         server.Refusal = HttpStatusCode.Unauthorized;
         await registry.LoadCommand.ExecuteAsync(null);
         Assert.Equal(
-            "The list of git.acme.example could not be read: git.acme.example asks for a sign-in. Enter an access token at the list.",
+            "The list of git.acme.example could not be read: git.acme.example asks for a sign-in. Choose an account at the list.",
             registry.Message);
 
-        list.EditTokenCommand.Execute(null);
-        Assert.True(list.IsEditingToken);
-        list.NewToken = "two words";
-        list.SaveTokenCommand.Execute(null);
-        Assert.NotNull(list.TokenError);
-        Assert.True(list.IsEditingToken);
-        Assert.Empty(secrets.Secrets);
-
-        list.NewToken = "glpat-that-ran-out";
-        list.SaveTokenCommand.Execute(null);
+        list.ChooseAccountCommand.Execute(null);
+        Assert.True(list.IsChoosingAccount);
+        var account = accounts.Add("GitLab Acme", "glpat-that-ran-out").Account!;
+        list.AccountId = account.Id;
         Assert.True(list.HasToken);
-        Assert.False(list.IsEditingToken);
-        Assert.Equal(string.Empty, list.NewToken);
-        Assert.Null(list.TokenError);
-        Assert.Contains("sent to the host of that list only", registry.Info, StringComparison.Ordinal);
+        Assert.False(list.IsChoosingAccount);
+        Assert.Contains("to the host of that list only", registry.Info, StringComparison.Ordinal);
 
         await registry.LoadCommand.ExecuteAsync(null);
         Assert.Equal(
-            "The list of git.acme.example could not be read: git.acme.example did not take the access token. Enter a new one at the list.",
+            "The list of git.acme.example could not be read: git.acme.example did not take the access token. " +
+            "Renew it on the page Accounts, or choose another account at the list.",
             registry.Message);
 
-        list.EditTokenCommand.Execute(null);
-        list.NewToken = Token;
-        list.SaveTokenCommand.Execute(null);
+        // The token is renewed once, at the account, and the list reads with the new one.
+        Assert.Null(accounts.RenewToken(account.Id, Token));
         await registry.LoadCommand.ExecuteAsync(null);
         Assert.Null(registry.Message);
         Assert.Equal(Token, Assert.Single(secrets.Secrets).Value);
 
-        // Saved empty, the list is read without a token again.
-        list.EditTokenCommand.Execute(null);
-        list.SaveTokenCommand.Execute(null);
+        // Let go of, the account stays, and the list is read without a token again.
+        list.ChooseAccountCommand.Execute(null);
+        list.SignOutCommand.Execute(null);
         Assert.False(list.HasToken);
-        Assert.Empty(secrets.Secrets);
+        Assert.False(list.IsChoosingAccount);
+        Assert.Null(list.AccountId);
+        Assert.Empty(Chosen);
+        Assert.Single(accounts.All());
         Assert.DoesNotContain("access token", registry.Info, StringComparison.Ordinal);
 
-        // What was typed and not saved is gone.
-        list.EditTokenCommand.Execute(null);
-        list.NewToken = Token;
-        list.CancelTokenCommand.Execute(null);
-        Assert.Equal(string.Empty, list.NewToken);
-        Assert.Empty(secrets.Secrets);
+        // An account that is removed leaves the list without a sign-in, and the page says so.
+        list.AccountId = account.Id;
+        accounts.Remove(account.Id);
+        await registry.LoadCommand.ExecuteAsync(null);
+        Assert.False(list.HasToken);
+        Assert.Null(list.AccountId);
+        Assert.Equal(
+            "The list of git.acme.example could not be read: git.acme.example asks for a sign-in. Choose an account at the list.",
+            registry.Message);
     }
 
     [Fact]
@@ -317,34 +320,56 @@ public sealed class PluginListSignInTests : IDisposable
         Assert.False(registry.KeepsListsOpen);
 
         changes.Clear();
-        registry.Lists[1].EditTokenCommand.Execute(null);
+        registry.Lists[1].ChooseAccountCommand.Execute(null);
         Assert.True(registry.KeepsListsOpen);
         Assert.Contains(nameof(PluginRegistryViewModel.KeepsListsOpen), changes);
 
-        // Closed where they are opened, the lists take the field along, and what was typed into it.
-        registry.Lists[1].NewToken = Token;
+        // Closed where they are opened, the lists take the field along.
         registry.ShowsLists = false;
-        Assert.False(registry.Lists[1].IsEditingToken);
-        Assert.Equal(string.Empty, registry.Lists[1].NewToken);
+        Assert.False(registry.Lists[1].IsChoosingAccount);
         Assert.False(registry.KeepsListsOpen);
 
         // A list that goes while its field is there does not keep them open either.
-        registry.Lists[1].EditTokenCommand.Execute(null);
+        registry.Lists[1].ChooseAccountCommand.Execute(null);
         registry.Lists[1].RemoveCommand.Execute(null);
         Assert.False(registry.KeepsListsOpen);
     }
 
     [Fact]
-    public void AListThatIsRemoved_TakesItsTokenAlong()
+    public void ATokenKeptBeforeThereWereAccounts_BecomesAnAccount_WhichStaysWhenTheListIsRemoved()
     {
         var secrets = new InMemorySecretStore();
         new PluginListTokens(secrets).Keep(Team, Token);
         var registry = Create(new Server(), secrets, new PluginListChoice(true, [Team.AbsoluteUri]));
+        var accounts = AccountsOn(secrets);
+
         Assert.True(registry.Lists[1].HasToken);
+        var account = Assert.Single(accounts.All());
+        Assert.Equal("Plugin list (git.acme.example)", account.Name);
+        Assert.Equal(account.Id, registry.Lists[1].AccountId);
+        Assert.Equal(Token, accounts.ReadToken(account.Id));
+        Assert.Equal([$"account/{account.Id}"], secrets.Secrets.Keys);
 
         registry.Lists[1].RemoveCommand.Execute(null);
 
-        Assert.Empty(secrets.Secrets);
+        // What the list signed in with goes with it; the account is the user's, and stays.
+        Assert.Empty(Chosen);
+        Assert.Single(accounts.All());
+    }
+
+    [Fact]
+    public void WithoutAccounts_AListSignsInNowhere_ButATokenThatIsKeptIsStillSent()
+    {
+        var secrets = new InMemorySecretStore();
+        var tokens = new PluginListTokens(secrets);
+        tokens.Keep(Team, Token);
+        var registry = new PluginRegistryViewModel(
+            new Server(), [], "windows", 2, _ => { }, choice: new PluginListChoice(true, [Team.AbsoluteUri]), wait: NoWait, tokens: tokens);
+
+        Assert.Null(registry.Accounts);
+        Assert.False(registry.Lists[1].CanSignIn);
+        Assert.True(registry.Lists[1].HasToken);
+        Assert.Equal(Token, tokens.Of(Team));
     }
 
     [Fact]
@@ -399,12 +424,21 @@ public sealed class PluginListSignInTests : IDisposable
 
     private static Task NoWait(TimeSpan time, CancellationToken cancellationToken) => Task.CompletedTask;
 
-    private static PluginRegistryViewModel Create(
+    private readonly InMemoryWidgetSettingsStore _settings = new();
+    private AccountRegistry? _accounts;
+
+    // Which account each list signs in with, as the settings keep it.
+    private Dictionary<string, string> Chosen => _settings.Load<PluginListAccounts>(PluginListTokens.SettingsId).Lists;
+
+    // The accounts of the user, whose tokens lie where the lists kept theirs before.
+    private AccountRegistry AccountsOn(InMemorySecretStore secrets) => _accounts ??= new AccountRegistry(_settings, secrets);
+
+    private PluginRegistryViewModel Create(
         Server server,
         InMemorySecretStore secrets,
         PluginListChoice? choice = null,
         FakeStore? store = null) =>
-        new(server, [], "windows", 2, _ => { }, store, choice: choice, wait: NoWait, tokens: new PluginListTokens(secrets));
+        new(server, [], "windows", 2, _ => { }, store, choice: choice, wait: NoWait, tokens: new PluginListTokens(secrets, _settings, AccountsOn(secrets)));
 
     private static PluginDescription Entry(Uri download, byte[] zip) =>
         new("Acme.Rollouts", "Rollouts", "Platform team", "Says what is rolled out.", new Uri("https://git.acme.example/rollouts"), ["windows", "linux"], 2)

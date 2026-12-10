@@ -406,23 +406,43 @@ public class GitWidgetViewModelTests
     }
 
     [Fact]
-    public async Task SettingsPage_LoadsProjectsAndStoresTheTokenOutsideTheSettings()
+    public async Task SettingsPage_SignsInWithTheAccountThatIsChosen_AndLoadsTheProjects()
     {
         GitLab.Projects.AddRange([Core, new GitProject("2", "shop/shop-portal")]);
-        var source = new GitSettingsSource(_settingsStore, _secrets);
-        var page = new GitSettingsPageViewModel(source, _factory) { Token = " new-token " };
+        var accounts = new Meerkat.App.Accounts.AccountRegistry(_settingsStore, _secrets);
+        var account = accounts.Add("GitLab", "new-token").Account!;
+        var source = new GitSettingsSource(_settingsStore, _secrets, accounts);
+        var page = new GitSettingsPageViewModel(source, _factory);
+        Assert.Same(accounts, page.Accounts);
+        Assert.Null(page.AccountId);
+        Assert.True(page.IsSignInOpen);
 
-        await page.TestConnectionCommand.ExecuteAsync(null);
+        // Choosing the account connects right away: whether its token works shows at once.
+        page.AccountId = account.Id;
+        await page.Connection;
         page.Projects[1].IsSelected = true;
-        source.Update(page.ToSettings(), page.Token);
+        source.Update(page.ToSettings());
 
         Assert.Equal(GitConnectionState.Connected, page.ConnectionState);
         Assert.Equal("1 of 2", page.ProjectsCount);
         Assert.StartsWith("Connected as dev", page.ConnectionStatus);
         Assert.Equal(["shop/shop-core", "shop/shop-portal"], page.Projects.Select(option => option.Project.Name));
         Assert.Equal([new GitProject("2", "shop/shop-portal")], source.Current.Projects);
-        Assert.Equal("new-token", _secrets.Secrets["git/gitlab/gitlab.com"]);
+        Assert.True(page.HasStoredToken);
+        Assert.Equal("new-token", _factory.Tokens[^1]);
+
+        // The settings keep which account it is, and nothing of its token.
+        Assert.Equal(account.Id, source.Current.AccountId);
         Assert.Equal("new-token", source.ReadToken(source.Current));
+        Assert.DoesNotContain("new-token", System.Text.Json.JsonSerializer.Serialize(source.Current));
+        Assert.False(_secrets.Secrets.ContainsKey("git/gitlab/gitlab.com"));
+
+        // A token that is renewed on the page Accounts is the one the widget goes on with, and it is told so.
+        var told = 0;
+        source.Changed += (_, _) => told++;
+        accounts.RenewToken(account.Id, "renewed-token");
+        Assert.Equal(1, told);
+        Assert.Equal("renewed-token", source.ReadToken(source.Current));
     }
 
     [Fact]
@@ -502,7 +522,7 @@ public class GitWidgetViewModelTests
         Assert.Empty(page.Projects);
         Assert.Equal("Repositories", page.ProjectsLabel);
         Assert.Equal(GitConnectionState.Failed, page.ConnectionState);
-        Assert.Equal("Enter an access token first.", page.ConnectionStatus);
+        Assert.Equal("Choose an account first.", page.ConnectionStatus);
     }
 
     [Fact]
@@ -519,13 +539,10 @@ public class GitWidgetViewModelTests
         Assert.Equal(GitConnectionState.Connected, page.ConnectionState);
         Assert.Equal("Connected as dev", page.ConnectionStatus);
         Assert.True(page.HasStoredToken);
-        Assert.True(page.ShowStoredTokenPlaceholder);
         Assert.Equal(["shop/shop-core", "shop/shop-portal", "docs/handbook"], page.Projects.Select(option => option.Project.Name));
         Assert.Equal([true, false, false], page.Projects.Select(option => option.IsSelected));
         Assert.Equal("1 of 3", page.ProjectsCount);
 
-        // The stored token itself never appears in the page.
-        Assert.Equal(string.Empty, page.Token);
         Assert.Equal("stored-token", _factory.Tokens[^1]);
 
         page.ProjectFilter = "SHOP";
@@ -533,9 +550,6 @@ public class GitWidgetViewModelTests
 
         page.Projects[1].IsSelected = true;
         Assert.Equal("2 of 3", page.ProjectsCount);
-
-        page.Token = "replacement";
-        Assert.False(page.ShowStoredTokenPlaceholder);
     }
 
     [Fact]
@@ -550,7 +564,7 @@ public class GitWidgetViewModelTests
         var changes = 0;
         viewModel.Changed += (_, _) => changes++;
 
-        viewModel.RemoveTokenCommand.Execute(null);
+        viewModel.SignOutCommand.Execute(null);
 
         Assert.False(viewModel.HasStoredToken);
         Assert.Equal(GitConnectionState.NotConnected, viewModel.ConnectionState);

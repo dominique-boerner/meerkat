@@ -3,20 +3,92 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using Meerkat.Abstractions;
+using Meerkat.Abstractions.Accounts;
+using Meerkat.App.Accounts;
 
 namespace Meerkat.App.Plugins;
 
 /// <summary>
 /// The access tokens of the lists that are only read after a sign-in, as a team keeps one on a
-/// server of its own. A token is kept by the secret store of the system and never in the settings,
-/// and it is sent to the host of its list and to no other: what a list names to fetch may lie
+/// server of its own. The token is the one of an account of the user, which is entered once on the
+/// page Accounts: the settings keep which account a list signs in with, the secret store of the
+/// system keeps the token. It is sent to the host of its list and to no other: what a list names to fetch may lie
 /// anywhere, and a token is nothing to hand to whoever is named there.
 /// </summary>
-public sealed class PluginListTokens(IWidgetSecretStore secrets)
+/// <summary>Which account each list signs in with, by the name its token had in the secret store before there were accounts.</summary>
+public sealed class PluginListAccounts
 {
+    public Dictionary<string, string> Lists { get; set; } = [];
+}
+
+/// <param name="secrets">Where a version before the accounts kept the token of a list, and where one without accounts still does.</param>
+/// <param name="settings">Keeps which account a list signs in with; null where there are no accounts.</param>
+/// <param name="accounts">The accounts of the user; null where there are none to choose from.</param>
+public sealed class PluginListTokens(IWidgetSecretStore secrets, IWidgetSettingsStore? settings = null, AccountRegistry? accounts = null)
+{
+    /// <summary>Under this name the settings keep which account a list signs in with.</summary>
+    public const string SettingsId = "plugin-list-accounts";
+
+    /// <summary>The accounts a list can sign in with; null where there are none to choose from.</summary>
+    public IMeerkatAccounts? Accounts => settings is null ? null : accounts;
+
     /// <summary>The token of the list; null if it is read without one. The list of Meerkat never has one.</summary>
-    public string? Of(Uri list) =>
-        list != PluginList.Address && secrets.Read(Key(list)) is { Length: > 0 } token && IsToken(token) ? token : null;
+    public string? Of(Uri list)
+    {
+        if (list == PluginList.Address)
+        {
+            return null;
+        }
+
+        if (Accounts is null)
+        {
+            return Stored(list);
+        }
+
+        // An account that was removed leaves the list without a token: it is read as one that does not sign in.
+        return AccountOf(list) is { } account && accounts!.ReadToken(account) is { } token && IsToken(token) ? token : null;
+    }
+
+    /// <summary>
+    /// The account the list signs in with; null if it is read without one, or if its account is gone.
+    /// A token that a version before the accounts kept for the list becomes an account on the way.
+    /// </summary>
+    public string? AccountOf(Uri list)
+    {
+        if (Accounts is null || list == PluginList.Address)
+        {
+            return null;
+        }
+
+        var chosen = settings!.Load<PluginListAccounts>(SettingsId);
+        if (!chosen.Lists.TryGetValue(Key(list), out var id) && TakeOver(list) is { } taken)
+        {
+            id = taken;
+        }
+
+        return accounts!.Find(id)?.Id;
+    }
+
+    /// <summary>Says which account the list signs in with from now on; null reads it without a token.</summary>
+    public void Choose(Uri list, string? accountId)
+    {
+        if (Accounts is null || list == PluginList.Address)
+        {
+            return;
+        }
+
+        var chosen = settings!.Load<PluginListAccounts>(SettingsId);
+        if (accountId is null)
+        {
+            chosen.Lists.Remove(Key(list));
+        }
+        else
+        {
+            chosen.Lists[Key(list)] = accountId;
+        }
+
+        settings.Save(SettingsId, chosen);
+    }
 
     /// <summary>
     /// The token to send along when something is fetched for a plugin of the list: the one of the
@@ -52,6 +124,7 @@ public sealed class PluginListTokens(IWidgetSecretStore secrets)
         try
         {
             secrets.Delete(Key(list));
+            Choose(list, null);
             return true;
         }
         catch (Exception)
@@ -92,6 +165,41 @@ public sealed class PluginListTokens(IWidgetSecretStore secrets)
 
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return request;
+    }
+
+    private string? Stored(Uri list) => secrets.Read(Key(list))?.Trim() is { Length: > 0 } token && IsToken(token) ? token : null;
+
+    // The token moves: it becomes an account with a name that says where it came from, and the list signs in with that.
+    private string? TakeOver(Uri list)
+    {
+        try
+        {
+            if (Stored(list) is not { } token)
+            {
+                return null;
+            }
+
+            var name = $"Plugin list ({list.Host})";
+            var added = accounts!.Add(name, token);
+            for (var number = 2; !added.Succeeded && number < 20; number++)
+            {
+                added = accounts.Add($"{name} #{number}", token);
+            }
+
+            if (added.Account is not { } account)
+            {
+                return null;
+            }
+
+            Choose(list, account.Id);
+            secrets.Delete(Key(list));
+            return account.Id;
+        }
+        catch (Exception)
+        {
+            // A store that does not answer leaves the token where it is, and the list without a sign-in for now.
+            return null;
+        }
     }
 
     // An address is nothing to name a secret by, so it is named by what the address hashes to, as its file is.

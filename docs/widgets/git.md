@@ -22,17 +22,25 @@ The Git widget shows the pipelines of your GitLab projects or the workflow runs 
 
 ## Signing in
 
-Open the settings, choose *Git*, pick the provider and enter a personal access token:
+Open the settings, choose *Git*, pick the provider and choose the account whose personal access
+token signs in. An account is a name and a token, entered once on the page *Accounts*; *New account …*
+in the field adds one on the spot. The token needs:
 
 | Provider | Token | Needed for |
 |---|---|---|
 | GitLab | Scope `read_api` | Everything except retrying pipelines, which needs `api` |
 | GitHub | Classic token with scopes `repo` and `workflow` | Private repositories and re-running failed jobs |
 
-*Test connection* signs in and loads your projects; add the ones to watch with *+ Add a project …*
+Choosing the account signs in and loads your projects, as *Test connection* does again later; add the ones to watch with *+ Add a project …*
 (*+ Add a repository …* on GitHub). Once signed in, *Change* opens the sign-in again. For a
 self-managed GitLab or GitHub Enterprise Server, enter its address as *Server URL* under *Advanced
 settings*. Only `https` addresses are accepted, because the token is sent with every request.
+
+An account belongs to no server, so the widget remembers which provider and server you chose it for:
+after changing either, it asks for the account again and sends the token nowhere new by itself. A
+token that ran out is renewed on the page *Accounts*, and the widget goes on with the new one.
+*Sign out* lets go of the account, which stays on the page *Accounts*. Remove the account there,
+and the widget says that it lacks access.
 
 ## Behind Cloudflare Access
 
@@ -43,13 +51,15 @@ The client ID is saved in `settings.json` as `CloudflareAccessClientId`. The cli
 where the access token is, once a connection proved that it works, under
 `Meerkat:git/cloudflare-access/<host>:<port>`, such as
 `Meerkat:git/cloudflare-access/git.example.com:443`. The name binds the secret to that server: after
-changing the server URL it is not sent to the new one. Both are sent over `https` only. *Remove
-stored token* removes the client secret too.
+changing the server URL it is not sent to the new one. Both are sent over `https` only. *Sign
+out* removes the client secret too.
 
 ## Where the token is kept
 
-The access token is stored in the Windows Credential Manager (on Linux in your keyring, on macOS in your login keychain) under
-`Meerkat:git/...`, never in `settings.json`. The widget only talks to the server you configured, with one exception: where that
+The access token is stored with its account in the Windows Credential Manager (on Linux in your keyring, on macOS in your
+login keychain), never in `settings.json`, which only keeps which account the widget uses. A token
+that a version before the accounts stored under `Meerkat:git/...` becomes an account by itself,
+named after the server, the first time the widget reads it. The widget only talks to the server you configured, with one exception: where that
 server keeps the log of a job elsewhere, as GitHub does, the log is loaded from there over `https`,
 without your access token or service token.
 

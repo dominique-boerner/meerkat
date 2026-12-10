@@ -20,6 +20,16 @@ The section of a version becomes the text of its GitHub release and is what Meer
   and reads the token through `IMeerkatApp.Accounts` when it needs it, so a token that was renewed is
   the new one everywhere (#211). This is the contracts 2.5.
 
+### Changed
+
+- The Git widget signs in with an account instead of a token of its own: its settings have a field
+  to choose one, and *New account …* adds one on the spot. The widget remembers which provider and
+  server the account was chosen for and sends its token nowhere else. A token that is stored
+  already becomes an account named after the server, so nothing has to be entered again (#211).
+- A plugin list behind a sign-in uses an account too: *Choose account* in its row, and a field for
+  the account where a list is added that asks for a sign-in. A token that is stored for a list
+  becomes an account named "Plugin list (host)" (#211).
+
 ## [2.9.0] - 2026-12-10
 
 ### Added

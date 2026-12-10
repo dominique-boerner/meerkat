@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Meerkat.Abstractions;
+using Meerkat.Abstractions.Accounts;
 using Meerkat.App.Accounts;
 using Meerkat.App.Overlay;
 using Meerkat.App.Settings;
@@ -575,13 +576,14 @@ public sealed class SettingsWindowTests : IDisposable
     });
 
     [Fact]
-    public Task PluginsPage_AsksForAToken_WhereAListWantsASignIn() => Headless.Run(() =>
+    public Task PluginsPage_AsksForAnAccount_WhereAListWantsASignIn() => Headless.Run(() =>
     {
         var source = new ListSource { Token = "glpat-of-the-team" };
-        var secrets = new Secrets();
+        var settings = new FakeStore();
+        var accounts = new AccountRegistry(settings, new Secrets());
         var registry = new PluginRegistryViewModel(
-            source, [], "windows", 2, _ => { }, wait: (_, _) => Task.CompletedTask, tokens: new Meerkat.App.Plugins.PluginListTokens(secrets));
-        var (window, viewModel) = Show(registry: registry);
+            source, [], "windows", 2, _ => { }, wait: (_, _) => Task.CompletedTask, tokens: new Meerkat.App.Plugins.PluginListTokens(new Secrets(), settings, accounts));
+        var (window, viewModel) = Show(registry: registry, accounts: accounts);
         viewModel.SelectPlugins();
         Headless.Settle(window);
         window.Click(window.FindControl<Avalonia.Controls.Primitives.ToggleButton>("PluginListsButton")!);
@@ -589,8 +591,8 @@ public sealed class SettingsWindowTests : IDisposable
         List<string?> Shown() => [.. lists.Visible<TextBlock>().Select(text => text.Text)];
         Button Link(string content) => lists.Visible<Button>().Single(button => button.Content as string == content);
 
-        // The list of Meerkat is read by everybody, so nothing about a token stands in its row.
-        Assert.DoesNotContain("Add token", lists.Visible<Button>().Select(button => button.Content as string));
+        // The list of Meerkat is read by everybody, so nothing about an account stands in its row.
+        Assert.DoesNotContain("Choose account", lists.Visible<Button>().Select(button => button.Content as string));
 
         // There is one field until the address answered as one does that wants a sign-in.
         Headless.Click(window, window.FindControl<Button>("StartAddPluginList")!);
@@ -601,15 +603,26 @@ public sealed class SettingsWindowTests : IDisposable
 
         Picture(window, "lists-sign-in");
         Assert.Contains(
-            "No plugin list at this address · the server answered 404 Not Found. If the list needs a sign-in, enter an access token for git.acme.example.",
+            "No plugin list at this address · the server answered 404 Not Found. If the list needs a sign-in, choose an account with an access token for git.acme.example.",
             Shown());
-        var token = window.FindControl<TextBox>("NewPluginListToken")!;
-        Assert.True(token.IsEffectivelyVisible);
-        Assert.Equal('●', token.PasswordChar);
-        Assert.False(window.FindControl<Button>("AddPluginList")!.IsEffectivelyEnabled);
 
-        token.Text = "glpat-of-the-team";
+        // No token is typed for the list: the field offers the accounts, and what adds one on the spot.
+        var account = window.FindControl<AccountInput>("NewPluginListAccount")!;
+        Assert.True(account.IsEffectivelyVisible);
+        Assert.False(window.FindControl<Button>("AddPluginList")!.IsEffectivelyEnabled);
+        var choice = account.Visible<ComboBox>().Single();
+        Assert.Equal(1, choice.ItemCount);
+        choice.SelectedIndex = 0;
         Headless.Settle(window);
+        var boxes = account.Visible<TextBox>().ToList();
+        Assert.Equal(2, boxes.Count);
+        Assert.Equal('●', boxes[1].PasswordChar);
+        boxes[0].Text = "GitLab Acme";
+        boxes[1].Text = "glpat-of-the-team";
+        Headless.Click(window, account.Visible<Button>().Single(button => button.Content as string == "Add account"));
+        Headless.Settle(window);
+
+        Assert.Equal("GitLab Acme", Assert.Single(accounts.All()).Name);
         Assert.Contains("· 2 plugins", Shown());
         Headless.Click(window, window.FindControl<Button>("AddPluginList")!);
         Headless.Settle(window);
@@ -621,22 +634,20 @@ public sealed class SettingsWindowTests : IDisposable
         Assert.Empty(lists.Visible<TextBox>());
         Assert.True(registry.Lists[1].HasToken);
 
-        // The token is changed where the list stands, in a field that does not show the one that is kept.
-        Headless.Click(window, Link("Change token"));
+        // The account is changed where the list stands, and let go of there.
+        Headless.Click(window, Link("Change account"));
         Headless.Settle(window);
-        Picture(window, "lists-token");
-        var change = Assert.Single(lists.Visible<TextBox>());
-        Assert.True(string.IsNullOrEmpty(change.Text));
-        Assert.Equal('●', change.PasswordChar);
-        Assert.Contains("Sent to git.acme.example only. Save it empty to read the list without a token.", Shown());
+        Picture(window, "lists-account");
+        Assert.Empty(lists.Visible<TextBox>());
+        Assert.Contains("The token of this account is sent to git.acme.example only. It is renewed on the page Accounts.", Shown());
 
-        Headless.Click(window, Link("Save"));
+        Headless.Click(window, Link("No account"));
         Headless.Settle(window);
 
         Assert.False(registry.Lists[1].HasToken);
         Assert.DoesNotContain("signs in", Shown());
-        Assert.Empty(lists.Visible<TextBox>());
-        _ = Link("Add token");
+        Assert.Single(accounts.All());
+        _ = Link("Choose account");
         window.Close();
     });
 

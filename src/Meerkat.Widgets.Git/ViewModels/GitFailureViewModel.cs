@@ -22,7 +22,7 @@ public sealed record GitFailureViewModel(
 {
     public static GitFailureViewModel NotConfigured(GitTerminology terminology) => new(
         $"Connect {terminology.ProviderName}",
-        $"Add a personal access token in the settings to see your {terminology.PipelinesTitle.ToLowerInvariant()} and reviews.",
+        $"Choose an account in the settings to see your {terminology.PipelinesTitle.ToLowerInvariant()} and reviews.",
         GitFailureIcon.Key,
         CanRenewToken: false,
         CanOpenSettings: true,

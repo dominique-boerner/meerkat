@@ -99,11 +99,10 @@ public sealed class GitSettingsPage(GitSettingsSource settingsSource, IGitProvid
 
     private GitSettingsPageViewModel CreateViewModel()
     {
-        // The token is not among what is stored here: it is stored once a connection proved it works.
         var viewModel = new GitSettingsPageViewModel(settingsSource, providerFactory, overlayCommands);
         viewModel.Changed += (_, _) =>
         {
-            settingsSource.Update(viewModel.ToSettings(), newToken: null);
+            settingsSource.Update(viewModel.ToSettings());
 
             // The section may have changed what an option shows, such as the server that follows the provider.
             Changed?.Invoke(this, EventArgs.Empty);

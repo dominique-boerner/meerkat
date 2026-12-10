@@ -14,16 +14,7 @@ public partial class GitSettingsView : UserControl
         DataContextChanged += (_, _) => Follow(DataContext as GitSettingsPageViewModel);
     }
 
-    // As on Windows, the token is not bound: it only travels from the box to the page, never back into it.
-    private void OnTokenChanged(object? sender, TextChangedEventArgs e)
-    {
-        if (DataContext is GitSettingsPageViewModel viewModel)
-        {
-            viewModel.Token = TokenBox.Text ?? string.Empty;
-        }
-    }
-
-    // The client secret of Cloudflare Access travels the same way.
+    // The client secret of Cloudflare Access is not bound: it only travels from the box to the page, never back into it.
     private void OnCloudflareSecretChanged(object? sender, TextChangedEventArgs e)
     {
         if (DataContext is GitSettingsPageViewModel viewModel)

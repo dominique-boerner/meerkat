@@ -156,7 +156,10 @@ public sealed partial class App : Application
         services.AddSingleton<IReleaseFeed, GitHubReleaseFeed>();
         services.AddSingleton<IPluginListSource, WebPluginListSource>();
         services.AddSingleton<IPluginDownloadSource, WebPluginDownloadSource>();
-        services.AddSingleton<PluginListTokens>();
+        services.AddSingleton(provider => new PluginListTokens(
+            provider.GetRequiredService<IWidgetSecretStore>(),
+            provider.GetRequiredService<IWidgetSettingsStore>(),
+            provider.GetRequiredService<AccountRegistry>()));
         services.AddSingleton(provider => new PluginInstaller(
             provider.GetRequiredService<IPluginDownloadSource>(),
             PluginStaging(provider.GetRequiredService<IAppPaths>()),

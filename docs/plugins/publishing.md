@@ -136,11 +136,13 @@ read. The address of the list and the `Url` of every download have to be `https`
 
 ### A list behind a sign-in
 
-A list on a server of the team is often only read after a sign-in. Meerkat signs in with an access
-token: where an address answers `401`, `403` or `404` when it is added, a field for the token
-appears below it, and the list is added once the server answered with the list. Later the token is
-changed or taken away in the row of the list, with *Change token*; a list that was added without
-one gets one with *Add token*.
+A list on a server of the team is often only read after a sign-in. Meerkat signs in with the access
+token of an account, which is entered once on the page *Accounts* of the settings: where an address
+answers `401`, `403` or `404` when it is added, a field to choose the account appears below it
+(*New account …* adds one on the spot), and the list is added once the server answered with the
+list. Later the account is changed or let go of in the row of the list, with *Change account*; a
+list that was added without one gets one with *Choose account*. A token that ran out is renewed on
+the page *Accounts*.
 
 - The token is sent as `Authorization: Bearer <token>`. An address that wants a sign-in in the
   browser, with a page for it, is nothing Meerkat can read: use an address of the API of the
@@ -148,9 +150,12 @@ one gets one with *Add token*.
 - It is sent to the host of the list and to no other. A download gets it when its `Url` lies on
   that host, at the same port; one that lies elsewhere is fetched without it. The list of Meerkat
   is always read without a token.
-- It is kept by the secret store of the system (the Credential Manager of Windows, the keyring on
-  Linux, the keychain of macOS) and not in the settings. Removing the list removes it.
+- It is kept with its account by the secret store of the system (the Credential Manager of Windows,
+  the keyring on Linux, the keychain of macOS); the settings only keep which account a list uses.
+  Removing the list leaves the account, which may sign in elsewhere too.
 - Everybody enters a token of their own, and one that may only read is enough.
+- A token that a version before the accounts kept for a list becomes an account by itself, named
+  "Plugin list (host)".
 
 On GitLab, for example, the list can lie in a repository and the zips in the package registry of a
 project, and a token with the scope `read_api` reads both:
