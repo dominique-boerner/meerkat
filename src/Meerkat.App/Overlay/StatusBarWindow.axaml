@@ -276,11 +276,12 @@
                         <overlay:MeerkatLogo Width="16"
                                              Height="16"
                                              Margin="0,0,6,0"
+                                             IsMuted="{Binding IsWatchingNothing}"
                                              ToolTip.Tip="{Binding DetailsToolTip}"
                                              ToolTip.ShowDelay="300" />
                         <!--
                           One chip for each widget that reports. While the bar is folded only those that are
-                          not fine show; the others are counted in the chip that follows.
+                          not fine show; while all are fine, the chip that follows says so.
                           A click on a chip opens the panel on the page of its widget, one beside them where it was left.
                         -->
                         <ItemsControl Name="SourceChips" ItemsSource="{Binding Sources}" Focusable="False">
@@ -302,18 +303,36 @@
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
 
-                        <!-- Everything that is fine, as a number. A click on it opens the panel, as one on the bar does. -->
+                        <!--
+                          Every source is fine: said in green, but quietly, as it is what the bar says most of the time.
+                          It is not there while a source is not fine. A click on it opens the panel, as one on the bar does.
+                        -->
                         <overlay:Collapsing Name="FineSources" IsShown="{Binding Summary.IsShown}">
-                            <Border Background="Transparent" CornerRadius="10" Padding="7,1" Margin="2,0" BorderThickness="1"
+                            <Border Name="FineSourcesPill"
+                                    Background="{DynamicResource Overlay.SuccessSurface}" CornerRadius="10" Padding="7,1" Margin="2,0" BorderThickness="1"
                                     ToolTip.Tip="{Binding Summary.Description}"
                                     ToolTip.ShowDelay="300">
-                                <TextBlock Name="FineSourcesText"
-                                           Text="{Binding Summary.Text}"
-                                           AutomationProperties.Name="{Binding Summary.Description}"
-                                           VerticalAlignment="Center"
-                                           Foreground="{DynamicResource Overlay.TextMuted}" />
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="✓"
+                                               Margin="0,0,6,0"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource Overlay.Success}" />
+                                    <TextBlock Name="FineSourcesText"
+                                               Text="{Binding Summary.Text}"
+                                               AutomationProperties.Name="{Binding Summary.Description}"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource Overlay.Text}" />
+                                </StackPanel>
                             </Border>
                         </overlay:Collapsing>
+
+                        <!-- No widget reports a status: the logo is grey, and the bar says why it is empty. -->
+                        <TextBlock Name="NothingWatched"
+                                   Text="Nothing watched"
+                                   IsVisible="{Binding IsWatchingNothing}"
+                                   Margin="5,0,6,0"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Overlay.TextMuted}" />
 
                         <!--
                           The settings, one click away. Like the handle beside it, it is faint until the pointer

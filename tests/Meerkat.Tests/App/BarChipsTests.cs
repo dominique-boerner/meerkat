@@ -3,28 +3,45 @@ using Meerkat.App.Overlay;
 
 namespace Meerkat.Tests.App;
 
-/// <summary>The folded status bar names what is not fine and counts the rest.</summary>
+/// <summary>The folded status bar names what is not fine, and says that all is good only while it is.</summary>
 public sealed class BarChipsTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public void AllFine_IsOneChipThatCountsThem()
+    public void AllFine_IsOneChipThatSaysSo()
     {
         var content = Arrange(Ok("Docker"), Ok("Runs"), Ok("Server"), Ok("Services"));
 
         Assert.Empty(content.Shown);
-        Assert.Equal(new BarSummary(4, "✓ 4", "4 sources OK: Docker, Runs, Server, Services"), content.Summary);
+        Assert.Equal(new BarSummary(4, "All good", "4 sources OK: Docker, Runs, Server, Services"), content.Summary);
     }
 
     [Fact]
-    public void AnError_HasItsChip_AndTheOthersAreCounted()
+    public void AnError_HasItsChip_AndNothingSaysThatAllIsGood()
     {
         var content = Arrange(Ok("Docker"), Source("Runs", WidgetSeverity.Error), Ok("Server"));
 
         Assert.Equal(["Runs"], content.Shown.Select(source => source.Label));
-        Assert.Equal("✓ 2", content.Summary?.Text);
-        Assert.Equal("2 sources OK: Docker, Server", content.Summary?.Description);
+        Assert.Null(content.Summary);
+    }
+
+    [Fact]
+    public void AWarning_TakesTheGreenAwayAsWell()
+    {
+        var content = Arrange(Ok("Docker"), Source("Runs", WidgetSeverity.Warning));
+
+        Assert.Equal(["Runs"], content.Shown.Select(source => source.Label));
+        Assert.Null(content.Summary);
+    }
+
+    [Fact]
+    public void NoSource_IsNothingToCallGood()
+    {
+        var content = Arrange();
+
+        Assert.Empty(content.Sources);
+        Assert.Null(content.Summary);
     }
 
     [Fact]
@@ -37,11 +54,10 @@ public sealed class BarChipsTests
 
         // The order is that of the unfolded bar as well, so that unfolding moves no chip.
         Assert.Equal(["Server", "Notes", "Runs", "Docker", "Services"], content.Sources.Select(source => source.Label));
-        Assert.Equal("2 sources OK: Docker, Services", content.Summary?.Description);
     }
 
     [Fact]
-    public void NothingFine_LeavesNoChipThatCounts()
+    public void NothingFine_LeavesNoChipForWhatIsFine()
     {
         var content = Arrange(Source("Docker", WidgetSeverity.Error), Source("Runs", WidgetSeverity.Warning));
 
@@ -102,7 +118,8 @@ public sealed class BarChipsTests
 
         // A widget that reports no status yet is no source: it is neither shown nor counted.
         Assert.Equal([("Runs", true), ("Docker", false)], statusBar.Sources.Select(chip => (chip.Label, chip.IsShown)));
-        Assert.Equal(("✓ 1", "1 source OK: Docker", true), (statusBar.Summary.Text, statusBar.Summary.Description, statusBar.Summary.IsShown));
+        Assert.False(statusBar.Summary.IsShown);
+        Assert.False(statusBar.IsWatchingNothing);
 
         // What the widgets report is untouched: the panel has it as its tabs.
         Assert.Equal(["Docker", "Runs"], statusBar.Chips.Select(chip => chip.Label));
@@ -130,7 +147,7 @@ public sealed class BarChipsTests
         Assert.Same(runs, statusBar.Sources[0]);
         Assert.True(runs.IsShown);
         Assert.True(runs.Pulses);
-        Assert.Equal("✓ 1", statusBar.Summary.Text);
+        Assert.False(statusBar.Summary.IsShown);
 
         // Still an error at the next look: that is no news, and it does not beat again.
         statusBar.Update([Report("Docker", WidgetSeverity.Ok), Report("Runs", WidgetSeverity.Error)], Now, "Ctrl+Alt+M", null);
@@ -140,7 +157,21 @@ public sealed class BarChipsTests
         Assert.False(runs.Pulses);
         Assert.False(runs.IsShown);
         Assert.Equal(["Docker", "Runs"], statusBar.Sources.Select(chip => chip.Label));
-        Assert.Equal("✓ 2", statusBar.Summary.Text);
+        Assert.Equal(("All good", "2 sources OK: Docker, Runs", true), (statusBar.Summary.Text, statusBar.Summary.Description, statusBar.Summary.IsShown));
+    }
+
+    [Fact]
+    public void WithNoWidgetThatReports_TheBarWatchesNothing()
+    {
+        var statusBar = new StatusBarViewModel();
+        statusBar.Update([new WidgetSnapshot(null, [], WidgetId: "notes")], Now, "Ctrl+Alt+M", null);
+
+        Assert.True(statusBar.IsWatchingNothing);
+        Assert.False(statusBar.Summary.IsShown);
+
+        statusBar.Update([Report("Docker", WidgetSeverity.Ok)], Now, "Ctrl+Alt+M", null);
+        Assert.False(statusBar.IsWatchingNothing);
+        Assert.True(statusBar.Summary.IsShown);
     }
 
     [Fact]

@@ -10,8 +10,8 @@ namespace Meerkat.App.Overlay;
 /// <param name="Key">Says which source this is from one update to the next.</param>
 public sealed record BarSource(string Key, string Label, string Summary, WidgetSeverity Severity, bool IsAcknowledged = false, string? WidgetId = null);
 
-/// <summary>Stands for every source that is fine, while the bar is folded.</summary>
-/// <param name="Text">What the chip shows, such as "✓ 4".</param>
+/// <summary>Stands for the sources while the bar is folded and every one of them is fine.</summary>
+/// <param name="Text">What the chip says beside its check mark: "All good".</param>
 /// <param name="Description">What it stands for, for the tip and for a screen reader.</param>
 public sealed record BarSummary(int Count, string Text, string Description);
 
@@ -20,10 +20,14 @@ public sealed record BarContent(IReadOnlyList<BarSource> Sources, IReadOnlyList<
 
 /// <summary>
 /// Decides what the bar shows. A source that is fine has nothing to tell, so the folded bar names only
-/// those that are not and counts the others in one chip.
+/// those that are not. While all are fine, one chip says so; it is gone as soon as one is not, so that
+/// green and red never stand side by side.
 /// </summary>
 public static class BarChips
 {
+    /// <summary>What the folded bar says while every source is fine.</summary>
+    public const string AllGood = "All good";
+
     /// <summary>
     /// Makes one source of what each widget reports. The first entry of a widget names it; a further one
     /// is added to its figure only while it has something to tell, and the gravest of them colours it.
@@ -88,11 +92,11 @@ public static class BarChips
         }
 
         var fine = ordered.Where(source => source.Severity == WidgetSeverity.Ok).ToList();
-        var summary = fine.Count == 0
+        var summary = fine.Count == 0 || fine.Count < ordered.Count
             ? null
             : new BarSummary(
                 fine.Count,
-                $"✓ {fine.Count}",
+                AllGood,
                 $"{fine.Count} {(fine.Count == 1 ? "source" : "sources")} OK: {string.Join(", ", fine.Select(source => source.Label))}");
         return new BarContent(ordered, [.. ordered.Where(source => source.Severity != WidgetSeverity.Ok)], summary);
     }
@@ -127,7 +131,7 @@ public sealed partial class BarChipViewModel(string key) : ObservableObject
     public string Key { get; } = key;
 }
 
-/// <summary>The chip at the end of the folded bar that counts the sources that are fine.</summary>
+/// <summary>The chip of the folded bar that says that every source is fine.</summary>
 public sealed partial class BarSummaryViewModel : ObservableObject
 {
     [ObservableProperty]

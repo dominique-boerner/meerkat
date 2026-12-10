@@ -14,6 +14,9 @@ public sealed class MeerkatLogo : Control
     /// <summary>From 0, ducked, to 1, standing up; a little more while it stretches on getting up.</summary>
     public static readonly StyledProperty<double> RaisedProperty = AvaloniaProperty.Register<MeerkatLogo, double>(nameof(Raised));
 
+    /// <summary>True draws it in grey, for a bar that watches nothing.</summary>
+    public static readonly StyledProperty<bool> IsMutedProperty = AvaloniaProperty.Register<MeerkatLogo, bool>(nameof(IsMuted));
+
     // The drawing of assets/logo/meerkat-color-small.svg, in its square of 100 units.
     private const double DrawingSize = 100;
     private const double StrokeWidth = 7;
@@ -39,7 +42,7 @@ public sealed class MeerkatLogo : Control
 
     static MeerkatLogo()
     {
-        AffectsRender<MeerkatLogo>(RaisedProperty);
+        AffectsRender<MeerkatLogo>(RaisedProperty, IsMutedProperty);
     }
 
     public MeerkatLogo()
@@ -54,6 +57,12 @@ public sealed class MeerkatLogo : Control
         set => SetValue(RaisedProperty, value);
     }
 
+    public bool IsMuted
+    {
+        get => GetValue(IsMutedProperty);
+        set => SetValue(IsMutedProperty, value);
+    }
+
     private static IPen Pen(string colour) =>
         new Pen(new SolidColorBrush(Color.Parse(colour)), StrokeWidth, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round).ToImmutable();
 
@@ -63,6 +72,15 @@ public sealed class MeerkatLogo : Control
         var raised = Math.Clamp(Raised, 0, MostRaised);
         var isLight = ActualThemeVariant == ThemeVariant.Light;
         var (stroke, eye) = isLight ? (LightStroke, LightEyeFill) : (Stroke, EyeFill);
+
+        // Muted, it takes the grey of the theme and holds back, as the text beside it does.
+        using var faint = context.PushOpacity(IsMuted ? 0.6 : 1);
+        if (IsMuted && this.TryFindResource("Overlay.TextMuted", ActualThemeVariant, out var found) && found is IBrush grey)
+        {
+            stroke = new Pen(grey, StrokeWidth, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+            eye = grey;
+        }
+
         using var scale = context.PushTransform(Matrix.CreateScale(Bounds.Width / DrawingSize, Bounds.Height / DrawingSize));
         context.DrawGeometry(null, stroke, Ring);
 

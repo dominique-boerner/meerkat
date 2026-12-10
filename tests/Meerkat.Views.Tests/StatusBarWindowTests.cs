@@ -15,33 +15,63 @@ public class StatusBarWindowTests
     private static readonly PixelRect WorkingArea = new(0, 0, 1920, 1040);
 
     [Fact]
-    public Task Bar_CountsWhatIsFine_AndShowsNoCardsWhileAllIsWell() => Headless.Run(() =>
+    public Task Bar_SaysThatAllIsGood_AndShowsNoCardsWhileItIs() => Headless.Run(() =>
     {
         var window = Show(Report("Docker", "4", WidgetSeverity.Ok), Report("Git", "2", WidgetSeverity.Ok));
 
         var texts = ShownTexts(window);
-        Assert.Contains("✓ 2", texts);
+        Assert.Contains("All good", texts);
+        Assert.Contains("✓", texts);
         Assert.DoesNotContain("Docker", texts);
         Assert.DoesNotContain("Git", texts);
+        Assert.DoesNotContain("Nothing watched", texts);
 
-        // The chip says in words what it counts, to who rests on it and to a screen reader.
+        // The chip says in words what it stands for, to who rests on it and to a screen reader.
         var count = window.FindControl<TextBlock>("FineSourcesText")!;
         Assert.Equal("2 sources OK: Docker, Git", Avalonia.Automation.AutomationProperties.GetName(count));
-        Assert.Equal("2 sources OK: Docker, Git", ToolTip.GetTip((Control)count.Parent!));
+        Assert.Equal("2 sources OK: Docker, Git", ToolTip.GetTip(window.FindControl<Border>("FineSourcesPill")!));
         Assert.False(window.FindControl<Control>("CardsPanel")!.IsVisible);
+
+        // It is no chip of a widget: a click on it is a click on the bar.
+        var toggled = 0;
+        ((StatusBarViewModel)window.DataContext!).PanelToggleRequested += (_, _) => toggled++;
+        window.Click(count);
+        Assert.Equal(1, toggled);
+        Picture(window, "all-good");
         window.Close();
     });
 
     [Fact]
-    public Task Bar_NamesWhatIsNotFine_AndCountsTheRest() => Headless.Run(() =>
+    public Task Bar_NamesWhatIsNotFine_AndGreenIsGone() => Headless.Run(() =>
     {
         var window = Show(Report("Docker", "30/33", WidgetSeverity.Error), Report("Git", "2", WidgetSeverity.Ok), Report("Server", "2/2", WidgetSeverity.Ok));
 
         var texts = ShownTexts(window);
         Assert.Contains("Docker", texts);
         Assert.Contains("30/33", texts);
-        Assert.Contains("✓ 2", texts);
+        Assert.DoesNotContain("All good", texts);
+        Assert.DoesNotContain("✓", texts);
         Assert.DoesNotContain("Git", texts);
+        Picture(window, "problem");
+        window.Close();
+    });
+
+    [Fact]
+    public Task Bar_SaysThatNothingIsWatched_WithAGreyLogo() => Headless.Run(() =>
+    {
+        var window = Show();
+
+        var texts = ShownTexts(window);
+        Assert.Contains("Nothing watched", texts);
+        Assert.DoesNotContain("All good", texts);
+        Assert.True(window.All<MeerkatLogo>().Single().IsMuted);
+        Picture(window, "nothing-watched");
+
+        // As soon as a widget reports, the bar is what it is otherwise.
+        ((StatusBarViewModel)window.DataContext!).Update([Report("Docker", "4", WidgetSeverity.Ok)], Now, "Ctrl+Alt+M", null);
+        Headless.Settle();
+        Assert.DoesNotContain("Nothing watched", ShownTexts(window));
+        Assert.False(window.All<MeerkatLogo>().Single().IsMuted);
         window.Close();
     });
 
@@ -65,7 +95,7 @@ public class StatusBarWindowTests
         var texts = ShownTexts(window);
         Assert.Contains("Git", texts);
         Assert.Contains("Docker", texts);
-        Assert.DoesNotContain("✓ 1", texts);
+        Assert.DoesNotContain("All good", texts);
         Assert.True(window.FindControl<Control>("Bar")!.Bounds.Width > folded);
 
         // Unfolding is no reason to take the keyboard from where the user works.
@@ -76,7 +106,7 @@ public class StatusBarWindowTests
         Headless.Settle();
         Assert.Equal(0.5, grip.Opacity);
         Assert.DoesNotContain("Git", ShownTexts(window));
-        Assert.Contains("✓ 1", ShownTexts(window));
+        Assert.DoesNotContain("All good", ShownTexts(window));
         Assert.Equal(folded, window.FindControl<Control>("Bar")!.Bounds.Width);
         window.Close();
     });
@@ -137,7 +167,7 @@ public class StatusBarWindowTests
         var texts = ShownTexts(window);
         Assert.Contains("Docker", texts);
         Assert.Contains("Git", texts);
-        Assert.DoesNotContain("✓ 2", texts);
+        Assert.DoesNotContain("All good", texts);
         window.Close();
     });
 
@@ -180,10 +210,9 @@ public class StatusBarWindowTests
         window.Click(git);
         Assert.Equal(["git"], asked);
 
-        // Neither the logo nor the chip that counts is a chip of a widget: a click there is a click on the bar.
+        // The logo is no chip of a widget: a click there is a click on the bar.
         window.Click(window.All<MeerkatLogo>().Single());
-        window.Click(window.FindControl<TextBlock>("FineSourcesText")!);
-        Assert.Equal(["git", "toggle", "toggle"], asked);
+        Assert.Equal(["git", "toggle"], asked);
 
         // The panel grows out of the bar at its longest, which is the bar once the pointer is on it.
         Assert.True(window.BarSize.Width > window.FindControl<Control>("Bar")!.Bounds.Width);

@@ -41,9 +41,10 @@ Opening the panel and hiding Meerkat are also available from the tray icon.
 
 ## Everything the shell does
 
-- *Status bar*: always on top. It names the widgets that report a problem and counts the others in
-  one chip (*✓ 4*); with the pointer on it, it shows one chip per widget. *Always show all sources*
-  in the settings keeps them all in view. A click opens the panel without taking the
+- *Status bar*: always on top. It names the widgets that report a problem, and nothing else while
+  there is one. While every widget is fine it says *All good* in green, and *Nothing watched* beside
+  a grey logo while no widget reports at all. With the pointer on it, it shows one chip per widget.
+  *Always show all sources* in the settings keeps them all in view. A click opens the panel without taking the
   keyboard focus away from the application you work in
 - Errors appear as cards below the status bar with their age; a click on a card opens the page of the
   widget that reported it. Warnings are only counted, so the bar stays small

@@ -50,6 +50,12 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ### Changed
 
+- Status bar: folded, it has three states. *All good* in a quiet green while every widget is fine,
+  instead of a grey count such as *✓ 4*. Only what is wrong while something is: the green is gone
+  then, also for a warning. And *Nothing watched* beside a grey logo while no widget reports. Which
+  widgets are fine is in the tip of *All good* and in the bar once the pointer is on it.
+- The theme has `Overlay.SuccessSurface`, the green beside `Overlay.WarningSurface` and
+  `Overlay.DangerSurface`, for plugins as well.
 - Status bar: the gear and the handle at its end are always to be seen, faint until the pointer is
   on the bar. Until now they showed only then, and the room kept for them looked like a bar that
   ends too late.

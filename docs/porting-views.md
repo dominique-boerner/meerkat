@@ -25,7 +25,7 @@ All keys of the WPF theme exist under the same names.
 
 | Kind | Keys |
 | --- | --- |
-| Brushes | `Overlay.Surface`, `SurfaceSolid`, `SurfaceRaised`, `Hover`, `Border`, `Text`, `TextMuted`, `Accent`, `OnAccent`, `Success`, `Warning`, `WarningSurface`, `Danger`, `DangerSurface` (each with the `Overlay.` prefix) |
+| Brushes | `Overlay.Surface`, `SurfaceSolid`, `SurfaceRaised`, `Hover`, `Border`, `Text`, `TextMuted`, `Accent`, `OnAccent`, `Success`, `SuccessSurface`, `Warning`, `WarningSurface`, `Danger`, `DangerSurface` (each with the `Overlay.` prefix) |
 | Fonts | `Overlay.MonoFont`, `Overlay.IconFont`, new: `Overlay.UiFont` |
 | TextBlock | `Overlay.ColumnHeader`, `Overlay.Hint`, `Overlay.SectionTitle`, `Overlay.FormLabel` |
 | Buttons | `Overlay.Button`, `Overlay.PrimaryButton`, `Overlay.IconButton`, `Overlay.Chip` (ToggleButton), `Overlay.Segment` (RadioButton) |

@@ -24,6 +24,7 @@ public class OverlayThemeTests
         { "Overlay.WarningSurface", typeof(IBrush) },
         { "Overlay.Danger", typeof(IBrush) },
         { "Overlay.DangerSurface", typeof(IBrush) },
+        { "Overlay.SuccessSurface", typeof(IBrush) },
         { "Overlay.UiFont", typeof(FontFamily) },
         { "Overlay.MonoFont", typeof(FontFamily) },
         { "Overlay.IconFont", typeof(FontFamily) },

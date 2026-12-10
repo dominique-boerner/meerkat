@@ -24,6 +24,7 @@
                     <SolidColorBrush x:Key="Overlay.Accent" Color="#FF7CC4FF" />
                     <SolidColorBrush x:Key="Overlay.OnAccent" Color="#FF0B1620" />
                     <SolidColorBrush x:Key="Overlay.Success" Color="#FF4ADE80" />
+                    <SolidColorBrush x:Key="Overlay.SuccessSurface" Color="#1A4ADE80" />
                     <SolidColorBrush x:Key="Overlay.Warning" Color="#FFFBBF24" />
                     <SolidColorBrush x:Key="Overlay.WarningSurface" Color="#1FFBBF24" />
                     <SolidColorBrush x:Key="Overlay.Danger" Color="#FFF87171" />
@@ -41,6 +42,7 @@
                     <SolidColorBrush x:Key="Overlay.Accent" Color="#FF2563EB" />
                     <SolidColorBrush x:Key="Overlay.OnAccent" Color="#FFFFFFFF" />
                     <SolidColorBrush x:Key="Overlay.Success" Color="#FF16A34A" />
+                    <SolidColorBrush x:Key="Overlay.SuccessSurface" Color="#FFDCFCE7" />
                     <SolidColorBrush x:Key="Overlay.Warning" Color="#FFD97706" />
                     <SolidColorBrush x:Key="Overlay.WarningSurface" Color="#FFFEF3C7" />
                     <SolidColorBrush x:Key="Overlay.Danger" Color="#FFDC2626" />

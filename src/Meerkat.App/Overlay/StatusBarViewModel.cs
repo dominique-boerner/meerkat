@@ -93,8 +93,15 @@ public sealed partial class StatusBarViewModel : ObservableObject
     /// </summary>
     public ObservableCollection<BarChipViewModel> Sources { get; } = [];
 
-    /// <summary>Counts the sources that are fine, at the end of the folded bar.</summary>
+    /// <summary>Says in the folded bar that every source is fine.</summary>
     public BarSummaryViewModel Summary { get; } = new();
+
+    /// <summary>
+    /// True while no widget reports a status, such as with every widget switched off or none set up:
+    /// the bar says so instead of standing there empty.
+    /// </summary>
+    [ObservableProperty]
+    private bool _isWatchingNothing;
 
     public ObservableCollection<AlertCardViewModel> Alerts { get; } = [];
 
@@ -252,6 +259,7 @@ public sealed partial class StatusBarViewModel : ObservableObject
         }
 
         Summary.IsShown = content.Summary is not null;
+        IsWatchingNothing = content.Sources.Count == 0;
     }
 
     public static string FormatAge(TimeSpan age)
