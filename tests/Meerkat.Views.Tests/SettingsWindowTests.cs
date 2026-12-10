@@ -1415,6 +1415,47 @@ public sealed class SettingsWindowTests : IDisposable
         window.Close();
     });
 
+    [Fact]
+    public Task ASwitch_SlidesToItsOtherEnd_AndJumpsWhereTheSystemAsksForNoMotion() => Headless.Run(() =>
+    {
+        var (window, _) = Show();
+        var toggle = window.FindControl<ToggleButton>("HideFromScreenCapture")!;
+        var knob = toggle.All<Border>().Single(border => border.Name == "Knob");
+        var track = toggle.All<Border>().Single(border => border.Name == "Track");
+        Assert.True(window.IsAnimated);
+        Assert.Equal(3, knob.Margin.Left);
+
+        // On its way the knob is between the ends, which is what makes the change visible.
+        Assert.IsType<Avalonia.Animation.ThicknessTransition>(Assert.Single(knob.Transitions!));
+        Assert.IsType<Avalonia.Animation.BrushTransition>(Assert.Single(track.Transitions!));
+        toggle.IsChecked = true;
+        Assert.InRange(knob.Margin.Left, 3, 18.9);
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (knob.Margin.Left < 19 && DateTime.UtcNow < deadline)
+        {
+            Thread.Sleep(20);
+            Headless.Settle();
+        }
+
+        // At its end it keeps the same distance from the edge as at the start.
+        Assert.Equal(19, knob.Margin.Left);
+        Assert.Equal(track.Width - knob.Width - 3, knob.Margin.Left);
+
+        // A window that opens shows what is on as on: nothing slides into place that did not change.
+        var second = new SettingsWindow { DataContext = window.DataContext };
+        second.Show();
+        Headless.Settle(second);
+        var opened = second.FindControl<ToggleButton>("HideFromScreenCapture")!.All<Border>().Single(border => border.Name == "Knob");
+        Assert.Equal(19, opened.Margin.Left);
+        second.Close();
+
+        window.IsAnimated = false;
+        Headless.Settle(window);
+        toggle.IsChecked = false;
+        Assert.Equal(3, knob.Margin.Left);
+        window.Close();
+    });
+
     private static void Drag(Window window, string grip, double x, double y)
     {
         Headless.Settle(window);

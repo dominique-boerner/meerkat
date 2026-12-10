@@ -20,6 +20,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
 ### Changed
 
 - The dark colours are a little different: the accent is lighter, and green, red and yellow are clearer.
+- The switches of the settings slide to their other end instead of jumping there. Where the system
+  asks for no motion, they jump as before.
 
 ## [2.8.0] - 2026-12-09
 

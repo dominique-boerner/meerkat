@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plugins – Meerkat</title>
+<meta name="description" content="Every setup has something nobody else has: a backup that runs at night, a machine that has to be woken, a deployment of your own. Meerkat is built to be built on. A plugin gives such a thing its place next to what Meerkat comes with, from a repository of yours and without the source of Meerkat.">
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg">
+<meta property="og:title" content="Plugins – Meerkat">
+<meta property="og:description" content="Every setup has something nobody else has: a backup that runs at night, a machine that has to be woken, a deployment of your own. Meerkat is built to be built on. A plugin gives such a thing its place next to what Meerkat comes with, from a repository of yours and without the source of Meerkat.">
+<meta property="og:type" content="article">
+<style>
+/* The fonts are served from here, so that opening the page contacts no other server. */
+@font-face{font-family:'Inter';font-style:normal;font-weight:400 600;font-display:swap;src:url(../../fonts/inter-latin.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400 500;font-display:swap;src:url(../../fonts/jetbrains-mono-latin.woff2) format('woff2')}
+@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:500 700;font-display:swap;src:url(../../fonts/space-grotesk-latin.woff2) format('woff2')}
+</style>
+<link rel="stylesheet" href="../docs.css">
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="../../" aria-label="Meerkat home">
+      <svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#d9a35f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M70 29.75 A33 33 0 1 1 38 25.26"/><path d="M42 78 C38 62 40 44 44 28 C45 16 50 8 57 8 C63 8 67 11 70 14 L77 17 C79 18 78 21 75 21 C69 21 63 21 60 23 C58 27 58 34 61 40 C63 44 66 46 69 46"/><path d="M62 52 C66 60 66 70 60 78"/></g></svg>
+      Meerkat
+    </a>
+    <div class="links">
+      <a href="../../#see">See</a><a href="../../#act">Act</a><a href="../../#keep">Keep</a><a href="../../#plugins">Plugins</a><a href="../../#install">Install</a><a class="here" href="../">Docs</a><a href="../plugins/">Build a plugin</a>
+    </div>
+    <a class="btn" href="https://github.com/dominique-boerner/meerkat">GitHub</a>
+  </div>
+</nav>
+
+<header class="head">
+  <div class="wrap">
+    <div class="eyebrow">docs · plugins</div>
+    <h1>Plugins</h1>
+    <p>Every setup has something nobody else has: a backup that runs at night, a machine that has to be
+woken, a deployment of your own. Meerkat is built to be built on. A plugin gives such a thing its
+place next to what Meerkat comes with, from a repository of yours and without the source of Meerkat.</p>
+
+  </div>
+</header>
+
+<div class="wrap layout">
+  <details class="toc" id="toc" open aria-label="Documentation">
+    <summary>All pages</summary>
+    <ol>
+      <li><a href="../">Documentation</a></li>
+    </ol>
+    <p class="t">Install</p>
+    <ol>
+      <li><a href="../install/windows/">Windows</a></li>
+      <li><a href="../install/linux/">Linux</a></li>
+      <li><a href="../install/macos/">macOS</a></li>
+      <li><a href="../install/verifying-a-download/">Verifying a download</a></li>
+    </ol>
+    <p class="t">Use</p>
+    <ol>
+      <li><a href="../use/status-bar-and-panel/">The status bar and the panel</a></li>
+      <li><a href="../use/action-search/">The action search</a></li>
+      <li><a href="../use/settings/">Settings</a></li>
+      <li><a href="../use/machines/">Other machines</a></li>
+      <li><a href="../use/updates/">Updates</a></li>
+      <li><a href="../use/privacy/">What Meerkat does with your access</a></li>
+    </ol>
+    <p class="t">Widgets</p>
+    <ol>
+      <li><a href="../widgets/docker/">Docker</a></li>
+      <li><a href="../widgets/git/">Git</a></li>
+      <li><a href="../widgets/server/">Server</a></li>
+      <li><a href="../widgets/services/">Services</a></li>
+      <li><a href="../widgets/notes/">Notes</a></li>
+    </ol>
+    <p class="t">Plugins</p>
+    <ol>
+      <li><a class="here" aria-current="page" href="../plugins/">Overview</a>
+        <ol class="parts">
+          <li><a href="#what-a-plugin-can-add">What a plugin can add</a></li>
+          <li><a href="#how-a-plugin-works">How a plugin works</a></li>
+          <li><a href="#start">Start</a></li>
+          <li><a href="#give-it-to-others">Give it to others</a></li>
+          <li><a href="#when-something-is-missing">When something is missing</a></li>
+        </ol>
+      </li>
+      <li><a href="../plugins/first-widget/">Build your first widget</a></li>
+      <li><a href="../plugins/project/">The project of a plugin</a></li>
+      <li><a href="../plugins/publishing/">Giving a plugin to others</a></li>
+      <li><a href="../plugins/troubleshooting/">When a plugin does not work</a></li>
+      <li><a href="../plugins/moving-to-2/">Moving a plugin to 2.0</a></li>
+    </ol>
+    <p class="t">Plugin reference</p>
+    <ol>
+      <li><a href="../plugins/widget/">The widget</a></li>
+      <li><a href="../plugins/actions/">Actions</a></li>
+      <li><a href="../plugins/settings/">Settings of a widget</a></li>
+      <li><a href="../plugins/services/">Services of the shell</a></li>
+      <li><a href="../plugins/extending/">Extending Meerkat</a></li>
+      <li><a href="../plugins/reports/">Reports</a></li>
+      <li><a href="../plugins/styling/">Styling</a></li>
+      <li><a href="../plugins/built-in/">A widget built into Meerkat</a></li>
+      <li><a href="../building-widgets/">Building widgets</a></li>
+    </ol>
+    <p class="t">Contributing</p>
+    <ol>
+      <li><a href="../contributing/building/">Building from source</a></li>
+      <li><a href="../contributing/releasing/">Releases</a></li>
+      <li><a href="../signing-updates/">Signing updates</a></li>
+      <li><a href="../signing-for-macos/">Signing for macOS</a></li>
+      <li><a href="../porting-views/">Porting a view to Avalonia</a></li>
+    </ol>
+
+  </details>
+
+  <article>
+<h2 id="what-a-plugin-can-add">What a plugin can add</h2>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>A plugin adds</th>
+<th>The user meets it</th>
+<th>Read</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A widget</td>
+<td>As a chip in the status bar, cards when something breaks, a page in the panel, a page in the settings, actions in the action search and hotkeys</td>
+<td><a href="../plugins/first-widget/">Build your first widget</a>, <a href="../plugins/widget/">The widget</a></td>
+</tr>
+<tr>
+<td>Actions for a machine</td>
+<td>In the menu of every machine they entered, wherever a widget shows it: wake it, flush a cache</td>
+<td><a href="../plugins/actions/#actions-for-a-machine">Actions for a machine</a></td>
+</tr>
+<tr>
+<td>Actions on what a widget reports</td>
+<td>Where the widget shows the report, such as <em>Why did it fail?</em> in the menu of a failed pipeline</td>
+<td><a href="../plugins/reports/#actions-on-reports">Actions on reports</a></td>
+</tr>
+<tr>
+<td>Entries in the menu of a note</td>
+<td>Behind a right click on a note in the Notes widget</td>
+<td><a href="../plugins/extending/#the-menu-of-a-note">The menu of a note</a></td>
+</tr>
+<tr>
+<td>Reports of its own</td>
+<td>Not at all: they are what other plugins read and act on</td>
+<td><a href="../plugins/reports/#offering-reports">Offering reports</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>A plugin may hold widgets, additions to what is there, or both. Whatever it adds, Meerkat names the
+plugin next to it and lists it on the page <em>Plugins</em> of the settings.</p>
+<h2 id="how-a-plugin-works">How a plugin works</h2>
+<ul>
+<li><strong>It is a folder with an assembly of the same name.</strong> Meerkat looks into its plugins folder when
+it starts and loads what it finds. There is nothing to register. See
+<a href="../plugins/project/">The project of a plugin</a>.</li>
+<li><strong>It is built against a package</strong>, <code>DominiqueBoerner.Meerkat.Abstractions</code> from nuget.org, which
+holds the contracts and the theme of the shell. The package has a version of its own, and Meerkat
+loads a plugin built against the same major version and a minor version up to its own. See
+<a href="../plugins/project/#versions">Versions</a>.</li>
+<li><strong>It is the same on Windows, Linux and macOS</strong>, unless it calls one of them directly.</li>
+<li><strong>It runs with the rights of the user.</strong> There is no sandbox: a plugin can do what any program
+the user starts can do, and Meerkat says so before it installs one. See <a href="../plugins/project/#trust">Trust</a>.</li>
+<li><strong>A plugin that fails does not take Meerkat down.</strong> The shell suspends a widget that throws, says
+so in the status bar and offers to start it again.</li>
+</ul>
+<h2 id="start">Start</h2>
+<p>A template creates a plugin that builds and loads, with a first widget:</p>
+<pre><code class="language-powershell">dotnet new install DominiqueBoerner.Meerkat.Templates
+dotnet new meerkat-plugin -n Acme.Deploys
+cd Acme.Deploys
+dotnet build -t:InstallPlugin
+</code></pre>
+<p><a href="../plugins/first-widget/">Build your first widget</a> goes on from there, step by step, to a widget that
+watches something real, with a status, alerts, a page, settings and an action. The repository has
+three plugins to read: <a href="https://github.com/dominique-boerner/meerkat/tree/main/samples/Meerkat.Plugins.Sample">a widget</a>,
+<a href="https://github.com/dominique-boerner/meerkat/tree/main/samples/Meerkat.Plugins.LogHints">an action on what the Git widget reports</a> and
+<a href="https://github.com/dominique-boerner/meerkat/tree/main/samples/Meerkat.Plugins.MachineDemo">actions for a machine</a>.</p>
+<h2 id="give-it-to-others">Give it to others</h2>
+<p>The project from the template publishes a release on GitHub when a tag is pushed. With an entry in
+the <a href="https://github.com/dominique-boerner/meerkat/tree/main/registry">registry</a> of Meerkat, the plugin is listed in the settings of everybody and
+installed with one click; a team keeps a list of its own, also behind a sign-in. See
+<a href="../plugins/publishing/">Giving a plugin to others</a>.</p>
+<h2 id="when-something-is-missing">When something is missing</h2>
+<p>If a plugin does not load, <a href="../plugins/troubleshooting/">When a plugin does not work</a> lists what Meerkat says
+and what to do. If the contracts lack what your plugin needs, or do not do what they say,
+<a href="https://github.com/dominique-boerner/meerkat/issues/new/choose">say so</a> with the form <em>Building a
+plugin</em>.</p>
+
+    <div class="turn"><a class="previous" href="../widgets/notes/"><span>Before</span>Notes</a><a class="next" href="../plugins/first-widget/"><span>Next</span>Build your first widget</a></div>
+    <p class="edit"><a href="https://github.com/dominique-boerner/meerkat/edit/main/docs/plugins/README.md">Change this page on GitHub</a></p>
+  </article>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="../../" style="font-size:16px">
+      <svg width="22" height="22" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#d9a35f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M70 29.75 A33 33 0 1 1 38 25.26"/><path d="M42 78 C38 62 40 44 44 28 C45 16 50 8 57 8 C63 8 67 11 70 14 L77 17 C79 18 78 21 75 21 C69 21 63 21 60 23 C58 27 58 34 61 40 C63 44 66 46 69 46"/><path d="M62 52 C66 60 66 70 60 78"/></g></svg>
+      Meerkat
+    </a>
+    <span>MIT licensed · made by a solo developer</span>
+    <div class="r">
+      <a href="../">Docs</a>
+      <a href="https://github.com/dominique-boerner/meerkat">GitHub</a>
+      <a href="https://github.com/dominique-boerner/meerkat/releases">Changelog</a>
+    </div>
+  </div>
+</footer>
+
+<script src="../docs.js"></script>
+</body>
+</html>

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verifying a download – Meerkat</title>
+<meta name="description" content="A download does not have to be taken on trust: every release says what its files are, where they were built and what they are made of.">
+<link rel="icon" type="image/svg+xml" href="../../../favicon.svg">
+<meta property="og:title" content="Verifying a download – Meerkat">
+<meta property="og:description" content="A download does not have to be taken on trust: every release says what its files are, where they were built and what they are made of.">
+<meta property="og:type" content="article">
+<style>
+/* The fonts are served from here, so that opening the page contacts no other server. */
+@font-face{font-family:'Inter';font-style:normal;font-weight:400 600;font-display:swap;src:url(../../../fonts/inter-latin.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400 500;font-display:swap;src:url(../../../fonts/jetbrains-mono-latin.woff2) format('woff2')}
+@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:500 700;font-display:swap;src:url(../../../fonts/space-grotesk-latin.woff2) format('woff2')}
+</style>
+<link rel="stylesheet" href="../../docs.css">
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="../../../" aria-label="Meerkat home">
+      <svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#d9a35f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M70 29.75 A33 33 0 1 1 38 25.26"/><path d="M42 78 C38 62 40 44 44 28 C45 16 50 8 57 8 C63 8 67 11 70 14 L77 17 C79 18 78 21 75 21 C69 21 63 21 60 23 C58 27 58 34 61 40 C63 44 66 46 69 46"/><path d="M62 52 C66 60 66 70 60 78"/></g></svg>
+      Meerkat
+    </a>
+    <div class="links">
+      <a href="../../../#see">See</a><a href="../../../#act">Act</a><a href="../../../#keep">Keep</a><a href="../../../#plugins">Plugins</a><a href="../../../#install">Install</a><a class="here" href="../../">Docs</a><a href="../../plugins/">Build a plugin</a>
+    </div>
+    <a class="btn" href="https://github.com/dominique-boerner/meerkat">GitHub</a>
+  </div>
+</nav>
+
+<header class="head">
+  <div class="wrap">
+    <div class="eyebrow">docs · install</div>
+    <h1>Verifying a download</h1>
+    <p>A download does not have to be taken on trust: every release says what its files are, where they were built and what they are made of.</p>
+
+  </div>
+</header>
+
+<div class="wrap layout">
+  <details class="toc" id="toc" open aria-label="Documentation">
+    <summary>All pages</summary>
+    <ol>
+      <li><a href="../../">Documentation</a></li>
+    </ol>
+    <p class="t">Install</p>
+    <ol>
+      <li><a href="../../install/windows/">Windows</a></li>
+      <li><a href="../../install/linux/">Linux</a></li>
+      <li><a href="../../install/macos/">macOS</a></li>
+      <li><a class="here" aria-current="page" href="../../install/verifying-a-download/">Verifying a download</a></li>
+    </ol>
+    <p class="t">Use</p>
+    <ol>
+      <li><a href="../../use/status-bar-and-panel/">The status bar and the panel</a></li>
+      <li><a href="../../use/action-search/">The action search</a></li>
+      <li><a href="../../use/settings/">Settings</a></li>
+      <li><a href="../../use/machines/">Other machines</a></li>
+      <li><a href="../../use/updates/">Updates</a></li>
+      <li><a href="../../use/privacy/">What Meerkat does with your access</a></li>
+    </ol>
+    <p class="t">Widgets</p>
+    <ol>
+      <li><a href="../../widgets/docker/">Docker</a></li>
+      <li><a href="../../widgets/git/">Git</a></li>
+      <li><a href="../../widgets/server/">Server</a></li>
+      <li><a href="../../widgets/services/">Services</a></li>
+      <li><a href="../../widgets/notes/">Notes</a></li>
+    </ol>
+    <p class="t">Plugins</p>
+    <ol>
+      <li><a href="../../plugins/">Overview</a></li>
+      <li><a href="../../plugins/first-widget/">Build your first widget</a></li>
+      <li><a href="../../plugins/project/">The project of a plugin</a></li>
+      <li><a href="../../plugins/publishing/">Giving a plugin to others</a></li>
+      <li><a href="../../plugins/troubleshooting/">When a plugin does not work</a></li>
+      <li><a href="../../plugins/moving-to-2/">Moving a plugin to 2.0</a></li>
+    </ol>
+    <p class="t">Plugin reference</p>
+    <ol>
+      <li><a href="../../plugins/widget/">The widget</a></li>
+      <li><a href="../../plugins/actions/">Actions</a></li>
+      <li><a href="../../plugins/settings/">Settings of a widget</a></li>
+      <li><a href="../../plugins/services/">Services of the shell</a></li>
+      <li><a href="../../plugins/extending/">Extending Meerkat</a></li>
+      <li><a href="../../plugins/reports/">Reports</a></li>
+      <li><a href="../../plugins/styling/">Styling</a></li>
+      <li><a href="../../plugins/built-in/">A widget built into Meerkat</a></li>
+      <li><a href="../../building-widgets/">Building widgets</a></li>
+    </ol>
+    <p class="t">Contributing</p>
+    <ol>
+      <li><a href="../../contributing/building/">Building from source</a></li>
+      <li><a href="../../contributing/releasing/">Releases</a></li>
+      <li><a href="../../signing-updates/">Signing updates</a></li>
+      <li><a href="../../signing-for-macos/">Signing for macOS</a></li>
+      <li><a href="../../porting-views/">Porting a view to Avalonia</a></li>
+    </ol>
+
+  </details>
+
+  <article>
+<p>The downloads for Windows are not signed with a code signing certificate yet. Windows therefore asks
+before it runs the setup, under <em>Windows protected your PC</em>; <em>More info</em> leads to <em>Run anyway</em>. The
+disk images for macOS are signed and notarized, see <a href="../../install/macos/">On macOS</a>. On no system do you have
+to take a file on trust, though:</p>
+<ul>
+<li><p><strong>It is the file that was published.</strong> Every release has a <code>SHA256SUMS.txt</code>. Compare it with
+<code>(Get-FileHash Meerkat-&lt;version&gt;-win-x64-setup.exe).Hash</code>. On Linux,
+<code>sha256sum Meerkat-&lt;version&gt;-linux-x64.tar.gz</code> prints the figure to compare, on macOS
+<code>shasum -a 256 Meerkat-&lt;version&gt;-osx-arm64.dmg</code>.</p>
+</li>
+<li><p><strong>It was built from this source.</strong> From release 1.12.0 on, GitHub states with its signature
+that a download was built by the release workflow of this repository from the tagged commit. The
+<a href="https://cli.github.com">GitHub CLI</a> checks a file against that statement:</p>
+<pre><code class="language-powershell">gh attestation verify Meerkat-&lt;version&gt;-win-x64-setup.exe --repo dominique-boerner/meerkat
+</code></pre>
+</li>
+<li><p><strong>What it is made of.</strong> <code>Meerkat-&lt;version&gt;-sbom.cdx.json</code> lists the packages Meerkat is built
+from, in the CycloneDX format. The .NET runtime that the setup and the self-contained archive
+bundle is not part of the list.</p>
+</li>
+</ul>
+<p>How to report a vulnerability is described in <a href="https://github.com/dominique-boerner/meerkat/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+
+    <div class="turn"><a class="previous" href="../../install/macos/"><span>Before</span>macOS</a><a class="next" href="../../use/status-bar-and-panel/"><span>Next</span>The status bar and the panel</a></div>
+    <p class="edit"><a href="https://github.com/dominique-boerner/meerkat/edit/main/docs/install/verifying-a-download.md">Change this page on GitHub</a></p>
+  </article>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="../../../" style="font-size:16px">
+      <svg width="22" height="22" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#d9a35f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M70 29.75 A33 33 0 1 1 38 25.26"/><path d="M42 78 C38 62 40 44 44 28 C45 16 50 8 57 8 C63 8 67 11 70 14 L77 17 C79 18 78 21 75 21 C69 21 63 21 60 23 C58 27 58 34 61 40 C63 44 66 46 69 46"/><path d="M62 52 C66 60 66 70 60 78"/></g></svg>
+      Meerkat
+    </a>
+    <span>MIT licensed · made by a solo developer</span>
+    <div class="r">
+      <a href="../../">Docs</a>
+      <a href="https://github.com/dominique-boerner/meerkat">GitHub</a>
+      <a href="https://github.com/dominique-boerner/meerkat/releases">Changelog</a>
+    </div>
+  </div>
+</footer>
+
+<script src="../../docs.js"></script>
+</body>
+</html>

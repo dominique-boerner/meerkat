@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Giving a plugin to others – Meerkat</title>
+<meta name="description" content="A plugin says who made it and what it does, can be listed so that Meerkat installs it from its settings, and a team can keep a list of its own.">
+<link rel="icon" type="image/svg+xml" href="../../../favicon.svg">
+<meta property="og:title" content="Giving a plugin to others – Meerkat">
+<meta property="og:description" content="A plugin says who made it and what it does, can be listed so that Meerkat installs it from its settings, and a team can keep a list of its own.">
+<meta property="og:type" content="article">
+<style>
+/* The fonts are served from here, so that opening the page contacts no other server. */
+@font-face{font-family:'Inter';font-style:normal;font-weight:400 600;font-display:swap;src:url(../../../fonts/inter-latin.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400 500;font-display:swap;src:url(../../../fonts/jetbrains-mono-latin.woff2) format('woff2')}
+@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:500 700;font-display:swap;src:url(../../../fonts/space-grotesk-latin.woff2) format('woff2')}
+</style>
+<link rel="stylesheet" href="../../docs.css">
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="../../../" aria-label="Meerkat home">
+      <svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#d9a35f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M70 29.75 A33 33 0 1 1 38 25.26"/><path d="M42 78 C38 62 40 44 44 28 C45 16 50 8 57 8 C63 8 67 11 70 14 L77 17 C79 18 78 21 75 21 C69 21 63 21 60 23 C58 27 58 34 61 40 C63 44 66 46 69 46"/><path d="M62 52 C66 60 66 70 60 78"/></g></svg>
+      Meerkat
+    </a>
+    <div class="links">
+      <a href="../../../#see">See</a><a href="../../../#act">Act</a><a href="../../../#keep">Keep</a><a href="../../../#plugins">Plugins</a><a href="../../../#install">Install</a><a class="here" href="../../">Docs</a><a href="../../plugins/">Build a plugin</a>
+    </div>
+    <a class="btn" href="https://github.com/dominique-boerner/meerkat">GitHub</a>
+  </div>
+</nav>
+
+<header class="head">
+  <div class="wrap">
+    <div class="eyebrow">docs · plugins</div>
+    <h1>Giving a plugin to others</h1>
+    <p>A plugin says who made it and what it does, can be listed so that Meerkat installs it from its settings, and a team can keep a list of its own.</p>
+
+  </div>
+</header>
+
+<div class="wrap layout">
+  <details class="toc" id="toc" open aria-label="Documentation">
+    <summary>All pages</summary>
+    <ol>
+      <li><a href="../../">Documentation</a></li>
+    </ol>
+    <p class="t">Install</p>
+    <ol>
+      <li><a href="../../install/windows/">Windows</a></li>
+      <li><a href="../../install/linux/">Linux</a></li>
+      <li><a href="../../install/macos/">macOS</a></li>
+      <li><a href="../../install/verifying-a-download/">Verifying a download</a></li>
+    </ol>
+    <p class="t">Use</p>
+    <ol>
+      <li><a href="../../use/status-bar-and-panel/">The status bar and the panel</a></li>
+      <li><a href="../../use/action-search/">The action search</a></li>
+      <li><a href="../../use/settings/">Settings</a></li>
+      <li><a href="../../use/machines/">Other machines</a></li>
+      <li><a href="../../use/updates/">Updates</a></li>
+      <li><a href="../../use/privacy/">What Meerkat does with your access</a></li>
+    </ol>
+    <p class="t">Widgets</p>
+    <ol>
+      <li><a href="../../widgets/docker/">Docker</a></li>
+      <li><a href="../../widgets/git/">Git</a></li>
+      <li><a href="../../widgets/server/">Server</a></li>
+      <li><a href="../../widgets/services/">Services</a></li>
+      <li><a href="../../widgets/notes/">Notes</a></li>
+    </ol>
+    <p class="t">Plugins</p>
+    <ol>
+      <li><a href="../../plugins/">Overview</a></li>
+      <li><a href="../../plugins/first-widget/">Build your first widget</a></li>
+      <li><a href="../../plugins/project/">The project of a plugin</a></li>
+      <li><a class="here" aria-current="page" href="../../plugins/publishing/">Giving a plugin to others</a>
+        <ol class="parts">
+          <li><a href="#what-a-plugin-says-about-itself">What a plugin says about itself</a></li>
+          <li><a href="#getting-listed">Getting listed</a></li>
+          <li><a href="#a-list-of-your-own">A list of your own</a></li>
+          <li><a href="#from-the-template-to-the-list">From the template to the list</a></li>
+        </ol>
+      </li>
+      <li><a href="../../plugins/troubleshooting/">When a plugin does not work</a></li>
+      <li><a href="../../plugins/moving-to-2/">Moving a plugin to 2.0</a></li>
+    </ol>
+    <p class="t">Plugin reference</p>
+    <ol>
+      <li><a href="../../plugins/widget/">The widget</a></li>
+      <li><a href="../../plugins/actions/">Actions</a></li>
+      <li><a href="../../plugins/settings/">Settings of a widget</a></li>
+      <li><a href="../../plugins/services/">Services of the shell</a></li>
+      <li><a href="../../plugins/extending/">Extending Meerkat</a></li>
+      <li><a href="../../plugins/reports/">Reports</a></li>
+      <li><a href="../../plugins/styling/">Styling</a></li>
+      <li><a href="../../plugins/built-in/">A widget built into Meerkat</a></li>
+      <li><a href="../../building-widgets/">Building widgets</a></li>
+    </ol>
+    <p class="t">Contributing</p>
+    <ol>
+      <li><a href="../../contributing/building/">Building from source</a></li>
+      <li><a href="../../contributing/releasing/">Releases</a></li>
+      <li><a href="../../signing-updates/">Signing updates</a></li>
+      <li><a href="../../signing-for-macos/">Signing for macOS</a></li>
+      <li><a href="../../porting-views/">Porting a view to Avalonia</a></li>
+    </ol>
+
+  </details>
+
+  <article>
+<h2 id="what-a-plugin-says-about-itself">What a plugin says about itself</h2>
+<p>Meerkat knows a plugin by the name of its folder. A plugin that brings a file <code>&lt;Id&gt;.xml</code> next to
+its assembly is also known by a name, its author and what it does:</p>
+<pre><code class="language-xml">&lt;?xml version=&quot;1.0&quot; encoding=&quot;utf-8&quot;?&gt;
+&lt;Plugin xmlns=&quot;https://dominique-boerner.github.io/meerkat/registry/1&quot;&gt;
+  &lt;Id&gt;Acme.Deploys&lt;/Id&gt;
+  &lt;Name&gt;Deploys&lt;/Name&gt;
+  &lt;Author&gt;Acme&lt;/Author&gt;
+  &lt;Description&gt;Says which version runs on which of your servers, and since when.&lt;/Description&gt;
+&lt;/Plugin&gt;
+</code></pre>
+<p>The <code>Id</code> is the name of the assembly and of the folder; a file that names another is not used.
+<code>Repository</code>, <code>Platforms</code> and <code>Contracts</code> may be added, as <a href="#getting-listed">below</a>: the file is
+the entry of the registry, so a plugin that gets listed hands in the file it already has. Meerkat
+reads it from the folder and asks nobody, so it serves a plugin that is never listed just as
+well. The page <em>Plugins</em> of the settings shows a plugin by what the file says; one without the
+file is shown by the name of its folder and works as before.</p>
+<p>The template brings the file and copies it next to the assembly:</p>
+<pre><code class="language-xml">&lt;None Update=&quot;Acme.Deploys.xml&quot; CopyToOutputDirectory=&quot;PreserveNewest&quot; /&gt;
+</code></pre>
+<h2 id="getting-listed">Getting listed</h2>
+<p>The repository of Meerkat keeps a registry of plugins: a list of what others built, with a link to
+each. To have a plugin of yours on it, open a pull request that adds one file, the one the plugin
+<a href="#what-a-plugin-says-about-itself">says about itself</a> with three more lines,
+<code>registry/plugins/&lt;Id&gt;.xml</code>:</p>
+<pre><code class="language-xml">&lt;?xml version=&quot;1.0&quot; encoding=&quot;utf-8&quot;?&gt;
+&lt;Plugin xmlns=&quot;https://dominique-boerner.github.io/meerkat/registry/1&quot;&gt;
+  &lt;Id&gt;Acme.Deploys&lt;/Id&gt;
+  &lt;Name&gt;Deploys&lt;/Name&gt;
+  &lt;Author&gt;Acme&lt;/Author&gt;
+  &lt;Description&gt;Says which version runs on which of your servers, and since when.&lt;/Description&gt;
+  &lt;Repository&gt;https://github.com/acme/meerkat-deploys&lt;/Repository&gt;
+  &lt;Platforms&gt;
+    &lt;Platform&gt;windows&lt;/Platform&gt;
+    &lt;Platform&gt;linux&lt;/Platform&gt;
+  &lt;/Platforms&gt;
+  &lt;Contracts&gt;2&lt;/Contracts&gt;
+&lt;/Plugin&gt;
+</code></pre>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Id</code></td>
+<td>The name of the assembly, and so of the folder the plugin is installed into. The file is named like it. No other entry may have it, in whatever case.</td>
+</tr>
+<tr>
+<td><code>Name</code>, <code>Author</code></td>
+<td>What the plugin is called and who wrote it, a line of up to 60 characters each.</td>
+</tr>
+<tr>
+<td><code>Description</code></td>
+<td>One or two sentences on what it is for, up to 240 characters on one line.</td>
+</tr>
+<tr>
+<td><code>Repository</code></td>
+<td>Where its source and its README are, as an <code>https</code> address.</td>
+</tr>
+<tr>
+<td><code>Platforms</code></td>
+<td>Where you ran it and it works: <code>windows</code>, <code>linux</code>, <code>macos</code>, or several of them.</td>
+</tr>
+<tr>
+<td><code>Contracts</code></td>
+<td>The major version of the contracts it is built against.</td>
+</tr>
+<tr>
+<td><code>Version</code></td>
+<td>Optional: the version that is offered, as the assembly states it, such as <code>1.4.0</code>.</td>
+</tr>
+<tr>
+<td><code>Download</code></td>
+<td>Optional: what to fetch to install the plugin, see below.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A plugin is expected to run on Windows, on Linux and on macOS, as Meerkat does. Name one of them only if the
+plugin is about something the other does not have, and say so in its README; do not name one you
+did not try it on.</p>
+<p>An entry may also name what is fetched to install the plugin. Both come after <code>Contracts</code>, in
+this order:</p>
+<pre><code class="language-xml">  &lt;Version&gt;1.4.0&lt;/Version&gt;
+  &lt;Download&gt;
+    &lt;Url&gt;https://github.com/acme/meerkat-deploys/releases/download/v1.4.0/Acme.Deploys.zip&lt;/Url&gt;
+    &lt;Sha256&gt;9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08&lt;/Sha256&gt;
+  &lt;/Download&gt;
+</code></pre>
+<p><code>Url</code> is an <code>https</code> address of a zip that holds the files of the plugin at its top, as they lie in
+its folder: <code>Acme.Deploys.dll</code>, <code>Acme.Deploys.xml</code> and the libraries it brings. <code>Sha256</code> is the
+SHA-256 of that zip in lower case, from <code>sha256sum Acme.Deploys.zip</code> or
+<code>(Get-FileHash Acme.Deploys.zip).Hash.ToLower()</code>. A zip that is not what the entry names is not
+installed, so a new version of the plugin needs a pull request that changes <code>Version</code>, <code>Url</code> and
+<code>Sha256</code>. Link to the file of one release, not to an address that changes what it serves.</p>
+<p>A plugin made from the template brings a workflow for GitHub that builds such a zip:
+<code>.github/workflows/release.yml</code> publishes a release with it when a tag such as <code>v1.4.0</code> is pushed,
+and the release says what <code>Version</code>, <code>Url</code> and <code>Sha256</code> are. The sample plugin of this repository
+is published the same way, by <code>.github/workflows/sample-plugin.yml</code> for a tag such as
+<code>sample-v1.0.0</code>.</p>
+<p>The README of the plugin should say what a reader has to know before installing it: what it can
+change and on which machines, what it sends where, and how it is built and installed.</p>
+<p>CI checks an entry against <code>registry/Plugins.xsd</code>, that its file is named like its <code>Id</code>, and that
+the <code>Id</code> is not taken. The same check runs with:</p>
+<pre><code>dotnet run --project tools/Registry -- check registry
+</code></pre>
+<p>Once the pull request is merged, the entry is part of
+<code>https://dominique-boerner.github.io/meerkat/registry/PluginList.xml</code>, which is built from all of
+them. The page <em>Plugins</em> of the settings shows that list once the user asks for it, and keeps what
+it read for the next time, with what fits
+the system and the contracts of the Meerkat that runs, and opens the repository of a plugin in the
+browser. For an entry that names a <code>Download</code>, it offers <em>Install</em>, and <em>Update</em> once the entry
+names a later version than the one that is installed: the zip is fetched when the button is pressed,
+checked against <code>Sha256</code>, and unpacked into the plugins folder when Meerkat starts the next time.
+Until then <em>Undo</em> takes it back; nothing of a plugin runs before that start.
+Being listed does not say
+that a plugin was reviewed: what <a href="../../plugins/project/#trust">Trust</a> says holds for every plugin on the list. An entry
+is removed when its repository is gone, or when the plugin does harm.</p>
+<h2 id="a-list-of-your-own">A list of your own</h2>
+<p>Plugins a team builds for itself, for its own servers or in its own language, do not belong in the
+registry of Meerkat. The team keeps a list of its own instead, and everybody on it adds that list on
+the page <em>Plugins</em>: a click on <em>from Meerkat plugin list</em> next to <em>Available</em> shows the lists, and
+<em>Add list</em> there takes the address. Meerkat asks the address for its list once nothing more is
+typed, says what it found, and adds the list only then. Its plugins stand next to the ones of the
+registry, each card says which list it is from, and they are installed and updated the same way.</p>
+<p>Such a list is built like the one of Meerkat. Take a folder that holds <code>Plugins.xsd</code> from
+<code>registry/</code> and a folder <code>plugins</code> with one entry for each plugin, and let the tool write the list:</p>
+<pre><code>dotnet run --project tools/Registry -- build my-registry public
+</code></pre>
+<p><code>public/PluginList.xml</code> is the file to publish, at an <code>https</code> address everybody on the team can
+read. The address of the list and the <code>Url</code> of every download have to be <code>https</code>.</p>
+<h3 id="a-list-behind-a-sign-in">A list behind a sign-in</h3>
+<p>A list on a server of the team is often only read after a sign-in. Meerkat signs in with an access
+token: where an address answers <code>401</code>, <code>403</code> or <code>404</code> when it is added, a field for the token
+appears below it, and the list is added once the server answered with the list. Later the token is
+changed or taken away in the row of the list, with <em>Change token</em>; a list that was added without
+one gets one with <em>Add token</em>.</p>
+<ul>
+<li>The token is sent as <code>Authorization: Bearer &lt;token&gt;</code>. An address that wants a sign-in in the
+browser, with a page for it, is nothing Meerkat can read: use an address of the API of the
+server, which takes a token.</li>
+<li>It is sent to the host of the list and to no other. A download gets it when its <code>Url</code> lies on
+that host, at the same port; one that lies elsewhere is fetched without it. The list of Meerkat
+is always read without a token.</li>
+<li>It is kept by the secret store of the system (the Credential Manager of Windows, the keyring on
+Linux, the keychain of macOS) and not in the settings. Removing the list removes it.</li>
+<li>Everybody enters a token of their own, and one that may only read is enough.</li>
+</ul>
+<p>On GitLab, for example, the list can lie in a repository and the zips in the package registry of a
+project, and a token with the scope <code>read_api</code> reads both:</p>
+<pre><code>https://gitlab.example.com/api/v4/projects/&lt;id&gt;/repository/files/PluginList.xml/raw?ref=main
+https://gitlab.example.com/api/v4/projects/&lt;id&gt;/packages/generic/&lt;name&gt;/&lt;version&gt;/&lt;file&gt;.zip
+</code></pre>
+<p>Whether a server takes the token this way is quickly tried, before anybody adds the list:</p>
+<pre><code>curl -H &quot;Authorization: Bearer &lt;token&gt;&quot; &quot;&lt;address of the list&gt;&quot;
+</code></pre>
+<p>What holds for the registry holds here: once it is added, the list is read when the user presses
+the button and not before, and a zip is installed only if it is what its entry names by <code>Sha256</code>. A plugin that two
+lists name is taken from the first of them, and the list of Meerkat is the first, so a list that
+was added does not replace a plugin of the registry. Every list can be switched off where it
+stands; one that was added can also be removed, and what was kept of it goes with it. A list that
+was added is marked <em>not reviewed</em>: nobody at Meerkat looked at what it offers. A list is as
+much to be trusted as whoever can write to it: add only the ones of people you would run code from.</p>
+<h2 id="from-the-template-to-the-list">From the template to the list</h2>
+<p>The whole way in one place, with what the sample plugin of this repository has at each step. The
+sample went it as any plugin does, so each of its files can be read as an example.</p>
+<ol>
+<li><p><strong>Create the project.</strong> <code>dotnet new meerkat-plugin -n Acme.Deploys</code> writes the project, a widget,
+the file the plugin says about itself and a workflow that publishes it, as
+<a href="../../plugins/project/#starting-from-the-template">above</a>. The sample is <code>samples/Meerkat.Plugins.Sample</code>.</p>
+</li>
+<li><p><strong>Say what it is.</strong> Put the name, the author and a description into <code>Acme.Deploys.xml</code>, and add
+<code>Repository</code> once there is one. The file of the sample
+is <code>registry/plugins/Meerkat.Plugins.Sample.xml</code>; its project copies it next to the assembly.</p>
+</li>
+<li><p><strong>Try it.</strong> <code>dotnet build -t:InstallPlugin</code> copies the plugin into the plugins folder; start
+Meerkat and see it on the page <em>Plugins</em> of the settings.</p>
+</li>
+<li><p><strong>Publish a version.</strong> Push the project to GitHub, then a tag that names its version:</p>
+<pre><code>git tag v1.0.0
+git push origin v1.0.0
+</code></pre>
+<p><code>.github/workflows/release.yml</code> builds the plugin, packs <code>Acme.Deploys.zip</code> and publishes a
+release with it. It refuses a tag that names another version than the project. Started by hand
+from the <em>Actions</em> page, it builds and packs and publishes nothing, which is a way to try it
+first. For the sample this is <code>.github/workflows/sample-plugin.yml</code> and the tag <code>sample-v1.0.0</code>,
+as the tags that begin with <code>v</code> are the versions of Meerkat here.</p>
+</li>
+<li><p><strong>Take what the release says.</strong> Its notes hold the lines for the registry:</p>
+<pre><code class="language-xml">&lt;Version&gt;1.0.0&lt;/Version&gt;
+&lt;Download&gt;
+  &lt;Url&gt;https://github.com/acme/meerkat-deploys/releases/download/v1.0.0/Acme.Deploys.zip&lt;/Url&gt;
+  &lt;Sha256&gt;…&lt;/Sha256&gt;
+&lt;/Download&gt;
+</code></pre>
+<p>The
+<a href="https://github.com/dominique-boerner/meerkat/releases/tag/sample-v1.0.0">release of the sample</a>
+shows what that looks like.</p>
+</li>
+<li><p><strong>Get listed.</strong> Open a pull request to the repository of Meerkat that adds
+<code>registry/plugins/Acme.Deploys.xml</code>: the file of step 2 with those lines after <code>Contracts</code>, as
+<a href="#getting-listed">Getting listed</a> describes. Once it is merged, the page <em>Plugins</em> offers the
+plugin with <em>Install</em>.</p>
+</li>
+<li><p><strong>Publish the next version.</strong> Raise <code>Version</code> in the project, and in the file if it names one,
+push the tag, and open a pull request that changes <code>Version</code>, <code>Url</code> and <code>Sha256</code> of the entry.
+Whoever has the plugin installed is offered <em>Update</em>.</p>
+</li>
+</ol>
+<p>Two things differ for the sample, both because it lives in the repository of Meerkat: it references
+the contracts as a project instead of the package <code>DominiqueBoerner.Meerkat.Abstractions</code>, and its
+file lies in <code>registry/plugins</code> from the start instead of next to its project.</p>
+
+    <div class="turn"><a class="previous" href="../../plugins/project/"><span>Before</span>The project of a plugin</a><a class="next" href="../../plugins/troubleshooting/"><span>Next</span>When a plugin does not work</a></div>
+    <p class="edit"><a href="https://github.com/dominique-boerner/meerkat/edit/main/docs/plugins/publishing.md">Change this page on GitHub</a></p>
+  </article>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="../../../" style="font-size:16px">
+      <svg width="22" height="22" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#d9a35f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M70 29.75 A33 33 0 1 1 38 25.26"/><path d="M42 78 C38 62 40 44 44 28 C45 16 50 8 57 8 C63 8 67 11 70 14 L77 17 C79 18 78 21 75 21 C69 21 63 21 60 23 C58 27 58 34 61 40 C63 44 66 46 69 46"/><path d="M62 52 C66 60 66 70 60 78"/></g></svg>
+      Meerkat
+    </a>
+    <span>MIT licensed · made by a solo developer</span>
+    <div class="r">
+      <a href="../../">Docs</a>
+      <a href="https://github.com/dominique-boerner/meerkat">GitHub</a>
+      <a href="https://github.com/dominique-boerner/meerkat/releases">Changelog</a>
+    </div>
+  </div>
+</footer>
+
+<script src="../../docs.js"></script>
+</body>
+</html>

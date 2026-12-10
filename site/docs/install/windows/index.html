@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install on Windows – Meerkat</title>
+<meta name="description" content="Meerkat runs on Windows 10 and 11, x64. The setup installs it for you alone and does not ask for administrator rights.">
+<link rel="icon" type="image/svg+xml" href="../../../favicon.svg">
+<meta property="og:title" content="Install on Windows – Meerkat">
+<meta property="og:description" content="Meerkat runs on Windows 10 and 11, x64. The setup installs it for you alone and does not ask for administrator rights.">
+<meta property="og:type" content="article">
+<style>
+/* The fonts are served from here, so that opening the page contacts no other server. */
+@font-face{font-family:'Inter';font-style:normal;font-weight:400 600;font-display:swap;src:url(../../../fonts/inter-latin.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400 500;font-display:swap;src:url(../../../fonts/jetbrains-mono-latin.woff2) format('woff2')}
+@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:500 700;font-display:swap;src:url(../../../fonts/space-grotesk-latin.woff2) format('woff2')}
+</style>
+<link rel="stylesheet" href="../../docs.css">
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="../../../" aria-label="Meerkat home">
+      <svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#d9a35f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M70 29.75 A33 33 0 1 1 38 25.26"/><path d="M42 78 C38 62 40 44 44 28 C45 16 50 8 57 8 C63 8 67 11 70 14 L77 17 C79 18 78 21 75 21 C69 21 63 21 60 23 C58 27 58 34 61 40 C63 44 66 46 69 46"/><path d="M62 52 C66 60 66 70 60 78"/></g></svg>
+      Meerkat
+    </a>
+    <div class="links">
+      <a href="../../../#see">See</a><a href="../../../#act">Act</a><a href="../../../#keep">Keep</a><a href="../../../#plugins">Plugins</a><a href="../../../#install">Install</a><a class="here" href="../../">Docs</a><a href="../../plugins/">Build a plugin</a>
+    </div>
+    <a class="btn" href="https://github.com/dominique-boerner/meerkat">GitHub</a>
+  </div>
+</nav>
+
+<header class="head">
+  <div class="wrap">
+    <div class="eyebrow">docs · install</div>
+    <h1>Install on Windows</h1>
+    <p>Meerkat runs on Windows 10 and 11, x64. The setup installs it for you alone and does not ask for administrator rights.</p>
+
+  </div>
+</header>
+
+<div class="wrap layout">
+  <details class="toc" id="toc" open aria-label="Documentation">
+    <summary>All pages</summary>
+    <ol>
+      <li><a href="../../">Documentation</a></li>
+    </ol>
+    <p class="t">Install</p>
+    <ol>
+      <li><a class="here" aria-current="page" href="../../install/windows/">Windows</a>
+        <ol class="parts">
+          <li><a href="#with-the-setup">With the setup</a></li>
+          <li><a href="#from-an-archive">From an archive</a></li>
+          <li><a href="#after-the-first-start">After the first start</a></li>
+          <li><a href="#what-you-need">What you need</a></li>
+        </ol>
+      </li>
+      <li><a href="../../install/linux/">Linux</a></li>
+      <li><a href="../../install/macos/">macOS</a></li>
+      <li><a href="../../install/verifying-a-download/">Verifying a download</a></li>
+    </ol>
+    <p class="t">Use</p>
+    <ol>
+      <li><a href="../../use/status-bar-and-panel/">The status bar and the panel</a></li>
+      <li><a href="../../use/action-search/">The action search</a></li>
+      <li><a href="../../use/settings/">Settings</a></li>
+      <li><a href="../../use/machines/">Other machines</a></li>
+      <li><a href="../../use/updates/">Updates</a></li>
+      <li><a href="../../use/privacy/">What Meerkat does with your access</a></li>
+    </ol>
+    <p class="t">Widgets</p>
+    <ol>
+      <li><a href="../../widgets/docker/">Docker</a></li>
+      <li><a href="../../widgets/git/">Git</a></li>
+      <li><a href="../../widgets/server/">Server</a></li>
+      <li><a href="../../widgets/services/">Services</a></li>
+      <li><a href="../../widgets/notes/">Notes</a></li>
+    </ol>
+    <p class="t">Plugins</p>
+    <ol>
+      <li><a href="../../plugins/">Overview</a></li>
+      <li><a href="../../plugins/first-widget/">Build your first widget</a></li>
+      <li><a href="../../plugins/project/">The project of a plugin</a></li>
+      <li><a href="../../plugins/publishing/">Giving a plugin to others</a></li>
+      <li><a href="../../plugins/troubleshooting/">When a plugin does not work</a></li>
+      <li><a href="../../plugins/moving-to-2/">Moving a plugin to 2.0</a></li>
+    </ol>
+    <p class="t">Plugin reference</p>
+    <ol>
+      <li><a href="../../plugins/widget/">The widget</a></li>
+      <li><a href="../../plugins/actions/">Actions</a></li>
+      <li><a href="../../plugins/settings/">Settings of a widget</a></li>
+      <li><a href="../../plugins/services/">Services of the shell</a></li>
+      <li><a href="../../plugins/extending/">Extending Meerkat</a></li>
+      <li><a href="../../plugins/reports/">Reports</a></li>
+      <li><a href="../../plugins/styling/">Styling</a></li>
+      <li><a href="../../plugins/built-in/">A widget built into Meerkat</a></li>
+      <li><a href="../../building-widgets/">Building widgets</a></li>
+    </ol>
+    <p class="t">Contributing</p>
+    <ol>
+      <li><a href="../../contributing/building/">Building from source</a></li>
+      <li><a href="../../contributing/releasing/">Releases</a></li>
+      <li><a href="../../signing-updates/">Signing updates</a></li>
+      <li><a href="../../signing-for-macos/">Signing for macOS</a></li>
+      <li><a href="../../porting-views/">Porting a view to Avalonia</a></li>
+    </ol>
+
+  </details>
+
+  <article>
+<h2 id="with-the-setup">With the setup</h2>
+<ol>
+<li>Download <code>Meerkat-&lt;version&gt;-win-x64-setup.exe</code> from the
+<a href="https://github.com/dominique-boerner/meerkat/releases/latest">latest release</a> and run it.</li>
+<li>Press <code>Ctrl+Alt+M</code> for the panel and <code>Ctrl+Alt+A</code> to search actions.</li>
+</ol>
+<p>The setup bundles the runtime, installs into your own profile, adds Meerkat to the Start menu and to
+<em>Installed apps</em>, from where it can be removed again. Removing it leaves your settings in place.</p>
+<p>Windows asks before it runs the setup, because the downloads for Windows are not signed with a code
+signing certificate yet; <a href="../../install/verifying-a-download/">Verifying a download</a> tells how to check the file instead.</p>
+<h2 id="from-an-archive">From an archive</h2>
+<p>There are archives as well, for those who prefer to extract Meerkat anywhere and run <code>Meerkat.exe</code>
+from there:</p>
+<ul>
+<li><code>Meerkat-&lt;version&gt;-win-x64.zip</code> requires the
+<a href="https://dotnet.microsoft.com/download/dotnet/10.0">.NET 10 Desktop Runtime</a></li>
+<li><code>Meerkat-&lt;version&gt;-win-x64-self-contained.zip</code> bundles the runtime</li>
+</ul>
+<h2 id="after-the-first-start">After the first start</h2>
+<p>Meerkat shows its status bar in the top right corner, from where you can move it anywhere, and adds
+an icon to the notification area. To have Meerkat start with Windows, switch that on in the settings
+under <em>General</em>.</p>
+<h2 id="what-you-need">What you need</h2>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Operating system</td>
+<td>Windows 10 or 11, x64</td>
+</tr>
+<tr>
+<td>Runtime</td>
+<td>Only for the archive without <code>-self-contained</code>: the <a href="https://dotnet.microsoft.com/download/dotnet/10.0">.NET 10 Desktop Runtime</a></td>
+</tr>
+<tr>
+<td><a href="../../widgets/docker/">Docker widget</a></td>
+<td>WSL 2 with Docker Engine installed <strong>inside</strong> a distribution. Docker Desktop is not required.</td>
+</tr>
+<tr>
+<td><a href="../../widgets/git/">Git widget</a></td>
+<td>A personal access token for GitLab or GitHub</td>
+</tr>
+<tr>
+<td><a href="../../widgets/server/">Server widget</a> and <a href="../../use/machines/">other machines</a></td>
+<td>The OpenSSH client that ships with Windows (<code>ssh.exe</code>)</td>
+</tr>
+</tbody>
+</table></div>
+
+    <div class="turn"><a class="previous" href="../../"><span>Before</span>Documentation</a><a class="next" href="../../install/linux/"><span>Next</span>Linux</a></div>
+    <p class="edit"><a href="https://github.com/dominique-boerner/meerkat/edit/main/docs/install/windows.md">Change this page on GitHub</a></p>
+  </article>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="../../../" style="font-size:16px">
+      <svg width="22" height="22" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#d9a35f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M70 29.75 A33 33 0 1 1 38 25.26"/><path d="M42 78 C38 62 40 44 44 28 C45 16 50 8 57 8 C63 8 67 11 70 14 L77 17 C79 18 78 21 75 21 C69 21 63 21 60 23 C58 27 58 34 61 40 C63 44 66 46 69 46"/><path d="M62 52 C66 60 66 70 60 78"/></g></svg>
+      Meerkat
+    </a>
+    <span>MIT licensed · made by a solo developer</span>
+    <div class="r">
+      <a href="../../">Docs</a>
+      <a href="https://github.com/dominique-boerner/meerkat">GitHub</a>
+      <a href="https://github.com/dominique-boerner/meerkat/releases">Changelog</a>
+    </div>
+  </div>
+</footer>
+
+<script src="../../docs.js"></script>
+</body>
+</html>

@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moving a plugin to the contracts 2.0 – Meerkat</title>
+<meta name="description" content="With the contracts 2.0 a widget hands out controls of Avalonia instead of WPF, so that one plugin runs wherever Meerkat does. A plugin built against 1.x is not loaded by a Meerkat that brings 2.0; the Plugins page of the settings says that it has to be rebuilt. What a widget reports, offers and stores did not change: only what it shows did.">
+<link rel="icon" type="image/svg+xml" href="../../../favicon.svg">
+<meta property="og:title" content="Moving a plugin to the contracts 2.0 – Meerkat">
+<meta property="og:description" content="With the contracts 2.0 a widget hands out controls of Avalonia instead of WPF, so that one plugin runs wherever Meerkat does. A plugin built against 1.x is not loaded by a Meerkat that brings 2.0; the Plugins page of the settings says that it has to be rebuilt. What a widget reports, offers and stores did not change: only what it shows did.">
+<meta property="og:type" content="article">
+<style>
+/* The fonts are served from here, so that opening the page contacts no other server. */
+@font-face{font-family:'Inter';font-style:normal;font-weight:400 600;font-display:swap;src:url(../../../fonts/inter-latin.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400 500;font-display:swap;src:url(../../../fonts/jetbrains-mono-latin.woff2) format('woff2')}
+@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:500 700;font-display:swap;src:url(../../../fonts/space-grotesk-latin.woff2) format('woff2')}
+</style>
+<link rel="stylesheet" href="../../docs.css">
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="../../../" aria-label="Meerkat home">
+      <svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#d9a35f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M70 29.75 A33 33 0 1 1 38 25.26"/><path d="M42 78 C38 62 40 44 44 28 C45 16 50 8 57 8 C63 8 67 11 70 14 L77 17 C79 18 78 21 75 21 C69 21 63 21 60 23 C58 27 58 34 61 40 C63 44 66 46 69 46"/><path d="M62 52 C66 60 66 70 60 78"/></g></svg>
+      Meerkat
+    </a>
+    <div class="links">
+      <a href="../../../#see">See</a><a href="../../../#act">Act</a><a href="../../../#keep">Keep</a><a href="../../../#plugins">Plugins</a><a href="../../../#install">Install</a><a class="here" href="../../">Docs</a><a href="../../plugins/">Build a plugin</a>
+    </div>
+    <a class="btn" href="https://github.com/dominique-boerner/meerkat">GitHub</a>
+  </div>
+</nav>
+
+<header class="head">
+  <div class="wrap">
+    <div class="eyebrow">docs · plugins</div>
+    <h1>Moving a plugin to the contracts 2.0</h1>
+    <p>With the contracts 2.0 a widget hands out controls of <a href="https://avaloniaui.net/">Avalonia</a> instead of
+WPF, so that one plugin runs wherever Meerkat does. A plugin built against 1.x is not loaded by a
+Meerkat that brings 2.0; the <em>Plugins</em> page of the settings says that it has to be rebuilt. What a
+widget reports, offers and stores did not change: only what it shows did.</p>
+
+  </div>
+</header>
+
+<div class="wrap layout">
+  <details class="toc" id="toc" open aria-label="Documentation">
+    <summary>All pages</summary>
+    <ol>
+      <li><a href="../../">Documentation</a></li>
+    </ol>
+    <p class="t">Install</p>
+    <ol>
+      <li><a href="../../install/windows/">Windows</a></li>
+      <li><a href="../../install/linux/">Linux</a></li>
+      <li><a href="../../install/macos/">macOS</a></li>
+      <li><a href="../../install/verifying-a-download/">Verifying a download</a></li>
+    </ol>
+    <p class="t">Use</p>
+    <ol>
+      <li><a href="../../use/status-bar-and-panel/">The status bar and the panel</a></li>
+      <li><a href="../../use/action-search/">The action search</a></li>
+      <li><a href="../../use/settings/">Settings</a></li>
+      <li><a href="../../use/machines/">Other machines</a></li>
+      <li><a href="../../use/updates/">Updates</a></li>
+      <li><a href="../../use/privacy/">What Meerkat does with your access</a></li>
+    </ol>
+    <p class="t">Widgets</p>
+    <ol>
+      <li><a href="../../widgets/docker/">Docker</a></li>
+      <li><a href="../../widgets/git/">Git</a></li>
+      <li><a href="../../widgets/server/">Server</a></li>
+      <li><a href="../../widgets/services/">Services</a></li>
+      <li><a href="../../widgets/notes/">Notes</a></li>
+    </ol>
+    <p class="t">Plugins</p>
+    <ol>
+      <li><a href="../../plugins/">Overview</a></li>
+      <li><a href="../../plugins/first-widget/">Build your first widget</a></li>
+      <li><a href="../../plugins/project/">The project of a plugin</a></li>
+      <li><a href="../../plugins/publishing/">Giving a plugin to others</a></li>
+      <li><a href="../../plugins/troubleshooting/">When a plugin does not work</a></li>
+      <li><a class="here" aria-current="page" href="../../plugins/moving-to-2/">Moving a plugin to 2.0</a>
+        <ol class="parts">
+          <li><a href="#1-the-project">1. The project</a></li>
+          <li><a href="#2-the-widget">2. The widget</a></li>
+          <li><a href="#3-the-views">3. The views</a></li>
+          <li><a href="#4-what-only-windows-has">4. What only Windows has</a></li>
+          <li><a href="#versions-side-by-side">Versions side by side</a></li>
+        </ol>
+      </li>
+    </ol>
+    <p class="t">Plugin reference</p>
+    <ol>
+      <li><a href="../../plugins/widget/">The widget</a></li>
+      <li><a href="../../plugins/actions/">Actions</a></li>
+      <li><a href="../../plugins/settings/">Settings of a widget</a></li>
+      <li><a href="../../plugins/services/">Services of the shell</a></li>
+      <li><a href="../../plugins/extending/">Extending Meerkat</a></li>
+      <li><a href="../../plugins/reports/">Reports</a></li>
+      <li><a href="../../plugins/styling/">Styling</a></li>
+      <li><a href="../../plugins/built-in/">A widget built into Meerkat</a></li>
+      <li><a href="../../building-widgets/">Building widgets</a></li>
+    </ol>
+    <p class="t">Contributing</p>
+    <ol>
+      <li><a href="../../contributing/building/">Building from source</a></li>
+      <li><a href="../../contributing/releasing/">Releases</a></li>
+      <li><a href="../../signing-updates/">Signing updates</a></li>
+      <li><a href="../../signing-for-macos/">Signing for macOS</a></li>
+      <li><a href="../../porting-views/">Porting a view to Avalonia</a></li>
+    </ol>
+
+  </details>
+
+  <article>
+<p>What to do, in this order:</p>
+<h2 id="1-the-project">1. The project</h2>
+<pre><code class="language-xml">&lt;Project Sdk=&quot;Microsoft.NET.Sdk&quot;&gt;
+  &lt;PropertyGroup&gt;
+    &lt;TargetFramework&gt;net10.0&lt;/TargetFramework&gt;
+    &lt;EnableDynamicLoading&gt;true&lt;/EnableDynamicLoading&gt;
+  &lt;/PropertyGroup&gt;
+  &lt;ItemGroup&gt;
+    &lt;PackageReference Include=&quot;DominiqueBoerner.Meerkat.Abstractions&quot; Version=&quot;2.0.0&quot; ExcludeAssets=&quot;runtime&quot; /&gt;
+  &lt;/ItemGroup&gt;
+&lt;/Project&gt;
+</code></pre>
+<ul>
+<li><code>net10.0-windows</code> becomes <code>net10.0</code>, and <code>&lt;UseWPF&gt;true&lt;/UseWPF&gt;</code> goes.</li>
+<li>The package of the contracts brings Avalonia along, in the version Meerkat uses. Do not reference
+Avalonia yourself in another version: Meerkat's is the one that gets loaded.</li>
+<li><code>DominiqueBoerner.Meerkat.Ssh</code> goes to 2.0.0 as well.</li>
+</ul>
+<h2 id="2-the-widget">2. The widget</h2>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>1.x</th>
+<th>2.0</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>FrameworkElement View</code>, <code>FrameworkElement? HeaderView</code></td>
+<td><code>Control View</code>, <code>Control? HeaderView</code> (<code>Avalonia.Controls</code>)</td>
+</tr>
+<tr>
+<td><code>FrameworkElement CreateView()</code> of <code>IWidgetSettingsPage</code></td>
+<td><code>Control CreateView()</code></td>
+</tr>
+<tr>
+<td><code>System.Windows.Threading.DispatcherTimer</code></td>
+<td><code>Avalonia.Threading.DispatcherTimer</code>; create it in <code>StartAsync</code>, not with the widget</td>
+</tr>
+<tr>
+<td><code>Application.Current.Dispatcher.BeginInvoke(…)</code></td>
+<td><code>Dispatcher.UIThread.Post(…)</code></td>
+</tr>
+<tr>
+<td><code>SystemParameters.PowerLineStatus</code></td>
+<td>ask for <code>IPowerStatus</code> in the constructor</td>
+</tr>
+</tbody>
+</table></div>
+<p>Everything else of <code>IOverlayWidget</code> is as it was: <code>Status</code>, <code>Alerts</code>, <code>Actions</code>, <code>Hotkeys</code>,
+<code>Reports</code>, <code>StatusChanged</code>, the services of the shell, the settings and the secrets a widget stored.
+The id of the widget stays, and with it what the user set.</p>
+<h2 id="3-the-views">3. The views</h2>
+<p>A view is a file <code>*.axaml</code> with a code-behind <code>*.axaml.cs</code>:</p>
+<pre><code class="language-xml">&lt;UserControl x:Class=&quot;Acme.Deploys.DeploysView&quot;
+             xmlns=&quot;https://github.com/avaloniaui&quot;
+             xmlns:x=&quot;http://schemas.microsoft.com/winfx/2006/xaml&quot;&gt;
+    &lt;TextBlock Text=&quot;LAST DEPLOY&quot; Theme=&quot;{DynamicResource Overlay.ColumnHeader}&quot; /&gt;
+&lt;/UserControl&gt;
+</code></pre>
+<ul>
+<li>The theme has every key it had. What was a named style is a control theme:
+<code>Style=&quot;{DynamicResource Overlay.IconButton}&quot;</code> becomes <code>Theme=&quot;{DynamicResource Overlay.IconButton}&quot;</code>.</li>
+<li><code>ToolTip=&quot;…&quot;</code> becomes <code>ToolTip.Tip=&quot;…&quot;</code>, and <code>Visibility</code> bound through a converter becomes
+<code>IsVisible=&quot;{Binding …}&quot;</code>.</li>
+<li>Triggers become selectors: <code>IsMouseOver</code> is <code>:pointerover</code>, a <code>DataTrigger</code> is a class that is
+bound (<code>Classes.failed=&quot;{Binding HasFailed}&quot;</code>) with a style for it.</li>
+<li>Icons keep their glyph strings. They now come from a font of Meerkat that has only the icons listed
+under <a href="../../plugins/styling/#icons">Icons</a>; another code point shows nothing.</li>
+<li>Do not name <code>Segoe UI</code> or <code>Consolas</code>: use <code>Overlay.UiFont</code> and <code>Overlay.MonoFont</code>, which also
+name fonts other systems have.</li>
+</ul>
+<p><a href="../../porting-views/">Porting a view to Avalonia</a> lists the translations in full, with the defaults
+that differ and what silently behaves differently. It was written for the views of Meerkat itself
+and applies to those of a plugin just the same.</p>
+<h2 id="4-what-only-windows-has">4. What only Windows has</h2>
+<p>A plugin that calls Windows directly (the registry, <code>user32</code>, Windows services) still builds and
+works on Windows. Where Meerkat runs on another system the plugin is loaded as well, and fails once
+it gets to that code. Guard it with <code>OperatingSystem.IsWindows()</code>, and let the widget say in its
+status what it cannot do elsewhere.</p>
+<h2 id="versions-side-by-side">Versions side by side</h2>
+<p>Meerkat up to 1.19 loads plugins built against 1.x only, and a Meerkat that brings the contracts 2.x
+those built against 2.x only. A plugin that has to serve both is built twice, from two branches or
+two project files, and installed in the version that fits.</p>
+
+    <div class="turn"><a class="previous" href="../../plugins/troubleshooting/"><span>Before</span>When a plugin does not work</a><a class="next" href="../../plugins/widget/"><span>Next</span>The widget</a></div>
+    <p class="edit"><a href="https://github.com/dominique-boerner/meerkat/edit/main/docs/plugins/moving-to-2.md">Change this page on GitHub</a></p>
+  </article>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="../../../" style="font-size:16px">
+      <svg width="22" height="22" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#d9a35f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M70 29.75 A33 33 0 1 1 38 25.26"/><path d="M42 78 C38 62 40 44 44 28 C45 16 50 8 57 8 C63 8 67 11 70 14 L77 17 C79 18 78 21 75 21 C69 21 63 21 60 23 C58 27 58 34 61 40 C63 44 66 46 69 46"/><path d="M62 52 C66 60 66 70 60 78"/></g></svg>
+      Meerkat
+    </a>
+    <span>MIT licensed · made by a solo developer</span>
+    <div class="r">
+      <a href="../../">Docs</a>
+      <a href="https://github.com/dominique-boerner/meerkat">GitHub</a>
+      <a href="https://github.com/dominique-boerner/meerkat/releases">Changelog</a>
+    </div>
+  </div>
+</footer>
+
+<script src="../../docs.js"></script>
+</body>
+</html>

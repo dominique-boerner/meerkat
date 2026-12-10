@@ -14,9 +14,20 @@ public partial class SettingsWindow : Window
     private PixelPoint _resizeStartCursor;
     private Size _resizeStartSize;
 
+    /// <summary>
+    /// Whether what changes in the window shows its way, as a switch that slides. Off where the system
+    /// asks for no motion: there everything is at once where it belongs.
+    /// </summary>
+    public bool IsAnimated
+    {
+        get => Classes.Contains("animated");
+        set => Classes.Set("animated", value);
+    }
+
     public SettingsWindow()
     {
         InitializeComponent();
+        IsAnimated = true;
         MinWidth = OverlaySettings.MinimumSettingsWidth;
         MinHeight = OverlaySettings.MinimumSettingsHeight;
         TitleBar.PointerPressed += OnTitleBarPressed;

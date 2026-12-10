@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docker – Meerkat</title>
+<meta name="description" content="The Docker widget lists the containers of this computer and of other machines, reports the ones that crashed, and scans their images for known vulnerabilities. It needs no Docker Desktop.">
+<link rel="icon" type="image/svg+xml" href="../../../favicon.svg">
+<meta property="og:title" content="Docker – Meerkat">
+<meta property="og:description" content="The Docker widget lists the containers of this computer and of other machines, reports the ones that crashed, and scans their images for known vulnerabilities. It needs no Docker Desktop.">
+<meta property="og:type" content="article">
+<style>
+/* The fonts are served from here, so that opening the page contacts no other server. */
+@font-face{font-family:'Inter';font-style:normal;font-weight:400 600;font-display:swap;src:url(../../../fonts/inter-latin.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400 500;font-display:swap;src:url(../../../fonts/jetbrains-mono-latin.woff2) format('woff2')}
+@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:500 700;font-display:swap;src:url(../../../fonts/space-grotesk-latin.woff2) format('woff2')}
+</style>
+<link rel="stylesheet" href="../../docs.css">
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="../../../" aria-label="Meerkat home">
+      <svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#d9a35f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M70 29.75 A33 33 0 1 1 38 25.26"/><path d="M42 78 C38 62 40 44 44 28 C45 16 50 8 57 8 C63 8 67 11 70 14 L77 17 C79 18 78 21 75 21 C69 21 63 21 60 23 C58 27 58 34 61 40 C63 44 66 46 69 46"/><path d="M62 52 C66 60 66 70 60 78"/></g></svg>
+      Meerkat
+    </a>
+    <div class="links">
+      <a href="../../../#see">See</a><a href="../../../#act">Act</a><a href="../../../#keep">Keep</a><a href="../../../#plugins">Plugins</a><a href="../../../#install">Install</a><a class="here" href="../../">Docs</a><a href="../../plugins/">Build a plugin</a>
+    </div>
+    <a class="btn" href="https://github.com/dominique-boerner/meerkat">GitHub</a>
+  </div>
+</nav>
+
+<header class="head">
+  <div class="wrap">
+    <div class="eyebrow">docs · widgets</div>
+    <h1>Docker</h1>
+    <p>The Docker widget lists the containers of this computer and of other machines, reports the ones that crashed, and scans their images for known vulnerabilities. It needs no Docker Desktop.</p>
+
+  </div>
+</header>
+
+<div class="wrap layout">
+  <details class="toc" id="toc" open aria-label="Documentation">
+    <summary>All pages</summary>
+    <ol>
+      <li><a href="../../">Documentation</a></li>
+    </ol>
+    <p class="t">Install</p>
+    <ol>
+      <li><a href="../../install/windows/">Windows</a></li>
+      <li><a href="../../install/linux/">Linux</a></li>
+      <li><a href="../../install/macos/">macOS</a></li>
+      <li><a href="../../install/verifying-a-download/">Verifying a download</a></li>
+    </ol>
+    <p class="t">Use</p>
+    <ol>
+      <li><a href="../../use/status-bar-and-panel/">The status bar and the panel</a></li>
+      <li><a href="../../use/action-search/">The action search</a></li>
+      <li><a href="../../use/settings/">Settings</a></li>
+      <li><a href="../../use/machines/">Other machines</a></li>
+      <li><a href="../../use/updates/">Updates</a></li>
+      <li><a href="../../use/privacy/">What Meerkat does with your access</a></li>
+    </ol>
+    <p class="t">Widgets</p>
+    <ol>
+      <li><a class="here" aria-current="page" href="../../widgets/docker/">Docker</a>
+        <ol class="parts">
+          <li><a href="#at-a-glance">At a glance</a></li>
+          <li><a href="#what-you-need">What you need</a></li>
+          <li><a href="#how-it-talks-to-docker">How it talks to Docker</a></li>
+          <li><a href="#crashed-containers">Crashed containers</a></li>
+          <li><a href="#containers-of-other-machines">Containers of other machines</a></li>
+          <li><a href="#scanning-images-for-vulnerabilities">Scanning images for vulnerabilities</a></li>
+        </ol>
+      </li>
+      <li><a href="../../widgets/git/">Git</a></li>
+      <li><a href="../../widgets/server/">Server</a></li>
+      <li><a href="../../widgets/services/">Services</a></li>
+      <li><a href="../../widgets/notes/">Notes</a></li>
+    </ol>
+    <p class="t">Plugins</p>
+    <ol>
+      <li><a href="../../plugins/">Overview</a></li>
+      <li><a href="../../plugins/first-widget/">Build your first widget</a></li>
+      <li><a href="../../plugins/project/">The project of a plugin</a></li>
+      <li><a href="../../plugins/publishing/">Giving a plugin to others</a></li>
+      <li><a href="../../plugins/troubleshooting/">When a plugin does not work</a></li>
+      <li><a href="../../plugins/moving-to-2/">Moving a plugin to 2.0</a></li>
+    </ol>
+    <p class="t">Plugin reference</p>
+    <ol>
+      <li><a href="../../plugins/widget/">The widget</a></li>
+      <li><a href="../../plugins/actions/">Actions</a></li>
+      <li><a href="../../plugins/settings/">Settings of a widget</a></li>
+      <li><a href="../../plugins/services/">Services of the shell</a></li>
+      <li><a href="../../plugins/extending/">Extending Meerkat</a></li>
+      <li><a href="../../plugins/reports/">Reports</a></li>
+      <li><a href="../../plugins/styling/">Styling</a></li>
+      <li><a href="../../plugins/built-in/">A widget built into Meerkat</a></li>
+      <li><a href="../../building-widgets/">Building widgets</a></li>
+    </ol>
+    <p class="t">Contributing</p>
+    <ol>
+      <li><a href="../../contributing/building/">Building from source</a></li>
+      <li><a href="../../contributing/releasing/">Releases</a></li>
+      <li><a href="../../signing-updates/">Signing updates</a></li>
+      <li><a href="../../signing-for-macos/">Signing for macOS</a></li>
+      <li><a href="../../porting-views/">Porting a view to Avalonia</a></li>
+    </ol>
+
+  </details>
+
+  <article>
+<h2 id="at-a-glance">At a glance</h2>
+<ul>
+<li>Lists all containers of a WSL distribution, on Linux those of the computer itself, with status,
+CPU and memory usage</li>
+<li>Shows the containers of other machines as well, reached over SSH, one section per machine that
+can be folded up</li>
+<li>Start, stop and restart containers from the panel; other machines are read-only unless you allow it</li>
+<li>Live log viewer with text filter, stdout/stderr toggles, pause, and a bounded line buffer</li>
+<li>Reports a container that crashed, with its exit code or that it ran out of memory; a container
+you stopped yourself, with <code>docker stop</code> or from anywhere else, is not reported</li>
+<li>Warns about containers stuck in a restart loop and reports an unreachable WSL distribution, host
+or Docker daemon as an error</li>
+<li>Scans the images of your containers for known vulnerabilities with Trivy, once a day and whenever
+a new image appears, and reports critical ones with the image they come from and what fixes them</li>
+</ul>
+<h2 id="what-you-need">What you need</h2>
+<p>On Windows, WSL 2 with Docker Engine installed <strong>inside</strong> a distribution; Docker Desktop is not
+required. On Linux and macOS, the <code>docker</code> of the computer itself. For other machines: the OpenSSH
+client of the system and an SSH user who may use Docker on the host.</p>
+<h2 id="how-it-talks-to-docker">How it talks to Docker</h2>
+<p>On Windows the widget talks to Docker exclusively through <code>wsl.exe</code>, for example
+<code>wsl -d &lt;distribution&gt; --exec docker ps -a --format json</code>. Select the distribution in the settings;
+by default the WSL default distribution is used. On Linux and macOS it runs the <code>docker</code> of the computer
+itself. The user Meerkat runs the commands as must be
+allowed to use Docker without <code>sudo</code>.</p>
+<p><em>Refresh</em> sets how often Docker is asked: <em>Fast</em> lists containers every 2 seconds, <em>Normal</em> every 5
+and <em>Economical</em> every 15. Other machines are asked less often on their own, every 10, 20 or 60
+seconds, because every request opens an SSH connection.</p>
+<h2 id="crashed-containers">Crashed containers</h2>
+<p>A container that ends on its own while Meerkat watches is reported as crashed, with a card in the
+status bar, until it runs again or is removed. To tell a crash from a stop, Meerkat asks Docker for
+the latest events of that container: an end that <code>docker stop</code>, <code>kill</code> or <code>restart</code> asked for is not
+a crash, and neither is a container that finished with exit code 0. What ended before Meerkat
+started, or while Docker itself was restarted, is not reported.</p>
+<h2 id="containers-of-other-machines">Containers of other machines</h2>
+<p>To see the containers of another machine, enter it under <a href="../../use/machines/">Machines</a> and add it
+with <em>+ Add a machine …</em> on the Docker page. Meerkat then runs the docker CLI on that machine.
+Nothing is installed there unless you ask for it, and no port besides SSH is used.</p>
+<ul>
+<li>The user you sign in with must be allowed to use Docker there, which usually means being in the
+<code>docker</code> group. Bear in mind that this is close to root access to the host.</li>
+<li>A machine is read-only by default: you see containers, figures and logs, but cannot start, stop or
+restart anything. Allow that under <em>Edit</em> if you want it.</li>
+</ul>
+<h2 id="scanning-images-for-vulnerabilities">Scanning images for vulnerabilities</h2>
+<p>The <em>Security</em> tab of the Docker page lists the images your containers were created from and what
+<a href="https://trivy.dev">Trivy</a> finds in them. The scan runs on the machine the images are on, be it the
+WSL distribution or another machine, so no image is copied anywhere.</p>
+<ul>
+<li>Meerkat uses a Trivy that is already installed. Where there is none, <em>Install Trivy</em> on the tab or
+in the settings downloads a fixed release from Trivy's GitHub releases, checks it against a
+checksum that is part of Meerkat, and puts it into <code>~/.local/share/meerkat/trivy</code> of the user
+Meerkat works as. That needs no root rights and changes nothing else on the machine; delete the
+folder to remove it again.</li>
+<li>All images are scanned once a day at the time set in the settings, and a new image as soon as it
+appears. This computer is not scanned while it runs on battery unless you ask for a scan.</li>
+<li>Another machine is only scanned if you switch that on under <em>Edit</em>. A scan takes some of its
+processor time, which is why it is off by default.</li>
+<li>Vulnerabilities from the severity you choose, critical by default, are reported in the status bar.
+Select an image on the tab to see which package to update to which version. By default only
+vulnerabilities with an available fix are shown, because the others leave nothing to do.</li>
+<li>The crossed-out eye next to a vulnerability ignores it: it is taken out of the counts and reports on every system. Ignored ones are
+listed in the settings and can be restored there.</li>
+<li>Results are kept in <code>%LocalAppData%\Meerkat\docker-image-scans.json</code> and can be deleted at any time.</li>
+</ul>
+
+    <div class="turn"><a class="previous" href="../../use/privacy/"><span>Before</span>What Meerkat does with your access</a><a class="next" href="../../widgets/git/"><span>Next</span>Git</a></div>
+    <p class="edit"><a href="https://github.com/dominique-boerner/meerkat/edit/main/docs/widgets/docker.md">Change this page on GitHub</a></p>
+  </article>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="../../../" style="font-size:16px">
+      <svg width="22" height="22" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#d9a35f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M70 29.75 A33 33 0 1 1 38 25.26"/><path d="M42 78 C38 62 40 44 44 28 C45 16 50 8 57 8 C63 8 67 11 70 14 L77 17 C79 18 78 21 75 21 C69 21 63 21 60 23 C58 27 58 34 61 40 C63 44 66 46 69 46"/><path d="M62 52 C66 60 66 70 60 78"/></g></svg>
+      Meerkat
+    </a>
+    <span>MIT licensed · made by a solo developer</span>
+    <div class="r">
+      <a href="../../">Docs</a>
+      <a href="https://github.com/dominique-boerner/meerkat">GitHub</a>
+      <a href="https://github.com/dominique-boerner/meerkat/releases">Changelog</a>
+    </div>
+  </div>
+</footer>
+
+<script src="../../docs.js"></script>
+</body>
+</html>

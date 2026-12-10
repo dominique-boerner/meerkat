@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Git – Meerkat</title>
+<meta name="description" content="The Git widget shows the pipelines of your GitLab projects or the workflow runs of your GitHub repositories, explains the ones that failed, and lists the reviews that wait for you.">
+<link rel="icon" type="image/svg+xml" href="../../../favicon.svg">
+<meta property="og:title" content="Git – Meerkat">
+<meta property="og:description" content="The Git widget shows the pipelines of your GitLab projects or the workflow runs of your GitHub repositories, explains the ones that failed, and lists the reviews that wait for you.">
+<meta property="og:type" content="article">
+<style>
+/* The fonts are served from here, so that opening the page contacts no other server. */
+@font-face{font-family:'Inter';font-style:normal;font-weight:400 600;font-display:swap;src:url(../../../fonts/inter-latin.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400 500;font-display:swap;src:url(../../../fonts/jetbrains-mono-latin.woff2) format('woff2')}
+@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:500 700;font-display:swap;src:url(../../../fonts/space-grotesk-latin.woff2) format('woff2')}
+</style>
+<link rel="stylesheet" href="../../docs.css">
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="../../../" aria-label="Meerkat home">
+      <svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#d9a35f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M70 29.75 A33 33 0 1 1 38 25.26"/><path d="M42 78 C38 62 40 44 44 28 C45 16 50 8 57 8 C63 8 67 11 70 14 L77 17 C79 18 78 21 75 21 C69 21 63 21 60 23 C58 27 58 34 61 40 C63 44 66 46 69 46"/><path d="M62 52 C66 60 66 70 60 78"/></g></svg>
+      Meerkat
+    </a>
+    <div class="links">
+      <a href="../../../#see">See</a><a href="../../../#act">Act</a><a href="../../../#keep">Keep</a><a href="../../../#plugins">Plugins</a><a href="../../../#install">Install</a><a class="here" href="../../">Docs</a><a href="../../plugins/">Build a plugin</a>
+    </div>
+    <a class="btn" href="https://github.com/dominique-boerner/meerkat">GitHub</a>
+  </div>
+</nav>
+
+<header class="head">
+  <div class="wrap">
+    <div class="eyebrow">docs · widgets</div>
+    <h1>Git</h1>
+    <p>The Git widget shows the pipelines of your GitLab projects or the workflow runs of your GitHub repositories, explains the ones that failed, and lists the reviews that wait for you.</p>
+
+  </div>
+</header>
+
+<div class="wrap layout">
+  <details class="toc" id="toc" open aria-label="Documentation">
+    <summary>All pages</summary>
+    <ol>
+      <li><a href="../../">Documentation</a></li>
+    </ol>
+    <p class="t">Install</p>
+    <ol>
+      <li><a href="../../install/windows/">Windows</a></li>
+      <li><a href="../../install/linux/">Linux</a></li>
+      <li><a href="../../install/macos/">macOS</a></li>
+      <li><a href="../../install/verifying-a-download/">Verifying a download</a></li>
+    </ol>
+    <p class="t">Use</p>
+    <ol>
+      <li><a href="../../use/status-bar-and-panel/">The status bar and the panel</a></li>
+      <li><a href="../../use/action-search/">The action search</a></li>
+      <li><a href="../../use/settings/">Settings</a></li>
+      <li><a href="../../use/machines/">Other machines</a></li>
+      <li><a href="../../use/updates/">Updates</a></li>
+      <li><a href="../../use/privacy/">What Meerkat does with your access</a></li>
+    </ol>
+    <p class="t">Widgets</p>
+    <ol>
+      <li><a href="../../widgets/docker/">Docker</a></li>
+      <li><a class="here" aria-current="page" href="../../widgets/git/">Git</a>
+        <ol class="parts">
+          <li><a href="#at-a-glance">At a glance</a></li>
+          <li><a href="#signing-in">Signing in</a></li>
+          <li><a href="#behind-cloudflare-access">Behind Cloudflare Access</a></li>
+          <li><a href="#where-the-token-is-kept">Where the token is kept</a></li>
+          <li><a href="#the-menu-of-a-row">The menu of a row</a></li>
+          <li><a href="#what-plugins-can-read">What plugins can read</a></li>
+        </ol>
+      </li>
+      <li><a href="../../widgets/server/">Server</a></li>
+      <li><a href="../../widgets/services/">Services</a></li>
+      <li><a href="../../widgets/notes/">Notes</a></li>
+    </ol>
+    <p class="t">Plugins</p>
+    <ol>
+      <li><a href="../../plugins/">Overview</a></li>
+      <li><a href="../../plugins/first-widget/">Build your first widget</a></li>
+      <li><a href="../../plugins/project/">The project of a plugin</a></li>
+      <li><a href="../../plugins/publishing/">Giving a plugin to others</a></li>
+      <li><a href="../../plugins/troubleshooting/">When a plugin does not work</a></li>
+      <li><a href="../../plugins/moving-to-2/">Moving a plugin to 2.0</a></li>
+    </ol>
+    <p class="t">Plugin reference</p>
+    <ol>
+      <li><a href="../../plugins/widget/">The widget</a></li>
+      <li><a href="../../plugins/actions/">Actions</a></li>
+      <li><a href="../../plugins/settings/">Settings of a widget</a></li>
+      <li><a href="../../plugins/services/">Services of the shell</a></li>
+      <li><a href="../../plugins/extending/">Extending Meerkat</a></li>
+      <li><a href="../../plugins/reports/">Reports</a></li>
+      <li><a href="../../plugins/styling/">Styling</a></li>
+      <li><a href="../../plugins/built-in/">A widget built into Meerkat</a></li>
+      <li><a href="../../building-widgets/">Building widgets</a></li>
+    </ol>
+    <p class="t">Contributing</p>
+    <ol>
+      <li><a href="../../contributing/building/">Building from source</a></li>
+      <li><a href="../../contributing/releasing/">Releases</a></li>
+      <li><a href="../../signing-updates/">Signing updates</a></li>
+      <li><a href="../../signing-for-macos/">Signing for macOS</a></li>
+      <li><a href="../../porting-views/">Porting a view to Avalonia</a></li>
+    </ol>
+
+  </details>
+
+  <article>
+<h2 id="at-a-glance">At a glance</h2>
+<ul>
+<li>Shows the pipelines of your GitLab projects or the workflow runs of your GitHub repositories,
+one row per branch, with status and age: the newest ones, the newest of every project and every
+branch whose latest run failed, unless it is merged already or it is a tag and a newer tag succeeded</li>
+<li>Explains failed runs with their stages, a link to the job log and a retry button</li>
+<li>Lists merge or pull requests waiting for your review and the ones you opened</li>
+<li>Shows the pipeline schedules of your GitLab projects, or the workflows GitHub starts on a
+schedule, with the result of their last run, whoever owns them and whatever ran on the branch
+since</li>
+<li>One layout for both providers; only the vocabulary changes</li>
+<li>Reports failed pipelines and failed scheduled runs as an error and waiting reviews as a hint</li>
+<li>Shares its pipelines with plugins, with the end of the log of the jobs that failed, and shows
+the actions they offer on a run that failed, and what these said, right on its row</li>
+<li>Keeps the last data visible when the token expires or a rate limit is hit, and says so</li>
+</ul>
+<h2 id="signing-in">Signing in</h2>
+<p>Open the settings, choose <em>Git</em>, pick the provider and enter a personal access token:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Provider</th>
+<th>Token</th>
+<th>Needed for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GitLab</td>
+<td>Scope <code>read_api</code></td>
+<td>Everything except retrying pipelines, which needs <code>api</code></td>
+</tr>
+<tr>
+<td>GitHub</td>
+<td>Classic token with scopes <code>repo</code> and <code>workflow</code></td>
+<td>Private repositories and re-running failed jobs</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Test connection</em> signs in and loads your projects; add the ones to watch with <em>+ Add a project …</em>
+(<em>+ Add a repository …</em> on GitHub). Once signed in, <em>Change</em> opens the sign-in again. For a
+self-managed GitLab or GitHub Enterprise Server, enter its address as <em>Server URL</em> under <em>Advanced
+settings</em>. Only <code>https</code> addresses are accepted, because the token is sent with every request.</p>
+<h2 id="behind-cloudflare-access">Behind Cloudflare Access</h2>
+<p>A server that sits behind Cloudflare Access also needs a service
+token, which a policy of the application has to allow (action <em>Service Auth</em>). Open <em>Behind
+Cloudflare Access</em> in the Git settings, enter client ID and client secret, and test the connection.
+The client ID is saved in <code>settings.json</code> as <code>CloudflareAccessClientId</code>. The client secret is kept
+where the access token is, once a connection proved that it works, under
+<code>Meerkat:git/cloudflare-access/&lt;host&gt;:&lt;port&gt;</code>, such as
+<code>Meerkat:git/cloudflare-access/git.example.com:443</code>. The name binds the secret to that server: after
+changing the server URL it is not sent to the new one. Both are sent over <code>https</code> only. <em>Remove
+stored token</em> removes the client secret too.</p>
+<h2 id="where-the-token-is-kept">Where the token is kept</h2>
+<p>The access token is stored in the Windows Credential Manager (on Linux in your keyring, on macOS in your login keychain) under
+<code>Meerkat:git/...</code>, never in <code>settings.json</code>. The widget only talks to the server you configured, with one exception: where that
+server keeps the log of a job elsewhere, as GitHub does, the log is loaded from there over <code>https</code>,
+without your access token or service token.</p>
+<h2 id="the-menu-of-a-row">The menu of a row</h2>
+<p>A click on a row opens it in the browser. Every row has a menu, behind the <em>⋯</em> that appears under
+the pointer and behind a right click: it opens the row in the browser, copies its link and, for a
+pipeline that failed, opens the log of the job or retries it. What plugins offer on a failed run is listed there
+as well, under the name of the plugin; the answer is shown below the run.</p>
+<h2 id="what-plugins-can-read">What plugins can read</h2>
+<p>Plugins you installed can read what this widget knows: the
+pipelines it shows, and for one that failed its stages and the last 40 lines of the log of up to
+three jobs that failed. The log is fetched when a plugin asks for it, not before. There is nothing
+to switch on for that; up to Meerkat 2.1 there was. What looks like a token or a password in a log is replaced by <code>[hidden]</code> before
+it is handed on, but a log may still hold what you would not want passed on, and a plugin that
+reads it may send it elsewhere.</p>
+<p>What a plugin offers on a failed run, such as <em>Why did it fail?</em>, is in the menu of the run. Choosing
+it hands the report of the run to the plugin, and what the plugin said is shown below the run until
+you dismiss it or the run passes.</p>
+<p>For plugins: a run that failed is reported with the kind <code>pipeline-failed</code>, the list of all runs
+with <code>pipelines</code>, and a server that cannot be reached or refuses the token with
+<code>git-connection-failed</code>.</p>
+
+    <div class="turn"><a class="previous" href="../../widgets/docker/"><span>Before</span>Docker</a><a class="next" href="../../widgets/server/"><span>Next</span>Server</a></div>
+    <p class="edit"><a href="https://github.com/dominique-boerner/meerkat/edit/main/docs/widgets/git.md">Change this page on GitHub</a></p>
+  </article>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="../../../" style="font-size:16px">
+      <svg width="22" height="22" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#d9a35f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M70 29.75 A33 33 0 1 1 38 25.26"/><path d="M42 78 C38 62 40 44 44 28 C45 16 50 8 57 8 C63 8 67 11 70 14 L77 17 C79 18 78 21 75 21 C69 21 63 21 60 23 C58 27 58 34 61 40 C63 44 66 46 69 46"/><path d="M62 52 C66 60 66 70 60 78"/></g></svg>
+      Meerkat
+    </a>
+    <span>MIT licensed · made by a solo developer</span>
+    <div class="r">
+      <a href="../../">Docs</a>
+      <a href="https://github.com/dominique-boerner/meerkat">GitHub</a>
+      <a href="https://github.com/dominique-boerner/meerkat/releases">Changelog</a>
+    </div>
+  </div>
+</footer>
+
+<script src="../../docs.js"></script>
+</body>
+</html>

@@ -240,12 +240,13 @@
             <Setter Property="Background" Value="{DynamicResource SwitchOff}" />
             <Setter Property="Template">
                 <ControlTemplate TargetType="ToggleButton">
-                    <Border Width="36" Height="20" CornerRadius="10" Background="{TemplateBinding Background}">
+                    <!-- The knob is moved by its margin, as that can be seen on its way; an alignment only jumps. -->
+                    <Border Name="Track" Width="36" Height="20" CornerRadius="10" Background="{TemplateBinding Background}">
                         <Border Name="Knob"
                                 Width="14"
                                 Height="14"
                                 CornerRadius="7"
-                                Margin="3,0"
+                                Margin="3,0,0,0"
                                 HorizontalAlignment="Left"
                                 VerticalAlignment="Center"
                                 Background="{DynamicResource SwitchKnob}" />
@@ -256,7 +257,7 @@
                 <Setter Property="Background" Value="{DynamicResource Overlay.Accent}" />
             </Style>
             <Style Selector="^:checked /template/ Border#Knob">
-                <Setter Property="HorizontalAlignment" Value="Right" />
+                <Setter Property="Margin" Value="19,0,0,0" />
             </Style>
         </ControlTheme>
 
@@ -295,6 +296,22 @@
     </Window.Resources>
 
     <Window.Styles>
+        <!-- A switch shows that it moves, unless the system asks for no motion. -->
+        <Style Selector="Window.animated ToggleButton /template/ Border#Knob">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <ThicknessTransition Property="Margin" Duration="0:0:0.15" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Window.animated ToggleButton /template/ Border#Track">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.15" />
+                </Transitions>
+            </Setter>
+        </Style>
+
         <Style Selector="TextBlock.navigation.off">
             <Setter Property="Opacity" Value="0.5" />
         </Style>

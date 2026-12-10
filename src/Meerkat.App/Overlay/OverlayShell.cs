@@ -772,7 +772,7 @@ public sealed class OverlayShell(
         var widgetId = state.IsPanelOpen && !onMachines ? panel.SelectedWidget?.Id : null;
         if (_settingsWindow is null)
         {
-            var window = new SettingsWindow { DataContext = CreateSettingsViewModel() };
+            var window = new SettingsWindow { IsAnimated = animations.AreEnabled, DataContext = CreateSettingsViewModel() };
             window.Restore(settings.Current.EffectiveSettingsWidth, settings.Current.EffectiveSettingsHeight);
             window.SizeCommitted += (_, _) => SaveSettingsSize(window.Width, window.Height);
             _settingsWindow = window;

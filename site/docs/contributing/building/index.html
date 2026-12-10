@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Building from source – Meerkat</title>
+<meta name="description" content="Meerkat is built with the .NET 10 SDK or newer, on Windows, on Linux or on a Mac.">
+<link rel="icon" type="image/svg+xml" href="../../../favicon.svg">
+<meta property="og:title" content="Building from source – Meerkat">
+<meta property="og:description" content="Meerkat is built with the .NET 10 SDK or newer, on Windows, on Linux or on a Mac.">
+<meta property="og:type" content="article">
+<style>
+/* The fonts are served from here, so that opening the page contacts no other server. */
+@font-face{font-family:'Inter';font-style:normal;font-weight:400 600;font-display:swap;src:url(../../../fonts/inter-latin.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400 500;font-display:swap;src:url(../../../fonts/jetbrains-mono-latin.woff2) format('woff2')}
+@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:500 700;font-display:swap;src:url(../../../fonts/space-grotesk-latin.woff2) format('woff2')}
+</style>
+<link rel="stylesheet" href="../../docs.css">
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="../../../" aria-label="Meerkat home">
+      <svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#d9a35f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M70 29.75 A33 33 0 1 1 38 25.26"/><path d="M42 78 C38 62 40 44 44 28 C45 16 50 8 57 8 C63 8 67 11 70 14 L77 17 C79 18 78 21 75 21 C69 21 63 21 60 23 C58 27 58 34 61 40 C63 44 66 46 69 46"/><path d="M62 52 C66 60 66 70 60 78"/></g></svg>
+      Meerkat
+    </a>
+    <div class="links">
+      <a href="../../../#see">See</a><a href="../../../#act">Act</a><a href="../../../#keep">Keep</a><a href="../../../#plugins">Plugins</a><a href="../../../#install">Install</a><a class="here" href="../../">Docs</a><a href="../../plugins/">Build a plugin</a>
+    </div>
+    <a class="btn" href="https://github.com/dominique-boerner/meerkat">GitHub</a>
+  </div>
+</nav>
+
+<header class="head">
+  <div class="wrap">
+    <div class="eyebrow">docs · contributing</div>
+    <h1>Building from source</h1>
+    <p>Meerkat is built with the <a href="https://dotnet.microsoft.com/download/dotnet/10.0">.NET 10 SDK</a> or newer, on Windows, on Linux or on a Mac.</p>
+
+  </div>
+</header>
+
+<div class="wrap layout">
+  <details class="toc" id="toc" open aria-label="Documentation">
+    <summary>All pages</summary>
+    <ol>
+      <li><a href="../../">Documentation</a></li>
+    </ol>
+    <p class="t">Install</p>
+    <ol>
+      <li><a href="../../install/windows/">Windows</a></li>
+      <li><a href="../../install/linux/">Linux</a></li>
+      <li><a href="../../install/macos/">macOS</a></li>
+      <li><a href="../../install/verifying-a-download/">Verifying a download</a></li>
+    </ol>
+    <p class="t">Use</p>
+    <ol>
+      <li><a href="../../use/status-bar-and-panel/">The status bar and the panel</a></li>
+      <li><a href="../../use/action-search/">The action search</a></li>
+      <li><a href="../../use/settings/">Settings</a></li>
+      <li><a href="../../use/machines/">Other machines</a></li>
+      <li><a href="../../use/updates/">Updates</a></li>
+      <li><a href="../../use/privacy/">What Meerkat does with your access</a></li>
+    </ol>
+    <p class="t">Widgets</p>
+    <ol>
+      <li><a href="../../widgets/docker/">Docker</a></li>
+      <li><a href="../../widgets/git/">Git</a></li>
+      <li><a href="../../widgets/server/">Server</a></li>
+      <li><a href="../../widgets/services/">Services</a></li>
+      <li><a href="../../widgets/notes/">Notes</a></li>
+    </ol>
+    <p class="t">Plugins</p>
+    <ol>
+      <li><a href="../../plugins/">Overview</a></li>
+      <li><a href="../../plugins/first-widget/">Build your first widget</a></li>
+      <li><a href="../../plugins/project/">The project of a plugin</a></li>
+      <li><a href="../../plugins/publishing/">Giving a plugin to others</a></li>
+      <li><a href="../../plugins/troubleshooting/">When a plugin does not work</a></li>
+      <li><a href="../../plugins/moving-to-2/">Moving a plugin to 2.0</a></li>
+    </ol>
+    <p class="t">Plugin reference</p>
+    <ol>
+      <li><a href="../../plugins/widget/">The widget</a></li>
+      <li><a href="../../plugins/actions/">Actions</a></li>
+      <li><a href="../../plugins/settings/">Settings of a widget</a></li>
+      <li><a href="../../plugins/services/">Services of the shell</a></li>
+      <li><a href="../../plugins/extending/">Extending Meerkat</a></li>
+      <li><a href="../../plugins/reports/">Reports</a></li>
+      <li><a href="../../plugins/styling/">Styling</a></li>
+      <li><a href="../../plugins/built-in/">A widget built into Meerkat</a></li>
+      <li><a href="../../building-widgets/">Building widgets</a></li>
+    </ol>
+    <p class="t">Contributing</p>
+    <ol>
+      <li><a class="here" aria-current="page" href="../../contributing/building/">Building from source</a>
+        <ol class="parts">
+          <li><a href="#project-structure">Project structure</a></li>
+          <li><a href="#test-environment-for-the-docker-widget">Test environment for the Docker widget</a></li>
+          <li><a href="#demo-data-for-the-git-widget">Demo data for the Git widget</a></li>
+          <li><a href="#on-linux">On Linux</a></li>
+          <li><a href="#on-macos">On macOS</a></li>
+        </ol>
+      </li>
+      <li><a href="../../contributing/releasing/">Releases</a></li>
+      <li><a href="../../signing-updates/">Signing updates</a></li>
+      <li><a href="../../signing-for-macos/">Signing for macOS</a></li>
+      <li><a href="../../porting-views/">Porting a view to Avalonia</a></li>
+    </ol>
+
+  </details>
+
+  <article>
+<pre><code class="language-powershell">git clone https://github.com/dominique-boerner/meerkat.git
+cd meerkat
+dotnet build Meerkat.slnx
+dotnet test Meerkat.slnx
+dotnet run --project src/Meerkat.App
+</code></pre>
+<p>To see how much of the code the tests cover, and which lines they miss:</p>
+<pre><code class="language-powershell">dotnet test tests/Meerkat.Tests --settings tests/coverage.runsettings --collect &quot;Code Coverage&quot; --results-directory coverage
+</code></pre>
+<p>The report is a Cobertura file under <code>coverage</code>. It counts the code of Meerkat itself, without the
+tests, the sample plugin and what the build generates from XAML. The badge in the README shows the
+figure for <code>main</code>; the workflow <em>Pages</em> measures it with every change there.</p>
+<h2 id="project-structure">Project structure</h2>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Project</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>src/Meerkat.App</code></td>
+<td>The shell: status bar, panel, hotkeys, tray icon, settings, updates, widget hosting</td>
+</tr>
+<tr>
+<td><code>src/Meerkat.Abstractions</code></td>
+<td>Contracts and shared visual theme for widgets</td>
+</tr>
+<tr>
+<td><code>src/Meerkat.Platform</code></td>
+<td>What the shell needs from the operating system, as interfaces</td>
+</tr>
+<tr>
+<td><code>src/Meerkat.Platform.Windows</code></td>
+<td>How Windows does what <code>Meerkat.Platform</code> asks for</td>
+</tr>
+<tr>
+<td><code>src/Meerkat.Platform.Linux</code></td>
+<td>How Linux does it</td>
+</tr>
+<tr>
+<td><code>src/Meerkat.Platform.MacOS</code></td>
+<td>How macOS does it, through AppKit, Carbon and the Security framework</td>
+</tr>
+<tr>
+<td><code>src/Meerkat.Ssh</code></td>
+<td>SSH access through the OpenSSH client of the system, shared by the Docker and Server widgets</td>
+</tr>
+<tr>
+<td><code>src/Meerkat.Widgets.Docker</code></td>
+<td>The Docker widget</td>
+</tr>
+<tr>
+<td><code>src/Meerkat.Widgets.Git</code></td>
+<td>The Git widget for GitLab and GitHub</td>
+</tr>
+<tr>
+<td><code>src/Meerkat.Widgets.Server</code></td>
+<td>The Server widget for machines reachable over SSH</td>
+</tr>
+<tr>
+<td><code>src/Meerkat.Widgets.Services</code></td>
+<td>The Services widget for the status of external services</td>
+</tr>
+<tr>
+<td><code>src/Meerkat.Widgets.Notes</code></td>
+<td>The Notes widget with the scratchpad</td>
+</tr>
+<tr>
+<td><code>samples/Meerkat.Plugins.Sample</code></td>
+<td>A widget that is loaded as a plugin instead of being built in</td>
+</tr>
+<tr>
+<td><code>samples/Meerkat.Plugins.LogHints</code></td>
+<td>A plugin without a widget, which extends Meerkat with an action on what widgets report</td>
+</tr>
+<tr>
+<td><code>samples/Meerkat.Plugins.MachineDemo</code></td>
+<td>A plugin without a widget, which adds actions to the menu of every machine and reaches none of them</td>
+</tr>
+<tr>
+<td><code>templates/Meerkat.Templates</code></td>
+<td>The template <code>dotnet new meerkat-plugin</code> creates a plugin from</td>
+</tr>
+<tr>
+<td><code>tools/Docs</code></td>
+<td>Checks the documentation in <code>docs</code> and builds the pages of the website from it</td>
+</tr>
+<tr>
+<td><code>tools/Registry</code></td>
+<td>Checks the registry of plugins and builds the list the website publishes</td>
+</tr>
+<tr>
+<td><code>tests/Meerkat.Tests</code></td>
+<td>Unit tests (xUnit) of the shell and the widgets</td>
+</tr>
+<tr>
+<td><code>tests/Meerkat.Views.Tests</code></td>
+<td>Tests of the views, on a screen that only exists in memory</td>
+</tr>
+<tr>
+<td><code>tests/Meerkat.Platform.Tests</code></td>
+<td>Tests of what is the same on every system</td>
+</tr>
+<tr>
+<td><code>tests/Meerkat.Platform.Windows.Tests</code>, <code>.Linux.Tests</code>, <code>.MacOS.Tests</code></td>
+<td>Tests against the real system, each run on its own</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="test-environment-for-the-docker-widget">Test environment for the Docker widget</h2>
+<p><code>deploy/wsl</code> contains a cloud-init configuration that provisions a dedicated WSL distribution with
+Docker Engine and a few demo containers:</p>
+<pre><code class="language-powershell">./deploy/wsl/New-MeerkatWsl.ps1
+</code></pre>
+<p>Afterwards select the distribution <code>Meerkat</code> in the Docker widget settings. Remove it again with
+<code>wsl --unregister Meerkat</code>.</p>
+<h2 id="demo-data-for-the-git-widget">Demo data for the Git widget</h2>
+<p>Set the environment variable <code>MEERKAT_GIT_DEMO=1</code> before starting Meerkat to fill the Git widget with
+made-up pipelines and reviews. No account and no network access are needed, which helps when working
+on the layout or taking screenshots.</p>
+<h2 id="on-linux">On Linux</h2>
+<p>The program for Linux is built from the project of the application:</p>
+<pre><code class="language-sh">git clone https://github.com/dominique-boerner/meerkat.git
+cd meerkat
+dotnet build src/Meerkat.App/Meerkat.App.csproj --configuration Release
+src/Meerkat.App/bin/Release/net10.0/Meerkat
+</code></pre>
+<h2 id="on-macos">On macOS</h2>
+<p>To build <code>Meerkat.app</code> yourself, take the
+<a href="https://dotnet.microsoft.com/download/dotnet/10.0">.NET 10 SDK</a> (<code>brew install dotnet</code>) and run, in
+a clone of this repository:</p>
+<pre><code class="language-sh">./build/Publish-MacOS.sh
+cp -R artifacts-macos/Meerkat.app /Applications/
+open /Applications/Meerkat.app
+</code></pre>
+<p><code>./build/Publish-MacOS.sh &lt;version&gt; x64</code> builds it for a Mac with an Intel processor from one with
+Apple silicon, and the other way round with <code>arm64</code>. <code>artifacts-macos</code> also holds the app in a disk
+image. A build of your own is signed ad hoc, not notarized: on the Mac it was built on it starts like
+any app, a copy that was downloaded or passed on has to be let through once, with
+<code>xattr -dr com.apple.quarantine /Applications/Meerkat.app</code> or under <em>System Settings → Privacy &amp;
+Security → Open Anyway</em>.</p>
+<p>To macOS every build signed ad hoc is another program, so after each the keychain asks whether
+Meerkat may read what the build before stored. A certificate that Apple issued and that stays the
+same ends that. The <em>Apple Development</em> certificate is enough, which Xcode makes for any Apple
+Account free of charge, under <em>Settings → Accounts → Manage Certificates</em>:</p>
+<pre><code class="language-sh">security find-identity -v -p codesigning
+MACOS_SIGNING_IDENTITY=&quot;Apple Development: Jane Doe (ABCDE12345)&quot; ./build/Publish-MacOS.sh
+</code></pre>
+<p>The first line lists the certificates of your keychain with their names. macOS asks once more when
+Meerkat changes from one certificate to another, as from a release to a build of your own. A
+certificate made with Keychain Access does not do: macOS keeps taking each build for another program.</p>
+
+    <div class="turn"><a class="previous" href="../../building-widgets/"><span>Before</span>Building widgets</a><a class="next" href="../../contributing/releasing/"><span>Next</span>Releases</a></div>
+    <p class="edit"><a href="https://github.com/dominique-boerner/meerkat/edit/main/docs/contributing/building.md">Change this page on GitHub</a></p>
+  </article>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="../../../" style="font-size:16px">
+      <svg width="22" height="22" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#d9a35f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M70 29.75 A33 33 0 1 1 38 25.26"/><path d="M42 78 C38 62 40 44 44 28 C45 16 50 8 57 8 C63 8 67 11 70 14 L77 17 C79 18 78 21 75 21 C69 21 63 21 60 23 C58 27 58 34 61 40 C63 44 66 46 69 46"/><path d="M62 52 C66 60 66 70 60 78"/></g></svg>
+      Meerkat
+    </a>
+    <span>MIT licensed · made by a solo developer</span>
+    <div class="r">
+      <a href="../../">Docs</a>
+      <a href="https://github.com/dominique-boerner/meerkat">GitHub</a>
+      <a href="https://github.com/dominique-boerner/meerkat/releases">Changelog</a>
+    </div>
+  </div>
+</footer>
+
+<script src="../../docs.js"></script>
+</body>
+</html>

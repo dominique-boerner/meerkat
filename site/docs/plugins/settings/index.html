@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings of a widget – Meerkat</title>
+<meta name="description" content="A widget keeps its settings in a plain class and says what can be set. Meerkat stores them, and draws the page on which the user sets them.">
+<link rel="icon" type="image/svg+xml" href="../../../favicon.svg">
+<meta property="og:title" content="Settings of a widget – Meerkat">
+<meta property="og:description" content="A widget keeps its settings in a plain class and says what can be set. Meerkat stores them, and draws the page on which the user sets them.">
+<meta property="og:type" content="article">
+<style>
+/* The fonts are served from here, so that opening the page contacts no other server. */
+@font-face{font-family:'Inter';font-style:normal;font-weight:400 600;font-display:swap;src:url(../../../fonts/inter-latin.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400 500;font-display:swap;src:url(../../../fonts/jetbrains-mono-latin.woff2) format('woff2')}
+@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:500 700;font-display:swap;src:url(../../../fonts/space-grotesk-latin.woff2) format('woff2')}
+</style>
+<link rel="stylesheet" href="../../docs.css">
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="../../../" aria-label="Meerkat home">
+      <svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#d9a35f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M70 29.75 A33 33 0 1 1 38 25.26"/><path d="M42 78 C38 62 40 44 44 28 C45 16 50 8 57 8 C63 8 67 11 70 14 L77 17 C79 18 78 21 75 21 C69 21 63 21 60 23 C58 27 58 34 61 40 C63 44 66 46 69 46"/><path d="M62 52 C66 60 66 70 60 78"/></g></svg>
+      Meerkat
+    </a>
+    <div class="links">
+      <a href="../../../#see">See</a><a href="../../../#act">Act</a><a href="../../../#keep">Keep</a><a href="../../../#plugins">Plugins</a><a href="../../../#install">Install</a><a class="here" href="../../">Docs</a><a href="../../plugins/">Build a plugin</a>
+    </div>
+    <a class="btn" href="https://github.com/dominique-boerner/meerkat">GitHub</a>
+  </div>
+</nav>
+
+<header class="head">
+  <div class="wrap">
+    <div class="eyebrow">docs · plugin reference</div>
+    <h1>Settings of a widget</h1>
+    <p>A widget keeps its settings in a plain class and says what can be set. Meerkat stores them, and draws the page on which the user sets them.</p>
+
+  </div>
+</header>
+
+<div class="wrap layout">
+  <details class="toc" id="toc" open aria-label="Documentation">
+    <summary>All pages</summary>
+    <ol>
+      <li><a href="../../">Documentation</a></li>
+    </ol>
+    <p class="t">Install</p>
+    <ol>
+      <li><a href="../../install/windows/">Windows</a></li>
+      <li><a href="../../install/linux/">Linux</a></li>
+      <li><a href="../../install/macos/">macOS</a></li>
+      <li><a href="../../install/verifying-a-download/">Verifying a download</a></li>
+    </ol>
+    <p class="t">Use</p>
+    <ol>
+      <li><a href="../../use/status-bar-and-panel/">The status bar and the panel</a></li>
+      <li><a href="../../use/action-search/">The action search</a></li>
+      <li><a href="../../use/settings/">Settings</a></li>
+      <li><a href="../../use/machines/">Other machines</a></li>
+      <li><a href="../../use/updates/">Updates</a></li>
+      <li><a href="../../use/privacy/">What Meerkat does with your access</a></li>
+    </ol>
+    <p class="t">Widgets</p>
+    <ol>
+      <li><a href="../../widgets/docker/">Docker</a></li>
+      <li><a href="../../widgets/git/">Git</a></li>
+      <li><a href="../../widgets/server/">Server</a></li>
+      <li><a href="../../widgets/services/">Services</a></li>
+      <li><a href="../../widgets/notes/">Notes</a></li>
+    </ol>
+    <p class="t">Plugins</p>
+    <ol>
+      <li><a href="../../plugins/">Overview</a></li>
+      <li><a href="../../plugins/first-widget/">Build your first widget</a></li>
+      <li><a href="../../plugins/project/">The project of a plugin</a></li>
+      <li><a href="../../plugins/publishing/">Giving a plugin to others</a></li>
+      <li><a href="../../plugins/troubleshooting/">When a plugin does not work</a></li>
+      <li><a href="../../plugins/moving-to-2/">Moving a plugin to 2.0</a></li>
+    </ol>
+    <p class="t">Plugin reference</p>
+    <ol>
+      <li><a href="../../plugins/widget/">The widget</a></li>
+      <li><a href="../../plugins/actions/">Actions</a></li>
+      <li><a class="here" aria-current="page" href="../../plugins/settings/">Settings of a widget</a></li>
+      <li><a href="../../plugins/services/">Services of the shell</a></li>
+      <li><a href="../../plugins/extending/">Extending Meerkat</a></li>
+      <li><a href="../../plugins/reports/">Reports</a></li>
+      <li><a href="../../plugins/styling/">Styling</a></li>
+      <li><a href="../../plugins/built-in/">A widget built into Meerkat</a></li>
+      <li><a href="../../building-widgets/">Building widgets</a></li>
+    </ol>
+    <p class="t">Contributing</p>
+    <ol>
+      <li><a href="../../contributing/building/">Building from source</a></li>
+      <li><a href="../../contributing/releasing/">Releases</a></li>
+      <li><a href="../../signing-updates/">Signing updates</a></li>
+      <li><a href="../../signing-for-macos/">Signing for macOS</a></li>
+      <li><a href="../../porting-views/">Porting a view to Avalonia</a></li>
+    </ol>
+
+  </details>
+
+  <article>
+<p>Keep settings in a plain class and persist it with <code>IWidgetSettingsStore</code>:</p>
+<pre><code class="language-csharp">public sealed class DiskSettings
+{
+    public string Drive { get; set; } = &quot;C&quot;;
+}
+
+var settings = settingsStore.Load&lt;DiskSettings&gt;(&quot;disk&quot;);
+settingsStore.Save(&quot;disk&quot;, settings);
+</code></pre>
+<p>To let users edit them, say what can be set and let Meerkat draw the page: return an
+<code>IWidgetSettings</code> from <code>Settings</code>. The page then looks like every other page of the settings, and a
+switch or a choice needs no view. This needs the contracts 2.4.</p>
+<pre><code class="language-csharp">public sealed class DiskWidgetSettings(IWidgetSettingsStore store) : IWidgetSettings
+{
+    private DiskSettings _settings = store.Load&lt;DiskSettings&gt;(&quot;disk&quot;);
+
+    public string Description =&gt; &quot;Which drive Meerkat watches and when it warns you.&quot;;
+
+    public IReadOnlyList&lt;WidgetOption&gt; Options =&gt;
+    [
+        new WidgetToggleOption
+        {
+            Title = &quot;Warn when the drive is nearly full&quot;,
+            Hint = &quot;An error in the status bar once less than a tenth is free.&quot;,
+            Default = true,
+            Get = () =&gt; _settings.Warn,
+            Set = value =&gt; Store(() =&gt; _settings.Warn = value),
+        },
+        new WidgetChoiceOption
+        {
+            Title = &quot;Refresh&quot;,
+            Choices = [new(&quot;fast&quot;, &quot;Fast&quot;), new(&quot;normal&quot;, &quot;Normal&quot;), new(&quot;economical&quot;, &quot;Economical&quot;)],
+            Default = &quot;normal&quot;,
+            Get = () =&gt; _settings.Refresh,
+            Set = value =&gt; Store(() =&gt; _settings.Refresh = value),
+        },
+        new WidgetTextOption
+        {
+            Title = &quot;Drive&quot;,
+            IsAdvanced = true,
+            Default = &quot;C&quot;,
+            Get = () =&gt; _settings.Drive,
+            Set = value =&gt;
+            {
+                if (!Directory.Exists($&quot;{value}:\\&quot;))
+                {
+                    return $&quot;There is no drive {value}.&quot;;
+                }
+
+                Store(() =&gt; _settings.Drive = value);
+                return null;
+            },
+        },
+    ];
+
+    private void Store(Action change)
+    {
+        change();
+        store.Save(&quot;disk&quot;, _settings);
+    }
+}
+</code></pre>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Drawn as</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>WidgetToggleOption</code></td>
+<td>A switch</td>
+<td>Something that is on or off.</td>
+</tr>
+<tr>
+<td><code>WidgetChoiceOption</code></td>
+<td>Up to three answers as buttons side by side, more as a list</td>
+<td><code>Get</code> and <code>Set</code> speak of the <code>Id</code> of a <code>WidgetChoice</code>; the user reads its <code>Title</code>.</td>
+</tr>
+<tr>
+<td><code>WidgetTextOption</code></td>
+<td>A field</td>
+<td>Handed over when the user leaves the field or presses Enter. <code>Set</code> returns null once the value is stored, or what is wrong with it in a sentence, which is shown below the field; a value that was refused is not stored. <code>IsCode</code> is for what is read letter by letter, such as a path.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Every option has a <code>Title</code> and may have a <code>Hint</code>, a line below the title that says what the option
+means. That line is where an explanation goes; there are no tooltips to find.</p>
+<ul>
+<li><code>Description</code> is the line below the title of the page.</li>
+<li><code>IsAdvanced</code> is for what few change. Meerkat folds those options away under <em>Advanced settings</em>,
+says how many of them differ from their <code>Default</code>, and sets them back with <em>Reset to defaults</em>. So
+give every option the default of a widget nobody configured.</li>
+<li><code>IsAvailable</code> leaves an option out while it cannot be set, such as the details of something that is
+switched off. It is asked again after every change.</li>
+<li><code>CreateSection()</code> returns what a list of options cannot say, such as a list of machines or a
+sign-in, as a control the widget draws itself. It is shown at the top of the page, above the
+options. Return a fresh control every time; the rules below for a page hold for it. Give its
+headings the theme <code>Overlay.ColumnHeader</code>.</li>
+<li><code>OptionsTitle</code> is a heading above the options that are in view, such as &quot;Show&quot;, for a page whose
+section has headings as well. Meerkat writes it in capitals.</li>
+<li>Raise <code>Changed</code> on the UI thread when a value changed for another reason than the user setting an
+option on the page, such as a change the section made. Meerkat reads the options again then.</li>
+</ul>
+<p><code>Options</code> is read once when the settings window opens, and <code>Get</code> whenever the page is drawn anew, so
+keep both cheap. The setters run on the UI thread.</p>
+<h2 id="a-page-the-widget-draws-by-itself">A page the widget draws by itself</h2>
+<p>Before the contracts 2.4 a widget drew its whole page: it returns an <code>IWidgetSettingsPage</code> from
+<code>SettingsPage</code>, and the shell embeds the view returned by <code>CreateView()</code>, which is called every time
+the settings window opens and must return a fresh view that reflects the stored values. Both are
+marked as obsolete. Such a page is still shown, and a widget that has to run in a Meerkat with
+earlier contracts keeps it next to <code>Settings</code>: where both are there, Meerkat draws the options and
+does not ask for the page. No widget of Meerkat draws its page itself any more; write new pages as
+options.</p>
+<p>The settings window has no save button, so a page or a section stores every change itself:</p>
+<ul>
+<li>Save as soon as a value is complete and valid, and let the widget follow at once. A choice or a
+check box is complete when it changes; a text field when it loses the focus or holds a valid value.</li>
+<li>Do not store what is not valid yet. Say next to the field what is wrong and keep the value stored
+last until it is right.</li>
+<li>Something that takes several fields, such as a new entry of a list, is a draft until the user
+confirms it; store the list then.</li>
+<li>Keep explanations out of the page. Put them into the tooltip of a small info symbol next to the
+label: <code>&lt;ContentControl Theme=&quot;{DynamicResource Overlay.Info}&quot; ToolTip.Tip=&quot;…&quot; /&gt;</code>.</li>
+</ul>
+<p>The settings file can also be edited by hand while Meerkat runs. <code>IWidgetSettingsStore.Reloaded</code> is
+raised when that happened; load your settings again then instead of keeping the object you had.</p>
+<p>A widget that reaches other machines over SSH does not keep their addresses itself. Request
+<code>MachineRegistry</code> from <code>Meerkat.Ssh</code>, store only the ids of the machines you use together with what
+you do with them, and let the user choose among the machines on your page.</p>
+
+    <div class="turn"><a class="previous" href="../../plugins/actions/"><span>Before</span>Actions</a><a class="next" href="../../plugins/services/"><span>Next</span>Services of the shell</a></div>
+    <p class="edit"><a href="https://github.com/dominique-boerner/meerkat/edit/main/docs/plugins/settings.md">Change this page on GitHub</a></p>
+  </article>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="../../../" style="font-size:16px">
+      <svg width="22" height="22" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#d9a35f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M70 29.75 A33 33 0 1 1 38 25.26"/><path d="M42 78 C38 62 40 44 44 28 C45 16 50 8 57 8 C63 8 67 11 70 14 L77 17 C79 18 78 21 75 21 C69 21 63 21 60 23 C58 27 58 34 61 40 C63 44 66 46 69 46"/><path d="M62 52 C66 60 66 70 60 78"/></g></svg>
+      Meerkat
+    </a>
+    <span>MIT licensed · made by a solo developer</span>
+    <div class="r">
+      <a href="../../">Docs</a>
+      <a href="https://github.com/dominique-boerner/meerkat">GitHub</a>
+      <a href="https://github.com/dominique-boerner/meerkat/releases">Changelog</a>
+    </div>
+  </div>
+</footer>
+
+<script src="../../docs.js"></script>
+</body>
+</html>
