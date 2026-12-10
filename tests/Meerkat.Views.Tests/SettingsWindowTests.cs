@@ -345,6 +345,12 @@ public sealed class SettingsWindowTests : IDisposable
         window.Click(window.ButtonWith("Add account"));
         Assert.Equal(2, accounts.All().Count);
         Assert.Contains("Key file · file stored", Texts(window));
+
+        // A line stands between two accounts and none below the last, where the card ends.
+        var rows = window.Visible<Border>().Where(border => border.Classes.Contains("row")).ToList();
+        Assert.Equal([0d, 1d], rows.Select(row => row.BorderThickness.Top));
+        Assert.All(rows, row => Assert.Equal(0, row.BorderThickness.Bottom));
+        Picture(window, "accounts-two");
         accounts.Remove(accounts.All(AccountKind.KeyFile)[0].Id);
         Headless.Settle(window);
 

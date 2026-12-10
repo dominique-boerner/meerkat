@@ -74,6 +74,13 @@
             <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
             <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceRaised}" />
         </Style>
+        <!-- A line stands between two accounts, and none below the last: there the card ends. -->
+        <Style Selector="Border.row">
+            <Setter Property="BorderThickness" Value="0,1,0,0" />
+        </Style>
+        <Style Selector="ItemsControl#Accounts > ContentPresenter:nth-child(1) Border.row">
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
         <Style Selector="accounts|AccountKindIcon">
             <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
         </Style>
@@ -117,7 +124,7 @@
             <ItemsControl Name="Accounts" ItemsSource="{Binding Accounts}" Focusable="False">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="local:AccountViewModel">
-                        <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1" Padding="0,10">
+                        <Border Classes="row" BorderBrush="{DynamicResource Overlay.Border}" Padding="0,10">
                             <StackPanel>
                                 <DockPanel>
                                     <accounts:AccountKindIcon DockPanel.Dock="Left" Kind="{Binding Kind}" Margin="0,0,12,0" />
