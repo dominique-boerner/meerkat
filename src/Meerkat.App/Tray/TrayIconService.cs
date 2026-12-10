@@ -46,6 +46,9 @@ public sealed class TrayIconService : IDisposable
     private readonly WindowIcon _lightBrokenIcon = LoadIcon("meerkat-tray-light.ico", Danger);
     private readonly WindowIcon _darkBrokenIcon = LoadIcon("meerkat-tray-dark.ico", Danger);
 
+    // A Mac quits its applications, and its menus name the one that is quit.
+    private static readonly string ExitText = OperatingSystem.IsMacOS() ? "Quit Meerkat" : "Exit";
+
     private bool _isBroken;
 
     /// <param name="menuBarIcon">The icon in the menu bar, which takes the place of the tray icon; none where the platform has none.</param>
@@ -70,7 +73,7 @@ public sealed class TrayIconService : IDisposable
                 new NativeMenuItemSeparator(),
                 CreateItem("Settings …", () => SettingsRequested?.Invoke(this, EventArgs.Empty)),
                 new NativeMenuItemSeparator(),
-                CreateItem("Exit", () => ExitRequested?.Invoke(this, EventArgs.Empty)),
+                CreateItem(ExitText, () => ExitRequested?.Invoke(this, EventArgs.Empty)),
             },
         };
 

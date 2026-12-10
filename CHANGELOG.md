@@ -19,6 +19,10 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ### Changed
 
+- macOS: shortcuts are named as the keyboard names its keys, ⌃⌥M where it said Ctrl+Alt+M: in the
+  settings, the menu of the icon in the menu bar, the action search, the cards about a shortcut that
+  is taken and the Notes page. The keys are the same, and the settings file keeps its names. The menu
+  ends with *Quit Meerkat*, and the settings speak of the icon in the menu bar where they said tray icon.
 - The dark colours are a little different: the accent is lighter, and green, red and yellow are clearer.
 
 ## [2.8.0] - 2026-12-09

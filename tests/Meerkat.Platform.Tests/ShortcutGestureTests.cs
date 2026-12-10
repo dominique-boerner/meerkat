@@ -73,10 +73,49 @@ public sealed class ShortcutGestureTests
         Assert.True(ShortcutGesture.TryCreate("7", ShortcutModifiers.Control | ShortcutModifiers.Meta, out var gesture));
 
         Assert.Equal("Ctrl+Win+7", gesture.ToString());
-        Assert.Equal("Ctrl+Alt+O", ShortcutGesture.ToDisplayText("control + alt + o"));
-        Assert.Equal("not a hotkey", ShortcutGesture.ToDisplayText("not a hotkey"));
+        Assert.Equal("Ctrl+Alt+O", ShortcutGesture.Normalize("control + alt + o"));
+        Assert.Equal("not a hotkey", ShortcutGesture.Normalize("not a hotkey"));
         Assert.True(ShortcutGesture.TryParse(gesture.ToString(), out var parsed));
         Assert.Equal(gesture, parsed);
+    }
+
+    // What is shown names the keys as the keyboard does. A Mac prints signs on them, and what the
+    // settings file calls the Windows key is its Command key.
+    [Theory]
+    [InlineData("Ctrl+Alt+M", "Ctrl+Alt+M", "⌃⌥M")]
+    [InlineData("control + alt + o", "Ctrl+Alt+O", "⌃⌥O")]
+    [InlineData("Win+Shift+Space", "Shift+Win+Space", "⇧⌘Space")]
+    [InlineData("Win+Shift+Alt+Ctrl+F5", "Ctrl+Alt+Shift+Win+F5", "⌃⌥⇧⌘F5")]
+    [InlineData("not a hotkey", "not a hotkey", "not a hotkey")]
+    public void WhatIsShown_NamesTheKeysAsTheKeyboardDoes(string stored, string elsewhere, string onMac)
+    {
+        Assert.Equal(elsewhere, ShortcutGesture.ToDisplayText(stored, onMac: false));
+        Assert.Equal(onMac, ShortcutGesture.ToDisplayText(stored, onMac: true));
+
+        // Without being told, it is the keyboard of this computer.
+        Assert.Equal(OperatingSystem.IsMacOS() ? onMac : elsewhere, ShortcutGesture.ToDisplayText(stored));
+    }
+
+    [Fact]
+    public void TheModifiersThatAreShown_AreReadyForTheKeyToFollow()
+    {
+        const ShortcutModifiers held = ShortcutModifiers.Control | ShortcutModifiers.Alt;
+
+        Assert.Equal("Ctrl+Alt+", ShortcutGesture.DisplayModifiers(held, onMac: false));
+        Assert.Equal("⌃⌥", ShortcutGesture.DisplayModifiers(held, onMac: true));
+        Assert.Equal(string.Empty, ShortcutGesture.DisplayModifiers(ShortcutModifiers.None, onMac: false));
+        Assert.Equal(string.Empty, ShortcutGesture.DisplayModifiers(ShortcutModifiers.None, onMac: true));
+    }
+
+    // What is shown is not what is stored: a settings file reads the same on every system.
+    [Fact]
+    public void WhatIsStored_KeepsItsNamesOnAMac()
+    {
+        Assert.True(ShortcutGesture.TryParse("Ctrl+Alt+M", out var gesture));
+
+        Assert.Equal("⌃⌥M", gesture.ToDisplayText(onMac: true));
+        Assert.Equal("Ctrl+Alt+M", gesture.ToString());
+        Assert.False(ShortcutGesture.TryParse(gesture.ToDisplayText(onMac: true), out _));
     }
 
     [Fact]

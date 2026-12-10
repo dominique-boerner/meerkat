@@ -155,13 +155,19 @@
                                        Foreground="{DynamicResource Overlay.TextMuted}" />
                             <TextBlock Name="Label"
                                        Text="{TemplateBinding DisplayText}"
-                                       FontFamily="{DynamicResource Overlay.MonoFont}"
                                        Foreground="{DynamicResource Overlay.Text}"
                                        TextTrimming="CharacterEllipsis" />
                         </DockPanel>
                     </Border>
                 </ControlTemplate>
             </Setter>
+            <Style Selector="^ /template/ TextBlock#Label">
+                <Setter Property="FontFamily" Value="{DynamicResource Overlay.MonoFont}" />
+            </Style>
+            <!-- The signs of the keys of a Mac are small and crowded in its monospaced font; the font of the interface draws them as the menus of macOS do. -->
+            <Style Selector="^:signs /template/ TextBlock#Label">
+                <Setter Property="FontFamily" Value="{DynamicResource Overlay.UiFont}" />
+            </Style>
             <Style Selector="^:pointerover /template/ Border#Chrome">
                 <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
             </Style>

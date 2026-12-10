@@ -22,6 +22,9 @@ public partial class NotesWidgetView : UserControl
     // How far the pointer has to go with the button held down to tell dragging from a click.
     private const double DragDistance = 4;
 
+    // The Control key as the keyboard names it, ready for the key to follow: a Mac prints a sign on it.
+    private static readonly string ControlKey = OperatingSystem.IsMacOS() ? "⌃" : "Ctrl+";
+
     // The rows are dragged within the page only.
     private static readonly DataFormat<NoteListItemViewModel> RowFormat = DataFormat.CreateInProcessFormat<NoteListItemViewModel>("meerkat.note-row");
 
@@ -42,6 +45,9 @@ public partial class NotesWidgetView : UserControl
     // The text field a link is being typed in while notes are on offer for it, and where its brackets open.
     private TextBox? _linkEditor;
     private int _linkStart;
+
+    /// <summary>The keys that work while a block is edited, for the line below the note.</summary>
+    public static string EditingKeys { get; } = $"{ControlKey}Enter new block · Tab next, in a list one level in · Esc done";
 
     public NotesWidgetView()
     {
@@ -681,7 +687,7 @@ public partial class NotesWidgetView : UserControl
 
         if (item.IsFolder)
         {
-            menu.Items.Add(CreateMenuItem("New note here", () => viewModel.NewNoteIn(item.Name), "Ctrl+N"));
+            menu.Items.Add(CreateMenuItem("New note here", () => viewModel.NewNoteIn(item.Name), $"{ControlKey}N"));
             menu.Items.Add(CreateMenuItem("New subfolder", () => viewModel.NewFolderIn(item.Name)));
             menu.Items.Add(CreateMenuItem("Rename", () => viewModel.BeginRenameFolder(item.Name), "F2"));
             menu.Items.Add(CreateMenuItem("Open in file manager", () => viewModel.OpenFolderExternally(item.Name)));
