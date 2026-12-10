@@ -7,11 +7,12 @@
   <Repository>https://github.com/nschmidt34/meerkat-plugin-system-landscape</Repository>
   <Platforms>
     <Platform>linux</Platform>
+    <Platform>windows</Platform>
   </Platforms>
   <Contracts>2</Contracts>
-  <Version>1.0.1</Version>
+  <Version>1.1.0</Version>
   <Download>
-    <Url>https://github.com/nschmidt34/meerkat-plugin-system-landscape/releases/download/v1.0.1/Meerkat.Plugins.SystemLandscape.zip</Url>
-    <Sha256>4f1dc0642299a5bc4e2804dc6d6a2fdca4cd24a9872ff165c5ecc77cf5db8c63</Sha256>
+    <Url>https://github.com/nschmidt34/meerkat-plugin-system-landscape/releases/download/v1.1.0/Meerkat.Plugins.SystemLandscape.zip</Url>
+    <Sha256>c653321116f0f80baba9951ce665844f0b5afdc0ea0ab7fedd1afcd12ba895c5</Sha256>
   </Download>
 </Plugin>

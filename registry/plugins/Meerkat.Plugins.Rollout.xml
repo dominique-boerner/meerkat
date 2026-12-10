@@ -7,11 +7,12 @@
   <Repository>https://github.com/nschmidt34/meerkat-plugin-rollout</Repository>
   <Platforms>
     <Platform>linux</Platform>
+    <Platform>windows</Platform>
   </Platforms>
   <Contracts>2</Contracts>
-  <Version>1.1.0</Version>
+  <Version>1.2.0</Version>
   <Download>
-    <Url>https://github.com/nschmidt34/meerkat-plugin-rollout/releases/download/v1.1.0/Meerkat.Plugins.Rollout.zip</Url>
-    <Sha256>9abd3d1f5b9e2e8c13575ff5dac1e9f2716ab9bffc6553c3e364764424f50b73</Sha256>
+    <Url>https://github.com/nschmidt34/meerkat-plugin-rollout/releases/download/v1.2.0/Meerkat.Plugins.Rollout.zip</Url>
+    <Sha256>30e05e3bf0827c5c55e2d615ff568554f028fd33be967722338a6e7ca6b7af35</Sha256>
   </Download>
 </Plugin>

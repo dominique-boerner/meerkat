@@ -7,11 +7,12 @@
   <Repository>https://github.com/nschmidt34/meerkat-plugin-efibootmgr</Repository>
   <Platforms>
     <Platform>linux</Platform>
+    <Platform>windows</Platform>
   </Platforms>
   <Contracts>2</Contracts>
-  <Version>1.1.0</Version>
+  <Version>1.2.0</Version>
   <Download>
-    <Url>https://github.com/nschmidt34/meerkat-plugin-efibootmgr/releases/download/v1.1.0/Meerkat.Plugins.EfiBootMgr.zip</Url>
-    <Sha256>227383ac766b8b799f0c4773487d6716298baf34a7c398059a3cd1ebf1ddd313</Sha256>
+    <Url>https://github.com/nschmidt34/meerkat-plugin-efibootmgr/releases/download/v1.2.0/Meerkat.Plugins.EfiBootMgr.zip</Url>
+    <Sha256>d727716b399d22fb9970543c0ed96da71a5490e361fca9edd8eb1171f3223960</Sha256>
   </Download>
 </Plugin>

@@ -7,11 +7,12 @@
   <Repository>https://github.com/nschmidt34/meerkat-plugin-duties</Repository>
   <Platforms>
     <Platform>linux</Platform>
+    <Platform>windows</Platform>
   </Platforms>
   <Contracts>2</Contracts>
-  <Version>1.1.0</Version>
+  <Version>1.2.0</Version>
   <Download>
-    <Url>https://github.com/nschmidt34/meerkat-plugin-duties/releases/download/v1.1.0/Meerkat.Plugins.Duties.zip</Url>
-    <Sha256>cef9d98d8adf71fb7c6dc7032fd50f4d9c913aff8209d8c5101feca7976d6b99</Sha256>
+    <Url>https://github.com/nschmidt34/meerkat-plugin-duties/releases/download/v1.2.0/Meerkat.Plugins.Duties.zip</Url>
+    <Sha256>783e9c3855cce9473ec3f931376b34d8c3347229bf931b2573510c56b29b8a97</Sha256>
   </Download>
 </Plugin>

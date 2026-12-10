@@ -7,11 +7,12 @@
   <Repository>https://github.com/nschmidt34/meerkat-plugin-wakeonlan</Repository>
   <Platforms>
     <Platform>linux</Platform>
+    <Platform>windows</Platform>
   </Platforms>
   <Contracts>2</Contracts>
-  <Version>1.2.0</Version>
+  <Version>1.3.0</Version>
   <Download>
-    <Url>https://github.com/nschmidt34/meerkat-plugin-wakeonlan/releases/download/v1.2.0/Meerkat.Plugins.WakeOnLan.zip</Url>
-    <Sha256>3cc5fefab7aff213e41eb1ce9f5f07f2fd53f282cae67dad1fb8e3d024bd9fee</Sha256>
+    <Url>https://github.com/nschmidt34/meerkat-plugin-wakeonlan/releases/download/v1.3.0/Meerkat.Plugins.WakeOnLan.zip</Url>
+    <Sha256>69fbe8f89c0be49860de321d417e3b8907ede18f181723b9b2eaa0bc2f97e1e0</Sha256>
   </Download>
 </Plugin>
