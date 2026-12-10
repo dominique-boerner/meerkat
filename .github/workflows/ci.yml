@@ -34,6 +34,11 @@ jobs:
       - name: Check the registry of plugins
         run: dotnet run --project tools/Registry --configuration Release --no-build -- check registry
 
+      # A link of the documentation that leads nowhere, or a page nobody finds, stops here and not
+      # when the website is published; see docs/README.md.
+      - name: Check the documentation
+        run: dotnet run --project tools/Docs --configuration Release --no-build -- check docs
+
       # Creates a plugin with "dotnet new" from the template and builds it against the contracts
       # from nuget.org, as somebody outside this repository does.
       - name: Check that the plugin template builds

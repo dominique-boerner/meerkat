@@ -1,0 +1,64 @@
+# The status bar and the panel
+
+As long as everything works, Meerkat is one quiet line in the corner of the screen. It names what broke, grows into a panel with the details, and never takes the keyboard focus from the application you work in.
+
+## Hotkeys
+
+| Action | Default hotkey |
+|---|---|
+| Open or close the panel | `Ctrl+Alt+M` |
+| Search actions | `Ctrl+Alt+A` |
+| Hide or show Meerkat | `Ctrl+Alt+H` |
+| Write a quick note | `Ctrl+Alt+N` |
+| Add a task | `Ctrl+Alt+T` |
+
+All of them are changed on the *Shortcuts* page of the settings.
+
+## The status bar
+
+- Click it to open or close the panel, or click a card to open the panel on the page it belongs to.
+- Put away a card you have seen with the cross that appears under the pointer, or right-click it to
+  mute it for an hour or until tomorrow. It stays away until its alert is over or has something new
+  to say. The chip in the bar keeps its colour meanwhile, as an outline: filled means news, outlined
+  means known.
+- Drag it by the handle at its end to move it, for example away from the buttons of maximized
+  windows. Its place is remembered relative to the screen, so it is the same on every monitor and
+  resolution.
+
+## The panel
+
+- It stays open while you work in other windows, and closes when you press `Esc` inside it, press
+  the hotkey again or use its close button.
+- Drag its tabs up or down to change the order of the widgets; the chips in the status bar follow.
+- Drag its left edge to change the width, for example to read long log lines; a double-click on the
+  edge restores the default.
+
+Opening the panel and hiding Meerkat are also available from the tray icon.
+
+## Everything the shell does
+
+- *Status bar*: always on top. It names the widgets that report a problem and counts the others in
+  one chip (*✓ 4*); with the pointer on it, it shows one chip per widget. *Always show all sources*
+  in the settings keeps them all in view. A click opens the panel without taking the
+  keyboard focus away from the application you work in
+- Errors appear as cards below the status bar with their age; a click on a card opens the page of the
+  widget that reported it. Warnings are only counted, so the bar stays small
+- A card offers what there is to do about it, such as starting a crashed container or running a
+  failed pipeline again; the button shows when the pointer is on the card
+- *Panel*: the status bar grows into it, with a global hotkey or a click, and shrinks back into the
+  bar when you close it. The chips of the bar are its tabs, so a click on a chip opens the page of
+  that widget; it grows towards the middle of the screen from wherever the bar is, and stays open
+  next to your work until you close it
+- A second hotkey hides and shows Meerkat entirely; hidden widgets stop polling
+- *Action search*: a third hotkey opens a search field above whatever you work in that finds what the
+  widgets can do, such as restarting a container, running a failed pipeline again or opening a
+  terminal on a server, and does it without the panel
+- Tray icon with quick access to the panel, the settings and exit. It carries a red dot for as long
+  as a widget reports an error, also while the status bar is switched off
+- Per-monitor DPI aware; choose the monitor the status bar and the panel appear on
+- A failing widget is suspended and can be restarted without affecting the shell or other widgets
+- Updates itself from GitHub releases, with checksum verification and installation on request
+- Takes further widgets as plugins: folders in a plugins folder, built without the source of Meerkat
+- Plugins can also extend what is there instead of adding a widget: a widget can let them read what
+  it reports and shows the actions they offer on it, such as finding the reason a run failed. A plugin can also add entries to
+  the menu of a note

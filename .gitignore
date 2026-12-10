@@ -7,4 +7,5 @@ artifacts-linux/
 *.user
 TestResults/
 site/registry/
+site/docs/
 artifacts-macos/

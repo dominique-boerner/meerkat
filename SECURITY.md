@@ -27,6 +27,6 @@ maintained alongside it.
   application is made of (`Meerkat-<version>-sbom.cdx.json`).
 
 How to check a download is described in the
-[README](README.md#verifying-a-download). The downloads for Windows are not signed with a code
+documentation, under [Verifying a download](docs/install/verifying-a-download.md). The downloads for Windows are not signed with a code
 signing certificate yet, which is why Windows asks before it runs the setup. The disk images for
 macOS are [signed and notarized](docs/signing-for-macos.md).

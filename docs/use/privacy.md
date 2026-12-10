@@ -1,0 +1,19 @@
+# What Meerkat does with your access
+
+Meerkat holds access tokens and reaches your servers, so here is all it does with them.
+
+- **No telemetry, no account.** Nothing about you or your use of Meerkat is sent anywhere.
+- **It contacts what you entered, and little else.** GitHub, to look for its own [updates](updates.md);
+  the servers and services you configured; the vulnerability database Trivy fetches for the
+  [image scan](../widgets/docker.md); and the website of Meerkat for the list of plugins others built,
+  once you ask for it. A plugin is fetched from where that list says, when you choose to install it.
+- **Secrets are not in the settings file.** Tokens and passwords are kept in the Windows Credential
+  Manager, on Linux in your keyring, on macOS in your login keychain.
+- **Other machines are read-only** until you allow more for each of them, and an action that changes
+  something on another machine asks first. See [Other machines](machines.md).
+- **A plugin has your rights.** A plugin you install runs like any program you start and can read
+  what the widgets report, so only install those you trust.
+
+How to check that a download is what was published is told under
+[Verifying a download](../install/verifying-a-download.md); how to report a vulnerability, in
+[SECURITY.md](../../SECURITY.md).

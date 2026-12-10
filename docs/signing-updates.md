@@ -69,5 +69,5 @@ by somebody who has no access to the secret. It does not protect against somebod
 code or the workflow of the repository, as that reaches the secret. A
 [tag ruleset](https://docs.github.com/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets)
 and two-factor authentication on the account remain what guards that. The setup that is downloaded by
-hand or through winget is not covered either; for that, see *Verifying a download* in the
-[README](../README.md#verifying-a-download).
+hand or through winget is not covered either; for that, see
+[Verifying a download](install/verifying-a-download.md).

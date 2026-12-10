@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Checks the documentation in the folder "docs" and builds the pages the website shows from it.
+    How it is called stands at the head of Program.cs and in docs/README.md.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Meerkat.Docs</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Markdig" Version="1.6.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- What every page has around its text, and how it looks: the same as the rest of the website. -->
+    <EmbeddedResource Include="Layout.html" LogicalName="Layout.html" />
+    <EmbeddedResource Include="docs.css" LogicalName="docs.css" />
+    <EmbeddedResource Include="docs.js" LogicalName="docs.js" />
+  </ItemGroup>
+</Project>

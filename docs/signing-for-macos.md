@@ -9,7 +9,7 @@ repository.
 
 A build of your own needs none of this: `./build/Publish-MacOS.sh` signs ad hoc when nothing is set.
 To keep the keychain from asking after every such build, sign it with a certificate of your own that
-Apple issued, see [On macOS](../README.md#on-macos) in the README.
+Apple issued, see [Building from source](contributing/building.md#on-macos).
 
 ## The secrets
 
