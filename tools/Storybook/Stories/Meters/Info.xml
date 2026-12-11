@@ -1,0 +1,14 @@
+<!--
+  A small "i" beside a label.
+
+  @rule What it has to say is its tip, so that a page stays free of explanations.
+  @order 2
+-->
+<StackPanel>
+  <StackPanel Orientation="Horizontal">
+    <TextBlock Theme="{DynamicResource Overlay.FormLabel}"
+               Text="Scan daily at" />
+    <ContentControl Theme="{DynamicResource Overlay.Info}"
+                    ToolTip.Tip="The scan runs once a day, at this time." />
+  </StackPanel>
+</StackPanel>

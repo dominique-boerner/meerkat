@@ -1,0 +1,9 @@
+<!--
+  One choice out of many. It needs no theme.
+
+  @order 2
+-->
+<ComboBox SelectedIndex="0" HorizontalAlignment="Stretch">
+  <ComboBoxItem Content="Every minute" />
+  <ComboBoxItem Content="Every five minutes" />
+</ComboBox>

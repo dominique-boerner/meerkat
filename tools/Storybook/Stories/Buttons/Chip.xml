@@ -1,0 +1,12 @@
+<!--
+  A ToggleButton for a filter that is on or off.
+
+  @order 4
+-->
+<StackPanel Orientation="Horizontal" Spacing="4">
+  <ToggleButton Theme="{DynamicResource Overlay.Chip}"
+                Content="stdout"
+                IsChecked="True" />
+  <ToggleButton Theme="{DynamicResource Overlay.Chip}"
+                Content="stderr" />
+</StackPanel>

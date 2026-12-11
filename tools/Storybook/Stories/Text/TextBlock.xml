@@ -1,0 +1,12 @@
+<!--
+  A TextBlock without a theme has the font, the size and the colour of the shell.
+
+  @order 4
+-->
+<StackPanel Spacing="6">
+  <TextBlock Text="Text as it is: 12 running" />
+  <TextBlock Text="Muted: updated 4 min ago"
+             Foreground="{DynamicResource Overlay.TextMuted}" />
+  <TextBlock Text="Mono: shop/api:2.1"
+             FontFamily="{DynamicResource Overlay.MonoFont}" />
+</StackPanel>

@@ -1,0 +1,27 @@
+<!--
+  Taken with DynamicResource, a colour follows the look the user chose.
+
+  @rule The panel provides the background of a page; a view draws a surface only for what is to stand out from it.
+  @order 5
+-->
+<StackPanel Spacing="6" Width="320" HorizontalAlignment="Left">
+  <Border Background="{DynamicResource Overlay.SurfaceRaised}"
+          BorderBrush="{DynamicResource Overlay.Border}"
+          BorderThickness="1"
+          CornerRadius="6"
+          Padding="10,6">
+    <TextBlock Text="SurfaceRaised with Border" />
+  </Border>
+  <Border Background="{DynamicResource Overlay.SuccessSurface}"
+          CornerRadius="6"
+          Padding="10,6">
+    <TextBlock Text="Success on SuccessSurface"
+               Foreground="{DynamicResource Overlay.Success}" />
+  </Border>
+  <Border Background="{DynamicResource Overlay.DangerSurface}"
+          CornerRadius="6"
+          Padding="10,6">
+    <TextBlock Text="Danger on DangerSurface"
+               Foreground="{DynamicResource Overlay.Danger}" />
+  </Border>
+</StackPanel>

@@ -16,8 +16,8 @@ namespace Meerkat.Storybook;
 
 /// <summary>
 /// The storybook: at the left the components to choose from; in the middle the one that is chosen,
-/// in its states and in both looks, or the overview of its group; at the right its XAML to change,
-/// what the documentation says about it, and the keys it takes from the theme.
+/// in its states and in both looks, or the overview of its group; at the right its XAML to change
+/// with the rules for using it, what its group is about, and the keys it takes from the theme.
 /// </summary>
 internal sealed partial class StoryPage
 {
@@ -219,8 +219,8 @@ internal sealed partial class StoryPage
         Named<TextBlock>(_page, "Key").Text = component?.Key;
         Named<TextBlock>(_page, "Heading").Text = component?.Name ?? group.Title;
         var summary = Named<TextBlock>(_page, "Summary");
-        var said = Stories.Sentences(component is null ? group.Notes : component.Summary);
-        summary.Text = component is null ? group.Summary : said.FirstOrDefault();
+        var said = component?.Rules ?? group.Rules;
+        summary.Text = component?.Summary ?? group.Summary;
         var rules = Named<StackPanel>(_page, "Rules");
         rules.Children.Clear();
         foreach (var sentence in said)
@@ -232,7 +232,9 @@ internal sealed partial class StoryPage
 
         Named<StackPanel>(_page, "RulesView").IsVisible = said.Count > 0;
         summary.IsVisible = !string.IsNullOrEmpty(summary.Text);
-        Named<TextBlock>(_page, "Notes").Text = group.Notes;
+        Named<TextBlock>(_page, "Notes").Text = string.Join(
+            "\n\n",
+            [group.Summary, .. group.Rules, .. group.Components.Select(part => part.Name + ": " + string.Join(' ', [part.Summary, .. part.Rules]))]);
 
         // Setting the text draws the story; the same text again would not, so it is drawn here then.
         if (_xaml.Text == Original)
@@ -472,7 +474,7 @@ internal sealed partial class StoryPage
     [GeneratedRegex(@"(?<comment><!--.*?-->)|(?<tag></?[A-Za-z][\w.:]*)|(?<name>[A-Za-z][\w.:]*)(?==)|(?<value>""[^""]*"")", RegexOptions.Singleline)]
     private static partial Regex CodeParts();
 
-    [GeneratedRegex(@"^\s*<[A-Za-z]+")]
+    [GeneratedRegex(@"^\s*<[A-Za-z][\w.:]*")]
     private static partial Regex FirstElement();
 
     [GeneratedRegex("GroupName=\"([^\"]*)\"")]

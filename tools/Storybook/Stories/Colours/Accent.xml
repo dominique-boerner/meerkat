@@ -1,0 +1,11 @@
+<!--
+  The colour of what is chosen or leads on, with Overlay.OnAccent as the colour of a text on it.
+
+  @order 6
+-->
+<Border Background="{DynamicResource Overlay.Accent}"
+        CornerRadius="6"
+        Padding="10,6">
+  <TextBlock Text="OnAccent on Accent"
+             Foreground="{DynamicResource Overlay.OnAccent}" />
+</Border>

@@ -1,0 +1,11 @@
+<!--
+  The surface of what is fine, with Overlay.Success as the colour of its text.
+
+  @order 3
+-->
+<Border Background="{DynamicResource Overlay.SuccessSurface}"
+        CornerRadius="6"
+        Padding="10,6">
+  <TextBlock Text="Success on SuccessSurface"
+             Foreground="{DynamicResource Overlay.Success}" />
+</Border>

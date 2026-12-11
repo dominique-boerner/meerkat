@@ -1,7 +1,7 @@
 # Styling
 
 A page looks like the ones Meerkat comes with when it takes its colours, fonts and control themes from the theme of the shell.
-[Components](components.md) shows what each of them looks like, in both looks.
+The [storybook](https://dominique-boerner.github.io/meerkat/storybook/) shows each of them live in the browser, in both looks, with the XAML to copy.
 
 `Meerkat.Abstractions` ships the theme used by the shell (`Themes/OverlayTheme.axaml`). Buttons, text
 boxes, combo boxes, check boxes, sliders and scroll bars are styled automatically. Reference colors,

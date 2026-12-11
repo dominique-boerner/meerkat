@@ -1,0 +1,9 @@
+<!--
+  A line of text to type. It needs no theme.
+
+  @order 1
+-->
+<StackPanel Spacing="10">
+  <TextBox Text="shop-core" />
+  <TextBox PlaceholderText="Name of the repository" />
+</StackPanel>

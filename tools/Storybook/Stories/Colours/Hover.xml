@@ -1,0 +1,10 @@
+<!--
+  The surface of what the pointer is on.
+
+  @order 2
+-->
+<Border Background="{DynamicResource Overlay.Hover}"
+        CornerRadius="6"
+        Padding="10,6">
+  <TextBlock Text="Hover" />
+</Border>

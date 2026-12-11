@@ -1,0 +1,13 @@
+<!--
+  The small sign of a kind of account: a key, a person, a card or a sheet.
+
+  @rule It is drawn in the colour of the text around it.
+  @order 1
+-->
+<StackPanel xmlns:accounts="clr-namespace:Meerkat.Abstractions.Accounts;assembly=Meerkat.Abstractions"
+            Spacing="10">
+  <accounts:AccountKindIcon Kind="Token" />
+  <accounts:AccountKindIcon Kind="UsernameAndPassword" />
+  <accounts:AccountKindIcon Kind="IdAndSecret" />
+  <accounts:AccountKindIcon Kind="KeyFile" />
+</StackPanel>

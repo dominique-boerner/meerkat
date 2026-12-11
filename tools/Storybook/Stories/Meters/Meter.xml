@@ -1,0 +1,15 @@
+<!--
+  A thin line for how full something is.
+
+  @rule Its colour says how much that matters.
+  @order 1
+-->
+<StackPanel Spacing="10">
+  <ProgressBar Theme="{DynamicResource Overlay.Meter}" Value="35" />
+  <ProgressBar Theme="{DynamicResource Overlay.Meter}"
+               Value="80"
+               Foreground="{DynamicResource Overlay.Warning}" />
+  <ProgressBar Theme="{DynamicResource Overlay.Meter}"
+               Value="96"
+               Foreground="{DynamicResource Overlay.Danger}" />
+</StackPanel>

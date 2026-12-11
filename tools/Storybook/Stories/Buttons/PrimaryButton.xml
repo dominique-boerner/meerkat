@@ -1,0 +1,8 @@
+<!--
+  What the user most likely came for.
+
+  @rule A page has at most one Overlay.PrimaryButton.
+  @order 2
+-->
+<Button Theme="{DynamicResource Overlay.PrimaryButton}"
+        Content="Primary" />

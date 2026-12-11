@@ -1,0 +1,18 @@
+<!--
+  A RadioButton for one choice out of a few.
+
+  @rule The buttons of one choice share a GroupName.
+  @order 5
+-->
+<StackPanel Orientation="Horizontal">
+  <RadioButton Theme="{DynamicResource Overlay.Segment}"
+               GroupName="Look"
+               Content="System"
+               IsChecked="True" />
+  <RadioButton Theme="{DynamicResource Overlay.Segment}"
+               GroupName="Look"
+               Content="Dark" />
+  <RadioButton Theme="{DynamicResource Overlay.Segment}"
+               GroupName="Look"
+               Content="Light" />
+</StackPanel>

@@ -192,7 +192,7 @@ internal static class Chrome
                 </ScrollViewer>
             </DockPanel>
 
-            <!-- What draws the story, to change, and what the documentation says about it; all it says about the group; and the keys it takes from the theme. -->
+            <!-- What draws the story, to change, with the rules for using it; what its group is about; and the keys it takes from the theme. -->
             <!-- The edge between the story and the panel, to drag. -->
             <GridSplitter Grid.Column="2" Width="7" ResizeDirection="Columns" Background="Transparent" Cursor="SizeWestEast" />
             <Border Grid.Column="3" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1,0,0,0">
@@ -234,7 +234,7 @@ internal static class Chrome
                                 <TextBlock x:Name="Problem" Foreground="{DynamicResource Overlay.Danger}" TextWrapping="Wrap" IsVisible="False" />
                                 <TextBlock Theme="{DynamicResource Overlay.Hint}" TextWrapping="Wrap" Text="Change it, and the story is drawn anew." />
                                 <StackPanel x:Name="RulesView" Margin="0,10,0,0" Spacing="12">
-                                    <TextBlock Text="FROM THE DOCUMENTATION" FontSize="12" FontWeight="SemiBold" LetterSpacing="1.6" Foreground="{DynamicResource Overlay.TextMuted}" />
+                                    <TextBlock Text="RULES" FontSize="12" FontWeight="SemiBold" LetterSpacing="1.6" Foreground="{DynamicResource Overlay.TextMuted}" />
                                     <StackPanel x:Name="Rules" Spacing="9" />
                                 </StackPanel>
                             </StackPanel>
@@ -308,7 +308,7 @@ internal static class Chrome
         </Border>
         """;
 
-    /// <summary>One thing the documentation says, as a point of a list.</summary>
+    /// <summary>A rule for using a component, as a point of a list.</summary>
     public const string Rule = """
         <DockPanel>
             <TextBlock DockPanel.Dock="Left" Text="•" FontSize="14" Margin="4,0,10,0" Foreground="{DynamicResource Overlay.TextMuted}" />

@@ -1,0 +1,7 @@
+<!--
+  The heading of a column of a list.
+
+  @order 3
+-->
+<TextBlock Theme="{DynamicResource Overlay.ColumnHeader}"
+           Text="COLUMN HEADER" />

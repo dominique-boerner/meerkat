@@ -14,5 +14,5 @@ This was the reference for plugins in one page. It has become several, which sta
 | Services provided by the shell | [Services of the shell](plugins/services.md) |
 | Settings | [Settings of a widget](plugins/settings.md) |
 | Styling and icons | [Styling](plugins/styling.md) |
-| What buttons, fields and colours look like | [Components](plugins/components.md) |
+| What buttons, fields and colours look like | [Storybook](https://dominique-boerner.github.io/meerkat/storybook/) |
 | Creating and registering a widget inside the repository of Meerkat | [A widget built into Meerkat](plugins/built-in.md) |

@@ -1,0 +1,11 @@
+<!--
+  The surface of a warning, with Overlay.Warning as the colour of its text.
+
+  @order 4
+-->
+<Border Background="{DynamicResource Overlay.WarningSurface}"
+        CornerRadius="6"
+        Padding="10,6">
+  <TextBlock Text="Warning on WarningSurface"
+             Foreground="{DynamicResource Overlay.Warning}" />
+</Border>

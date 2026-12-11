@@ -1,0 +1,16 @@
+<!--
+  A TextBlock without a theme has the font, the size and the colour of the shell.
+
+  @order 1
+-->
+<StackPanel Spacing="6">
+  <TextBlock Theme="{DynamicResource Overlay.SectionTitle}"
+             Text="Section title" />
+  <TextBlock Theme="{DynamicResource Overlay.FormLabel}"
+             Text="Form label" />
+  <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}"
+             Text="COLUMN HEADER" />
+  <TextBlock Text="Text as it is: 12 running" />
+  <TextBlock Theme="{DynamicResource Overlay.Hint}"
+             Text="A hint says what a field is for." />
+</StackPanel>

@@ -1,0 +1,17 @@
+<!--
+  How full something is, and a place for what a label has to explain.
+
+  @order 4
+-->
+<StackPanel Spacing="10" Width="300" HorizontalAlignment="Left">
+  <ProgressBar Theme="{DynamicResource Overlay.Meter}" Value="35" />
+  <ProgressBar Theme="{DynamicResource Overlay.Meter}"
+               Value="96"
+               Foreground="{DynamicResource Overlay.Danger}" />
+  <StackPanel Orientation="Horizontal">
+    <TextBlock Theme="{DynamicResource Overlay.FormLabel}"
+               Text="Scan daily at" />
+    <ContentControl Theme="{DynamicResource Overlay.Info}"
+                    ToolTip.Tip="The scan runs once a day." />
+  </StackPanel>
+</StackPanel>

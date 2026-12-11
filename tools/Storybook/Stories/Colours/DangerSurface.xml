@@ -1,0 +1,11 @@
+<!--
+  The surface of trouble, with Overlay.Danger as the colour of its text.
+
+  @order 5
+-->
+<Border Background="{DynamicResource Overlay.DangerSurface}"
+        CornerRadius="6"
+        Padding="10,6">
+  <TextBlock Text="Danger on DangerSurface"
+             Foreground="{DynamicResource Overlay.Danger}" />
+</Border>

@@ -1,0 +1,12 @@
+<!--
+  A surface for what is to stand out from the page, with Overlay.Border around it.
+
+  @order 1
+-->
+<Border Background="{DynamicResource Overlay.SurfaceRaised}"
+        BorderBrush="{DynamicResource Overlay.Border}"
+        BorderThickness="1"
+        CornerRadius="6"
+        Padding="10,6">
+  <TextBlock Text="SurfaceRaised with Border" />
+</Border>

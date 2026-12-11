@@ -20,7 +20,7 @@
     <ProjectReference Include="..\..\src\Meerkat.Abstractions\Meerkat.Abstractions.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The page of the documentation is where the examples come from, so both show the same. -->
-    <EmbeddedResource Include="..\..\docs\plugins\components.md" LogicalName="components.md" />
+    <!-- The stories: one file per component, in the folder of its group. The tests of the views read the same files. -->
+    <EmbeddedResource Include="Stories\**\*.xml" LogicalName="Stories/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

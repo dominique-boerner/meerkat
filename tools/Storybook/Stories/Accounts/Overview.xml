@@ -1,0 +1,13 @@
+<!--
+  What a view shows of an account of the user.
+
+  @order 6
+-->
+<StackPanel xmlns:accounts="clr-namespace:Meerkat.Abstractions.Accounts;assembly=Meerkat.Abstractions"
+            Orientation="Horizontal"
+            Spacing="12">
+  <accounts:AccountKindIcon Kind="Token" />
+  <accounts:AccountKindIcon Kind="UsernameAndPassword" />
+  <accounts:AccountKindIcon Kind="IdAndSecret" />
+  <accounts:AccountKindIcon Kind="KeyFile" />
+</StackPanel>

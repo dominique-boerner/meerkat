@@ -1,0 +1,31 @@
+<!--
+  What the user presses: for something to happen, for a filter, and for one choice out of a few.
+
+  @order 2
+-->
+<StackPanel Spacing="12">
+  <StackPanel Orientation="Horizontal" Spacing="8">
+    <Button Content="Button" />
+    <Button Theme="{DynamicResource Overlay.PrimaryButton}"
+            Content="Primary" />
+    <Button Theme="{DynamicResource Overlay.IconButton}"
+            Content="&#xE72C;"
+            ToolTip.Tip="Refresh" />
+  </StackPanel>
+  <StackPanel Orientation="Horizontal" Spacing="4">
+    <ToggleButton Theme="{DynamicResource Overlay.Chip}"
+                  Content="stdout"
+                  IsChecked="True" />
+    <ToggleButton Theme="{DynamicResource Overlay.Chip}"
+                  Content="stderr" />
+  </StackPanel>
+  <StackPanel Orientation="Horizontal">
+    <RadioButton Theme="{DynamicResource Overlay.Segment}"
+                 GroupName="Look"
+                 Content="System"
+                 IsChecked="True" />
+    <RadioButton Theme="{DynamicResource Overlay.Segment}"
+                 GroupName="Look"
+                 Content="Dark" />
+  </StackPanel>
+</StackPanel>

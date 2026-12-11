@@ -1,0 +1,15 @@
+<!--
+  These need no theme: a TextBox, ComboBox, CheckBox, Slider and ScrollBar in a view look like this.
+
+  @rule What a widget lets the user set is better described than drawn: the settings of a widget are options, which Meerkat draws like its own pages.
+  @order 3
+-->
+<StackPanel Spacing="10" Width="300" HorizontalAlignment="Left">
+  <TextBox Text="shop-core" />
+  <ComboBox SelectedIndex="0" HorizontalAlignment="Stretch">
+    <ComboBoxItem Content="Every minute" />
+    <ComboBoxItem Content="Every five minutes" />
+  </ComboBox>
+  <CheckBox Content="Only on this computer" IsChecked="True" />
+  <Slider Minimum="0" Maximum="100" Value="40" />
+</StackPanel>

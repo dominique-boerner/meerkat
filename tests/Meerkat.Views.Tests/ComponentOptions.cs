@@ -4,8 +4,8 @@ using Meerkat.Abstractions.Accounts;
 namespace Meerkat.Views.Tests;
 
 /// <summary>
-/// The options the page "Components" of the documentation shows, one of each kind. The page prints
-/// the lines between two marks word for word, and <see cref="ComponentsDocsPicturesTests"/> draws
+/// The options the page "Settings of a widget" of the documentation shows, one of each kind. The page prints
+/// the lines between two marks word for word, and <see cref="OptionsDocsPicturesTests"/> draws
 /// the option they describe as its picture, so an example on the page is one that compiles and
 /// looks as shown.
 /// </summary>

@@ -655,8 +655,8 @@ The widget of this guide uses a part of what Meerkat offers. The reference has t
 - [Reports](reports.md): letting plugins read what a widget knows, and offering actions on what
   another widget reports.
 - [Styling](styling.md): the colours, fonts, control themes and icons of the shell, for both looks.
-- [Components](components.md): what buttons, fields, meters and colours look like, with the XAML
-  that draws them.
+- [Storybook](https://dominique-boerner.github.io/meerkat/storybook/): what buttons, fields, meters and colours look like, live in the
+  browser, with the XAML that draws them.
 
 ## Give it to others
 

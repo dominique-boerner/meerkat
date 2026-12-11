@@ -1,0 +1,9 @@
+<!--
+  Shows a glyph of the icon font.
+
+  @rule It needs a tip that says what it does.
+  @order 3
+-->
+<Button Theme="{DynamicResource Overlay.IconButton}"
+        Content="&#xE72C;"
+        ToolTip.Tip="Refresh" />

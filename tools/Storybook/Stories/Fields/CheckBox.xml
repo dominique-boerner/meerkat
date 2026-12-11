@@ -1,0 +1,9 @@
+<!--
+  Something that is on or off. It needs no theme.
+
+  @order 3
+-->
+<StackPanel Spacing="10">
+  <CheckBox Content="Only on this computer" IsChecked="True" />
+  <CheckBox Content="Also on battery power" />
+</StackPanel>

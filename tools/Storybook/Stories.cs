@@ -4,196 +4,165 @@ using System.Xml.Linq;
 
 namespace Meerkat.Storybook;
 
-/// <summary>A component by itself: its name, the key of its theme if it has one, what the documentation says about it, and its XAML.</summary>
-internal sealed record Component(string Name, string? Key, string Summary, string Xaml);
+/// <summary>A component by itself: its name, the key of its theme if it has one, what it is, the rules for using it, and its XAML.</summary>
+internal sealed record Component(string Name, string? Key, string Summary, IReadOnlyList<string> Rules, string Xaml);
 
-/// <summary>A group of components: its heading on the page of the documentation, its example, and what the page says below it.</summary>
-internal sealed record StoryGroup(string Title, string Xaml, string Notes, IReadOnlyList<Component> Components)
-{
-    /// <summary>The first thing the page says about the group.</summary>
-    public string Summary => Notes.Split("\n\n")[0].Replace("•  ", string.Empty, StringComparison.Ordinal);
-}
+/// <summary>A group of components: its name, what it is about, the rules for all of it, and an example of its components together.</summary>
+internal sealed record StoryGroup(string Title, string Summary, IReadOnlyList<string> Rules, string Xaml, IReadOnlyList<Component> Components);
 
 /// <summary>A component as it stands in an example, and the row it has in a table of states.</summary>
 internal sealed record Variant(string Label, string Kind, string Xaml);
 
 /// <summary>
-/// Reads the stories from the page "Components" of the documentation, which is built into this
-/// program. A section with an example in XAML is a group, and every component of the example is a
-/// story of its own, so nothing is written twice.
+/// Reads the stories, which are files in the folder "Stories" and built into this program. The
+/// folder a file is in is its group and the name of the file is the component; "Overview" is the
+/// group itself. A file begins with a comment that says what it shows, with a line "@rule" for
+/// each rule and "@order" for its place, and goes on with the XAML of the example.
 /// </summary>
 internal static partial class Stories
 {
+    /// <summary>The story of a group itself, by the name of its file.</summary>
+    public const string Overview = "Overview";
+
+    private const string Folder = "Stories/";
+
     public static IReadOnlyList<StoryGroup> Read()
     {
-        using var stream = typeof(Stories).Assembly.GetManifestResourceStream("components.md")
-            ?? throw new InvalidOperationException("The page of the components is not built in.");
-        using var reader = new StreamReader(stream);
-        return Read(reader.ReadToEnd());
-    }
-
-    public static IReadOnlyList<StoryGroup> Read(string page)
-    {
-        var groups = new List<StoryGroup>();
-        foreach (var section in Sections().Split(page.ReplaceLineEndings("\n")).Skip(1))
+        var assembly = typeof(Stories).Assembly;
+        var files = new List<(string Path, string Text)>();
+        foreach (var name in assembly.GetManifestResourceNames())
         {
-            var example = Example().Match(section);
-            if (!example.Success)
+            // The folders of a name are divided as on the system that built it.
+            var path = name.Replace('\\', '/');
+            if (path.StartsWith(Folder, StringComparison.Ordinal))
             {
-                continue;
+                using var reader = new StreamReader(assembly.GetManifestResourceStream(name)!);
+                files.Add((path[Folder.Length..], reader.ReadToEnd()));
             }
-
-            var title = section[..section.IndexOf('\n')].Trim();
-            var xaml = example.Groups[1].Value;
-            var notes = Plain(section[(example.Index + example.Length)..]);
-            groups.Add(new StoryGroup(title, xaml, notes, [.. Components(xaml, notes)]));
         }
 
-        return groups;
+        return Read(files);
     }
 
-    /// <summary>The components that stand in the panels of some XAML, one after the other.</summary>
+    /// <param name="files">The story files: the path of each below the folder of the stories, such as "Buttons/Chip.xml", and its text.</param>
+    public static IReadOnlyList<StoryGroup> Read(IEnumerable<(string Path, string Text)> files)
+    {
+        var stories = new List<(string Group, string Name, Story Story)>();
+        foreach (var (path, text) in files)
+        {
+            var parts = Path.ChangeExtension(path, null).Split('/');
+            if (parts.Length != 2)
+            {
+                throw new InvalidOperationException($"The story {path} is not in the folder of a group.");
+            }
+
+            stories.Add((parts[0], parts[1], Parse(path, text)));
+        }
+
+        var groups = new List<(int Order, StoryGroup Group)>();
+        foreach (var group in stories.GroupBy(story => story.Group, StringComparer.Ordinal))
+        {
+            var overview = group.Where(story => story.Name == Overview).Select(story => story.Story).FirstOrDefault()
+                ?? throw new InvalidOperationException($"The group {group.Key} has no {Overview}.");
+            var components = group.Where(story => story.Name != Overview)
+                .OrderBy(story => story.Story.Order)
+                .ThenBy(story => story.Name, StringComparer.Ordinal)
+                .Select(story => new Component(story.Name, KeyOf(story.Name, story.Story.Xaml), story.Story.Summary, story.Story.Rules, story.Story.Xaml));
+            groups.Add((overview.Order, new StoryGroup(group.Key, overview.Summary, overview.Rules, overview.Xaml, [.. components])));
+        }
+
+        return [.. groups.OrderBy(group => group.Order).ThenBy(group => group.Group.Title, StringComparer.Ordinal).Select(group => group.Group)];
+    }
+
+    /// <summary>
+    /// The components of an example, one after the other: what stands in its panel, or the example
+    /// itself when it is no panel. A panel within the panel is one component.
+    /// </summary>
     public static IReadOnlyList<Variant> Variants(string xaml)
     {
-        var found = new List<(string Name, XElement Part, XElement Panel)>();
-        Walk(XElement.Parse(xaml), null, found);
-        return [.. found.Select(part => new Variant(Label(part.Part), part.Part.Name.LocalName, Text(part.Part)))];
+        var root = XElement.Parse(xaml);
+        XElement[] alone = [root];
+        var parts = root.Name.LocalName == "StackPanel" ? root.Elements() : alone;
+        return [.. parts.Select(part => new Variant(Label(part), part.Name.LocalName, Text(part)))];
     }
-
-    /// <summary>What some text says, one sentence after the other; a point of a list is one.</summary>
-    public static IReadOnlyList<string> Sentences(string text) =>
-        [.. Sentence().Split(text.Replace("•  ", string.Empty, StringComparison.Ordinal).Replace('\n', ' ')).Select(sentence => sentence.Trim()).Where(sentence => sentence.Length > 0)];
 
     /// <summary>Every key of the theme that some XAML names, in the order it names them.</summary>
     public static IReadOnlyList<string> Keys(string xaml) => [.. Key().Matches(xaml).Select(match => match.Value).Distinct()];
 
-    /// <summary>
-    /// The components of an example by the key of their theme or else by their kind. Those of one
-    /// name are one component, laid out as the panel they stood in lays them out.
-    /// </summary>
-    private static IEnumerable<Component> Components(string xaml, string notes)
+    private static Story Parse(string path, string text)
     {
-        var found = new List<(string Name, XElement Part, XElement Panel)>();
-        Walk(XElement.Parse(xaml), null, found);
-        foreach (var named in found.GroupBy(part => part.Name))
+        text = text.ReplaceLineEndings("\n").TrimStart('﻿');
+        var head = Head().Match(text);
+        if (!head.Success)
         {
-            var panel = new XElement("StackPanel", named.First().Panel.Attributes(), named.Select(part => part.Part));
-            var first = named.First().Part;
-            var key = Key().Match((string?)first.Attribute("Theme") ?? (first.Name.LocalName == "Border" ? (string?)first.Attribute("Background") : null) ?? string.Empty);
-            yield return new Component(named.Key, key.Success ? key.Value : null, About(named.Key, notes), Text(panel));
+            throw new InvalidOperationException($"The story {path} does not begin with a comment that says what it shows.");
         }
-    }
 
-    private static void Walk(XElement element, XElement? panel, List<(string Name, XElement Part, XElement Panel)> found)
-    {
-        if (element.Name.LocalName == "StackPanel")
+        var summary = new List<string>();
+        var rules = new List<string>();
+        var order = int.MaxValue;
+        var inRule = false;
+        foreach (var line in head.Groups[1].Value.Split('\n').Select(line => line.Trim()))
         {
-            foreach (var child in element.Elements())
+            if (line.StartsWith("@rule ", StringComparison.Ordinal))
             {
-                Walk(child, element, found);
+                rules.Add(line[6..].Trim());
+                inRule = true;
+            }
+            else if (line.StartsWith("@order ", StringComparison.Ordinal))
+            {
+                order = int.Parse(line[7..], CultureInfo.InvariantCulture);
+                inRule = false;
+            }
+            else if (line.StartsWith('@'))
+            {
+                throw new InvalidOperationException($"The story {path} has a mark that is not known: {line}");
+            }
+            else if (line.Length == 0)
+            {
+                inRule = false;
+            }
+            else if (inRule)
+            {
+                // A rule goes on in the lines below it.
+                rules[^1] += " " + line;
+            }
+            else
+            {
+                summary.Add(line);
             }
         }
-        else if (panel is not null)
-        {
-            found.Add((NameOf(element), element, panel));
-        }
+
+        return new Story(string.Join(' ', summary), rules, order, text[(head.Index + head.Length)..].Trim());
     }
 
-    // A surface is known by its colour, as it has no theme.
-    private static string NameOf(XElement element)
-    {
-        var key = Key().Match((string?)element.Attribute("Theme") ?? string.Empty);
-        if (!key.Success && element.Name.LocalName == "Border")
-        {
-            key = Key().Match((string?)element.Attribute("Background") ?? string.Empty);
-        }
-
-        return key.Success ? key.Groups[1].Value : element.Name.LocalName;
-    }
+    // A component has a key when its example takes the theme of its name.
+    private static string? KeyOf(string name, string xaml) =>
+        Regex.IsMatch(xaml, $@"Overlay\.{Regex.Escape(name)}\b") ? "Overlay." + name : null;
 
     // What tells one of several apart: what it says.
     private static string Label(XElement element)
     {
-        var said = (string?)element.Attribute("Content") ?? (string?)element.Attribute("Text") ?? (string?)element.Attribute("PlaceholderText") ?? (string?)element.Attribute("Watermark")
-            ?? (string?)element.Attribute("Value") ?? (string?)element.Elements().FirstOrDefault()?.Attribute("Text") ?? element.Name.LocalName;
+        var said = (string?)element.Attribute("Content") ?? (string?)element.Attribute("Text") ?? (string?)element.Attribute("PlaceholderText")
+            ?? (string?)element.Attribute("Value") ?? (string?)element.Attribute("Kind") ?? (string?)element.Elements().FirstOrDefault()?.Attribute("Text")
+            ?? element.Name.LocalName;
         said = said.Length == 1 && said[0] > 127 ? "Icon" : said;
         return said.Length > 13 ? said[..12] + "…" : said;
     }
 
-    // An icon is written by its code point, as on the page; as a character the editor could not show it.
+    // An icon is written by its code point, as in the file; as a character the editor could not show it.
     private static string Text(XElement element) =>
-        Broken(NonAscii().Replace(element.ToString(), character => string.Create(CultureInfo.InvariantCulture, $"&#x{(int)character.Value[0]:X4};")));
+        NonAscii().Replace(element.ToString(), character => string.Create(CultureInfo.InvariantCulture, $"&#x{(int)character.Value[0]:X4};"));
 
-    /// <summary>A line that is too long for the panel it is read in has its attributes one below the other, as the page writes them.</summary>
-    private static string Broken(string xaml)
-    {
-        const int Room = 46;
-        var lines = xaml.Split('\n').Select(line =>
-        {
-            var element = Element().Match(line);
-            var attributes = Attribute().Matches(line);
-            if (line.Length <= Room || !element.Success || attributes.Count < 2)
-            {
-                return line;
-            }
-
-            // Beside the name of the element when that fits, and else below it.
-            var beside = element.Groups[1].Length + element.Groups[2].Length + 1;
-            var fits = attributes.All(attribute => beside + attribute.Length <= Room);
-            var indent = new string(' ', fits ? beside : element.Groups[1].Length + 2);
-            return element.Groups[1].Value + element.Groups[2].Value + (fits ? " " : "\n" + indent)
-                + string.Join("\n" + indent, attributes.Select(attribute => attribute.Value)) + element.Groups[3].Value;
-        });
-        return string.Join('\n', lines);
-    }
-
-    /// <summary>The sentences below the example that speak of a component, by its key or its name.</summary>
-    private static string About(string name, string notes)
-    {
-        var sentences = Sentence().Split(notes.Replace("•  ", string.Empty, StringComparison.Ordinal).Replace('\n', ' '))
-            .Where(sentence => Regex.IsMatch(sentence, $@"\b{Regex.Escape(name)}\b"));
-        return string.Join(' ', sentences.Select(sentence => sentence.Trim())).Trim();
-    }
-
-    /// <summary>What the page says below an example, without the marks of Markdown.</summary>
-    private static string Plain(string markdown)
-    {
-        var text = Link().Replace(markdown, "$1").Replace("`", string.Empty, StringComparison.Ordinal).Replace("*", string.Empty, StringComparison.Ordinal);
-        var paragraphs = new List<string>();
-        foreach (var paragraph in text.Split("\n\n", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            var items = ("\n" + paragraph).Split("\n- ", StringSplitOptions.RemoveEmptyEntries).Select(item => Spaces().Replace(item, " ").Trim());
-            paragraphs.AddRange(paragraph.StartsWith('-') ? items.Select(item => "•  " + item) : [string.Join(' ', items)]);
-        }
-
-        return string.Join("\n\n", paragraphs);
-    }
-
-    [GeneratedRegex(@"^## ", RegexOptions.Multiline)]
-    private static partial Regex Sections();
-
-    [GeneratedRegex(@"```xml\n(.*?)\n```", RegexOptions.Singleline)]
-    private static partial Regex Example();
+    [GeneratedRegex(@"\A\s*<!--(.*?)-->", RegexOptions.Singleline)]
+    private static partial Regex Head();
 
     [GeneratedRegex(@"Overlay\.([A-Za-z]+)")]
     private static partial Regex Key();
 
-    [GeneratedRegex(@"\[([^\]]+)\]\([^)]+\)")]
-    private static partial Regex Link();
-
     [GeneratedRegex(@"[^\u0000-\u007F]")]
     private static partial Regex NonAscii();
 
-    [GeneratedRegex(@"\s+")]
-    private static partial Regex Spaces();
-
-    // An element on a line of its own: how deep it stands, its name, and how it ends.
-    [GeneratedRegex(@"^(\s*)(<[A-Za-z][\w.:]*)\s.*?(\s?/?>)$")]
-    private static partial Regex Element();
-
-    [GeneratedRegex(@"[A-Za-z][\w.:]*=""[^""]*""")]
-    private static partial Regex Attribute();
-
-    [GeneratedRegex(@"(?<=[.:;])\s+(?=[A-Z])")]
-    private static partial Regex Sentence();
+    /// <summary>A story file as it is written: what it says, its rules, its place among the others, and its XAML.</summary>
+    private sealed record Story(string Summary, IReadOnlyList<string> Rules, int Order, string Xaml);
 }
