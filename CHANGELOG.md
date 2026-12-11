@@ -9,6 +9,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+## [2.10.0] - 2026-12-11
+
 ### Added
 
 - The status bar can be dragged onto another monitor (#258). Dragged by its handle over the edge of
