@@ -60,6 +60,9 @@ public sealed partial class StatusBarViewModel : ObservableObject
     private readonly Dictionary<string, DateTimeOffset?> _hidden = [];
     private (IReadOnlyList<WidgetSnapshot> Reports, DateTimeOffset Now, string PanelHotkeyText, string? Notice)? _lastUpdate;
 
+    // The alerts the card of the rest counts: what it puts away when it is put away.
+    private IReadOnlyList<string> _counted = [];
+
     /// <summary>Whether Meerkat stays above the windows of other applications, which the pin on the bar says and changes.</summary>
     [ObservableProperty]
     private bool _isPinned = true;
@@ -190,8 +193,15 @@ public sealed partial class StatusBarViewModel : ObservableObject
             entry.Alert.Action))];
         Replace(Alerts, DueCards.Take(MaxAlertCards));
 
+        // What found no card of its own is counted on one card, which can be put away like the others.
         var hiddenErrors = errors.Count - Alerts.Count;
-        var warnings = alerts.Count(entry => !IsCardWorthy(entry.Alert));
+        var hints = alerts
+            .Where(entry => !IsCardWorthy(entry.Alert))
+            .Select(entry => GetAlertKey(entry.Report.WidgetId, entry.Alert))
+            .Where(key => !_hidden.ContainsKey(key))
+            .ToList();
+        var warnings = hints.Count;
+        _counted = [.. DueCards.Skip(Alerts.Count).Select(card => card.Key), .. hints];
         MoreHintsCount = hiddenErrors + warnings > 0 ? $"+{hiddenErrors + warnings}" : null;
         MoreHintsText = (hiddenErrors, warnings) switch
         {
@@ -322,6 +332,31 @@ public sealed partial class StatusBarViewModel : ObservableObject
     {
         var now = _lastUpdate?.Now ?? DateTimeOffset.Now;
         Hide(card, new DateTimeOffset(now.Date.AddDays(1), now.Offset));
+    }
+
+    /// <summary>
+    /// Puts away the card that counts what has no card of its own: every hint and every error it counts,
+    /// each until it is over. What comes after is counted anew, so the card returns with news only.
+    /// </summary>
+    [RelayCommand]
+    private void DismissMoreHints()
+    {
+        if (_counted.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var key in _counted)
+        {
+            _hidden[key] = null;
+        }
+
+        if (_lastUpdate is { } last)
+        {
+            Update(last.Reports, last.Now, last.PanelHotkeyText, last.Notice);
+        }
+
+        HiddenAlertsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Puts away every card that is shown, also those that found no room below the bar; returns how many.</summary>

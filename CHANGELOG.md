@@ -15,6 +15,9 @@ The section of a version becomes the text of its GitHub release and is what Meer
   Click it and other windows can cover the status bar and the panel; click it again and both are
   kept in front, as they were until now. The same switch is in the settings under *General*, as
   *Keep Meerkat in front*. The action search and the quick note stay in front either way.
+- The card below the status bar that counts the hints, *more hints – only in the panel*, can be put
+  away like the other cards, with the cross that appears under the pointer. It returns when there
+  is a hint it has not counted yet.
 
 ### Fixed
 

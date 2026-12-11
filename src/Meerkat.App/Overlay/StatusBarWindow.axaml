@@ -418,19 +418,37 @@
             <StackPanel Name="CardsPanel" DockPanel.Dock="Top" Width="390" IsVisible="False">
                 <ItemsControl ItemsSource="{Binding Alerts}" ItemTemplate="{StaticResource AlertCard}" Focusable="False" />
 
-                <Button Name="MoreButton" Classes="hit" Theme="{StaticResource CardButton}"
-                        Command="{Binding OpenWidgetCommand}"
-                        IsVisible="{Binding MoreHintsCount, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
-                    <Border Background="{DynamicResource Overlay.Surface}" BorderBrush="{DynamicResource CardFrame}" BorderThickness="1" CornerRadius="8" Padding="11,6">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="{Binding MoreHintsCount}"
-                                       FontWeight="SemiBold"
-                                       Foreground="{DynamicResource Overlay.Warning}"
-                                       MinWidth="30" />
-                            <TextBlock Text="{Binding MoreHintsText}" Foreground="{DynamicResource Overlay.Text}" />
-                        </StackPanel>
-                    </Border>
-                </Button>
+                <!-- Put away like a card, with the cross that shows under the pointer; it returns when there is news. -->
+                <Grid Name="MoreCard" Classes="card hit" Background="Transparent"
+                      IsVisible="{Binding MoreHintsCount, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+                    <Button Name="MoreButton" Theme="{StaticResource CardButton}"
+                            Command="{Binding OpenWidgetCommand}">
+                        <Border Background="{DynamicResource Overlay.Surface}" BorderBrush="{DynamicResource CardFrame}" BorderThickness="1" CornerRadius="8" Padding="11,6">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding MoreHintsCount}"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource Overlay.Warning}"
+                                           MinWidth="30" />
+                                <TextBlock Text="{Binding MoreHintsText}" Foreground="{DynamicResource Overlay.Text}" />
+                            </StackPanel>
+                        </Border>
+                    </Button>
+                    <!-- On top of the card instead of inside it, so that clicking it does not open the panel as well. -->
+                    <Button Name="MoreDismiss"
+                            Classes="dismiss"
+                            Theme="{DynamicResource Overlay.IconButton}"
+                            Content="&#xE711;"
+                            Focusable="False"
+                            FontSize="9"
+                            Width="22"
+                            Height="22"
+                            Padding="0"
+                            Margin="0,6,10,0"
+                            Background="{DynamicResource Overlay.SurfaceRaised}"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Command="{Binding DismissMoreHintsCommand}" />
+                </Grid>
 
                 <ItemsControl ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource StatusCard}" Focusable="False" />
 

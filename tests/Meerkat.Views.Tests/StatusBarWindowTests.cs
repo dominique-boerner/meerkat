@@ -521,6 +521,37 @@ public class StatusBarWindowTests
         }
     }
 
+    [Fact]
+    public Task TheCardThatCountsTheHints_HasACrossUnderThePointer_WhichPutsItAwayAndOpensNothing() => Headless.Run(() =>
+    {
+        var hint = new WidgetAlert(WidgetSeverity.Warning, "3 images are outdated", "nginx and 2 more", Now.AddHours(-2));
+        var window = Show(Report("Docker", "4", WidgetSeverity.Warning, hint));
+        var viewModel = (StatusBarViewModel)window.DataContext!;
+        var opened = 0;
+        viewModel.WidgetRequested += (_, _) => opened++;
+        viewModel.PanelToggleRequested += (_, _) => opened++;
+        var card = window.FindControl<Grid>("MoreCard")!;
+        var cross = window.FindControl<Button>("MoreDismiss")!;
+        Assert.True(card.IsVisible);
+        Assert.False(cross.IsVisible);
+
+        var onCard = card.TranslatePoint(new Point(40, card.Bounds.Height - 10), window)!.Value;
+        window.MouseMove(onCard, RawInputModifiers.None);
+        Headless.Settle();
+        Assert.True(cross.IsVisible);
+
+        var onCross = cross.TranslatePoint(new Point(cross.Bounds.Width / 2, cross.Bounds.Height / 2), window)!.Value;
+        window.MouseMove(onCross, RawInputModifiers.None);
+        window.MouseDown(onCross, MouseButton.Left, RawInputModifiers.None);
+        window.MouseUp(onCross, MouseButton.Left, RawInputModifiers.None);
+        Headless.Settle();
+
+        Assert.Null(viewModel.MoreHintsCount);
+        Assert.False(card.IsVisible);
+        Assert.Equal(0, opened);
+        window.Close();
+    });
+
     private static StatusBarWindow Show(params WidgetSnapshot[] reports) => Show(null, reports);
 
     private static StatusBarWindow Show(string? notice, params WidgetSnapshot[] reports)

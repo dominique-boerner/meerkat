@@ -23,6 +23,8 @@ All of them are changed on the *Shortcuts* page of the settings.
   mute it for an hour or until tomorrow. It stays away until its alert is over or has something new
   to say. The chip in the bar keeps its colour meanwhile, as an outline: filled means news, outlined
   means known.
+- The card that counts what has no card of its own, such as *+2 more hints – only in the panel*, is
+  put away with the same cross. It returns when there is a hint it has not counted yet.
 - Drag it by the handle at its end to move it, for example away from the buttons of maximized
   windows. Its place is remembered relative to the screen, so it is the same on every monitor and
   resolution. Dragged over the edge of the screen, it goes on to the next monitor; where you let go

@@ -181,6 +181,58 @@ public sealed class StatusBarDismissTests
         Assert.False(_statusBar.Chips.Single().IsAcknowledged);
     }
 
+    [Fact]
+    public void TheCardThatCountsTheHints_CanBePutAway_AndReturnsOnlyWithNews()
+    {
+        var outdated = new WidgetAlert(WidgetSeverity.Warning, "3 images are outdated", "nginx and 2 more", Now.AddHours(-2));
+        var stale = new WidgetAlert(WidgetSeverity.Warning, "2 branches are stale", "shop", Now.AddDays(-1));
+        Update(Git(FailedRun, stale), Docker(outdated));
+        Assert.Equal("+2", _statusBar.MoreHintsCount);
+
+        _statusBar.DismissMoreHintsCommand.Execute(null);
+
+        // The hints are put away, the card of the error is not, and the chips are as they were: a hint has no card to acknowledge.
+        Assert.Null(_statusBar.MoreHintsCount);
+        Assert.Equal(["1 workflow run failed"], _statusBar.Alerts.Select(card => card.Title));
+        Assert.Equal(["docker|3 images are outdated", "git|2 branches are stale"], _statusBar.HiddenAlerts.Keys.Order());
+        Assert.All(_statusBar.Chips, chip => Assert.False(chip.IsAcknowledged));
+        Assert.Equal(1, _changes);
+
+        // The same hints again: nothing to say. Asked again, nothing happens and nobody is told.
+        Update(Git(FailedRun, stale), Docker(outdated));
+        Assert.Null(_statusBar.MoreHintsCount);
+        _statusBar.DismissMoreHintsCommand.Execute(null);
+        Assert.Equal(1, _changes);
+
+        // A new hint is news, and it alone is counted.
+        var full = new WidgetAlert(WidgetSeverity.Warning, "Disk is 91 % full", "/var/lib/docker", Now);
+        Update(Git(FailedRun, stale), Docker(outdated, full));
+        Assert.Equal("+1", _statusBar.MoreHintsCount);
+
+        // A hint that is over is forgotten, and counted again should it come back.
+        Update(Git(FailedRun), Docker(outdated, full));
+        Update(Git(FailedRun, stale), Docker(outdated, full));
+        Assert.Equal("+2", _statusBar.MoreHintsCount);
+    }
+
+    [Fact]
+    public void PutAway_TheCardOfTheRestTakesTheErrorsItCountedWithIt()
+    {
+        var many = Enumerable.Range(1, 8).Select(number => FailedRun with { Title = $"Run {number} failed" }).ToArray();
+        Update(Git(many));
+        var shown = _statusBar.Alerts.Select(card => card.Title).ToList();
+        Assert.Equal($"+{8 - shown.Count}", _statusBar.MoreHintsCount);
+
+        _statusBar.DismissMoreHintsCommand.Execute(null);
+
+        // The cards that are shown stay; what was only counted does not move up when one of them goes.
+        Assert.Null(_statusBar.MoreHintsCount);
+        Assert.Equal(shown, _statusBar.Alerts.Select(card => card.Title));
+        _statusBar.DismissAlertCommand.Execute(_statusBar.Alerts[0]);
+        Assert.Equal(shown.Skip(1), _statusBar.Alerts.Select(card => card.Title));
+        Assert.Null(_statusBar.MoreHintsCount);
+    }
+
     private void Update(params WidgetSnapshot[] reports) => _statusBar.Update(reports, Now, "Ctrl+Alt+M", notice: null);
 
     private static WidgetSnapshot Git(params WidgetAlert[] alerts) =>
