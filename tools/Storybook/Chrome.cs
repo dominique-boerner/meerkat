@@ -28,6 +28,54 @@ internal static class Chrome
                         <Setter Property="FontWeight" Value="SemiBold" />
                     </Style>
                 </ControlTheme>
+                <!-- A tab of the panel at the right. -->
+                <ControlTheme x:Key="Tab" TargetType="RadioButton">
+                    <Setter Property="Background" Value="Transparent" />
+                    <Setter Property="BorderBrush" Value="Transparent" />
+                    <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+                    <Setter Property="FontSize" Value="14" />
+                    <Setter Property="Cursor" Value="Hand" />
+                    <Setter Property="Template">
+                        <ControlTemplate>
+                            <Border Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="7"
+                                    Padding="12,6">
+                                <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" />
+                            </Border>
+                        </ControlTemplate>
+                    </Setter>
+                    <Style Selector="^:pointerover">
+                        <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+                    </Style>
+                    <Style Selector="^:checked">
+                        <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceRaised}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
+                        <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+                        <Setter Property="FontWeight" Value="SemiBold" />
+                    </Style>
+                </ControlTheme>
+                <!-- The XAML to type into: only the caret and what is selected, as the text below it has the colours. -->
+                <ControlTheme x:Key="Bare" TargetType="TextBox">
+                    <Setter Property="Background" Value="Transparent" />
+                    <Setter Property="Foreground" Value="Transparent" />
+                    <Setter Property="CaretBrush" Value="#FFE6E8EB" />
+                    <Setter Property="SelectionBrush" Value="#557CC4FF" />
+                    <Setter Property="Template">
+                        <ControlTemplate>
+                            <TextPresenter Name="PART_TextPresenter"
+                                           Text="{TemplateBinding Text, Mode=TwoWay}"
+                                           CaretIndex="{TemplateBinding CaretIndex}"
+                                           SelectionStart="{TemplateBinding SelectionStart}"
+                                           SelectionEnd="{TemplateBinding SelectionEnd}"
+                                           TextWrapping="{TemplateBinding TextWrapping}"
+                                           LineHeight="{TemplateBinding LineHeight}"
+                                           SelectionBrush="{TemplateBinding SelectionBrush}"
+                                           CaretBrush="{TemplateBinding CaretBrush}" />
+                        </ControlTemplate>
+                    </Setter>
+                </ControlTheme>
                 <!-- A card of an overview, which leads to its component. -->
                 <ControlTheme x:Key="Card" TargetType="Button">
                     <Setter Property="Cursor" Value="Hand" />
@@ -138,37 +186,53 @@ internal static class Chrome
                 </ScrollViewer>
             </DockPanel>
 
-            <!-- What draws the story, to change; what the documentation says; and the keys it takes from the theme. -->
+            <!-- What draws the story, to change, and what the documentation says about it; all it says about the group; and the keys it takes from the theme. -->
             <Border Grid.Column="2" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1,0,0,0">
                 <DockPanel>
-                    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1" Padding="16,10">
+                    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1" Padding="18,12">
                         <DockPanel>
-                            <Button x:Name="Reset" DockPanel.Dock="Right" Content="Reset" IsVisible="False" />
-                            <StackPanel Orientation="Horizontal">
-                                <RadioButton x:Name="ShowXaml" Theme="{DynamicResource Overlay.Segment}" GroupName="StorybookSide" Content="XAML" IsChecked="True" />
-                                <RadioButton x:Name="ShowNotes" Theme="{DynamicResource Overlay.Segment}" GroupName="StorybookSide" Content="Notes" />
-                                <RadioButton x:Name="ShowTokens" Theme="{DynamicResource Overlay.Segment}" GroupName="StorybookSide" Content="Tokens" />
+                            <Button x:Name="Reset" DockPanel.Dock="Right" Content="Reset" IsVisible="False" VerticalAlignment="Center" />
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <RadioButton x:Name="ShowXaml" Theme="{StaticResource Tab}" GroupName="StorybookSide" Content="XAML" IsChecked="True" />
+                                <RadioButton x:Name="ShowNotes" Theme="{StaticResource Tab}" GroupName="StorybookSide" Content="Notes" />
+                                <RadioButton x:Name="ShowTokens" Theme="{StaticResource Tab}" GroupName="StorybookSide" Content="Tokens" />
                             </StackPanel>
                         </DockPanel>
                     </Border>
                     <Panel>
-                        <DockPanel x:Name="XamlView" Margin="16">
-                            <TextBlock x:Name="Problem" DockPanel.Dock="Bottom" Margin="0,10,0,0" Foreground="{DynamicResource Overlay.Danger}" TextWrapping="Wrap" IsVisible="False" />
-                            <TextBlock DockPanel.Dock="Bottom" Margin="0,10,0,0" Theme="{DynamicResource Overlay.Hint}" TextWrapping="Wrap" Text="Change it, and the story is drawn anew." />
-                            <TextBox x:Name="Xaml"
-                                     AcceptsReturn="True"
-                                     AcceptsTab="True"
-                                     TextWrapping="NoWrap"
-                                     VerticalContentAlignment="Top"
-                                     Padding="12"
-                                     FontFamily="{DynamicResource Overlay.MonoFont}"
-                                     FontSize="12" />
-                        </DockPanel>
+                        <ScrollViewer x:Name="XamlView">
+                            <StackPanel Margin="20" Spacing="12">
+                                <!-- The code is dark in both looks, as an editor is. -->
+                                <ThemeVariantScope RequestedThemeVariant="Dark">
+                                    <Border Background="#FF0E1014" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1" CornerRadius="10" ClipToBounds="True">
+                                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                            <Panel Margin="18,16">
+                                                <TextBlock x:Name="Code" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="13" LineHeight="21" />
+                                                <TextBox x:Name="Xaml"
+                                                         Theme="{StaticResource Bare}"
+                                                         AcceptsReturn="True"
+                                                         AcceptsTab="True"
+                                                         TextWrapping="NoWrap"
+                                                         FontFamily="{DynamicResource Overlay.MonoFont}"
+                                                         FontSize="13"
+                                                         LineHeight="21" />
+                                            </Panel>
+                                        </ScrollViewer>
+                                    </Border>
+                                </ThemeVariantScope>
+                                <TextBlock x:Name="Problem" Foreground="{DynamicResource Overlay.Danger}" TextWrapping="Wrap" IsVisible="False" />
+                                <TextBlock Theme="{DynamicResource Overlay.Hint}" TextWrapping="Wrap" Text="Change it, and the story is drawn anew." />
+                                <StackPanel x:Name="RulesView" Margin="0,10,0,0" Spacing="12">
+                                    <TextBlock Text="FROM THE DOCUMENTATION" FontSize="12" FontWeight="SemiBold" LetterSpacing="1.6" Foreground="{DynamicResource Overlay.TextMuted}" />
+                                    <StackPanel x:Name="Rules" Spacing="9" />
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
                         <ScrollViewer x:Name="NotesView" IsVisible="False">
-                            <TextBlock x:Name="Notes" Margin="20,18" TextWrapping="Wrap" LineHeight="21" />
+                            <TextBlock x:Name="Notes" Margin="22,20" FontSize="14" TextWrapping="Wrap" LineHeight="22" />
                         </ScrollViewer>
                         <ScrollViewer x:Name="TokensView" IsVisible="False">
-                            <StackPanel x:Name="Tokens" Margin="16" Spacing="8" />
+                            <StackPanel x:Name="Tokens" Margin="20" Spacing="8" />
                         </ScrollViewer>
                     </Panel>
                 </DockPanel>
@@ -231,6 +295,14 @@ internal static class Chrome
                 <StackPanel x:Name="Values" Spacing="4" />
             </StackPanel>
         </Border>
+        """;
+
+    /// <summary>One thing the documentation says, as a point of a list.</summary>
+    public const string Rule = """
+        <DockPanel>
+            <TextBlock DockPanel.Dock="Left" Text="•" FontSize="14" Margin="4,0,10,0" Foreground="{DynamicResource Overlay.TextMuted}" />
+            <TextBlock x:Name="Text" FontSize="14" TextWrapping="Wrap" LineHeight="21" />
+        </DockPanel>
         """;
 
     public const string TokenValue = """

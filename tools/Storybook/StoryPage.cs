@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
@@ -34,6 +35,16 @@ internal sealed partial class StoryPage
         ("Focus", [":focus", ":focus-visible", ":focus-within"], true),
         ("Disabled", [":disabled"], false),
     ];
+
+    private static readonly (string Part, IBrush Colour)[] CodeColours =
+    [
+        ("comment", Brush.Parse("#FF6B7280")),
+        ("tag", Brush.Parse("#FFF0A35E")),
+        ("name", Brush.Parse("#FFE5C07B")),
+        ("value", Brush.Parse("#FF98C379")),
+    ];
+
+    private static readonly IBrush CodeText = Brush.Parse("#FFD7DAE0");
 
     private readonly Control _page;
     private readonly Action<ThemeVariant> _setLook;
@@ -83,6 +94,7 @@ internal sealed partial class StoryPage
         };
         _xaml.TextChanged += (_, _) =>
         {
+            Colour(_xaml.Text ?? string.Empty);
             pause.Stop();
             if (_xaml.Text == Original)
             {
@@ -203,7 +215,18 @@ internal sealed partial class StoryPage
         Named<TextBlock>(_page, "Key").Text = component?.Key;
         Named<TextBlock>(_page, "Heading").Text = component?.Name ?? group.Title;
         var summary = Named<TextBlock>(_page, "Summary");
-        summary.Text = component is null ? group.Summary : component.Summary;
+        var said = Stories.Sentences(component is null ? group.Notes : component.Summary);
+        summary.Text = component is null ? group.Summary : said.FirstOrDefault();
+        var rules = Named<StackPanel>(_page, "Rules");
+        rules.Children.Clear();
+        foreach (var sentence in said)
+        {
+            var rule = Parse(Chrome.Rule);
+            Named<TextBlock>(rule, "Text").Text = sentence;
+            rules.Children.Add(rule);
+        }
+
+        Named<StackPanel>(_page, "RulesView").IsVisible = said.Count > 0;
         summary.IsVisible = !string.IsNullOrEmpty(summary.Text);
         Named<TextBlock>(_page, "Notes").Text = group.Notes;
 
@@ -386,6 +409,28 @@ internal sealed partial class StoryPage
         }
     }
 
+    /// <summary>Writes the XAML in the colours of its parts, below the box it is typed into.</summary>
+    private void Colour(string xaml)
+    {
+        var code = Named<TextBlock>(_page, "Code");
+        var inlines = new InlineCollection();
+        var at = 0;
+        foreach (Match part in CodeParts().Matches(xaml))
+        {
+            if (part.Index > at)
+            {
+                inlines.Add(new Run(xaml[at..part.Index]) { Foreground = CodeText });
+            }
+
+            var colour = CodeColours.First(known => part.Groups[known.Part].Success).Colour;
+            inlines.Add(new Run(part.Value) { Foreground = colour });
+            at = part.Index + part.Length;
+        }
+
+        inlines.Add(new Run(xaml[at..]) { Foreground = CodeText });
+        code.Inlines = inlines;
+    }
+
     private static string Colour(ISolidColorBrush brush)
     {
         var colour = brush.Color;
@@ -419,6 +464,9 @@ internal sealed partial class StoryPage
 
     // Radio buttons of one name are one choice wherever they stand, so what is drawn gets a name of its own.
     private string Apart(string xaml) => GroupName().Replace(xaml, $"GroupName=\"$1-{++_drawn}\"");
+
+    [GeneratedRegex(@"(?<comment><!--.*?-->)|(?<tag></?[A-Za-z][\w.:]*)|(?<name>[A-Za-z][\w.:]*)(?==)|(?<value>""[^""]*"")", RegexOptions.Singleline)]
+    private static partial Regex CodeParts();
 
     [GeneratedRegex(@"^\s*<[A-Za-z]+")]
     private static partial Regex FirstElement();

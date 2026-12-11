@@ -60,6 +60,10 @@ internal static partial class Stories
         return [.. found.Select(part => new Variant(Label(part.Part), part.Part.Name.LocalName, Text(part.Part)))];
     }
 
+    /// <summary>What some text says, one sentence after the other; a point of a list is one.</summary>
+    public static IReadOnlyList<string> Sentences(string text) =>
+        [.. Sentence().Split(text.Replace("•  ", string.Empty, StringComparison.Ordinal).Replace('\n', ' ')).Select(sentence => sentence.Trim()).Where(sentence => sentence.Length > 0)];
+
     /// <summary>Every key of the theme that some XAML names, in the order it names them.</summary>
     public static IReadOnlyList<string> Keys(string xaml) => [.. Key().Matches(xaml).Select(match => match.Value).Distinct()];
 
@@ -118,7 +122,30 @@ internal static partial class Stories
 
     // An icon is written by its code point, as on the page; as a character the editor could not show it.
     private static string Text(XElement element) =>
-        NonAscii().Replace(element.ToString(), character => string.Create(CultureInfo.InvariantCulture, $"&#x{(int)character.Value[0]:X4};"));
+        Broken(NonAscii().Replace(element.ToString(), character => string.Create(CultureInfo.InvariantCulture, $"&#x{(int)character.Value[0]:X4};")));
+
+    /// <summary>A line that is too long for the panel it is read in has its attributes one below the other, as the page writes them.</summary>
+    private static string Broken(string xaml)
+    {
+        const int Room = 46;
+        var lines = xaml.Split('\n').Select(line =>
+        {
+            var element = Element().Match(line);
+            var attributes = Attribute().Matches(line);
+            if (line.Length <= Room || !element.Success || attributes.Count < 2)
+            {
+                return line;
+            }
+
+            // Beside the name of the element when that fits, and else below it.
+            var beside = element.Groups[1].Length + element.Groups[2].Length + 1;
+            var fits = attributes.All(attribute => beside + attribute.Length <= Room);
+            var indent = new string(' ', fits ? beside : element.Groups[1].Length + 2);
+            return element.Groups[1].Value + element.Groups[2].Value + (fits ? " " : "\n" + indent)
+                + string.Join("\n" + indent, attributes.Select(attribute => attribute.Value)) + element.Groups[3].Value;
+        });
+        return string.Join('\n', lines);
+    }
 
     /// <summary>The sentences below the example that speak of a component, by its key or its name.</summary>
     private static string About(string name, string notes)
@@ -159,6 +186,13 @@ internal static partial class Stories
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
+
+    // An element on a line of its own: how deep it stands, its name, and how it ends.
+    [GeneratedRegex(@"^(\s*)(<[A-Za-z][\w.:]*)\s.*?(\s?/?>)$")]
+    private static partial Regex Element();
+
+    [GeneratedRegex(@"[A-Za-z][\w.:]*=""[^""]*""")]
+    private static partial Regex Attribute();
 
     [GeneratedRegex(@"(?<=[.:;])\s+(?=[A-Z])")]
     private static partial Regex Sentence();
