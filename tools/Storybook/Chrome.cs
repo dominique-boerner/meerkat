@@ -4,7 +4,13 @@ namespace Meerkat.Storybook;
 internal static class Chrome
 {
     public const string Page = """
-        <Grid ColumnDefinitions="304,*,440" Background="{DynamicResource Overlay.SurfaceSolid}">
+        <Grid Background="{DynamicResource Overlay.SurfaceSolid}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="304" />
+                <ColumnDefinition Width="*" MinWidth="360" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="440" MinWidth="300" MaxWidth="1100" />
+            </Grid.ColumnDefinitions>
             <Grid.Resources>
                 <!-- A line of the list at the left. -->
                 <ControlTheme x:Key="Story" TargetType="RadioButton">
@@ -187,7 +193,9 @@ internal static class Chrome
             </DockPanel>
 
             <!-- What draws the story, to change, and what the documentation says about it; all it says about the group; and the keys it takes from the theme. -->
-            <Border Grid.Column="2" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1,0,0,0">
+            <!-- The edge between the story and the panel, to drag. -->
+            <GridSplitter Grid.Column="2" Width="7" ResizeDirection="Columns" Background="Transparent" Cursor="SizeWestEast" />
+            <Border Grid.Column="3" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1,0,0,0">
                 <DockPanel>
                     <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1" Padding="18,12">
                         <DockPanel>
@@ -205,6 +213,7 @@ internal static class Chrome
                                 <!-- The code is dark in both looks, as an editor is. -->
                                 <ThemeVariantScope RequestedThemeVariant="Dark">
                                     <Border Background="#FF0E1014" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1" CornerRadius="10" ClipToBounds="True">
+                                      <Panel>
                                         <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
                                             <Panel Margin="18,16">
                                                 <TextBlock x:Name="Code" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="13" LineHeight="21" />
@@ -218,6 +227,8 @@ internal static class Chrome
                                                          LineHeight="21" />
                                             </Panel>
                                         </ScrollViewer>
+                                        <Button x:Name="CopyCode" Content="Copy" FontSize="12" Padding="9,3" Margin="8" HorizontalAlignment="Right" VerticalAlignment="Top" />
+                                      </Panel>
                                     </Border>
                                 </ThemeVariantScope>
                                 <TextBlock x:Name="Problem" Foreground="{DynamicResource Overlay.Danger}" TextWrapping="Wrap" IsVisible="False" />

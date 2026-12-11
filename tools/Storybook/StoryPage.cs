@@ -107,16 +107,20 @@ internal sealed partial class StoryPage
         };
         Named<Button>(_page, "Reset").Click += (_, _) => _xaml.Text = Original;
 
-        var copy = Named<Button>(_page, "Copy");
-        copy.Click += async (_, _) =>
+        // The XAML is copied from the bar at the top and from the corner of the box it stands in.
+        foreach (var copy in new[] { Named<Button>(_page, "Copy"), Named<Button>(_page, "CopyCode") })
         {
-            if (TopLevel.GetTopLevel(_page)?.Clipboard is { } clipboard)
+            var says = copy.Content;
+            copy.Click += async (_, _) =>
             {
-                await clipboard.SetTextAsync(_xaml.Text);
-                copy.Content = "Copied";
-                DispatcherTimer.RunOnce(() => copy.Content = "Copy XAML", TimeSpan.FromSeconds(1.5));
-            }
-        };
+                if (TopLevel.GetTopLevel(_page)?.Clipboard is { } clipboard)
+                {
+                    await clipboard.SetTextAsync(_xaml.Text);
+                    copy.Content = "Copied";
+                    DispatcherTimer.RunOnce(() => copy.Content = says, TimeSpan.FromSeconds(1.5));
+                }
+            };
+        }
 
         Fill(groups);
 
