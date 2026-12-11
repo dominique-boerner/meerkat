@@ -85,6 +85,14 @@ jobs:
       - name: Build the documentation
         run: dotnet run --project tools/Docs --configuration Release -- build docs site/docs
 
+      # The components of the contracts, live, at /storybook/ of the website: a program for the browser,
+      # whose native parts are linked in by the workload.
+      - name: Build the storybook
+        run: |
+          dotnet workload install wasm-tools
+          dotnet publish tools/Storybook --configuration Release -p:CompressionEnabled=false --output storybook
+          mv storybook/wwwroot site/storybook
+
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

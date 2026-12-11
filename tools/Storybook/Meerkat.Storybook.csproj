@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <!--
+    The components of the contracts, live in a page of the browser: /storybook/ of the website. It is
+    built with the website and not shipped with Meerkat. Publishing it needs the workload "wasm-tools".
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-browser</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Meerkat.Storybook</RootNamespace>
+    <AssemblyName>Meerkat.Storybook</AssemblyName>
+    <!-- The examples are read as XAML while the page runs, which trimming cannot see through. -->
+    <PublishTrimmed>false</PublishTrimmed>
+    <NoWarn>$(NoWarn);IL2026</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Browser" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Markup.Xaml.Loader" Version="$(AvaloniaVersion)" />
+    <ProjectReference Include="..\..\src\Meerkat.Abstractions\Meerkat.Abstractions.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The page of the documentation is where the examples come from, so both show the same. -->
+    <EmbeddedResource Include="..\..\docs\plugins\components.md" LogicalName="components.md" />
+  </ItemGroup>
+</Project>

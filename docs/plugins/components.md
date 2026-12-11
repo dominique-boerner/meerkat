@@ -4,6 +4,9 @@ What a page of a widget is built from, as it looks in Meerkat: each group is sho
 the light look, with the XAML or the C# that draws it. The pictures are drawn from the examples on
 this page by the tests of Meerkat, so what you copy is what you see.
 
+The groups in XAML can be tried in the browser, in both looks and with their XAML to change, in the
+[storybook](https://dominique-boerner.github.io/meerkat/storybook/).
+
 The keys and what they are for are listed under [Styling](styling.md). Everything here comes with
 the package of the contracts; a view needs no style of its own for it.
 

@@ -85,6 +85,11 @@ pictures by name and the example, and no test. An option of the settings is show
 stand between two marks in `tests/Meerkat.Views.Tests/ComponentOptions.cs`, where they are
 compiled, and the page repeats them word for word, which the tests hold it to.
 
+The same page feeds the storybook at `/storybook/` of the website, a program for the browser in
+`tools/Storybook` that draws the XAML examples live. `dotnet run --project tools/Storybook` starts
+it and says its address; that needs the workload once, `dotnet workload install wasm-tools`. It is
+published with the website and is not part of the solution.
+
 The animation at the top of the README, `docs/images/hero.svg`, is a drawing and not the program:
 an editor, and in it the bar, a card and the action search as Meerkat shows them. It is edited by
 hand. When the bar, a card or the action search change their look, the drawing follows.
