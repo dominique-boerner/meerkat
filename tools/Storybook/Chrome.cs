@@ -4,17 +4,18 @@ namespace Meerkat.Storybook;
 internal static class Chrome
 {
     public const string Page = """
-        <Grid ColumnDefinitions="280,*,440" Background="{DynamicResource Overlay.SurfaceSolid}">
+        <Grid ColumnDefinitions="304,*,440" Background="{DynamicResource Overlay.SurfaceSolid}">
             <Grid.Resources>
                 <!-- A line of the list at the left. -->
                 <ControlTheme x:Key="Story" TargetType="RadioButton">
                     <Setter Property="Background" Value="Transparent" />
                     <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
-                    <Setter Property="FontSize" Value="13.5" />
+                    <Setter Property="FontSize" Value="14.5" />
                     <Setter Property="Cursor" Value="Hand" />
+                    <Setter Property="Margin" Value="0,1" />
                     <Setter Property="Template">
                         <ControlTemplate>
-                            <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="12,6">
+                            <Border Background="{TemplateBinding Background}" CornerRadius="7" Padding="12,8">
                                 <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" />
                             </Border>
                         </ControlTemplate>
@@ -64,9 +65,9 @@ internal static class Chrome
             <!-- The components, by their groups. -->
             <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,1,0">
                 <DockPanel>
-                    <StackPanel DockPanel.Dock="Top" Margin="18,18,18,6" Spacing="16">
-                        <StackPanel Orientation="Horizontal" Spacing="12">
-                            <Viewbox Width="30" Height="30">
+                    <StackPanel DockPanel.Dock="Top" Margin="18,22,18,4" Spacing="20">
+                        <StackPanel Orientation="Horizontal" Spacing="12" Margin="6,0,0,0">
+                            <Viewbox Width="34" Height="34">
                                 <Canvas Width="100" Height="100">
                                     <Path Stroke="#D9A35F" StrokeThickness="5" StrokeLineCap="Round" StrokeJoin="Round" Data="M70 29.75 A33 33 0 1 1 38 25.26" />
                                     <Path Stroke="#D9A35F" StrokeThickness="5" StrokeLineCap="Round" StrokeJoin="Round" Data="M42 78 C38 62 40 44 44 28 C45 16 50 8 57 8 C63 8 67 11 70 14 L77 17 C79 18 78 21 75 21 C69 21 63 21 60 23 C58 27 58 34 61 40 C63 44 66 46 69 46" />
@@ -74,27 +75,30 @@ internal static class Chrome
                                 </Canvas>
                             </Viewbox>
                             <StackPanel>
-                                <TextBlock Text="Meerkat" FontSize="16" FontWeight="SemiBold" />
-                                <TextBlock Text="Components for plugins" FontSize="12.5" Foreground="{DynamicResource Overlay.TextMuted}" />
+                                <TextBlock Text="Meerkat" FontSize="17" FontWeight="SemiBold" />
+                                <TextBlock Text="Components for plugins" FontSize="13.5" Foreground="{DynamicResource Overlay.TextMuted}" />
                             </StackPanel>
                         </StackPanel>
                         <Panel>
-                            <TextBox x:Name="Find" PlaceholderText="Find a component" Padding="10,7,70,7" />
-                            <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" IsHitTestVisible="False">
-                                <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1" CornerRadius="4" Padding="5,1">
-                                    <TextBlock Text="Ctrl" FontSize="11" FontWeight="SemiBold" />
+                            <TextBox x:Name="Find" PlaceholderText="Find a component" FontSize="14" Padding="36,9,74,9" CornerRadius="8" />
+                            <Canvas Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="13,0,0,0" IsHitTestVisible="False">
+                                <Path Stroke="{DynamicResource Overlay.TextMuted}" StrokeThickness="1.5" StrokeLineCap="Round" Data="M11.5 6.5 A5 5 0 1 1 1.5 6.5 A5 5 0 1 1 11.5 6.5 M10.2 10.2 L14.2 14.2" />
+                            </Canvas>
+                            <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,9,0" IsHitTestVisible="False">
+                                <Border Background="{DynamicResource Overlay.SurfaceSolid}" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1" CornerRadius="5" Padding="6,2">
+                                    <TextBlock Text="Ctrl" FontSize="11.5" FontWeight="SemiBold" />
                                 </Border>
-                                <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1" CornerRadius="4" Padding="6,1">
-                                    <TextBlock Text="K" FontSize="11" FontWeight="SemiBold" />
+                                <Border Background="{DynamicResource Overlay.SurfaceSolid}" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1" CornerRadius="5" Padding="7,2">
+                                    <TextBlock Text="K" FontSize="11.5" FontWeight="SemiBold" />
                                 </Border>
                             </StackPanel>
                         </Panel>
                     </StackPanel>
-                    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0" Padding="20,10">
-                        <TextBlock x:Name="Version" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="11.5" Foreground="{DynamicResource Overlay.TextMuted}" />
+                    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0" Padding="24,13">
+                        <TextBlock x:Name="Version" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="12" Foreground="{DynamicResource Overlay.TextMuted}" />
                     </Border>
                     <ScrollViewer>
-                        <StackPanel x:Name="Tree" Margin="10,0,10,16" />
+                        <StackPanel x:Name="Tree" Margin="12,0,12,20" />
                     </ScrollViewer>
                 </DockPanel>
             </Border>
@@ -174,9 +178,9 @@ internal static class Chrome
 
     /// <summary>A heading of the list at the left, with how many components it has.</summary>
     public const string TreeHeading = """
-        <DockPanel Margin="12,18,12,6">
-            <TextBlock x:Name="Count" DockPanel.Dock="Right" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="11" Foreground="{DynamicResource Overlay.TextMuted}" />
-            <TextBlock x:Name="Title" FontSize="11.5" FontWeight="SemiBold" LetterSpacing="1.2" Foreground="{DynamicResource Overlay.TextMuted}" />
+        <DockPanel Margin="12,24,12,8">
+            <TextBlock x:Name="Count" DockPanel.Dock="Right" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="11.5" Foreground="{DynamicResource Overlay.TextMuted}" />
+            <TextBlock x:Name="Title" FontSize="12" FontWeight="SemiBold" LetterSpacing="1.6" Foreground="{DynamicResource Overlay.TextMuted}" />
         </DockPanel>
         """;
 
