@@ -10,9 +10,9 @@
     <Platform>linux</Platform>
   </Platforms>
   <Contracts>2</Contracts>
-  <Version>2.2.0</Version>
+  <Version>2.3.0</Version>
   <Download>
-    <Url>https://github.com/dominique-boerner/meerkat-ai/releases/download/v2.2.0/Meerkat.Plugins.AI.zip</Url>
-    <Sha256>39c2177734a70370c85c345e2789916e40f3fac7c773c425093ecff4948c2ece</Sha256>
+    <Url>https://github.com/dominique-boerner/meerkat-ai/releases/download/v2.3.0/Meerkat.Plugins.AI.zip</Url>
+    <Sha256>ef7466c5366b1edc39bfe00615f7be567a54ab95a640c0e3c643518807f8b23d</Sha256>
   </Download>
 </Plugin>
