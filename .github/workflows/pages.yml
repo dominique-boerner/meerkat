@@ -86,11 +86,14 @@ jobs:
         run: dotnet run --project tools/Docs --configuration Release -- build docs site/docs
 
       # The components of the contracts, live, at /storybook/ of the website: a program for the browser,
-      # whose native parts are linked in by the workload.
+      # whose native parts are linked in by the workload. The workload has to be the one for .NET 10,
+      # which the storybook is built for: under a newer SDK that is "wasm-tools-net10", under the SDK
+      # of .NET 10 itself "wasm-tools". WasmBuildNative makes the build fail where the parts cannot be
+      # linked in; without it the page is published and cannot draw.
       - name: Build the storybook
         run: |
-          dotnet workload install wasm-tools
-          dotnet publish tools/Storybook --configuration Release -p:CompressionEnabled=false --output storybook
+          dotnet workload install wasm-tools-net10 || dotnet workload install wasm-tools
+          dotnet publish tools/Storybook --configuration Release -p:CompressionEnabled=false -p:WasmBuildNative=true --output storybook
           mv storybook/wwwroot site/storybook
 
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
