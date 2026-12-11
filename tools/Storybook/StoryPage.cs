@@ -44,6 +44,9 @@ internal sealed partial class StoryPage
     private Component? _component;
     private int _drawn;
 
+    // The look that was chosen last. The buttons are not asked: when one is switched on, the one before it is not yet off.
+    private string _look = "Both";
+
     private StoryPage(IReadOnlyList<StoryGroup> groups, Action<ThemeVariant> setLook)
     {
         _page = Parse(Chrome.Page);
@@ -58,6 +61,7 @@ internal sealed partial class StoryPage
             {
                 if (((RadioButton)sender!).IsChecked == true)
                 {
+                    _look = look;
                     _setLook(look == "Light" ? ThemeVariant.Light : ThemeVariant.Dark);
                     Draw();
                 }
@@ -70,7 +74,25 @@ internal sealed partial class StoryPage
                 Named<Control>(_page, view).IsVisible = ((RadioButton)sender!).IsChecked == true;
         }
 
-        _xaml.TextChanged += (_, _) => Draw();
+        // Drawing reads the XAML anew, which takes a moment; while it is being typed, that waits for a pause.
+        var pause = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        pause.Tick += (_, _) =>
+        {
+            pause.Stop();
+            Draw();
+        };
+        _xaml.TextChanged += (_, _) =>
+        {
+            pause.Stop();
+            if (_xaml.Text == Original)
+            {
+                Draw();
+            }
+            else
+            {
+                pause.Start();
+            }
+        };
         Named<Button>(_page, "Reset").Click += (_, _) => _xaml.Text = Original;
 
         var copy = Named<Button>(_page, "Copy");
@@ -103,8 +125,6 @@ internal sealed partial class StoryPage
     }
 
     private string? Original => _component?.Xaml ?? _group?.Xaml;
-
-    private bool BothLooks => Named<RadioButton>(_page, "Both").IsChecked == true;
 
     /// <param name="groups">The groups of components to show.</param>
     /// <param name="setLook">Sets the look of the whole page.</param>
@@ -233,8 +253,12 @@ internal sealed partial class StoryPage
     {
         var box = Parse(Chrome.Box);
         Named<TextBlock>(box, "Title").Text = title;
-        ThemeVariant[] looks = BothLooks ? [ThemeVariant.Dark, ThemeVariant.Light]
-            : [Named<RadioButton>(_page, "Light").IsChecked == true ? ThemeVariant.Light : ThemeVariant.Dark];
+        ThemeVariant[] looks = _look switch
+        {
+            "Light" => [ThemeVariant.Light],
+            "Dark" => [ThemeVariant.Dark],
+            _ => [ThemeVariant.Dark, ThemeVariant.Light],
+        };
         foreach (var look in looks)
         {
             var stage = (ThemeVariantScope)Parse(Chrome.Stage);
