@@ -34,7 +34,7 @@ public partial class StorybookTests
     // Controls of the contracts that XAML alone cannot show.
     private static readonly string[] ControlsWithoutStory =
     [
-        nameof(AccountInput), // needs the accounts of the app; the page "Settings of a widget" shows it as an option
+        nameof(AccountInput), // needs the accounts of the app, which XAML alone cannot give
     ];
 
     public static TheoryData<string, string> All()
@@ -89,7 +89,7 @@ public partial class StorybookTests
     [Fact]
     public void EveryKeyOfTheTheme_HasAStory_OrIsNamedHereAsOneWithout()
     {
-        var theme = File.ReadAllText(Path.Combine(OptionsDocsPicturesTests.FindRoot(), "src", "Meerkat.Abstractions", "Themes", "OverlayTheme.axaml"));
+        var theme = File.ReadAllText(Path.Combine(FindRoot(), "src", "Meerkat.Abstractions", "Themes", "OverlayTheme.axaml"));
         var keys = ThemeKeys().Matches(theme).Select(match => match.Groups[1].Value).Distinct().ToList();
         var groups = Stories.Read();
         var shown = groups.SelectMany(group => group.Components.Select(part => part.Name))
@@ -120,6 +120,19 @@ public partial class StorybookTests
         [.. Stories.Read().SelectMany(group => group.Components
             .Select(part => (group.Title + "/" + part.Name, part.Xaml))
             .Prepend((group.Title + "/" + Stories.Overview, group.Xaml)))];
+
+    private static string FindRoot()
+    {
+        for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
+        {
+            if (File.Exists(Path.Combine(folder.FullName, "Meerkat.slnx")))
+            {
+                return folder.FullName;
+            }
+        }
+
+        throw new InvalidOperationException("The tests do not run from within the repository.");
+    }
 
     // An example begins with its element, as it stands in a view that has the namespaces already.
     private static Control Draw(string xaml) =>

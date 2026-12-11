@@ -79,11 +79,6 @@ dotnet test tests/Meerkat.Views.Tests --filter "FullyQualifiedName~DocsPicturesT
 Run this after a change to what a window looks like, and commit the pictures with it. The scenes are
 in `tests/Meerkat.Views.Tests/DocsPicturesTests.cs`; a new picture is a new test there.
 
-An option of the settings is shown in C# on the page [Settings of a widget](../plugins/settings.md):
-its lines stand between two marks in `tests/Meerkat.Views.Tests/ComponentOptions.cs`, where they
-are compiled, and the page repeats them word for word, which the tests hold it to. The same command
-draws each as the picture above it.
-
 What a view is built from is shown by the storybook at `/storybook/` of the website, a program for
 the browser in `tools/Storybook`. A component is a file there, `Stories/<group>/<component>.xml`:
 a comment that says what it is, with a line `@rule` for each rule and `@order` for its place,
