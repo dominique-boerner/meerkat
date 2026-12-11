@@ -27,10 +27,7 @@
 </p>
 
 <p align="center">
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/images/status-bar-light.png">
-  <img src="docs/images/status-bar-dark.png" width="413" alt="The status bar names Git, counts three sources that are fine, and shows a card for a pipeline that failed">
-</picture>
+  <img src="docs/images/hero.svg" width="900" alt="In an editor, the status bar of Meerkat says All good. Then it names Docker and shows a card: orders-api ran out of memory. Ctrl+Alt+A opens the action search; a few letters and Enter twice restart the container, and the bar says All good again. The code is written on meanwhile.">
 </p>
 
 ## Quick start

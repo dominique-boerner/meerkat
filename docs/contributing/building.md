@@ -79,6 +79,10 @@ dotnet test tests/Meerkat.Views.Tests --filter "FullyQualifiedName~DocsPicturesT
 Run this after a change to what a window looks like, and commit the pictures with it. The scenes are
 in `tests/Meerkat.Views.Tests/DocsPicturesTests.cs`; a new picture is a new test there.
 
+The animation at the top of the README, `docs/images/hero.svg`, is a drawing and not the program:
+an editor, and in it the bar, a card and the action search as Meerkat shows them. It is edited by
+hand. When the bar, a card or the action search change their look, the drawing follows.
+
 ## On Linux
 
 The program for Linux is built from the project of the application:
