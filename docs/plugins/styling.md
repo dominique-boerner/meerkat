@@ -1,6 +1,7 @@
 # Styling
 
 A page looks like the ones Meerkat comes with when it takes its colours, fonts and control themes from the theme of the shell.
+[Components](components.md) shows what each of them looks like, in both looks.
 
 `Meerkat.Abstractions` ships the theme used by the shell (`Themes/OverlayTheme.axaml`). Buttons, text
 boxes, combo boxes, check boxes, sliders and scroll bars are styled automatically. Reference colors,
@@ -38,9 +39,9 @@ Commonly used keys:
 
 | Kind | Keys |
 |---|---|
-| Brushes | `Overlay.Text`, `Overlay.TextMuted`, `Overlay.Accent`, `Overlay.Success`, `Overlay.Warning`, `Overlay.Danger`, `Overlay.SurfaceRaised`, `Overlay.Border`, `Overlay.Hover` |
+| Brushes | `Overlay.Text`, `Overlay.TextMuted`, `Overlay.Accent`, `Overlay.OnAccent`, `Overlay.Success`, `Overlay.Warning`, `Overlay.Danger`, `Overlay.SuccessSurface`, `Overlay.WarningSurface`, `Overlay.DangerSurface`, `Overlay.SurfaceRaised`, `Overlay.Border`, `Overlay.Hover` |
 | Fonts | `Overlay.UiFont`, `Overlay.MonoFont`, `Overlay.IconFont` |
-| Control themes | `Overlay.Button`, `Overlay.PrimaryButton`, `Overlay.IconButton`, `Overlay.Chip`, `Overlay.Meter`, `Overlay.ColumnHeader`, `Overlay.Hint`, `Overlay.FormLabel` |
+| Control themes | `Overlay.Button`, `Overlay.PrimaryButton`, `Overlay.IconButton`, `Overlay.Chip`, `Overlay.Segment`, `Overlay.Meter`, `Overlay.Info`, `Overlay.SectionTitle`, `Overlay.ColumnHeader`, `Overlay.Hint`, `Overlay.FormLabel` |
 
 A named style is a control theme, set with `Theme`, and an element has only one. For variations of
 your own on top of it, use classes and a style in your view: `<TextBlock Classes="value" />` with

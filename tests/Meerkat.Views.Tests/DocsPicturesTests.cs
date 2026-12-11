@@ -317,7 +317,7 @@ public class DocsPicturesTests
         new(new WidgetStatus(label, summary, severity), alerts, WidgetId: label.ToLowerInvariant(), Icon: icon);
 
     // Twice the size of the window, so that the picture is sharp where it is shown smaller.
-    private static void Picture(Window window, string name, string look)
+    internal static void Picture(Window window, string name, string look)
     {
         window.RequestedThemeVariant = look == "light" ? ThemeVariant.Light : ThemeVariant.Dark;
         Headless.Settle(window);

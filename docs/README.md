@@ -47,6 +47,7 @@ A plugin adds a widget of its own, or adds to what is there, without the source 
 - [Extending Meerkat](plugins/extending.md): a plugin without a widget, and the menu of a note
 - [Reports](plugins/reports.md): what plugins read, and the actions they offer on it
 - [Styling](plugins/styling.md): colours, fonts, control themes and icons
+- [Components](plugins/components.md): what a page is built from, in pictures of both looks, with the XAML
 - [A widget built into Meerkat](plugins/built-in.md): a widget in this repository
 - [Building widgets](building-widgets.md): where the parts of the former reference are now
 
