@@ -89,6 +89,12 @@ public sealed class OverlayShell(
     private Point? _panelGrab;
     private ScreenInfo? _panelMoveFrom;
 
+    /// <summary>The action search while it is open: what the shell handed to it, for the tests of that.</summary>
+    internal ActionPaletteViewModel? ActionSearch => _paletteWindow?.DataContext as ActionPaletteViewModel;
+
+    /// <summary>The settings while their window is open, for the tests of what the shell opens them on.</summary>
+    internal SettingsViewModel? SettingsOnShow => _settingsWindow?.DataContext as SettingsViewModel;
+
     public async Task StartAsync()
     {
         _statusBarWindow = new StatusBarWindow(overlayWindows, animations) { DataContext = statusBar };
