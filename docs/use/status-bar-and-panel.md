@@ -37,6 +37,10 @@ All of them are changed on the *Shortcuts* page of the settings.
 
 - It stays open while you work in other windows, and closes when you press `Esc` inside it, press
   the hotkey again or use its close button.
+- Drag it by the handle beside its gear to move it, as you drag the status bar by its handle: the
+  panel is where the bar is, so the bar is there too when the panel closes. The panel goes on
+  growing towards the middle of the screen, so it turns to the other side when it crosses the
+  middle. Dragged over the edge of the screen, it goes on to the next monitor.
 - Drag its tabs up or down to change the order of the widgets; the chips in the status bar follow.
 - Drag its left edge to change the width, for example to read long log lines; a double-click on the
   edge restores the default.

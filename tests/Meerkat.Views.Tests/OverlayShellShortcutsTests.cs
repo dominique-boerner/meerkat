@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Logging;
 using Meerkat.Abstractions;
@@ -5,6 +6,7 @@ using Meerkat.App;
 using Meerkat.App.Diagnostics;
 using Meerkat.App.Overlay;
 using Meerkat.App.Plugins;
+using Meerkat.App.Settings;
 using Meerkat.App.Tray;
 using Meerkat.Platform;
 using Meerkat.Platform.Remote;
@@ -92,6 +94,40 @@ public sealed class OverlayShellShortcutsTests : IDisposable
 
         Assert.True(_statusBar.IsPinned);
         Assert.True(_updates.Settings.Current.AlwaysOnTop);
+    });
+
+    [Fact]
+    public Task TheHandleOfTheOpenPanel_MovesTheBarThePanelGrowsOutOf_AndTheSettingsKeepIt() => Headless.Run(async () =>
+    {
+        var shell = CreateShell(new ShortcutWidget("first"));
+        await shell.StartAsync();
+        shell.Run(RemoteCommand.TogglePanel);
+        Headless.Settle();
+        var current = _updates.Settings.Current;
+        Assert.Equal((StatusBarPlacement.DefaultX, StatusBarPlacement.DefaultY), (current.StatusBarX, current.StatusBarY));
+
+        // From the top right corner towards the middle of the screen.
+        var taken = new PixelPoint(1500, 20);
+        shell.BeginPanelMove(taken);
+        shell.MovePanel(new PixelPoint(taken.X - 400, taken.Y + 300));
+
+        Assert.InRange(current.StatusBarX, 0.1, 0.9);
+        Assert.InRange(current.StatusBarY, 0.1, 0.9);
+        var (x, y) = (current.StatusBarX, current.StatusBarY);
+
+        // Brought back to where it was taken, it is where it was.
+        shell.MovePanel(taken);
+        Assert.Equal((StatusBarPlacement.DefaultX, StatusBarPlacement.DefaultY), (current.StatusBarX, current.StatusBarY));
+
+        shell.MovePanel(new PixelPoint(taken.X - 400, taken.Y + 300));
+        shell.SavePanelMove();
+        var stored = new SettingsService(_updates.Settings.FilePath).Current;
+        Assert.Equal((x, y), (stored.StatusBarX, stored.StatusBarY));
+
+        // Without the handle taken, nothing moves.
+        shell.MovePanel(taken);
+        Assert.Equal((x, y), (current.StatusBarX, current.StatusBarY));
+        Quit(shell);
     });
 
     private OverlayShell CreateShell(params IOverlayWidget[] widgets)

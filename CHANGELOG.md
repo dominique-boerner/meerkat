@@ -15,6 +15,9 @@ The section of a version becomes the text of its GitHub release and is what Meer
   Click it and other windows can cover the status bar and the panel; click it again and both are
   kept in front, as they were until now. The same switch is in the settings under *General*, as
   *Keep Meerkat in front*. The action search and the quick note stay in front either way.
+- The open panel can be moved: it has the handle of the status bar in its head, beside the gear.
+  Drag it and the panel goes where the bar would, also onto another monitor, and the bar is there
+  when the panel closes.
 
 ### Fixed
 

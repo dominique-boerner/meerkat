@@ -109,6 +109,9 @@ public partial class PanelWindow : Window
     private PixelPoint _resizeStartCursor;
     private Size _resizeStartSize;
 
+    private PixelPoint? _moveStartCursor;
+    private bool _hasMoved;
+
     private WidgetEntryViewModel? _dragCandidate;
     private Point _dragStart;
 
@@ -134,6 +137,11 @@ public partial class PanelWindow : Window
         ResizeThumb.AddHandler(PointerReleasedEvent, OnResizeReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
         ResizeThumb.PointerCaptureLost += (_, _) => EndResize();
         ResizeThumb.DoubleTapped += OnResizeReset;
+
+        Grip.PointerPressed += OnGripPressed;
+        Grip.PointerMoved += OnGripMoved;
+        Grip.PointerReleased += OnGripReleased;
+        Grip.PointerCaptureLost += (_, _) => EndMove();
 
         // The head is measured only once the window is shown; the page takes what the head leaves.
         Header.SizeChanged += (_, _) => Apply();
@@ -166,6 +174,25 @@ public partial class PanelWindow : Window
 
     /// <summary>Raised when the user finished resizing, so the size can be saved.</summary>
     public event EventHandler? SizeCommitted;
+
+    /// <summary>Raised when the user takes the handle in the head, with where the pointer is on the screen.</summary>
+    public event EventHandler<PixelPoint>? MoveStarted;
+
+    /// <summary>Raised while the handle is dragged, with where the pointer is on the screen now.</summary>
+    public event EventHandler<PixelPoint>? MoveRequested;
+
+    /// <summary>Raised when the user let go of the handle after dragging it, so the place can be saved.</summary>
+    public event EventHandler? MoveCommitted;
+
+    /// <summary>
+    /// Whether the panel can be dragged to another place. One that hangs below the icon in the menu bar
+    /// cannot: it is where the icon is. It has no handle then.
+    /// </summary>
+    public bool CanBeMoved
+    {
+        get => Grip.IsVisible;
+        set => Grip.IsVisible = value;
+    }
 
     /// <summary>The values of <see cref="WidgetEntryViewModel.Badge"/> that show a badge, for the markup.</summary>
     public static WidgetSeverity WarningBadge => WidgetSeverity.Warning;
@@ -791,6 +818,64 @@ public partial class PanelWindow : Window
     {
         SizeRequested?.Invoke(this, null);
         SizeCommitted?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnGripPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(Grip).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        e.Pointer.Capture(Grip);
+        _moveStartCursor = ScreenPoint(e);
+        _hasMoved = false;
+        MoveStarted?.Invoke(this, _moveStartCursor.Value);
+    }
+
+    // The window moves under the pointer, so only the place on the screen says how far it went.
+    private void OnGripMoved(object? sender, PointerEventArgs e)
+    {
+        if (_moveStartCursor is not { } start)
+        {
+            return;
+        }
+
+        var cursor = ScreenPoint(e);
+        if (cursor == start && !_hasMoved)
+        {
+            return;
+        }
+
+        _hasMoved = true;
+        MoveRequested?.Invoke(this, cursor);
+    }
+
+    private void OnGripReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_moveStartCursor is null)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        e.Pointer.Capture(null);
+        EndMove();
+    }
+
+    private void EndMove()
+    {
+        if (_moveStartCursor is null)
+        {
+            return;
+        }
+
+        _moveStartCursor = null;
+        if (_hasMoved)
+        {
+            MoveCommitted?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private PixelPoint ScreenPoint(PointerEventArgs e) => this.PointToScreen(e.GetPosition(this));
