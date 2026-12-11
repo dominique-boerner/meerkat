@@ -59,6 +59,9 @@ article li{margin-bottom:6px}
 article li > p{margin-bottom:6px}
 article strong{color:var(--text);font-weight:600}
 article img{max-width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
+/* Two pictures in one paragraph are two looks of the same thing: side by side while there is room. */
+article p img{vertical-align:top}
+article p img+img{margin-left:8px}
 article hr{border:0;border-top:1px solid var(--line);margin:32px 0}
 kbd{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:6px;border:1px solid var(--line2);border-bottom-width:2px;background:#22262c;font:12px var(--mono);color:#c9cfd6}
 code{font:13.5px var(--mono);background:#1c2026;border:1px solid var(--line);border-radius:5px;padding:1px 5px;color:#dfe3e8;overflow-wrap:anywhere}

@@ -10,7 +10,6 @@ the package of the contracts; a view needs no style of its own for it.
 ## Text
 
 ![Titles, labels and texts in the dark look](../images/components-text-dark.png)
-
 ![The same in the light look](../images/components-text-light.png)
 
 ```xml
@@ -19,9 +18,12 @@ the package of the contracts; a view needs no style of its own for it.
     <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="Form label" />
     <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Text="COLUMN HEADER" />
     <TextBlock Text="Text as it is: 12 running" />
-    <TextBlock Text="Muted: updated 4 min ago" Foreground="{DynamicResource Overlay.TextMuted}" />
-    <TextBlock Text="Mono: shop/api:2.1" FontFamily="{DynamicResource Overlay.MonoFont}" />
-    <TextBlock Theme="{DynamicResource Overlay.Hint}" Text="A hint says what a field is for." />
+    <TextBlock Text="Muted: updated 4 min ago"
+               Foreground="{DynamicResource Overlay.TextMuted}" />
+    <TextBlock Text="Mono: shop/api:2.1"
+               FontFamily="{DynamicResource Overlay.MonoFont}" />
+    <TextBlock Theme="{DynamicResource Overlay.Hint}"
+               Text="A hint says what a field is for." />
 </StackPanel>
 ```
 
@@ -31,7 +33,6 @@ cuts a text that does not fit and ends it with an ellipsis.
 ## Buttons
 
 ![Buttons, chips and segments in the dark look](../images/components-buttons-dark.png)
-
 ![The same in the light look](../images/components-buttons-light.png)
 
 ```xml
@@ -40,16 +41,26 @@ cuts a text that does not fit and ends it with an ellipsis.
         <Button Content="Button" />
         <Button Theme="{DynamicResource Overlay.PrimaryButton}" Content="Primary" />
         <Button Content="Disabled" IsEnabled="False" />
-        <Button Theme="{DynamicResource Overlay.IconButton}" Content="&#xE72C;" ToolTip.Tip="Refresh" />
+        <Button Theme="{DynamicResource Overlay.IconButton}"
+                Content="&#xE72C;"
+                ToolTip.Tip="Refresh" />
     </StackPanel>
     <StackPanel Orientation="Horizontal" Spacing="4">
-        <ToggleButton Theme="{DynamicResource Overlay.Chip}" Content="stdout" IsChecked="True" />
+        <ToggleButton Theme="{DynamicResource Overlay.Chip}"
+                      Content="stdout"
+                      IsChecked="True" />
         <ToggleButton Theme="{DynamicResource Overlay.Chip}" Content="stderr" />
     </StackPanel>
     <StackPanel Orientation="Horizontal">
-        <RadioButton Theme="{DynamicResource Overlay.Segment}" GroupName="Look" Content="System" IsChecked="True" />
-        <RadioButton Theme="{DynamicResource Overlay.Segment}" GroupName="Look" Content="Dark" />
-        <RadioButton Theme="{DynamicResource Overlay.Segment}" GroupName="Look" Content="Light" />
+        <RadioButton Theme="{DynamicResource Overlay.Segment}"
+                     GroupName="Look"
+                     Content="System" IsChecked="True" />
+        <RadioButton Theme="{DynamicResource Overlay.Segment}"
+                     GroupName="Look"
+                     Content="Dark" />
+        <RadioButton Theme="{DynamicResource Overlay.Segment}"
+                     GroupName="Look"
+                     Content="Light" />
     </StackPanel>
 </StackPanel>
 ```
@@ -64,7 +75,6 @@ cuts a text that does not fit and ends it with an ellipsis.
 ## Fields
 
 ![A text box, a combo box, check boxes and a slider in the dark look](../images/components-fields-dark.png)
-
 ![The same in the light look](../images/components-fields-light.png)
 
 ```xml
@@ -88,17 +98,21 @@ like this. What a widget lets the user set is better described than drawn, thoug
 ## Meters and explanations
 
 ![Three meters and a label with an explanation in the dark look](../images/components-meters-dark.png)
-
 ![The same in the light look](../images/components-meters-light.png)
 
 ```xml
 <StackPanel Spacing="10" Width="300" HorizontalAlignment="Left">
     <ProgressBar Theme="{DynamicResource Overlay.Meter}" Value="35" />
-    <ProgressBar Theme="{DynamicResource Overlay.Meter}" Value="80" Foreground="{DynamicResource Overlay.Warning}" />
-    <ProgressBar Theme="{DynamicResource Overlay.Meter}" Value="96" Foreground="{DynamicResource Overlay.Danger}" />
+    <ProgressBar Theme="{DynamicResource Overlay.Meter}"
+                 Value="80"
+                 Foreground="{DynamicResource Overlay.Warning}" />
+    <ProgressBar Theme="{DynamicResource Overlay.Meter}"
+                 Value="96"
+                 Foreground="{DynamicResource Overlay.Danger}" />
     <StackPanel Orientation="Horizontal">
         <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="Scan daily at" />
-        <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="The scan runs once a day, at this time or when the computer is next on." />
+        <ContentControl Theme="{DynamicResource Overlay.Info}"
+                        ToolTip.Tip="The scan runs once a day, at this time." />
     </StackPanel>
 </StackPanel>
 ```
@@ -110,28 +124,45 @@ free of explanations.
 ## Colours
 
 ![The surfaces and the colours for fine, warning and trouble in the dark look](../images/components-colours-dark.png)
-
 ![The same in the light look](../images/components-colours-light.png)
 
 ```xml
-<StackPanel Spacing="6" Width="340" HorizontalAlignment="Left">
-    <Border Background="{DynamicResource Overlay.SurfaceRaised}" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1" CornerRadius="6" Padding="10,6">
-        <TextBlock Text="Overlay.SurfaceRaised with Overlay.Border" />
+<StackPanel Spacing="6" Width="320" HorizontalAlignment="Left">
+    <Border Background="{DynamicResource Overlay.SurfaceRaised}"
+            BorderBrush="{DynamicResource Overlay.Border}"
+            BorderThickness="1"
+            CornerRadius="6"
+            Padding="10,6">
+        <TextBlock Text="SurfaceRaised with Border" />
     </Border>
-    <Border Background="{DynamicResource Overlay.Hover}" CornerRadius="6" Padding="10,6">
-        <TextBlock Text="Overlay.Hover" />
+    <Border Background="{DynamicResource Overlay.Hover}"
+            CornerRadius="6"
+            Padding="10,6">
+        <TextBlock Text="Hover" />
     </Border>
-    <Border Background="{DynamicResource Overlay.SuccessSurface}" CornerRadius="6" Padding="10,6">
-        <TextBlock Text="Overlay.Success on Overlay.SuccessSurface" Foreground="{DynamicResource Overlay.Success}" />
+    <Border Background="{DynamicResource Overlay.SuccessSurface}"
+            CornerRadius="6"
+            Padding="10,6">
+        <TextBlock Text="Success on SuccessSurface"
+                   Foreground="{DynamicResource Overlay.Success}" />
     </Border>
-    <Border Background="{DynamicResource Overlay.WarningSurface}" CornerRadius="6" Padding="10,6">
-        <TextBlock Text="Overlay.Warning on Overlay.WarningSurface" Foreground="{DynamicResource Overlay.Warning}" />
+    <Border Background="{DynamicResource Overlay.WarningSurface}"
+            CornerRadius="6"
+            Padding="10,6">
+        <TextBlock Text="Warning on WarningSurface"
+                   Foreground="{DynamicResource Overlay.Warning}" />
     </Border>
-    <Border Background="{DynamicResource Overlay.DangerSurface}" CornerRadius="6" Padding="10,6">
-        <TextBlock Text="Overlay.Danger on Overlay.DangerSurface" Foreground="{DynamicResource Overlay.Danger}" />
+    <Border Background="{DynamicResource Overlay.DangerSurface}"
+            CornerRadius="6"
+            Padding="10,6">
+        <TextBlock Text="Danger on DangerSurface"
+                   Foreground="{DynamicResource Overlay.Danger}" />
     </Border>
-    <Border Background="{DynamicResource Overlay.Accent}" CornerRadius="6" Padding="10,6">
-        <TextBlock Text="Overlay.OnAccent on Overlay.Accent" Foreground="{DynamicResource Overlay.OnAccent}" />
+    <Border Background="{DynamicResource Overlay.Accent}"
+            CornerRadius="6"
+            Padding="10,6">
+        <TextBlock Text="OnAccent on Accent"
+                   Foreground="{DynamicResource Overlay.OnAccent}" />
     </Border>
 </StackPanel>
 ```

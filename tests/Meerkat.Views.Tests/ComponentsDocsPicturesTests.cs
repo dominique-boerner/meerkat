@@ -34,7 +34,8 @@ public partial class ComponentsDocsPicturesTests
     {
         var xaml = Read()[name];
         var example = (Control)AvaloniaRuntimeXamlLoader.Parse(WithNamespace(xaml));
-        var surface = new Border { Child = example, Padding = new Thickness(20) };
+        // One width for all, so that the two looks of every group stand side by side and the groups in line.
+        var surface = new Border { Child = example, Padding = new Thickness(20), Width = 360 };
         surface[!Border.BackgroundProperty] = surface.GetResourceObservable("Overlay.SurfaceSolid").ToBinding();
         var window = new Window { Content = surface, SizeToContent = SizeToContent.WidthAndHeight };
         window.Show();
