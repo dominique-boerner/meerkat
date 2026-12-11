@@ -86,6 +86,8 @@ public sealed class OverlayShell(
 
     // The panel was opened by a click on the icon in the menu bar, and hangs below it until it is closed.
     private bool _panelBelowIcon;
+    private Point? _panelGrab;
+    private ScreenInfo? _panelMoveFrom;
 
     public async Task StartAsync()
     {
@@ -99,6 +101,9 @@ public sealed class OverlayShell(
         _panelWindow.Collapsed += (_, _) => ShowStatusBarAgain();
         _panelWindow.SizeRequested += (_, size) => ResizePanel(size);
         _panelWindow.SizeCommitted += (_, _) => SavePanelSize();
+        _panelWindow.MoveStarted += (_, cursor) => BeginPanelMove(cursor);
+        _panelWindow.MoveRequested += (_, cursor) => MovePanel(cursor);
+        _panelWindow.MoveCommitted += (_, _) => SavePanelMove();
 
         panel.CloseRequested += (_, _) => SetPanelOpen(false);
 
@@ -752,15 +757,105 @@ public sealed class OverlayShell(
             return;
         }
 
-        // The panel and the action search follow the bar, and settings that are open show the monitor
-        // it is on now, which they would otherwise write back with the next change.
+        // The panel and the action search follow the bar.
         ApplyBounds();
+        ShowMonitorInOpenSettings(movedTo.Name);
+    }
+
+    // Settings that are open show the monitor Meerkat is on now, which they would otherwise write back
+    // with the next change.
+    private void ShowMonitorInOpenSettings(string? name)
+    {
         if (_settingsWindow?.DataContext is SettingsViewModel openSettings
-            && openSettings.Monitors.FirstOrDefault(option => option.DeviceName == movedTo.Name) is { } option)
+            && openSettings.Monitors.FirstOrDefault(option => option.DeviceName == name) is { } option)
         {
             openSettings.SelectedMonitor = option;
         }
     }
+
+    /// <summary>
+    /// The handle in the head of the panel was taken. The panel is where the bar is, so what is dragged
+    /// is the bar, and the panel grows out of wherever that gets to: remembered is where in the bar the
+    /// pointer would be, in units, which stays the same on a monitor that is scaled differently.
+    /// </summary>
+    internal void BeginPanelMove(PixelPoint cursor)
+    {
+        _panelGrab = null;
+        if (_statusBarWindow is null || _panelWindow is not { CanBeMoved: true })
+        {
+            return;
+        }
+
+        var monitor = ResolveMonitor();
+        var bar = ScreenGeometry.BarTopLeft(
+            settings.Current.StatusBarX,
+            settings.Current.StatusBarY,
+            ScreenGeometry.ToUnits(monitor.WorkingArea, monitor.Scaling),
+            BarSizeForPanel());
+        _panelGrab = InArea(cursor, monitor) - bar;
+        _panelMoveFrom = monitor;
+    }
+
+    internal void MovePanel(PixelPoint cursor)
+    {
+        if (_panelGrab is not { } grab || _statusBarWindow is null)
+        {
+            return;
+        }
+
+        // Over the edge of its monitor Meerkat goes on to the one the pointer is on. A monitor the
+        // system has no name for cannot be chosen, unless it is the primary one, which no name means.
+        var monitor = ResolveMonitor();
+        if (GetScreens().FirstOrDefault(screen => screen.Bounds.Contains(cursor)) is { } entered
+            && entered != monitor
+            && (entered.Name is not null || entered.IsPrimary))
+        {
+            monitor = entered;
+            settings.Current.Monitor = entered.Name;
+        }
+
+        var (x, y) = StatusBarPlacement.FromBarPosition(
+            InArea(cursor, monitor) - grab,
+            ScreenGeometry.ToUnits(monitor.WorkingArea, monitor.Scaling),
+            BarSizeForPanel());
+        settings.Current.StatusBarX = x;
+        settings.Current.StatusBarY = y;
+        _statusBarWindow.SetPosition(x, y);
+        ApplyBounds();
+    }
+
+    internal void SavePanelMove()
+    {
+        if (_panelGrab is null)
+        {
+            return;
+        }
+
+        _panelGrab = null;
+        try
+        {
+            settings.Save();
+        }
+        catch (Exception exception)
+        {
+            errorLog.Write("Saving the status bar position failed", exception);
+        }
+
+        var monitor = ResolveMonitor();
+        if (monitor != _panelMoveFrom)
+        {
+            ShowMonitorInOpenSettings(monitor.Name);
+        }
+
+        _panelMoveFrom = null;
+    }
+
+    // A point of the screen in units from the corner of the working area of a monitor, as the bar is placed.
+    private static Point InArea(PixelPoint point, ScreenInfo monitor) =>
+        new((point.X - monitor.WorkingArea.X) / monitor.Scaling, (point.Y - monitor.WorkingArea.Y) / monitor.Scaling);
+
+    // A bar that was never shown has no size yet; the panel then grows out of one of the usual size.
+    private Size BarSizeForPanel() => _statusBarWindow?.BarSize is { Width: > 0 } size ? size : FallbackBarSize;
 
     private void TogglePin()
     {
@@ -1324,14 +1419,14 @@ public sealed class OverlayShell(
                 ScreenGeometry.ToUnits(area, screen.Scaling),
                 new Size(WantedPanelWidth(), current.EffectivePanelHeight),
                 OverlaySettings.MinimumPanelHeight);
+            _panelWindow.CanBeMoved = false;
             _panelWindow.Place(belowIcon, area, screen.Scaling);
             return;
         }
 
         var monitor = ResolveMonitor();
-
-        // A bar that was never shown has no size yet; the panel then grows out of one of the usual size.
-        var bar = _statusBarWindow.BarSize is { Width: > 0 } size ? size : FallbackBarSize;
+        var bar = BarSizeForPanel();
+        _panelWindow.CanBeMoved = true;
         var placement = PanelPlacement.Compute(
             current.StatusBarX,
             current.StatusBarY,

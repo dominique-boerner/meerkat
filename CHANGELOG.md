@@ -18,6 +18,9 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - The card below the status bar that counts the hints, *more hints – only in the panel*, can be put
   away like the other cards, with the cross that appears under the pointer. It returns when there
   is a hint it has not counted yet.
+- The open panel can be moved: it has the handle of the status bar in its head, beside the gear.
+  Drag it and the panel goes where the bar would, also onto another monitor, and the bar is there
+  when the panel closes.
 
 ### Fixed
 

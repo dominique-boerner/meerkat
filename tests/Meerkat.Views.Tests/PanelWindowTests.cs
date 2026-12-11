@@ -573,6 +573,44 @@ public class PanelWindowTests
         window.Close();
     });
 
+    [Fact]
+    public Task DraggingTheHandleInTheHead_AsksToMoveWithThePointer_AndAClickOnItAsksNothing() => Headless.Run(() =>
+    {
+        var (window, viewModel, _) = Open(Entry("Docker", "containers"));
+        var (started, committed, closed) = (0, 0, 0);
+        var requested = new List<PixelPoint>();
+        window.MoveStarted += (_, _) => started++;
+        window.MoveRequested += (_, cursor) => requested.Add(cursor);
+        window.MoveCommitted += (_, _) => committed++;
+        viewModel.CloseRequested += (_, _) => closed++;
+        var grip = window.FindControl<Border>("Grip")!;
+        Assert.True(window.CanBeMoved);
+        Assert.Null(ToolTip.GetTip(grip));
+        var handle = window.Middle(grip);
+
+        // A press that goes nowhere moves nothing.
+        window.MouseMove(handle, RawInputModifiers.None);
+        window.MouseDown(handle, MouseButton.Left, RawInputModifiers.None);
+        window.MouseUp(handle, MouseButton.Left, RawInputModifiers.None);
+        Headless.Settle();
+        Assert.Equal((1, 0, 0), (started, requested.Count, committed));
+
+        var to = new Point(handle.X - 60, handle.Y + 30);
+        window.MouseDown(handle, MouseButton.Left, RawInputModifiers.None);
+        window.MouseMove(to, RawInputModifiers.LeftMouseButton);
+        window.MouseUp(to, MouseButton.Left, RawInputModifiers.None);
+        Headless.Settle();
+
+        Assert.Equal((2, 1), (started, committed));
+        Assert.Equal(window.PointToScreen(to), requested[^1]);
+        Assert.Equal(0, closed);
+
+        // A panel that hangs below the icon in the menu bar has no handle.
+        window.CanBeMoved = false;
+        Assert.False(grip.IsVisible);
+        window.Close();
+    });
+
     /// <summary>
     /// The pictures of the screen, drawn when a test says so and a sixtieth of a second apart. With the
     /// real ones a movement takes the steps the machine has time for: a slow one draws few pictures far

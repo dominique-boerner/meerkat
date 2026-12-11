@@ -122,6 +122,15 @@
     <Window.Styles>
         <StyleInclude Source="/Overlay/ChipStyles.axaml" />
 
+        <Style Selector="Path.grip">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.TextMuted}" />
+            <Setter Property="Opacity" Value="0.7" />
+        </Style>
+        <Style Selector="Border#Grip:pointerover Path.grip">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Text}" />
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+
         <Style Selector="Ellipse.badge">
             <Setter Property="IsVisible" Value="False" />
             <Setter Property="Fill" Value="{DynamicResource Overlay.Warning}" />
@@ -204,6 +213,31 @@
                                 Background="{DynamicResource Overlay.SurfaceSolid}"
                                 Padding="6,0,5,0">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <!--
+                                    The handle of the status bar, for the panel that has grown out of it: dragging
+                                    it moves the place both are at. Like that of the bar it has no tip, which
+                                    would take the press that was to begin the move.
+                                -->
+                                <Border Name="Grip"
+                                        Background="Transparent"
+                                        Padding="6,6,6,6"
+                                        Margin="0,0,1,0"
+                                        Cursor="SizeAll"
+                                        AutomationProperties.Name="Move">
+                                    <!-- Two columns of three dots, as on the bar. -->
+                                    <Path Classes="grip" VerticalAlignment="Center" Width="7" Height="12">
+                                        <Path.Data>
+                                            <GeometryGroup>
+                                                <EllipseGeometry Center="1.25,1.25" RadiusX="1.25" RadiusY="1.25" />
+                                                <EllipseGeometry Center="5.75,1.25" RadiusX="1.25" RadiusY="1.25" />
+                                                <EllipseGeometry Center="1.25,6" RadiusX="1.25" RadiusY="1.25" />
+                                                <EllipseGeometry Center="5.75,6" RadiusX="1.25" RadiusY="1.25" />
+                                                <EllipseGeometry Center="1.25,10.75" RadiusX="1.25" RadiusY="1.25" />
+                                                <EllipseGeometry Center="5.75,10.75" RadiusX="1.25" RadiusY="1.25" />
+                                            </GeometryGroup>
+                                        </Path.Data>
+                                    </Path>
+                                </Border>
                                 <Button Theme="{DynamicResource Overlay.IconButton}"
                                         Content="&#xE713;"
                                         Padding="7,4"
