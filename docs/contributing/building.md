@@ -80,8 +80,10 @@ Run this after a change to what a window looks like, and commit the pictures wit
 in `tests/Meerkat.Views.Tests/DocsPicturesTests.cs`; a new picture is a new test there.
 
 The pictures of the page [Components](../plugins/components.md) come from the page itself: the same
-command draws every XAML example on it as the picture above it. A new group there is a heading, the
-two pictures by name and the example, and no test.
+command draws every example on it as the picture above it. A new group in XAML is a heading, the two
+pictures by name and the example, and no test. An option of the settings is shown in C#: its lines
+stand between two marks in `tests/Meerkat.Views.Tests/ComponentOptions.cs`, where they are
+compiled, and the page repeats them word for word, which the tests hold it to.
 
 The animation at the top of the README, `docs/images/hero.svg`, is a drawing and not the program:
 an editor, and in it the bar, a card and the action search as Meerkat shows them. It is edited by
