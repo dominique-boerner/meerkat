@@ -54,5 +54,27 @@ the project it creates references the contracts in the version of `ContractVersi
 fails when the two differ. `./build/Test-Template.ps1` creates a plugin from it and builds it, and
 runs for every pull request.
 
+## What the scanners say
+
+After the release is published, the job *Scan the downloads* sends what a user runs, the setup and
+the archives for Windows, the archives for Linux and the disk images for macOS, to
+[VirusTotal](https://www.virustotal.com). For each it writes how many scanners flag the file, with
+a link to the page of VirusTotal about it, into the summary of the run and as a section
+*VirusTotal* to the end of the text of the release. It takes some ten minutes, as the free API
+answers four requests a minute.
+
+The job needs the secret `VIRUSTOTAL_API_KEY` of the repository: the API key of a VirusTotal
+account, from the page *API key* of its profile. Without it the job fails and says so; the release
+is published all the same.
+
+A file that any scanner flags, or that could not be scanned, makes the job fail. The release
+stays: the job is no condition of it. Look at the report of VirusTotal for the file. A single
+scanner with a generic name for an installer or a program that is not signed is mostly a false
+alarm, which is reported to the maker of that scanner; several, or a name of a known family, are
+a reason to take the download off the release until it is understood. To scan a release again,
+for when a scanner changed its mind, start the workflow *Release* by hand with the tag in *scan*;
+the section of the release is replaced. The same runs on your computer with
+`./build/Scan-Release.ps1`, which says at its head how.
+
 Tags with a suffix, such as `v1.0.0-beta.1`, are published as pre-releases. To produce the same
 archives locally, run `./build/Publish-Release.ps1 -Version 1.0.0`.

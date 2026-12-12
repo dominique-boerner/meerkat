@@ -4,8 +4,9 @@ name: Release
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+*']
-  # By hand, one of two: publishes the contracts of a release that exists already on nuget.org, for
-  # when that step failed, or publishes the contracts as they are on the chosen branch as a preview.
+  # By hand, one of three: publishes the contracts of a release that exists already on nuget.org, for
+  # when that step failed, publishes the contracts as they are on the chosen branch as a preview, or
+  # sends the downloads of a release to VirusTotal again.
   workflow_dispatch:
     inputs:
       tag:
@@ -13,6 +14,9 @@ on:
         required: false
       preview:
         description: Instead of a tag, a suffix such as preview.1. Publishes the contracts of this branch as their version with that suffix
+        required: false
+      scan:
+        description: Instead of both, the tag of a release whose downloads VirusTotal scans again, such as v1.2.0
         required: false
 
 permissions:
@@ -198,6 +202,53 @@ jobs:
           ./wingetcreate.exe update DominiqueBoerner.Meerkat --version $env:VERSION --urls $url --submit --token $env:WINGET_TOKEN
           if ($LASTEXITCODE -ne 0) { throw 'Submitting to winget failed.' }
 
+  # Asks the scanners of VirusTotal what they make of the downloads a user runs, and writes it to the
+  # end of the text of the release. It comes after the release and is no condition of it: a scanner
+  # that flags a file makes this job fail, and the release stays. See docs/contributing/releasing.md.
+  scan:
+    name: Scan the downloads
+    needs: release
+    # Also when the release was left out because this run was started by hand to scan one again.
+    if: ${{ !cancelled() && (needs.release.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.scan != '')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      # To add what was found to the text of the release.
+      contents: write
+    env:
+      TAG: ${{ inputs.scan || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download the release
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'Meerkat-*' --dir downloads
+
+      # The free API answers four requests a minute, so this takes some ten minutes.
+      - name: Scan
+        id: scan
+        continue-on-error: true
+        env:
+          VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+        shell: pwsh
+        run: ./build/Scan-Release.ps1 -Directory downloads -Report virustotal.md
+
+      # In place of what an earlier scan of this release wrote there.
+      - name: Add what was found to the release
+        if: always() && hashFiles('virustotal.md') != ''
+        shell: pwsh
+        run: |
+          Get-Content virustotal.md >> $env:GITHUB_STEP_SUMMARY
+          $body = (gh release view $env:TAG --repo $env:GITHUB_REPOSITORY --json body --jq .body) -join "`n"
+          if ($LASTEXITCODE -ne 0) { throw 'The text of the release could not be read.' }
+          $body = ($body -replace '(?s)\s*## VirusTotal\b.*$', '').TrimEnd()
+          Set-Content notes.md -Value ($body, '', (Get-Content virustotal.md -Raw).TrimEnd()) -Encoding utf8
+          gh release edit $env:TAG --repo $env:GITHUB_REPOSITORY --notes-file notes.md
+          if ($LASTEXITCODE -ne 0) { throw 'The text of the release could not be changed.' }
+
+      - name: Fail if a download is flagged or was not scanned
+        if: steps.scan.outcome == 'failure'
+        run: exit 1
+
   # Brings the contracts to nuget.org, so that a plugin needs no more than a package reference, and
   # the template "dotnet new" creates a plugin from.
   # nuget.org trusts this workflow of this repository and hands out a key that lasts for one run;
@@ -245,7 +296,7 @@ jobs:
   # A version on nuget.org cannot be taken back, only hidden.
   preview:
     name: Publish a preview of the contracts to nuget.org
-    if: github.event_name == 'workflow_dispatch' && inputs.preview != '' && inputs.tag == ''
+    if: github.event_name == 'workflow_dispatch' && inputs.preview != '' && inputs.tag == '' && inputs.scan == ''
     runs-on: windows-latest
     permissions:
       contents: read
