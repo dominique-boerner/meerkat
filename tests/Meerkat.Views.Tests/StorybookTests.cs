@@ -33,11 +33,9 @@ public partial class StorybookTests
         "UiFont", // the font a text has without asking
     ];
 
-    // Controls of the contracts that XAML alone cannot show.
-    private static readonly string[] ControlsWithoutStory =
-    [
-        nameof(AccountInput), // needs the accounts of the app, which XAML alone cannot give
-    ];
+    // Controls of the contracts that no story can show, each with the reason. There is none: what
+    // XAML alone cannot give, such as the accounts of the app, the storybook stands in for.
+    private static readonly string[] ControlsWithoutStory = [];
 
     public static TheoryData<string, string> All()
     {
@@ -59,6 +57,9 @@ public partial class StorybookTests
         var variant = look == "light" ? ThemeVariant.Light : ThemeVariant.Dark;
         var shown = Draw(xaml);
         var window = new Window { Content = shown, SizeToContent = SizeToContent.WidthAndHeight, RequestedThemeVariant = variant };
+
+        // What the storybook gives a story that the app would give it.
+        window.Resources[StoryAccounts.Key] = new StoryAccounts();
         window.Show();
         Headless.Settle(window);
 
@@ -71,6 +72,19 @@ public partial class StorybookTests
         // The table of states draws each component of the example by itself.
         Assert.NotEmpty(Stories.Variants(xaml));
         Assert.All(Stories.Variants(xaml), part => Draw(part.Xaml));
+        window.Close();
+    });
+
+    [Fact]
+    public Task TheStoryOfTheAccountField_OffersTheAccountsTheStorybookStandsInWith() => Headless.Run(() =>
+    {
+        var window = new Window { Content = Draw(Xaml().Single(story => story.Name == "Accounts/AccountInput").Xaml), SizeToContent = SizeToContent.WidthAndHeight };
+        window.Resources[StoryAccounts.Key] = new StoryAccounts();
+        window.Show();
+        Headless.Settle(window);
+
+        // The account the first field names is one of them, so it is shown as chosen.
+        Assert.Contains("GitLab Acme, read only", window.Visible<TextBlock>().Select(text => text.Text));
         window.Close();
     });
 

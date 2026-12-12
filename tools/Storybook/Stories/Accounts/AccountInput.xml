@@ -1,0 +1,21 @@
+<!--
+  The field for an account: it offers the accounts of one kind that the user entered, and a line
+  that adds one on the spot.
+
+  @rule Show it wherever a widget signs in somewhere, in place of fields the sign-in details are typed into.
+  @rule Set Accounts to IMeerkatApp.Accounts and bind AccountId to what the widget stores. The storybook stands in with accounts it made up, under the key Story.Accounts; a secret typed in here is not kept.
+  @rule Kind says which kind of account is needed; left out, a token.
+  @rule Purpose says what the account is needed for, in a sentence. It stands below the field while no account is chosen.
+  @order 2
+-->
+<StackPanel xmlns:accounts="clr-namespace:Meerkat.Abstractions.Accounts;assembly=Meerkat.Abstractions"
+            Spacing="18"
+            Width="320">
+  <accounts:AccountInput Accounts="{DynamicResource Story.Accounts}"
+                         Label="GitLab"
+                         AccountId="gitlab" />
+  <accounts:AccountInput Accounts="{DynamicResource Story.Accounts}"
+                         Label="Registry"
+                         Kind="UsernameAndPassword"
+                         Purpose="Docker needs an account to pull private images." />
+</StackPanel>

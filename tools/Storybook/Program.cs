@@ -31,6 +31,9 @@ internal sealed class App : Application
     public override void Initialize()
     {
         RequestedThemeVariant = ThemeVariant.Dark;
+
+        // What a story cannot bring in XAML and the app would give it: the accounts of the user.
+        Resources[StoryAccounts.Key] = new StoryAccounts();
         Styles.Add(new StyleInclude(new Uri("avares://Meerkat.Storybook/"))
         {
             Source = new Uri("avares://Meerkat.Abstractions/Themes/OverlayTheme.axaml"),

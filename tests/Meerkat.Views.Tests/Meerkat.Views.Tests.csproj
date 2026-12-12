@@ -29,7 +29,7 @@
   </ItemGroup>
   <ItemGroup>
     <!-- The stories of the storybook and what reads them, so that every story is drawn here as the browser draws it. -->
-    <Compile Include="../../tools/Storybook/Stories.cs" LinkBase="Storybook" />
+    <Compile Include="../../tools/Storybook/Stories.cs;../../tools/Storybook/StoryAccounts.cs" LinkBase="Storybook" />
     <EmbeddedResource Include="../../tools/Storybook/Stories/**/*.xml" LogicalName="Stories/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

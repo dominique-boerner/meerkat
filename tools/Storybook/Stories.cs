@@ -144,7 +144,7 @@ internal static partial class Stories
     private static string Label(XElement element)
     {
         var said = (string?)element.Attribute("Content") ?? (string?)element.Attribute("Text") ?? (string?)element.Attribute("Title") ?? (string?)element.Attribute("PlaceholderText")
-            ?? (string?)element.Attribute("Value") ?? (string?)element.Attribute("Kind") ?? (string?)element.Elements().FirstOrDefault()?.Attribute("Text")
+            ?? (string?)element.Attribute("Value") ?? (string?)element.Attribute("Label") ?? (string?)element.Attribute("Kind") ?? (string?)element.Elements().FirstOrDefault()?.Attribute("Text")
             ?? element.Name.LocalName;
         said = said.Length == 1 && said[0] > 127 ? "Icon" : said;
         return said.Length > 13 ? said[..12] + "…" : said;
