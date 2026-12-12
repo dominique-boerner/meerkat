@@ -1,0 +1,14 @@
+<!--
+  The components a plugin builds its pages from, live in the browser: the stories of
+  tools/Storybook/Stories, drawn with the theme of the contracts, in the look that is chosen, and
+  drawn anew as their XAML is changed.
+-->
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Meerkat.Storybook.App"
+             x:ClassModifier="internal"
+             RequestedThemeVariant="Dark">
+    <Application.Styles>
+        <StyleInclude Source="avares://Meerkat.Abstractions/Themes/OverlayTheme.axaml" />
+    </Application.Styles>
+</Application>

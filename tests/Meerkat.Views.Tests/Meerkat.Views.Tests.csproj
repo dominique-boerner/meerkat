@@ -28,8 +28,12 @@
     <Compile Include="../Meerkat.Tests/Notes/NotesFakes.cs;../Meerkat.Tests/Git/GitFakes.cs;../Meerkat.Tests/Docker/Fakes.cs;../Meerkat.Tests/App/UpdateFakes.cs;../Meerkat.Tests/Server/ServerFakes.cs" LinkBase="Shared" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The stories of the storybook and what reads them, so that every story is drawn here as the browser draws it. -->
-    <Compile Include="../../tools/Storybook/Stories.cs;../../tools/Storybook/StoryAccounts.cs" LinkBase="Storybook" />
+    <!--
+      The stories of the storybook and what reads them, so that every story is drawn here as the browser draws it;
+      and its page with what it shows, so that choosing a story, the search and the look are tested without a browser.
+    -->
+    <Compile Include="../../tools/Storybook/Stories.cs;../../tools/Storybook/StoryAccounts.cs;../../tools/Storybook/StoryView.cs;../../tools/Storybook/StorybookViewModel.cs;../../tools/Storybook/StoryPage.axaml.cs" LinkBase="Storybook" />
+    <AvaloniaXaml Include="../../tools/Storybook/StoryPage.axaml" Link="Storybook/StoryPage.axaml" />
     <EmbeddedResource Include="../../tools/Storybook/Stories/**/*.xml" LogicalName="Stories/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

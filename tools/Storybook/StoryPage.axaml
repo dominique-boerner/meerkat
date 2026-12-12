@@ -1,0 +1,391 @@
+<!--
+  The page of the storybook: the list of the components at the left, the story in the middle, and at
+  the right its XAML to change. What it shows comes from StorybookViewModel; what is repeated is a
+  template here.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:Meerkat.Storybook"
+             x:Class="Meerkat.Storybook.StoryPage"
+             x:ClassModifier="internal"
+             x:DataType="local:StorybookViewModel"
+             x:CompileBindings="True">
+    <UserControl.Resources>
+        <!-- A line of the list at the left. -->
+        <ControlTheme x:Key="Story" TargetType="RadioButton">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+            <Setter Property="FontSize" Value="14.5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="7" Padding="12,8">
+                        <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover">
+                <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
+            </Style>
+            <Style Selector="^:checked">
+                <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+        </ControlTheme>
+        <!-- A tab of the panel at the right. -->
+        <ControlTheme x:Key="Tab" TargetType="RadioButton">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="7"
+                            Padding="12,6">
+                        <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover">
+                <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+            </Style>
+            <Style Selector="^:checked">
+                <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceRaised}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
+                <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+        </ControlTheme>
+        <!-- The XAML to type into: only the caret and what is selected, as the text below it has the colours. -->
+        <ControlTheme x:Key="Bare" TargetType="TextBox">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="Transparent" />
+            <Setter Property="CaretBrush" Value="#FFE6E8EB" />
+            <Setter Property="SelectionBrush" Value="#557CC4FF" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <TextPresenter Name="PART_TextPresenter"
+                                   Text="{TemplateBinding Text, Mode=TwoWay}"
+                                   CaretIndex="{TemplateBinding CaretIndex}"
+                                   SelectionStart="{TemplateBinding SelectionStart}"
+                                   SelectionEnd="{TemplateBinding SelectionEnd}"
+                                   TextWrapping="{TemplateBinding TextWrapping}"
+                                   LineHeight="{TemplateBinding LineHeight}"
+                                   SelectionBrush="{TemplateBinding SelectionBrush}"
+                                   CaretBrush="{TemplateBinding CaretBrush}" />
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
+        <!-- A card of an overview, which leads to its component. -->
+        <ControlTheme x:Key="Card" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="10" ClipToBounds="True">
+                        <ContentPresenter Content="{TemplateBinding Content}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover">
+                <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Accent}" />
+            </Style>
+        </ControlTheme>
+        <!-- The dots a component stands on, so that its own edges show. -->
+        <DrawingBrush x:Key="Dots" TileMode="Tile" DestinationRect="0,0,18,18">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="Transparent">
+                        <GeometryDrawing.Geometry>
+                            <RectangleGeometry Rect="0,0,18,18" />
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#338A919C">
+                        <GeometryDrawing.Geometry>
+                            <EllipseGeometry Center="9,9" RadiusX="0.8" RadiusY="0.8" />
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+    </UserControl.Resources>
+    <UserControl.DataTemplates>
+        <!-- A box of the page in the middle: a line that says what it holds, and below it the same in every look that is shown. -->
+        <DataTemplate DataType="local:BoxViewModel" x:DataType="local:BoxViewModel">
+            <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1" CornerRadius="10" ClipToBounds="True">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1" Padding="16,10">
+                        <TextBlock Text="{Binding Title}" FontSize="13" />
+                    </Border>
+                    <ItemsControl ItemsSource="{Binding Stages}">
+                        <ItemsControl.ItemTemplate>
+                            <!-- What a box shows in one look: the surface of that look, with dots. -->
+                            <DataTemplate x:DataType="local:StageViewModel">
+                                <ThemeVariantScope RequestedThemeVariant="{Binding Look}">
+                                    <Border Background="{DynamicResource Overlay.SurfaceSolid}">
+                                        <Border Background="{StaticResource Dots}" Padding="26,22">
+                                            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                                <local:StoryView Source="{Binding Source}" HorizontalAlignment="Left" />
+                                            </ScrollViewer>
+                                        </Border>
+                                    </Border>
+                                </ThemeVariantScope>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+        <!-- The components of a group as cards; a card leads to its component. -->
+        <DataTemplate DataType="local:CardsViewModel" x:DataType="local:CardsViewModel">
+            <ItemsControl ItemsSource="{Binding Cards}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel ItemSpacing="14" LineSpacing="14" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <!-- The component on dots, and below it its name, what it is for and its key. -->
+                    <DataTemplate x:DataType="local:CardViewModel">
+                        <Button Theme="{StaticResource Card}" Command="{Binding Choose}" Padding="0">
+                            <StackPanel Width="300">
+                                <Border Background="{StaticResource Dots}" Height="120" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1">
+                                    <!-- What is larger than the card is shown smaller, whole; what fits keeps its size. -->
+                                    <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="10">
+                                        <local:StoryView Source="{Binding Shown}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                                    </Viewbox>
+                                </Border>
+                                <StackPanel Margin="14,12,14,14" Spacing="5">
+                                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding Summary}" IsVisible="{Binding HasSummary}" FontSize="12.5" TextWrapping="Wrap" MaxHeight="54" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Overlay.TextMuted}" />
+                                    <TextBlock Text="{Binding Key}" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="11" Foreground="{DynamicResource Overlay.TextMuted}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </DataTemplate>
+        <!-- A key of the theme, and what it is in the dark and in the light look. -->
+        <DataTemplate DataType="local:TokenViewModel" x:DataType="local:TokenViewModel">
+            <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1" CornerRadius="8" Padding="12,10">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="{Binding Key}" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="12.5" FontWeight="SemiBold" />
+                    <ItemsControl ItemsSource="{Binding Values}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="4" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="local:TokenValueViewModel">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Border Background="{Binding Swatch}" IsVisible="{Binding HasSwatch}" Width="13" Height="13" CornerRadius="3" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Text}" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="11.5" Foreground="{DynamicResource Overlay.TextMuted}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+    <Grid Background="{DynamicResource Overlay.SurfaceSolid}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="304" />
+            <ColumnDefinition Width="*" MinWidth="360" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="440" MinWidth="300" MaxWidth="1100" />
+        </Grid.ColumnDefinitions>
+
+        <!-- The components, by their groups. -->
+        <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,1,0">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Margin="18,22,18,4" Spacing="20">
+                    <StackPanel Orientation="Horizontal" Spacing="12" Margin="6,0,0,0">
+                        <Viewbox Width="34" Height="34">
+                            <Canvas Width="100" Height="100">
+                                <Path Stroke="#D9A35F" StrokeThickness="5" StrokeLineCap="Round" StrokeJoin="Round" Data="M70 29.75 A33 33 0 1 1 38 25.26" />
+                                <Path Stroke="#D9A35F" StrokeThickness="5" StrokeLineCap="Round" StrokeJoin="Round" Data="M42 78 C38 62 40 44 44 28 C45 16 50 8 57 8 C63 8 67 11 70 14 L77 17 C79 18 78 21 75 21 C69 21 63 21 60 23 C58 27 58 34 61 40 C63 44 66 46 69 46" />
+                                <Path Stroke="#D9A35F" StrokeThickness="5" StrokeLineCap="Round" StrokeJoin="Round" Data="M62 52 C66 60 66 70 60 78" />
+                            </Canvas>
+                        </Viewbox>
+                        <StackPanel>
+                            <TextBlock Text="Meerkat" FontSize="17" FontWeight="SemiBold" />
+                            <TextBlock Text="Components for plugins" FontSize="13.5" Foreground="{DynamicResource Overlay.TextMuted}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <Panel>
+                        <TextBox x:Name="Find" Text="{Binding Search, Mode=TwoWay}" PlaceholderText="Find a component" FontSize="14" Padding="36,9,74,9" CornerRadius="8" />
+                        <Canvas Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="13,0,0,0" IsHitTestVisible="False">
+                            <Path Stroke="{DynamicResource Overlay.TextMuted}" StrokeThickness="1.5" StrokeLineCap="Round" Data="M11.5 6.5 A5 5 0 1 1 1.5 6.5 A5 5 0 1 1 11.5 6.5 M10.2 10.2 L14.2 14.2" />
+                        </Canvas>
+                        <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,9,0" IsHitTestVisible="False">
+                            <Border Background="{DynamicResource Overlay.SurfaceSolid}" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1" CornerRadius="5" Padding="6,2">
+                                <TextBlock Text="Ctrl" FontSize="11.5" FontWeight="SemiBold" />
+                            </Border>
+                            <Border Background="{DynamicResource Overlay.SurfaceSolid}" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1" CornerRadius="5" Padding="7,2">
+                                <TextBlock Text="K" FontSize="11.5" FontWeight="SemiBold" />
+                            </Border>
+                        </StackPanel>
+                    </Panel>
+                </StackPanel>
+                <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0" Padding="24,13">
+                    <TextBlock Text="{Binding Version}" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="12" Foreground="{DynamicResource Overlay.TextMuted}" />
+                </Border>
+                <ScrollViewer>
+                    <ItemsControl ItemsSource="{Binding Groups}" Margin="12,0,12,20">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="local:GroupViewModel">
+                                <StackPanel>
+                                    <!-- The heading of a group, with how many components it has. -->
+                                    <DockPanel Margin="12,24,12,8" IsVisible="{Binding IsVisible}">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="11.5" Foreground="{DynamicResource Overlay.TextMuted}" />
+                                        <TextBlock Text="{Binding Heading}" FontSize="12" FontWeight="SemiBold" LetterSpacing="1.6" Foreground="{DynamicResource Overlay.TextMuted}" />
+                                    </DockPanel>
+                                    <ItemsControl ItemsSource="{Binding Entries}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="local:EntryViewModel">
+                                                <RadioButton Theme="{StaticResource Story}"
+                                                             GroupName="StorybookStories"
+                                                             Content="{Binding Name}"
+                                                             IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                             IsVisible="{Binding IsVisible}"
+                                                             HorizontalAlignment="Stretch" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <DockPanel Grid.Column="1">
+            <!-- Which story is on, and the look it is shown in. -->
+            <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1" Padding="28,10">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="12">
+                        <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1" CornerRadius="8" Padding="2">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton IsChecked="{Binding IsDark, Mode=TwoWay}" Theme="{DynamicResource Overlay.Segment}" GroupName="StorybookLook" Content="Dark" />
+                                <RadioButton IsChecked="{Binding IsLight, Mode=TwoWay}" Theme="{DynamicResource Overlay.Segment}" GroupName="StorybookLook" Content="Light" />
+                                <RadioButton IsChecked="{Binding IsBoth, Mode=TwoWay}" Theme="{DynamicResource Overlay.Segment}" GroupName="StorybookLook" Content="Side by side" />
+                            </StackPanel>
+                        </Border>
+                        <Button Content="Copy XAML" Click="OnCopy" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding GroupTitle}" Foreground="{DynamicResource Overlay.TextMuted}" VerticalAlignment="Center" />
+                        <TextBlock Text="/" Foreground="{DynamicResource Overlay.TextMuted}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Border IsVisible="{Binding HasKey}" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1" CornerRadius="5" Padding="7,2" Margin="8,0,0,0">
+                            <TextBlock Text="{Binding Key}" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="11.5" Foreground="{DynamicResource Overlay.TextMuted}" />
+                        </Border>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <ScrollViewer>
+                <StackPanel Margin="28,26,28,40" Spacing="18">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{Binding Heading}" FontSize="24" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding Summary}" IsVisible="{Binding HasSummary}" FontSize="14.5" MaxWidth="760" HorizontalAlignment="Left" TextWrapping="Wrap" LineHeight="22" />
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding Content}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="18" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+
+        <!-- What draws the story, to change, with the rules for using it; what its group is about; and the keys it takes from the theme. -->
+        <!-- The edge between the story and the panel, to drag. -->
+        <GridSplitter Grid.Column="2" Width="7" ResizeDirection="Columns" Background="Transparent" Cursor="SizeWestEast" />
+        <Border Grid.Column="3" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1,0,0,0">
+            <DockPanel>
+                <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1" Padding="18,12">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Reset" Click="OnReset" IsVisible="{Binding IsChanged}" VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <RadioButton x:Name="ShowXaml" Theme="{StaticResource Tab}" GroupName="StorybookSide" Content="XAML" IsChecked="True" />
+                            <RadioButton x:Name="ShowNotes" Theme="{StaticResource Tab}" GroupName="StorybookSide" Content="Notes" />
+                            <RadioButton x:Name="ShowTokens" Theme="{StaticResource Tab}" GroupName="StorybookSide" Content="Tokens" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Panel>
+                    <ScrollViewer IsVisible="{Binding #ShowXaml.IsChecked}">
+                        <StackPanel Margin="20" Spacing="12">
+                            <!-- The code is dark in both looks, as an editor is. -->
+                            <ThemeVariantScope RequestedThemeVariant="Dark">
+                                <Border Background="#FF0E1014" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="1" CornerRadius="10" ClipToBounds="True">
+                                  <Panel>
+                                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                        <Panel Margin="18,16">
+                                            <TextBlock x:Name="Code" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="13" LineHeight="21" />
+                                            <TextBox x:Name="Xaml"
+                                                     Text="{Binding Xaml, Mode=TwoWay}"
+                                                     Theme="{StaticResource Bare}"
+                                                     AcceptsReturn="True"
+                                                     AcceptsTab="True"
+                                                     TextWrapping="NoWrap"
+                                                     FontFamily="{DynamicResource Overlay.MonoFont}"
+                                                     FontSize="13"
+                                                     LineHeight="21" />
+                                        </Panel>
+                                    </ScrollViewer>
+                                    <Button Content="Copy" Click="OnCopy" FontSize="12" Padding="9,3" Margin="8" HorizontalAlignment="Right" VerticalAlignment="Top" />
+                                  </Panel>
+                                </Border>
+                            </ThemeVariantScope>
+                            <TextBlock Text="{Binding Problem}" IsVisible="{Binding HasProblem}" Foreground="{DynamicResource Overlay.Danger}" TextWrapping="Wrap" />
+                            <TextBlock Theme="{DynamicResource Overlay.Hint}" TextWrapping="Wrap" Text="Change it, and the story is drawn anew." />
+                            <StackPanel IsVisible="{Binding HasRules}" Margin="0,10,0,0" Spacing="12">
+                                <TextBlock Text="RULES" FontSize="12" FontWeight="SemiBold" LetterSpacing="1.6" Foreground="{DynamicResource Overlay.TextMuted}" />
+                                <ItemsControl ItemsSource="{Binding Rules}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Spacing="9" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <!-- A rule for using a component, as a point of a list. -->
+                                        <DataTemplate x:DataType="x:String">
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Left" Text="•" FontSize="14" Margin="4,0,10,0" Foreground="{DynamicResource Overlay.TextMuted}" />
+                                                <TextBlock Text="{Binding}" FontSize="14" TextWrapping="Wrap" LineHeight="21" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                    <ScrollViewer IsVisible="{Binding #ShowNotes.IsChecked}">
+                        <TextBlock Text="{Binding Notes}" Margin="22,20" FontSize="14" TextWrapping="Wrap" LineHeight="22" />
+                    </ScrollViewer>
+                    <ScrollViewer IsVisible="{Binding #ShowTokens.IsChecked}">
+                        <ItemsControl ItemsSource="{Binding Tokens}" Margin="20">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Spacing="8" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Panel>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>
