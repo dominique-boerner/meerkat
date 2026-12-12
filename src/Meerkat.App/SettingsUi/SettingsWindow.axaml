@@ -1583,21 +1583,19 @@
                                 <!-- For who wants to check: the types and members Meerkat saw, and the libraries of the plugin that do the same. -->
                                 <Border Name="QuestionDetails"
                                         Margin="0,8,0,0"
+                                        Background="{DynamicResource Overlay.FieldSurface}"
                                         BorderBrush="{DynamicResource Overlay.Border}"
                                         BorderThickness="1"
                                         CornerRadius="8"
-                                        Padding="12,6"
+                                        Padding="14,11"
                                         IsVisible="{Binding ShowsDetails}">
-                                    <ItemsControl ItemsSource="{Binding Details}" Focusable="False">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate DataType="local:PluginAbilityLine">
-                                                <Grid ColumnDefinitions="110,*" Margin="0,5">
-                                                    <TextBlock Text="{Binding Chip}" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="11.5" FontWeight="SemiBold" />
-                                                    <TextBlock Grid.Column="1" Text="{Binding Evidence}" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="11.5" Foreground="{DynamicResource Overlay.TextMuted}" TextWrapping="Wrap" />
-                                                </Grid>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
+                                    <!-- As the row of an installed plugin shows it: two groups, a type a line, and where it was found. -->
+                                    <StackPanel>
+                                        <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Margin="0,0,0,3" Text="NEEDS YOUR TRUST" IsVisible="{Binding HasSensitiveDetails}" />
+                                        <ItemsControl ItemsSource="{Binding SensitiveDetails}" ItemTemplate="{StaticResource PluginAbilityRow}" Focusable="False" IsVisible="{Binding HasSensitiveDetails}" />
+                                        <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Margin="0,8,0,3" Text="COMMON" IsVisible="{Binding HasQuietDetails}" />
+                                        <ItemsControl ItemsSource="{Binding QuietDetails}" ItemTemplate="{StaticResource PluginAbilityRow}" Focusable="False" IsVisible="{Binding HasQuietDetails}" />
+                                    </StackPanel>
                                 </Border>
                                 <Border Name="QuestionWarning" Margin="0,14,0,0" Background="{DynamicResource Overlay.Hover}" CornerRadius="8" Padding="12,9" IsVisible="{Binding Warns}">
                                     <TextBlock Text="Plugins run with your rights. Install only plugins you trust." TextWrapping="Wrap" />

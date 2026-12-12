@@ -53,7 +53,7 @@ public sealed partial class PluginQuestionViewModel : ObservableObject
                 ability.Ability.Chip,
                 ability.Ability.IsSensitive,
                 IsUpdate && !before.Contains(ability.Ability.Id),
-                ability.Evidence)),
+                ability.Evidence) { Sources = ability.Sources, Full = ability.Full }),
         ];
         Details = _all;
     }
@@ -115,6 +115,15 @@ public sealed partial class PluginQuestionViewModel : ObservableObject
     public IReadOnlyList<PluginAbilityLine> Details { get; }
 
     public bool HasDetails => Details.Count > 0;
+
+    /// <summary>The same in the two groups the row of an installed plugin shows them in.</summary>
+    public IReadOnlyList<PluginAbilityLine> SensitiveDetails => [.. Details.Where(line => line.IsSensitive)];
+
+    public IReadOnlyList<PluginAbilityLine> QuietDetails => [.. Details.Where(line => !line.IsSensitive)];
+
+    public bool HasSensitiveDetails => SensitiveDetails.Count > 0;
+
+    public bool HasQuietDetails => QuietDetails.Count > 0;
 
     public string DetailsText => ShowsDetails ? "Hide what Meerkat found" : "Show what Meerkat found";
 
