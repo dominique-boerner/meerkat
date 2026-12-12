@@ -20,18 +20,11 @@ public partial class StorybookTests
     // Keys of the theme that are parts of other themes, or what a view has without asking for it.
     private static readonly string[] KeysWithoutStory =
     [
-        "Card", // what a page of settings is built from has no group in the storybook yet
-        "CardSurface", // as above
-        "FieldSurface", // as above
-        "Fold", // as above
         "IconFont", // the font of Overlay.IconButton, which shows it
-        "LinkButton", // as Card
         "ScrollThumb", // a part of the scroll bar
-        "SettingsCard", // as Card
         "SliderFill", // a part of the slider
         "Surface", // the bar and its cards, which the shell draws
         "SurfaceSolid", // the background of a page, which the panel provides
-        "Switch", // as Card
         "SwitchKnob", // a part of the switch
         "SwitchOff", // a part of the switch
         "Text", // the colour a text has without asking
@@ -44,7 +37,6 @@ public partial class StorybookTests
     private static readonly string[] ControlsWithoutStory =
     [
         nameof(AccountInput), // needs the accounts of the app, which XAML alone cannot give
-        "SettingRow", // as the key Card of the theme
     ];
 
     public static TheoryData<string, string> All()

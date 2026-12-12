@@ -1,0 +1,13 @@
+<!--
+  A ToggleButton that opens and closes what is below it, for the settings few change.
+
+  @rule Bind what it opens to its IsChecked. Meerkat folds the options marked IsAdvanced this way by itself.
+  @order 7
+-->
+<StackPanel>
+  <ToggleButton Theme="{DynamicResource Overlay.Fold}"
+                Content="Advanced settings" />
+  <ToggleButton Theme="{DynamicResource Overlay.Fold}"
+                Content="Ignored vulnerabilities"
+                IsChecked="True" />
+</StackPanel>

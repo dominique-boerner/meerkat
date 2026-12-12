@@ -1,0 +1,12 @@
+<!--
+  A Button as a link: something to do that is said in a word, or that leads elsewhere.
+
+  @rule For what stands in a row next to what it is about, such as Remove or Sign in. What a page is there for is a button.
+  @order 6
+-->
+<StackPanel Orientation="Horizontal" Spacing="16">
+  <Button Theme="{DynamicResource Overlay.LinkButton}"
+          Content="Sign in" />
+  <Button Theme="{DynamicResource Overlay.LinkButton}"
+          Content="Open Machines page" />
+</StackPanel>

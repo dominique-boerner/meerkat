@@ -1,0 +1,13 @@
+<!--
+  The surface of a card on a page of the settings: lighter than the page in the dark look, white in the light one.
+
+  @rule Take the theme Overlay.Card or Overlay.SettingsCard, which have it, where a card is what you draw.
+  @order 7
+-->
+<Border Background="{DynamicResource Overlay.CardSurface}"
+        BorderBrush="{DynamicResource Overlay.Border}"
+        BorderThickness="1"
+        CornerRadius="8"
+        Padding="10,6">
+  <TextBlock Text="CardSurface with Border" />
+</Border>

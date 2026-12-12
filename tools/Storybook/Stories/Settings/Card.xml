@@ -1,0 +1,14 @@
+<!--
+  A card: what belongs together, on a surface of its own, with room around it.
+
+  @rule For what is no row of settings, such as a notice or a form. Rows go into Overlay.SettingsCard.
+  @order 5
+-->
+<Border Theme="{DynamicResource Overlay.Card}"
+        Width="420">
+  <StackPanel Spacing="4">
+    <TextBlock Text="No machine yet" FontWeight="SemiBold" FontSize="13" />
+    <TextBlock Theme="{DynamicResource Overlay.Hint}"
+               Text="Enter one on the Machines page." />
+  </StackPanel>
+</Border>

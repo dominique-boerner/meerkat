@@ -1,0 +1,12 @@
+<!--
+  A ToggleButton as a switch: something that is on or off and takes effect by itself.
+
+  @rule For what takes effect later, such as watching something. A check box is for what is done the moment it is ticked, as in a form.
+  @rule It has no text of its own; the row it stands in says what it switches.
+  @order 2
+-->
+<StackPanel Orientation="Horizontal" Spacing="12">
+  <ToggleButton Theme="{DynamicResource Overlay.Switch}"
+                IsChecked="True" />
+  <ToggleButton Theme="{DynamicResource Overlay.Switch}" />
+</StackPanel>

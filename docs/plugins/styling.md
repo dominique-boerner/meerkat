@@ -51,7 +51,8 @@ your own on top of it, use classes and a style in your view: `<TextBlock Classes
 
 Meerkat draws the options of a widget as rows in a card. A section the widget draws itself, in
 `CreateSection()`, is built from the same parts, so it reads as part of the page. They are in the
-contracts since 2.6:
+contracts since 2.6, and the storybook shows them in its group
+[*Settings*](https://dominique-boerner.github.io/meerkat/storybook/?story=Settings/Overview):
 
 ```xml
 <UserControl xmlns="https://github.com/avaloniaui"

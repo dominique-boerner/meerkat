@@ -1,0 +1,22 @@
+<!--
+  One setting: its title, a line below it that says what it does, and at the right the control
+  that sets it.
+
+  @rule The hint says what the setting does, in a sentence. Leave it out where the title says it all.
+  @rule IsChanged marks the row with a dot, for a value that differs from what the widget starts with.
+  @rule A row draws a line above itself. Put rows into a card with the theme Overlay.SettingsCard, where the line of the first lies on the edge.
+  @order 1
+-->
+<StackPanel xmlns:settings="clr-namespace:Meerkat.Abstractions.Settings;assembly=Meerkat.Abstractions"
+            Width="420">
+  <settings:SettingRow Title="Watch the build" Hint="Asks the server once a minute.">
+    <ToggleButton Theme="{DynamicResource Overlay.Switch}"
+                  IsChecked="True" />
+  </settings:SettingRow>
+  <settings:SettingRow Title="Lines of a log" Hint="Changed from what it starts with." IsChanged="True">
+    <TextBox Text="500" Width="80" />
+  </settings:SettingRow>
+  <settings:SettingRow Title="Without a hint">
+    <ToggleButton Theme="{DynamicResource Overlay.Switch}" />
+  </settings:SettingRow>
+</StackPanel>

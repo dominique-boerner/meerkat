@@ -143,7 +143,7 @@ internal static partial class Stories
     // What tells one of several apart: what it says.
     private static string Label(XElement element)
     {
-        var said = (string?)element.Attribute("Content") ?? (string?)element.Attribute("Text") ?? (string?)element.Attribute("PlaceholderText")
+        var said = (string?)element.Attribute("Content") ?? (string?)element.Attribute("Text") ?? (string?)element.Attribute("Title") ?? (string?)element.Attribute("PlaceholderText")
             ?? (string?)element.Attribute("Value") ?? (string?)element.Attribute("Kind") ?? (string?)element.Elements().FirstOrDefault()?.Attribute("Text")
             ?? element.Name.LocalName;
         said = said.Length == 1 && said[0] > 127 ? "Icon" : said;
@@ -151,8 +151,25 @@ internal static partial class Stories
     }
 
     // An icon is written by its code point, as in the file; as a character the editor could not show it.
-    private static string Text(XElement element) =>
-        NonAscii().Replace(element.ToString(), character => string.Create(CultureInfo.InvariantCulture, $"&#x{(int)character.Value[0]:X4};"));
+    private static string Text(XElement element)
+    {
+        // A prefix is declared where the part begins: Avalonia takes a declaration nowhere else, and
+        // written out by itself a part would declare it where it is first used, which may be within.
+        var part = new XElement(element);
+        var used = part.DescendantsAndSelf().Select(inner => inner.Name.Namespace)
+            .Concat(part.DescendantsAndSelf().Attributes().Where(attribute => !attribute.IsNamespaceDeclaration).Select(attribute => attribute.Name.Namespace))
+            .Where(used => used != XNamespace.None)
+            .Distinct();
+        foreach (var name in used)
+        {
+            if (element.GetPrefixOfNamespace(name) is { Length: > 0 } prefix)
+            {
+                part.SetAttributeValue(XNamespace.Xmlns + prefix, name.NamespaceName);
+            }
+        }
+
+        return NonAscii().Replace(part.ToString(), character => string.Create(CultureInfo.InvariantCulture, $"&#x{(int)character.Value[0]:X4};"));
+    }
 
     [GeneratedRegex(@"\A\s*<!--(.*?)-->", RegexOptions.Singleline)]
     private static partial Regex Head();

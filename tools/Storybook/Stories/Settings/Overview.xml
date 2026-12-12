@@ -1,0 +1,25 @@
+<!--
+  What a page of the settings is built from. Meerkat draws the options of a widget with these, so
+  a section a widget draws itself looks like the rows around it.
+
+  @rule Describe a setting as an option where one fits; Meerkat draws it then. These are for the section a list of options cannot say.
+  @order 7
+-->
+<StackPanel xmlns:settings="clr-namespace:Meerkat.Abstractions.Settings;assembly=Meerkat.Abstractions"
+            Spacing="8"
+            Width="420">
+  <Border Theme="{DynamicResource Overlay.SettingsCard}">
+    <StackPanel>
+      <settings:SettingRow Title="Watch the build" Hint="Asks the server once a minute.">
+        <ToggleButton Theme="{DynamicResource Overlay.Switch}"
+                      IsChecked="True" />
+      </settings:SettingRow>
+      <settings:SettingRow Title="Server" Hint="build.example.com">
+        <Button Theme="{DynamicResource Overlay.LinkButton}"
+                Content="Sign in" />
+      </settings:SettingRow>
+    </StackPanel>
+  </Border>
+  <ToggleButton Theme="{DynamicResource Overlay.Fold}"
+                Content="Advanced settings" />
+</StackPanel>

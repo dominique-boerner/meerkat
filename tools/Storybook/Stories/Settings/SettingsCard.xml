@@ -1,0 +1,25 @@
+<!--
+  The card that holds rows of settings.
+
+  @rule What it holds is one panel with the rows in it. Each row draws a line above itself, and the line of the first lies on the edge of the card.
+  @rule A row of your own, such as a machine with its buttons, is a Border with Overlay.Border as its upper edge and a padding of 0,11.
+  @order 4
+-->
+<Border xmlns:settings="clr-namespace:Meerkat.Abstractions.Settings;assembly=Meerkat.Abstractions"
+        Theme="{DynamicResource Overlay.SettingsCard}"
+        Width="420">
+  <StackPanel>
+    <settings:SettingRow Title="This computer" Hint="local" />
+    <Border BorderBrush="{DynamicResource Overlay.Border}"
+            BorderThickness="0,1,0,0"
+            Padding="0,11">
+      <DockPanel>
+        <Button DockPanel.Dock="Right"
+                Theme="{DynamicResource Overlay.LinkButton}"
+                Content="Remove"
+                VerticalAlignment="Center" />
+        <TextBlock Text="build-1" FontSize="13" />
+      </DockPanel>
+    </Border>
+  </StackPanel>
+</Border>

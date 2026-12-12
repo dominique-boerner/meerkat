@@ -1,0 +1,26 @@
+<!--
+  What Meerkat draws from the options of a widget: a switch for WidgetToggleOption, a choice for
+  WidgetChoiceOption and a field for WidgetTextOption, each in a row.
+
+  @rule This is shown to build a section that matches. A setting that is one of these is described as an option, not drawn.
+  @order 3
+-->
+<Border xmlns:settings="clr-namespace:Meerkat.Abstractions.Settings;assembly=Meerkat.Abstractions"
+        Theme="{DynamicResource Overlay.SettingsCard}"
+        Width="420">
+  <StackPanel>
+    <settings:SettingRow Title="Scan images" Hint="Finds known vulnerabilities in the images.">
+      <ToggleButton Theme="{DynamicResource Overlay.Switch}"
+                    IsChecked="True" />
+    </settings:SettingRow>
+    <settings:SettingRow Title="Refresh" Hint="How often the list is read.">
+      <ComboBox SelectedIndex="0" Width="150">
+        <ComboBoxItem Content="Normal" />
+        <ComboBoxItem Content="Economical" />
+      </ComboBox>
+    </settings:SettingRow>
+    <settings:SettingRow Title="Daily scan" Hint="The time of day, such as 09:00.">
+      <TextBox Text="09:00" Width="150" />
+    </settings:SettingRow>
+  </StackPanel>
+</Border>
