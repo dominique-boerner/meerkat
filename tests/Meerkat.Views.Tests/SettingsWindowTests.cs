@@ -877,6 +877,40 @@ public sealed class SettingsWindowTests : IDisposable
         window.Close();
     });
 
+    // The row of an installed plugin says what Meerkat found in its code: a word each, spelled out by "Details".
+    [Fact]
+    public Task TheRowOfAPlugin_SaysWhatItCanDo_AndSpellsItOutOnRequest() => Headless.Run(() =>
+    {
+        var root = Directory.CreateTempSubdirectory("meerkat-settings-").FullName;
+        Directory.CreateDirectory(Path.Combine(root, "Acme.Deploys"));
+
+        // The code of Meerkat itself stands in for that of a plugin: it does nearly all there is.
+        var code = Meerkat.Platform.Plugins.AssemblyInspection.Read(File.ReadAllBytes(typeof(PluginViewModel).Assembly.Location))!;
+        var found = Meerkat.Platform.Plugins.PluginFindings.Of("Acme.Deploys", new Dictionary<string, Meerkat.Platform.Plugins.AssemblyFacts> { ["Acme.Deploys.dll"] = code });
+        var plugin = new PluginViewModel(Assert.Single(new Meerkat.App.Plugins.PluginCatalog([root]).Plugins), found: found);
+        var (window, viewModel) = Show(plugins: [plugin]);
+
+        viewModel.SelectPlugins();
+        Headless.Settle(window);
+
+        var texts = Texts(window);
+        Assert.Contains("What this plugin can do", texts);
+        Assert.Contains("Starts programs", texts);
+        Assert.Contains("Files", texts);
+        Assert.DoesNotContain("Start programs on this computer", texts);
+        Picture(window, "plugin-abilities");
+
+        plugin.ToggleAbilitiesCommand.Execute(null);
+        Headless.Settle(window);
+
+        texts = Texts(window);
+        Assert.Contains("Start programs on this computer", texts);
+        Assert.Contains("Hide details", texts);
+        Assert.DoesNotContain("Starts programs", texts);
+        Picture(window, "plugin-abilities-details");
+        window.Close();
+    });
+
     [Fact]
     public Task PluginsPage_ShowsWhatIsInstalled_WhereNoRegistryWasHandedOver() => Headless.Run(() =>
     {

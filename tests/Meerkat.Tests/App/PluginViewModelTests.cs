@@ -82,6 +82,34 @@ public sealed class PluginViewModelTests
         Assert.True(named.CanOpenRepository);
     }
 
+    // The row of a plugin says what Meerkat found in its code: a word each, and spelled out on request.
+    [Fact]
+    public void TheRowOfAPlugin_SaysWhatItCanDo_TheSensitiveFirst()
+    {
+        var folder = Path.Combine(AppContext.BaseDirectory, "plugins", "Meerkat.Plugins.Sample");
+        var plugin = new PluginCatalog([Path.GetDirectoryName(folder)!]).Plugins.Single(plugin => plugin.Name == "Meerkat.Plugins.Sample");
+        var found = Meerkat.Platform.Plugins.PluginFindings.ReadFolder(folder, plugin.Name);
+
+        var card = new PluginViewModel(plugin, found: found);
+
+        Assert.True(card.ShowsAbilities);
+        Assert.Equal(PluginAbilities.Of(found).Select(ability => ability.Ability.Chip), card.Abilities.Select(line => line.Chip));
+        Assert.Equal(card.Abilities.OrderByDescending(line => line.IsSensitive).Select(line => line.Chip), card.Abilities.Select(line => line.Chip));
+        Assert.Equal(card.HasAbilities ? "What this plugin can do" : "Meerkat found nothing in its code that reaches beyond the plugin.", card.AbilitiesTitle);
+
+        Assert.Equal("Details", card.AbilityDetailsText);
+        card.ToggleAbilitiesCommand.Execute(null);
+        Assert.True(card.ShowsAbilityDetails);
+        Assert.Equal("Hide details", card.AbilityDetailsText);
+
+        // Code that could not be read is not code in which nothing was found, and where nobody looked nothing is said.
+        var unread = new PluginViewModel(plugin, found: Meerkat.Platform.Plugins.PluginFindings.Unread);
+        Assert.Equal("Meerkat could not check the code of this plugin.", unread.AbilitiesTitle);
+        Assert.False(unread.HasAbilities);
+        Assert.False(new PluginViewModel(plugin).ShowsAbilities);
+        Assert.Null(new PluginViewModel(plugin).AbilitiesTitle);
+    }
+
     [Fact]
     public void WhatThePluginSays_ComesBeforeWhatTheListSays()
     {

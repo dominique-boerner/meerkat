@@ -7,6 +7,7 @@ using Meerkat.App.Overlay;
 using Meerkat.App.Plugins;
 using Meerkat.App.Settings;
 using Meerkat.Platform;
+using Meerkat.Platform.Plugins;
 using Meerkat.App.Updates;
 
 namespace Meerkat.App.SettingsUi;
@@ -141,8 +142,20 @@ public sealed partial class PluginViewModel : ObservableObject
 
     /// <param name="extensions">What the plugin added to Meerkat besides widgets, a line each.</param>
     /// <param name="listed">What the list of plugins says about it, for a plugin that says nothing about itself.</param>
-    public PluginViewModel(PluginInfo plugin, IReadOnlyList<string>? extensions = null, PluginDescription? listed = null)
+    /// <param name="found">What Meerkat found in the code of the plugin; null where nobody looked.</param>
+    public PluginViewModel(PluginInfo plugin, IReadOnlyList<string>? extensions = null, PluginDescription? listed = null, PluginFindings? found = null)
     {
+        Abilities = found is null
+            ? []
+            : [.. PluginAbilities.Of(found).Select(ability => new PluginAbilityLine(ability.Ability.Text, ability.Ability.Detail, ability.Ability.Chip, ability.Ability.IsSensitive, false, ability.Evidence))];
+        ShowsAbilities = found is not null;
+        AbilitiesTitle = found switch
+        {
+            null => null,
+            { WasRead: false } => "Meerkat could not check the code of this plugin.",
+            _ when Abilities.Count == 0 => "Meerkat found nothing in its code that reaches beyond the plugin.",
+            _ => "What this plugin can do",
+        };
         var description = plugin.Description ?? listed;
         var adds = new[]
         {
@@ -225,6 +238,22 @@ public sealed partial class PluginViewModel : ObservableObject
     /// </summary>
     public Action<bool>? SetRemoval { get; init; }
 
+    /// <summary>What Meerkat found in the code of the plugin that it can do, the sensitive first.</summary>
+    public IReadOnlyList<PluginAbilityLine> Abilities { get; }
+
+    /// <summary>False for a plugin whose code nobody looked into.</summary>
+    public bool ShowsAbilities { get; }
+
+    /// <summary>Stands above what the plugin can do, or says that nothing was found or could be read.</summary>
+    public string? AbilitiesTitle { get; }
+
+    public bool HasAbilities => Abilities.Count > 0;
+
+    /// <summary>True while the row spells out what the plugin can do and what told Meerkat so, in place of a word each.</summary>
+    public bool ShowsAbilityDetails { get; private set; }
+
+    public string AbilityDetailsText => ShowsAbilityDetails ? "Hide details" : "Details";
+
     public bool CanShowSettings => ShowSettings is not null;
 
     /// <summary>What the row says below the name: what the plugin does, or else what it added.</summary>
@@ -274,6 +303,14 @@ public sealed partial class PluginViewModel : ObservableObject
 
     [RelayCommand]
     private void Settings() => ShowSettings?.Invoke();
+
+    [RelayCommand]
+    private void ToggleAbilities()
+    {
+        ShowsAbilityDetails = !ShowsAbilityDetails;
+        OnPropertyChanged(nameof(ShowsAbilityDetails));
+        OnPropertyChanged(nameof(AbilityDetailsText));
+    }
 
     [RelayCommand]
     private void Folder() => OpenFolder?.Invoke(Directory);

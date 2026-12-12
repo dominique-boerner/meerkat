@@ -16,6 +16,7 @@ using Meerkat.App.SettingsUi;
 using Meerkat.App.Tray;
 using Meerkat.App.Updates;
 using Meerkat.Platform;
+using Meerkat.Platform.Plugins;
 using Meerkat.Platform.Remote;
 using Meerkat.Ssh;
 
@@ -985,7 +986,8 @@ public sealed class OverlayShell(
         PluginViewModel Describe(PluginInfo plugin)
         {
             var widget = _hostedWidgets.FirstOrDefault(hosted => string.Equals(PluginOf(hosted), plugin.Name, StringComparison.OrdinalIgnoreCase));
-            return new PluginViewModel(plugin, apps.Describe(plugin.Name), registry.Find(plugin.Name))
+            // Read from the folder each time the settings open: it is what is installed now, by the rules of this Meerkat.
+            return new PluginViewModel(plugin, apps.Describe(plugin.Name), registry.Find(plugin.Name), PluginFindings.ReadFolder(plugin.Directory, plugin.Name))
             {
                 Icon = widget is { Widget.Icon.Length: > 0 } ? widget.Widget.Icon : PluginViewModel.DefaultIcon,
                 ShowSettings = widget is null ? null : () => viewModel?.SelectWidget(widget.Entry.Id),
