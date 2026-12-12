@@ -151,13 +151,17 @@ public sealed partial class PluginViewModel : ObservableObject
     /// <param name="found">What Meerkat found in the code of the plugin; null where nobody looked.</param>
     public PluginViewModel(PluginInfo plugin, IReadOnlyList<string>? extensions = null, PluginDescription? listed = null, PluginFindings? found = null)
     {
-        Abilities = found is null
-            ? []
-            : [.. PluginAbilities.Of(found).Select(ability => new PluginAbilityLine(ability.Ability.Text, ability.Ability.Detail, ability.Ability.Chip, ability.Ability.IsSensitive, false, ability.Evidence) { Sources = ability.Sources, Full = ability.Full })];
+        var description = plugin.Description ?? listed;
+
+        // What the author declared is said by the file the plugin brings. That file may leave it out, and the
+        // entry of the list, which the question before the installation showed, says it then.
+        AbilityReport = found is null ? [] : PluginAbilityLine.Of(found, plugin.Description?.Capabilities ?? listed?.Capabilities);
+        Abilities = [.. AbilityReport.Where(ability => ability.IsFound)];
         SensitiveAbilities = [.. Abilities.Where(ability => ability.IsSensitive)];
         QuietAbilities = [.. Abilities.Where(ability => !ability.IsSensitive)];
+        SensitiveReport = [.. AbilityReport.Where(ability => ability.IsSensitive)];
+        QuietReport = [.. AbilityReport.Where(ability => !ability.IsSensitive)];
         IsUnchecked = found is { WasRead: false };
-        var description = plugin.Description ?? listed;
         var adds = new[]
         {
             plugin.Widgets.Count > 0 ? $"Adds {string.Join(", ", plugin.Widgets)}" : null,
@@ -248,6 +252,23 @@ public sealed partial class PluginViewModel : ObservableObject
     /// <summary>What nearly every plugin does: only counted in the row, and named in what Meerkat found.</summary>
     public IReadOnlyList<PluginAbilityLine> QuietAbilities { get; }
 
+    /// <summary>
+    /// What the table of what Meerkat found lists: what was found, each with the sentence of the author,
+    /// and what the author declared and Meerkat did not find. The words of the row, their count and the
+    /// full list go by <see cref="Abilities"/>, which is what was found and no more.
+    /// </summary>
+    public IReadOnlyList<PluginAbilityLine> AbilityReport { get; }
+
+    /// <summary>The lines of the table that need trust, with what was declared and not found.</summary>
+    public IReadOnlyList<PluginAbilityLine> SensitiveReport { get; }
+
+    /// <summary>The lines of the table that are common, with what was declared and not found.</summary>
+    public IReadOnlyList<PluginAbilityLine> QuietReport { get; }
+
+    public bool HasSensitiveReport => SensitiveReport.Count > 0;
+
+    public bool HasQuietReport => QuietReport.Count > 0;
+
     /// <summary>What the row names, and behind it the link that folds away what Meerkat found.</summary>
     public IReadOnlyList<object> AbilityChips => [.. SensitiveAbilities, PluginAbilityToggle.Instance];
 
@@ -260,7 +281,7 @@ public sealed partial class PluginViewModel : ObservableObject
     /// The link below the words; once they are unfolded it stands behind them. A plugin without words,
     /// which only its page shows, has nothing to stand behind: there the link stays below and reads "Hide".
     /// </summary>
-    public bool OffersAbilityDetails => HasAbilities && (!ShowsAbilityDetails || !HasSensitiveAbilities);
+    public bool OffersAbilityDetails => AbilityReport.Count > 0 && (!ShowsAbilityDetails || !HasSensitiveAbilities);
 
     public bool HasSensitiveAbilities => SensitiveAbilities.Count > 0;
 
@@ -273,7 +294,7 @@ public sealed partial class PluginViewModel : ObservableObject
     /// True where the page of the plugin has something to say about its code: the words of the row, or
     /// for a plugin in which nothing needs trust the link to what Meerkat found alone.
     /// </summary>
-    public bool HasAbilityReport => IsUnchecked || HasAbilities;
+    public bool HasAbilityReport => IsUnchecked || AbilityReport.Count > 0;
 
     /// <summary>
     /// True while all the plugin can do and what told Meerkat so is spelled out. The row and the page

@@ -1,9 +1,11 @@
-using Meerkat.Platform.Plugins;
-
-namespace Meerkat.App.Plugins;
+namespace Meerkat.Platform.Plugins;
 
 /// <summary>Something a plugin can do, in the words the user reads.</summary>
-/// <param name="Id">Identifies it, to tell what a new version can do that the one before could not.</param>
+/// <param name="Id">
+/// Identifies it, to tell what a new version can do that the one before could not, and names it where
+/// the author of a plugin declares it (<see cref="PluginDeclaration"/>). It is part of the format of
+/// the description of a plugin: it is never renamed, also when the text and the chip change.
+/// </param>
 /// <param name="Text">What the plugin can do: "Start programs on this computer".</param>
 /// <param name="Detail">What that means, where the text does not say it; else null.</param>
 /// <param name="Chip">The same in two or three words that begin with what it does, for the row of the plugin: "Reads notes".</param>
@@ -55,6 +57,9 @@ public static class PluginAbilities
         new("network", "Connect to the internet and your network", null, "Uses network", false, [PluginFindings.Network]),
         new("files", "Read and change files", null, "Uses files", false, [PluginFindings.Files]),
     ];
+
+    /// <summary>The ability of an id, as a declaration names it; null for an id this version does not know.</summary>
+    public static PluginAbility? Find(string id) => All.FirstOrDefault(ability => string.Equals(ability.Id, id, StringComparison.Ordinal));
 
     /// <summary>The abilities that were found, in the order of <see cref="All"/>.</summary>
     public static IReadOnlyList<FoundAbility> Of(PluginFindings found) =>

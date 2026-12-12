@@ -148,7 +148,12 @@ public static class PluginRegistry
     }
 
     // And without the line breaks of its file, so that the list is indented as one document.
-    private static XElement WithoutComments(XElement element) => element.HasElements
-        ? new XElement(element.Name, element.Elements().Select(WithoutComments))
-        : new XElement(element.Name, element.Value);
+    // What an element says in an attribute stays, such as the Id of a <Capability>; the namespace is declared once, by the list.
+    private static XElement WithoutComments(XElement element)
+    {
+        var attributes = element.Attributes().Where(attribute => !attribute.IsNamespaceDeclaration).Select(attribute => new XAttribute(attribute));
+        return element.HasElements
+            ? new XElement(element.Name, attributes, element.Elements().Select(WithoutComments))
+            : new XElement(element.Name, attributes, element.Value);
+    }
 }

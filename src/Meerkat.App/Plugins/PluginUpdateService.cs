@@ -1,6 +1,7 @@
 using System.Net.Http;
 using Meerkat.App.Diagnostics;
 using Meerkat.App.Settings;
+using Meerkat.Platform.Plugins;
 
 namespace Meerkat.App.Plugins;
 

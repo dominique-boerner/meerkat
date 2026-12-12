@@ -17,4 +17,20 @@
     <Platform>linux</Platform>
   </Platforms>
   <Contracts>2</Contracts>
+  <!--
+    What the plugin can do, and what for. Meerkat reads from the code of a plugin what it can reach
+    for and says so before it is installed; here you say what the plugin uses it for, in a sentence a
+    user understands, and Meerkat shows that sentence below what it found. The starter reaches for
+    nothing, so the list is empty. Add an entry when the plugin starts to do one of these:
+
+      accounts, secrets, ssh, programs, native-code, loads-code, notes, writes-notes, reports,
+      registry, network, files
+
+    for example:
+      <Capability Id="programs">Runs kubectl to list the pods.</Capability>
+
+    https://dominique-boerner.github.io/meerkat/docs/plugins/publishing/#saying-what-your-plugin-can-do
+  -->
+  <Capabilities>
+  </Capabilities>
 </Plugin>

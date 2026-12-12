@@ -11,6 +11,15 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ### Added
 
+- The author of a plugin can say what the plugin uses something for. Where Meerkat says that a plugin
+  starts programs or reads your notes, the sentence of its author now stands below it, such as "Runs
+  kubectl to list the pods": in the question before a plugin is installed and under *What Meerkat
+  found*. What Meerkat found and the author did not declare is marked *not declared by the author*,
+  and what the author declared and Meerkat did not find is listed as *declared, not seen in the
+  code*. A plugin whose author declares nothing is shown as before. For authors: the description of
+  a plugin gets an optional `<Capabilities>`. Nothing has to be declared, also not for the registry
+  of Meerkat, whose check shows the declaration beside what it found; see
+  [Saying what your plugin can do](https://dominique-boerner.github.io/meerkat/docs/plugins/publishing/#saying-what-your-plugin-can-do).
 - Plugins can be kept up to date. *Keep plugins up to date* on the page *Plugins* is off until you
   switch it on; until then Meerkat asks no list unless you press a button, as before. Switched on,
   Meerkat reads the list at startup and once a day and fetches a later version of a plugin you

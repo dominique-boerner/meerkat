@@ -985,7 +985,52 @@ public sealed class SettingsWindowTests : IDisposable
         Assert.Contains("Uses files", texts);
         Assert.Contains("Hide", texts);
         Assert.Contains(plugin.AbilitiesNote, texts);
+
+        // The plugin declares nothing, and nothing is said about that.
+        Assert.DoesNotContain("not declared by the author", texts);
+        Assert.DoesNotContain("Author", texts);
         Picture(window, "plugin-abilities-details");
+        window.Close();
+    });
+
+    // What the author declared stands beside what Meerkat found, and where the two differ the line says so.
+    [Fact]
+    public Task WhatMeerkatFound_ShowsWhatTheAuthorSays_AndMarksWhatDiffers() => Headless.Run(() =>
+    {
+        var root = Directory.CreateTempSubdirectory("meerkat-settings-").FullName;
+        var folder = Directory.CreateDirectory(Path.Combine(root, "Acme.Deploys")).FullName;
+        File.WriteAllText(
+            Path.Combine(folder, "Acme.Deploys.xml"),
+            "<Plugin xmlns=\"https://dominique-boerner.github.io/meerkat/registry/1\"><Id>Acme.Deploys</Id><Name>Deploys</Name><Author>Acme</Author>" +
+            "<Description>Says which version runs where.</Description><Capabilities>" +
+            "<Capability Id=\"programs\">Runs kubectl to list the pods.</Capability><Capability Id=\"ssh\">Asks your servers which version runs.</Capability>" +
+            "</Capabilities></Plugin>");
+        var found = Meerkat.Platform.Plugins.PluginFindings.Of("Acme.Deploys", new Dictionary<string, Meerkat.Platform.Plugins.AssemblyFacts>
+        {
+            ["Acme.Deploys.dll"] = new("Acme.Deploys", new Version(1, 0), new Dictionary<string, Version>(), new HashSet<string> { "System.Diagnostics.Process", "System.Diagnostics.Process.Start", "System.Net.Http.HttpClient" }, new HashSet<string>()),
+        });
+        var plugin = new PluginViewModel(Assert.Single(new Meerkat.App.Plugins.PluginCatalog([root]).Plugins), found: found);
+        var (window, viewModel) = Show(plugins: [plugin]);
+        viewModel.SelectPlugins();
+        Headless.Settle(window);
+
+        // The row names what was found, as for a plugin that declares nothing.
+        var texts = Texts(window);
+        Assert.Contains("Starts programs", texts);
+        Assert.DoesNotContain("Uses SSH", texts);
+        Assert.DoesNotContain("Runs kubectl to list the pods.", texts);
+        Assert.Contains("+ 1 more · What Meerkat found", texts);
+
+        plugin.ToggleAbilitiesCommand.Execute(null);
+        Headless.Settle(window);
+
+        texts = Texts(window);
+        Assert.Contains("Runs kubectl to list the pods.", texts);
+        Assert.Contains("Uses SSH", texts);
+        Assert.Contains("Asks your servers which version runs.", texts);
+        Assert.Single(texts, text => text == "declared, not seen in the code");
+        Assert.Single(texts, text => text == "not declared by the author");
+        Picture(window, "plugin-abilities-declared");
         window.Close();
     });
 
@@ -1938,7 +1983,7 @@ public sealed class SettingsWindowTests : IDisposable
         var zip = zipped.ToArray();
         var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(zip));
         var installer = new Meerkat.App.Plugins.PluginInstaller(new Download(zip), Path.Combine(root, "plugins-waiting"));
-        var source = new ListSource { Download = $"<Version>1.4.0</Version><Download><Url>https://example.org/Acme.Deploys.zip</Url><Sha256>{hash}</Sha256></Download>" };
+        var source = new ListSource { Download = $"<Version>1.4.0</Version><Download><Url>https://example.org/Acme.Deploys.zip</Url><Sha256>{hash}</Sha256></Download><Capabilities><Capability Id=\"network\">Asks your servers which version runs.</Capability></Capabilities>" };
         var restarts = 0;
         var (window, viewModel) = Show(
             registry: new PluginRegistryViewModel(source, [], "windows", 2, _ => { }, installer: installer),
@@ -1962,6 +2007,12 @@ public sealed class SettingsWindowTests : IDisposable
         Assert.Contains("Install “Deploys”?", Texts(window));
         Assert.Contains("Meerkat could not check its code, so it cannot say what this plugin can do.", Texts(window));
         Assert.Contains("Plugins run with your rights. Install only plugins you trust.", Texts(window));
+
+        // What the list says the author declares stands in the question, in the words of the author.
+        Assert.Contains("Connect to the internet and your network", Texts(window));
+        // Meerkat could not look, so it does not say that it saw nothing of it.
+        Assert.Contains("Asks your servers which version runs.", Texts(window));
+        Assert.DoesNotContain("declared, not seen in the code", Texts(window));
         Assert.Empty(installer.Staged());
         Picture(window, "question");
 
