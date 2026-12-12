@@ -175,9 +175,17 @@ jobs:
       - name: Check that the download starts
         run: |
           mkdir "$RUNNER_TEMP/image" "$RUNNER_TEMP/installed"
-          hdiutil attach "artifacts-macos/Meerkat-$VERSION-osx-$ARCHITECTURE.dmg" -nobrowse -readonly -mountpoint "$RUNNER_TEMP/image"
+          # Where diskutil mounts disk images, hdiutil warns that its attach and detach are
+          # deprecated; an older macOS has only hdiutil.
+          if diskutil image attach --help > /dev/null 2>&1; then
+            diskutil image attach --readOnly --nobrowse --mountPoint "$RUNNER_TEMP/image" "artifacts-macos/Meerkat-$VERSION-osx-$ARCHITECTURE.dmg"
+            eject=(diskutil eject)
+          else
+            hdiutil attach "artifacts-macos/Meerkat-$VERSION-osx-$ARCHITECTURE.dmg" -nobrowse -readonly -mountpoint "$RUNNER_TEMP/image"
+            eject=(hdiutil detach)
+          fi
           ditto "$RUNNER_TEMP/image/Meerkat.app" "$RUNNER_TEMP/installed/Meerkat.app"
-          hdiutil detach "$RUNNER_TEMP/image"
+          "${eject[@]}" "$RUNNER_TEMP/image"
           pwsh ./build/Test-Start.ps1 -Executable "$RUNNER_TEMP/installed/Meerkat.app/Contents/MacOS/Meerkat"
 
       # A program macOS ends, for what the hardened runtime does not allow, writes nothing itself.
