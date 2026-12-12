@@ -1,4 +1,4 @@
-﻿name: CI
+﻿name: Check
 
 on:
   push:
@@ -55,10 +55,11 @@ jobs:
         run: dotnet test Meerkat.slnx --configuration Release --no-build
 
       # The tests take Meerkat apart; this starts what was built, with the windows, the tray and the
-      # shortcuts of the system, and tells it to open its panel, to search, and to quit.
+      # shortcuts of the system, and tells it to open its panel, to search, and to quit. It is given
+      # the sample plugin the tests built, as "Check a plugin" gives it the plugin of somebody else.
       - name: Check that Meerkat starts
         shell: pwsh
-        run: ./build/Test-Start.ps1
+        run: ./build/Test-Start.ps1 -Plugin tests/Meerkat.Tests/bin/Release/net10.0/plugins/Meerkat.Plugins.Sample
 
       # What plugins are built against must not change without ContractVersion: the package of a
       # version that is on nuget.org cannot be replaced.
@@ -113,7 +114,7 @@ jobs:
         run: dotnet build src/Meerkat.App/Meerkat.App.csproj --configuration Release
 
       - name: Check that Meerkat starts
-        run: dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24 -noreset" pwsh ./build/Test-Start.ps1
+        run: dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24 -noreset" pwsh ./build/Test-Start.ps1 -Plugin tests/Meerkat.Tests/bin/Release/net10.0/plugins/Meerkat.Plugins.Sample
 
       # The downloads of a release for Linux, built as a release builds them: what only a release runs
       # would otherwise break unseen. The one that brings its runtime is extracted and started.

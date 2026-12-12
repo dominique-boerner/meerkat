@@ -1,4 +1,4 @@
-name: Sample plugin
+name: "Release: sample plugin"
 
 # Pushing a tag such as sample-v1.0.0 builds samples/Meerkat.Plugins.Sample and publishes it as a
 # release of its own: a zip with the files of the plugin at its top, which is what an entry of the

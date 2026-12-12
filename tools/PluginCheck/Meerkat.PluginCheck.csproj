@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Looks at the download an entry of the registry names, without running anything of it, and
+    writes what it found as a report. How it is called stands at the head of Program.cs and in
+    registry/README.md.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Meerkat.PluginCheck</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Registry\Meerkat.Registry.csproj" />
+    <!-- The contracts as main has them: a plugin is checked against their versions. -->
+    <ProjectReference Include="..\..\src\Meerkat.Abstractions\Meerkat.Abstractions.csproj" />
+    <ProjectReference Include="..\..\src\Meerkat.Ssh\Meerkat.Ssh.csproj" />
+  </ItemGroup>
+</Project>

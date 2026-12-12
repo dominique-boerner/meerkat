@@ -102,6 +102,15 @@ the `Id` is not taken. The same check runs with:
 dotnet run --project tools/Registry -- check registry
 ```
 
+An entry that names a download is looked at further: that the file has the `Sha256`, that the zip
+has `<Id>.dll` and `<Id>.xml` at its top and no contracts in it, that the assembly states the
+`Version` and is built against the `Contracts` of the entry, that the download is a file of a
+release of the `Repository`, and that a Meerkat built from `main` loads the plugin on the systems
+the entry names. What the plugin can do, such as starting programs or using the network, is
+listed for whoever reviews the pull request. The report is left as a comment on the pull request;
+what is looked at, and how to run it before you open the pull request, is in
+[the README of the registry](https://github.com/dominique-boerner/meerkat/blob/main/registry/README.md#what-is-looked-at-before-a-plugin-is-listed).
+
 Once the pull request is merged, the entry is part of
 `https://dominique-boerner.github.io/meerkat/registry/PluginList.xml`, which is built from all of
 them. The page *Plugins* of the settings shows that list once the user asks for it, and keeps what

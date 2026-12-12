@@ -65,8 +65,8 @@ changing something a plugin may use raises the major number, and is only done fo
   that may only be read".
 - The description says why the change is needed, what it changes, and how it was tested. If
   something could not be tried, say so.
-- The workflow *CI* builds and tests every pull request. It has to pass.
-- The workflow *macOS* tests a pull request only when it changes what is particular to macOS, and
+- The workflow *Check* builds and tests every pull request. It has to pass.
+- The workflow *Check on macOS* tests a pull request only when it changes what is particular to macOS, and
   everything once it is on `main`. On a branch of this repository it can be started by hand.
 
 ## A widget for Meerkat, or a plugin?
