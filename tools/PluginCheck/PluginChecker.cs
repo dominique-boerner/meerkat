@@ -5,6 +5,7 @@ using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 using Meerkat.Abstractions;
+using Meerkat.Platform.Plugins;
 using Meerkat.Registry;
 using Meerkat.Ssh;
 
@@ -67,27 +68,6 @@ public sealed class PluginChecker(IPluginSources sources, IReadOnlyDictionary<st
     private const int MaxListed = 20;
 
     private static readonly XNamespace Ns = PluginRegistry.Namespace;
-
-    // What a plugin can reach for, by what it refers to. A name stands for the type and all of its members.
-    private static readonly (string Kind, string[] Names)[] Kinds =
-    [
-        ("Starts programs", ["System.Diagnostics.Process", "System.Diagnostics.ProcessStartInfo"]),
-        ("Uses the network", ["System.Net"]),
-        ("Reads or writes files", ["System.IO.File", "System.IO.Directory", "System.IO.FileInfo", "System.IO.DirectoryInfo", "System.IO.FileStream", "System.IO.FileSystemWatcher", "System.IO.DriveInfo"]),
-        ("Uses the registry of Windows", ["Microsoft.Win32.Registry", "Microsoft.Win32.RegistryKey"]),
-        ("Loads code while it runs", ["System.Reflection.Assembly.Load", "System.Reflection.Assembly.LoadFrom", "System.Reflection.Assembly.LoadFile", "System.Runtime.Loader.AssemblyLoadContext", "System.Reflection.Emit", "System.Runtime.InteropServices.NativeLibrary"]),
-        ("Asks Meerkat for the accounts", ["Meerkat.Abstractions.Accounts.IMeerkatAccounts", "Meerkat.Abstractions.IMeerkatApp.get_Accounts"]),
-        ("Asks Meerkat for the secret store", ["Meerkat.Abstractions.IWidgetSecretStore"]),
-
-        // What the user wrote and what the widgets know of their work: said apart from files, as it is theirs.
-        ("Reads the notes", ["Meerkat.Abstractions.Notes.IMeerkatNotes.ListNotes", "Meerkat.Abstractions.Notes.IMeerkatNotes.SearchNotes", "Meerkat.Abstractions.Notes.NoteContext.get_FilePath", "Meerkat.Abstractions.Notes.NoteSummary", "Meerkat.Abstractions.Notes.NoteMatch"]),
-        ("Writes notes", ["Meerkat.Abstractions.Notes.IMeerkatNotes.AddQuickNote", "Meerkat.Abstractions.Notes.IMeerkatNotes.CreateNote"]),
-        ("Adds to the menu of a note", ["Meerkat.Abstractions.Notes.IMeerkatNotes.get_NoteMenu"]),
-        ("Reads what the widgets report", ["Meerkat.Abstractions.IMeerkatReports.All", "Meerkat.Abstractions.IMeerkatReports.add_Changed", "Meerkat.Abstractions.WidgetReportSource"]),
-        ("Adds actions to what the widgets report", ["Meerkat.Abstractions.IMeerkatReports.get_Actions"]),
-        ("Asks Meerkat for the machines", ["Meerkat.Abstractions.IMeerkatMachines", "Meerkat.Abstractions.IMeerkatApp.get_Machines", "Meerkat.Abstractions.IMachineActions", "Meerkat.Abstractions.IWidgetMachineActions"]),
-        ("Uses SSH", ["Meerkat.Ssh"]),
-    ];
 
     /// <summary>The contracts with the version this repository has of each.</summary>
     public static IReadOnlyDictionary<string, Version> OfferedHere { get; } = new[] { typeof(IOverlayWidget).Assembly, typeof(ISshClient).Assembly }
@@ -334,19 +314,9 @@ public sealed class PluginChecker(IPluginSources sources, IReadOnlyDictionary<st
         // What the plugin itself calls is named; of the libraries it brings, only that they do.
         var own = id + ".dll";
         var findings = new List<string>();
-        foreach (var (kind, names) in Kinds)
+        foreach (var found in PluginFindings.Of(id, assemblies).Found.Where(found => found.Kind.Id != PluginFindings.NativeCode))
         {
-            bool Matches(string call) => names.Any(name => call == name || call.StartsWith(name + ".", StringComparison.Ordinal));
-
-            var matched = assemblies.TryGetValue(own, out var plugin) ? plugin.Calls.Where(Matches).ToList() : [];
-
-            // A member says more than its type, which is then left out.
-            var shown = matched.Where(call => !matched.Any(other => other.StartsWith(call + ".", StringComparison.Ordinal))).Order(StringComparer.Ordinal).ToList();
-            var libraries = assemblies.Where(assembly => assembly.Key != own && assembly.Value.Calls.Any(Matches)).Select(assembly => assembly.Key).Order(StringComparer.Ordinal).ToList();
-            if (shown.Count > 0 || libraries.Count > 0)
-            {
-                findings.Add($"**{kind}:** {Join(shown.Count > 0 ? Listed(shown) : null, libraries.Count > 0 ? $"a library it brings does: {Listed(libraries)}" : null)}");
-            }
+            findings.Add($"**{found.Kind.Title}:** {Join(found.Calls.Count > 0 ? Listed(found.Calls) : null, found.Libraries.Count > 0 ? $"a library it brings does: {Listed(found.Libraries)}" : null)}");
         }
 
         var imports = assemblies.SelectMany(assembly => assembly.Value.NativeImports.Select(import => assembly.Key == own ? import : $"{import} (in {assembly.Key})")).Order(StringComparer.Ordinal).ToList();

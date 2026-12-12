@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Xml.Linq;
 using Meerkat.PluginCheck;
+using Meerkat.Platform.Plugins;
 using Meerkat.Registry;
 
 namespace Meerkat.Tests.PluginCheck;

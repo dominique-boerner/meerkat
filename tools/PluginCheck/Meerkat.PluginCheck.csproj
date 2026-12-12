@@ -12,6 +12,7 @@
     <ProjectReference Include="..\Registry\Meerkat.Registry.csproj" />
     <!-- The contracts as main has them: a plugin is checked against their versions. -->
     <ProjectReference Include="..\..\src\Meerkat.Abstractions\Meerkat.Abstractions.csproj" />
+    <ProjectReference Include="..\..\src\Meerkat.Platform\Meerkat.Platform.csproj" />
     <ProjectReference Include="..\..\src\Meerkat.Ssh\Meerkat.Ssh.csproj" />
   </ItemGroup>
 </Project>

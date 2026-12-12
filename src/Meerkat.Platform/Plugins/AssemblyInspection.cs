@@ -1,7 +1,7 @@
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 
-namespace Meerkat.PluginCheck;
+namespace Meerkat.Platform.Plugins;
 
 /// <summary>What an assembly says about itself in its metadata. Nothing of it is loaded or run.</summary>
 /// <param name="Version">The version the assembly states.</param>
