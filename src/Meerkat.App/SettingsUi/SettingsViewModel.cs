@@ -153,8 +153,9 @@ public sealed partial class PluginViewModel : ObservableObject
     {
         var description = plugin.Description ?? listed;
 
-        // What the author declared is said by the description that names the plugin: its own, or else that of the list.
-        AbilityReport = found is null ? [] : PluginAbilityLine.Of(found, description?.Capabilities);
+        // What the author declared is said by the file the plugin brings. That file may leave it out, and the
+        // entry of the list, which the question before the installation showed, says it then.
+        AbilityReport = found is null ? [] : PluginAbilityLine.Of(found, plugin.Description?.Capabilities ?? listed?.Capabilities);
         Abilities = [.. AbilityReport.Where(ability => ability.IsFound)];
         SensitiveAbilities = [.. Abilities.Where(ability => ability.IsSensitive)];
         QuietAbilities = [.. Abilities.Where(ability => !ability.IsSensitive)];

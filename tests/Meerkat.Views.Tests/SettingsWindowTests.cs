@@ -2010,8 +2010,9 @@ public sealed class SettingsWindowTests : IDisposable
 
         // What the list says the author declares stands in the question, in the words of the author.
         Assert.Contains("Connect to the internet and your network", Texts(window));
+        // Meerkat could not look, so it does not say that it saw nothing of it.
         Assert.Contains("Asks your servers which version runs.", Texts(window));
-        Assert.Contains("declared, not seen in the code", Texts(window));
+        Assert.DoesNotContain("declared, not seen in the code", Texts(window));
         Assert.Empty(installer.Staged());
         Picture(window, "question");
 

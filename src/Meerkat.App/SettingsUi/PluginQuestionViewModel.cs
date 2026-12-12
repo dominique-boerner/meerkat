@@ -35,10 +35,16 @@ public sealed record PluginAbilityLine(string Text, string? Detail, string Chip,
     /// <summary>True for what the author declared and Meerkat did not find: a plugin may reach for it in a way Meerkat cannot see.</summary>
     public bool IsNotSeen { get; init; }
 
-    /// <summary>True for what was found in the code, declared or not.</summary>
-    public bool IsFound => !IsNotSeen;
+    /// <summary>
+    /// True for what the author declared of a plugin whose code Meerkat could not read. Nobody looked,
+    /// so the sentence stands for itself: it is neither found nor "not seen".
+    /// </summary>
+    public bool IsUnchecked { get; init; }
 
-    /// <summary>Where the declaration and the code differ, in the words the line is marked with; null where they agree or nothing was declared.</summary>
+    /// <summary>True for what was found in the code, declared or not.</summary>
+    public bool IsFound => !IsNotSeen && !IsUnchecked;
+
+    /// <summary>Where the declaration and the code differ, in the words the line is marked with; null where they agree, nothing was declared or the code could not be read.</summary>
     public string? DeclarationNote => IsNotDeclared ? NotDeclaredNote : IsNotSeen ? NotSeenNote : null;
 
     public bool HasDeclarationNote => DeclarationNote is not null;
@@ -71,10 +77,12 @@ public sealed record PluginAbilityLine(string Text, string? Detail, string Chip,
             else if (sentence is not null)
             {
                 // Not found, so not new either: an update asks about what its code can do more, not about what is said of it.
+                // Where the code could not be read nobody looked: the sentence is shown, and no word on whether it was seen.
                 lines.Add(new PluginAbilityLine(ability.Text, ability.Detail, ability.Chip, ability.IsSensitive, false, string.Empty)
                 {
                     Declared = sentence.Length > 0 ? sentence : null,
-                    IsNotSeen = true,
+                    IsNotSeen = found.WasRead,
+                    IsUnchecked = !found.WasRead,
                 });
             }
         }

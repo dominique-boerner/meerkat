@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 using Meerkat.Abstractions;
@@ -74,7 +75,7 @@ public sealed record PluginReport(string Id, string? Version, IReadOnlyList<Chec
 /// what it can do, and where it is from. It reads the assemblies and runs nothing of them. The entry and
 /// the download come from whoever wrote the plugin, so nothing in them is taken on trust.
 /// </summary>
-public sealed class PluginChecker(IPluginSources sources, IReadOnlyDictionary<string, Version>? offered = null)
+public sealed partial class PluginChecker(IPluginSources sources, IReadOnlyDictionary<string, Version>? offered = null)
 {
     // The limits Meerkat itself has when it installs a plugin.
     public const int MaxDownloadBytes = 100 * 1024 * 1024;
@@ -345,8 +346,8 @@ public sealed class PluginChecker(IPluginSources sources, IReadOnlyDictionary<st
 
     /// <summary>
     /// What the plugin can reach for, read from what its assemblies refer to, held against what its
-    /// author declares. What was found is listed and not judged; what needs trust and is not declared
-    /// is a problem, as the author has to say what the plugin uses it for.
+    /// author declares. What was found is listed and not judged, and so is the declaration: an author
+    /// may leave it out, in whole or in part, and the report then says so for the review to read.
     /// </summary>
     /// <param name="id">The id of the plugin, whose assembly is the plugin itself; the others are libraries it brings.</param>
     /// <param name="assemblies">The assemblies of the download, by their file names.</param>
@@ -389,9 +390,15 @@ public sealed class PluginChecker(IPluginSources sources, IReadOnlyDictionary<st
             }
 
             table.Add($"| {ability.Text} (`{ability.Id}`) | {(ability.IsSensitive ? "needs trust" : "common")} | {(isFound ? "yes" : "**no**")} | {(isDeclared ? "yes" : "**no**")} | {(isDeclared ? Verbatim(sentence!) : string.Empty)} |");
+            if (declared is null)
+            {
+                // Nothing is declared, which the one line below says; Meerkat marks nothing then either.
+                continue;
+            }
+
             if (isFound && !isDeclared && ability.IsSensitive)
             {
-                problems.Add($"It can **{Lower(ability.Text)}** and the entry does not declare it. What needs trust has to be declared: add `<Capability Id=\"{ability.Id}\">` to the `<Capabilities>` of the entry, with a sentence on what the plugin uses it for. See [Saying what your plugin can do]({DeclarationHelp}).");
+                notes.Add($"Not declared: **{Lower(ability.Text)}** (`{ability.Id}`). It needs trust, and the author does not say what the plugin uses it for; Meerkat marks it “{NotDeclared}”.");
             }
             else if (isFound && !isDeclared)
             {
@@ -410,7 +417,7 @@ public sealed class PluginChecker(IPluginSources sources, IReadOnlyDictionary<st
 
         if (declared is null && seen.Count > 0)
         {
-            notes.Add($"The entry has no `<Capabilities>`, so nothing is declared. See [Saying what your plugin can do]({DeclarationHelp}).");
+            notes.Add($"The entry has no `<Capabilities>`, so nothing is declared. That is up to the author: Meerkat shows the plugin with what it found. See [Saying what your plugin can do]({DeclarationHelp}).");
         }
 
         findings.AddRange(notes);
@@ -445,9 +452,14 @@ public sealed class PluginChecker(IPluginSources sources, IReadOnlyDictionary<st
             };
         }
 
-        // An address is shown and not linked.
-        return cell.ToString().Replace("://", ":&#8203;//", StringComparison.Ordinal).Replace("www.", "www&#8203;.", StringComparison.OrdinalIgnoreCase);
+        // An address is shown and not linked, and "GH-1" refers to no issue.
+        var shown = cell.ToString().Replace("://", ":&#8203;//", StringComparison.Ordinal).Replace("www.", "www&#8203;.", StringComparison.OrdinalIgnoreCase);
+        return IssueReference().Replace(shown, "$0&#8203;");
     }
+
+    // The other way GitHub knows to name an issue, besides the "#" that is handled sign by sign.
+    [GeneratedRegex(@"(?i)\bGH-(?=\d)")]
+    private static partial Regex IssueReference();
 
     private static string Join(string? first, string? second) => first is null ? second! : second is null ? first : $"{first}; {second}";
 

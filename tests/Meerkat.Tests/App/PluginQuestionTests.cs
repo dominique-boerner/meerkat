@@ -67,6 +67,12 @@ public sealed class PluginQuestionTests
         Assert.True(question.IsNeeded);
         Assert.Empty(question.Sensitive.Concat(question.Quiet));
 
+        // What the author declares is shown all the same, and without a word on whether it was seen: nobody looked.
+        var declared = new PluginQuestionViewModel("Deploys", "1.0.0", "Acme", null, PluginFindings.Unread, null, () => { }, [new("ssh", "Asks your servers which version runs.")]);
+        var ssh = Assert.Single(declared.Sensitive);
+        Assert.Equal(("Asks your servers which version runs.", true, false, false, (string?)null), (ssh.Declared, ssh.IsUnchecked, ssh.IsNotSeen, ssh.IsFound, ssh.DeclarationNote));
+        Assert.Equal("Meerkat could not check its code, so it cannot say what this plugin can do.", declared.Intro);
+
         // Also for an update: what cannot be read is never taken for no more than before.
         Assert.True(Question(PluginFindings.Unread, installed: Found(["System.Net.Http.HttpClient"])).IsNeeded);
     }

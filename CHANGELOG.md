@@ -17,8 +17,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
   found*. What Meerkat found and the author did not declare is marked *not declared by the author*,
   and what the author declared and Meerkat did not find is listed as *declared, not seen in the
   code*. A plugin whose author declares nothing is shown as before. For authors: the description of
-  a plugin gets an optional `<Capabilities>`, and a plugin is only listed in the registry of Meerkat
-  if it declares what needs trust; see
+  a plugin gets an optional `<Capabilities>`. Nothing has to be declared, also not for the registry
+  of Meerkat, whose check shows the declaration beside what it found; see
   [Saying what your plugin can do](https://dominique-boerner.github.io/meerkat/docs/plugins/publishing/#saying-what-your-plugin-can-do).
 - Plugins can be kept up to date. *Keep plugins up to date* on the page *Plugins* is off until you
   switch it on; until then Meerkat asks no list unless you press a button, as before. Switched on,

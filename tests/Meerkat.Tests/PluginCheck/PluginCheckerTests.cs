@@ -244,9 +244,9 @@ public sealed class PluginCheckerTests
         Assert.DoesNotContain(step.Findings, finding => finding.Contains("the notes:", StringComparison.Ordinal) || finding.StartsWith("**Writes", StringComparison.Ordinal));
     }
 
-    // What needs trust has to be declared; what is common and not declared is named and stands against nothing.
+    // Nothing has to be declared: what was found and is not declared is named and stands against nothing.
     [Fact]
-    public void WhatNeedsTrustAndIsNotDeclared_IsAProblem_AndWhatIsCommonIsOnlyNamed()
+    public void WhatIsNotDeclared_IsNamedAndIsNoProblem_AlsoWhereItNeedsTrust()
     {
         var assemblies = new Dictionary<string, AssemblyFacts>
         {
@@ -257,18 +257,21 @@ public sealed class PluginCheckerTests
         var empty = PluginChecker.DescribeCapabilities("Acme.Plugin", assemblies, []);
         var declared = PluginChecker.DescribeCapabilities("Acme.Plugin", assemblies, [new("programs", "Runs kubectl to list the pods.")]);
 
-        // An entry without the element declares nothing, as one with an empty element does.
+        // Neither an entry without the element nor one with an empty element fails the check.
         foreach (var step in new[] { silent, empty })
         {
-            var problem = Assert.Single(step.Problems);
-            Assert.Contains("start programs on this computer", problem, StringComparison.Ordinal);
-            Assert.Contains("<Capability Id=\"programs\">", problem, StringComparison.Ordinal);
-            Assert.Contains("publishing/#saying-what-your-plugin-can-do", problem, StringComparison.Ordinal);
+            Assert.Empty(step.Problems);
             Assert.Contains("| Start programs on this computer (`programs`) | needs trust | yes | **no** |  |", step.Table);
         }
 
-        Assert.Contains(silent.Findings, finding => finding.StartsWith("The entry has no `<Capabilities>`", StringComparison.Ordinal));
+        // Without the element one line says that nothing is declared, and where to read how to.
+        var nothing = Assert.Single(silent.Findings, finding => finding.StartsWith("The entry has no `<Capabilities>`", StringComparison.Ordinal));
+        Assert.Contains("publishing/#saying-what-your-plugin-can-do", nothing, StringComparison.Ordinal);
+        Assert.DoesNotContain(silent.Findings, finding => finding.StartsWith("Not declared", StringComparison.Ordinal));
+
+        // An empty element says the plugin does none of it, so what was found is named line by line, as Meerkat marks it.
         Assert.DoesNotContain(empty.Findings, finding => finding.StartsWith("The entry has no `<Capabilities>`", StringComparison.Ordinal));
+        Assert.Contains(empty.Findings, finding => finding.StartsWith("Not declared: **start programs on this computer** (`programs`). It needs trust", StringComparison.Ordinal));
 
         // Declared, the sentence of the author stands beside what the code does, word for word.
         Assert.Empty(declared.Problems);
@@ -321,6 +324,7 @@ public sealed class PluginCheckerTests
     [InlineData("<img src=x> &amp; <!-- -->", "&lt;img src=x&gt; &amp;amp; &lt;\\!-- --&gt;")]
     [InlineData("thanks @octocat, see #1", "thanks @&#8203;octocat, see #&#8203;1")]
     [InlineData("see www.example.org\\now", "see www&#8203;.example.org\\\\now")]
+    [InlineData("fixes GH-123 and gh-7, not GH-x", "fixes GH-&#8203;123 and gh-&#8203;7, not GH-x")]
     public void TheSentenceOfTheAuthor_IsShownAsItWasWritten(string sentence, string cell)
     {
         Assert.Equal(cell, PluginChecker.Verbatim(sentence));

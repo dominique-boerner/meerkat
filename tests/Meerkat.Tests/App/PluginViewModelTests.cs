@@ -186,6 +186,24 @@ public sealed class PluginViewModelTests
         Assert.True(card.QuietReport[0].IsNotDeclared);
         Assert.True(card.QuietReport[1].IsNotSeen);
 
+        // The file a plugin brings may leave the declaration out: the entry of the list says it then, as in the question before.
+        var entry = PluginDescription.Read(System.Xml.Linq.XElement.Parse(
+            Open + "<Id>Acme.Deploys</Id><Name>Deploys</Name><Author>Acme</Author><Description>Says it.</Description><Repository>https://example.org/acme</Repository>" +
+            "<Capabilities><Capability Id=\"programs\">Runs kubectl to list the pods.</Capability></Capabilities></Plugin>"))!;
+        Assert.Equal("Runs kubectl to list the pods.", Installed("<Id>Acme.Deploys</Id><Name>Deploys</Name><Author>Acme</Author><Description>Says it.</Description>").Declared);
+
+        // What the file itself declares goes first, also where it says the plugin does none of it.
+        Assert.Null(Installed("<Id>Acme.Deploys</Id><Name>Deploys</Name><Author>Acme</Author><Description>Says it.</Description><Capabilities />").Declared);
+
+        PluginAbilityLine Installed(string description)
+        {
+            using var other = new TemporaryDirectory();
+            var home = Directory.CreateDirectory(Path.Combine(other.Path, "Acme.Deploys")).FullName;
+            File.WriteAllText(Path.Combine(home, "Acme.Deploys.xml"), Open + description + "</Plugin>");
+            var installed = Assert.Single(new PluginCatalog([other.Path]).Plugins);
+            return new PluginViewModel(installed, listed: entry, found: found).SensitiveReport.Single(line => line.Chip == "Starts programs");
+        }
+
         // The words of the row, their count and the full list are what was found, with or without a declaration.
         Assert.Equal(silent.Abilities.Select(line => line.Chip), card.Abilities.Select(line => line.Chip));
         Assert.Equal(["Starts programs", "Reads notes"], card.SensitiveAbilities.Select(line => line.Chip));

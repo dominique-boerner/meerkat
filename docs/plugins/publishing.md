@@ -63,7 +63,7 @@ each. To have a plugin of yours on it, open a pull request that adds one file, t
 | `Contracts` | The major version of the contracts it is built against. |
 | `Version` | Optional: the version that is offered, as the assembly states it, such as `1.4.0`. |
 | `Download` | Optional: what to fetch to install the plugin, see below. |
-| `Capabilities` | Optional: what the plugin can do and what for, see [Saying what your plugin can do](#saying-what-your-plugin-can-do). What needs trust has to be declared. |
+| `Capabilities` | Optional: what the plugin can do and what for, see [Saying what your plugin can do](#saying-what-your-plugin-can-do). |
 
 A plugin is expected to run on Windows, on Linux and on macOS, as Meerkat does. Name one of them only if the
 plugin is about something the other does not have, and say so in its README; do not name one you
@@ -109,8 +109,8 @@ has `<Id>.dll` and `<Id>.xml` at its top and no contracts in it, that the assemb
 release of the `Repository`, and that a Meerkat built from `main` loads the plugin on the systems
 the entry names. What the plugin can do, such as starting programs or using the network, is
 listed for whoever reviews the pull request, beside what the entry
-[declares](#saying-what-your-plugin-can-do): the check fails where the plugin can do something that
-needs trust and the entry does not declare it. The report is left as a comment on the pull request;
+[declares](#saying-what-your-plugin-can-do). The declaration is optional and the check does not
+fail for one that is missing; it says where the two differ. The report is left as a comment on the pull request;
 what is looked at, and how to run it before you open the pull request, is in
 [the README of the registry](https://github.com/dominique-boerner/meerkat/blob/main/registry/README.md#what-is-looked-at-before-a-plugin-is-listed).
 
@@ -140,9 +140,9 @@ Meerkat found, and it does not say what for. You know what for, and the file the
 `Capabilities`, with a `Capability` for each thing the plugin can do and a sentence on what it
 uses it for.
 
-The element is optional. A plugin without it is shown as before, and nothing is said about a
-declaration that is missing. For a plugin that is to be [listed](#getting-listed) in the registry
-of Meerkat, what needs trust has to be declared, see [below](#where-the-two-differ).
+The element is optional, also for a plugin that is [listed](#getting-listed) in the registry of
+Meerkat. A plugin without it is shown as before, and nothing is said about a declaration that is
+missing. What it gives you is your own sentence where a user decides whether to trust the plugin.
 
 ### What a user sees
 
@@ -261,25 +261,24 @@ Meerkat says that already, right above your sentence.
 | | In Meerkat | In the check of the public registry |
 |---|---|---|
 | Found and declared | Your sentence stands below the ability. | The report shows your sentence beside what was found. |
-| Found, not declared | The line is marked *not declared by the author*. | For what needs trust, the check **fails**. What is common is named and does not fail it. |
+| Found, not declared | The line is marked *not declared by the author*. | It is named and does not fail the check. |
 | Declared, not found | It is listed too, marked *declared, not seen in the code*: a plugin may reach for it in a way Meerkat cannot see. | It is named and does not fail the check. |
-| No `Capabilities` at all | The plugin is shown as before; nothing is said about the declaration. | Everything that was found counts as not declared. |
+| No `Capabilities` at all | The plugin is shown as before; nothing is said about the declaration. | The report says that nothing is declared, and the check does not fail for it. |
+| Code that could not be read | Your sentences are shown as they are, without a word on whether they were seen. | The check fails, for the code and not for the declaration. |
 
 What needs trust are the ids with "yes" in the table above: `accounts`, `secrets`, `ssh`,
-`programs`, `native-code`, `loads-code` and `notes`. A pull request to the registry of Meerkat
-whose plugin can do one of them has to declare it, so that whoever reviews it reads what you say
-beside what the code does. The report of the check has a table for that: each ability, whether it
-was found, whether it is declared, and your sentence word for word.
+`programs`, `native-code`, `loads-code` and `notes`. Nothing of it has to be declared. Where a
+plugin can do one of them, a sentence of yours is what whoever reviews the pull request, and later
+every user, reads beside what the code does. The report of the check has a table for that: each
+ability, whether it was found, whether it is declared, and your sentence word for word.
 
-The check looks at the entries a pull request adds or changes and at no others. An entry that was
-listed before the element existed stays as it is, and gets its declaration with the pull request
-for the next version of its plugin.
+An entry that was listed before the element existed stays as it is, and may get a declaration with
+any later pull request. A [list of your own](#a-list-of-your-own) is read the same way: its entries
+may declare what their plugins can do, and may leave it out.
 
-A [list of your own](#a-list-of-your-own) is not checked this way. Its entries may declare what
-their plugins can do, and Meerkat shows it the same; they may also leave it out.
-
-A new version that reaches for something new needs its `Capability` in the same pull request that
-changes `Version`, `Url` and `Sha256`, and one that no longer needs something loses the line.
+Where a plugin declares, keep the declaration with the code: a new version that reaches for
+something new gets its `Capability` in the pull request that changes `Version`, `Url` and
+`Sha256`, and one that no longer needs something loses the line.
 
 ## A list of your own
 

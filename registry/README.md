@@ -49,12 +49,12 @@ trusted. It fails where one of these does not hold:
    a table for it: for each ability whether it was found in the code, whether it is declared, and
    the sentence of the author word for word, so that the review reads what the author says beside
    what the code does.
-   - What needs trust has to be declared: the check fails where accounts, secrets, SSH, programs,
-     native code, loading code or reading the notes (`accounts`, `secrets`, `ssh`, `programs`,
-     `native-code`, `loads-code`, `notes`) was found and the entry does not declare it. An entry
-     without `Capabilities` declares nothing.
-   - What is common (`writes-notes`, `reports`, `registry`, `network`, `files`) and not declared is
-     named, and does not fail the check.
+   - The declaration is optional. An entry without `Capabilities` declares nothing; the report
+     says so, and the check does not fail for it.
+   - What was found and is not declared by an entry that declares other things is named, with
+     whether it needs trust (`accounts`, `secrets`, `ssh`, `programs`, `native-code`,
+     `loads-code`, `notes`) or is common (`writes-notes`, `reports`, `registry`, `network`,
+     `files`). It does not fail the check either.
    - What is declared and was not found is named too, and does not fail it: a plugin may reach for
      it in a way that is not seen.
    - `<Id>.xml` in the zip may leave `Capabilities` out; where it has them, they are those of the
