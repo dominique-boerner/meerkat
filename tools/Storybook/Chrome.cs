@@ -288,7 +288,10 @@ internal static class Chrome
     public const string CardContent = """
         <StackPanel Width="300">
             <Border x:Name="Dots" Height="120" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1">
-                <ContentControl x:Name="Shown" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                <!-- What is larger than the card is shown smaller, whole; what fits keeps its size. -->
+                <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="10">
+                    <ContentControl x:Name="Shown" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                </Viewbox>
             </Border>
             <StackPanel Margin="14,12,14,14" Spacing="5">
                 <TextBlock x:Name="Name" FontSize="14" FontWeight="SemiBold" />
