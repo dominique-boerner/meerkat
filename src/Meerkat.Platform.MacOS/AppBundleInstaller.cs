@@ -113,9 +113,10 @@ public sealed class AppBundleInstaller(
 
         var mount = Path.Combine(temporaryDirectory ?? Path.GetTempPath(), "meerkat-update-" + Guid.NewGuid().ToString("N")[..12]);
         Directory.CreateDirectory(mount);
-        Require(tools.Run("/usr/bin/hdiutil", ["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount, stagedPath], Long), "The disk image could not be opened");
         try
         {
+            // In here as well, so that the folder is removed again when the image cannot be opened.
+            Require(tools.Run("/usr/bin/hdiutil", ["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount, stagedPath], Long), "The disk image could not be opened");
             var incoming = Path.Combine(mount, Path.GetFileName(bundlePath));
             if (!Directory.Exists(incoming))
             {

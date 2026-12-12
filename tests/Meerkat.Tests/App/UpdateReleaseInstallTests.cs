@@ -64,6 +64,26 @@ public sealed class UpdateReleaseInstallTests : IDisposable
         Assert.Equal([HandedOver], _context.HandOver.Shown);
     }
 
+    // The card is where the button was pressed, so it is where the user looks for what came of it.
+    [Fact]
+    public async Task AfterAnInstallationThatFails_TheCardStays_AndSaysWhy()
+    {
+        _context.Feed.Latest = FakeReleaseFeed.CreateRelease("1.1.0");
+        await _context.Service.CheckAsync(userInitiated: false);
+        _context.Installer.InstallFailure = new InvalidOperationException("The new app is signed by nobody.");
+
+        _context.ViewModel.RestartAndInstallCommand.Execute(null);
+
+        Assert.True(_context.ViewModel.IsCardVisible);
+        Assert.Equal("Meerkat 1.1.0 is downloaded", _context.ViewModel.CardTitle);
+        Assert.Contains("signed by nobody", _context.ViewModel.CardSubtitle, StringComparison.Ordinal);
+
+        // Brought to the download, the user has seen that it is there, and the card goes.
+        _context.ViewModel.RestartAndInstallCommand.Execute(null);
+        Assert.Equal([HandedOver], _context.HandOver.Shown);
+        Assert.False(_context.ViewModel.IsCardVisible);
+    }
+
     [Fact]
     public async Task InstallingWhenMeerkatExits_IsOffered_AndAFailureThenHandsOverToo()
     {
