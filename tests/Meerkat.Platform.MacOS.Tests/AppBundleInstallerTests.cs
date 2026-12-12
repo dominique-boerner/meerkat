@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 
 namespace Meerkat.Platform.MacOS.Tests;
@@ -48,9 +49,12 @@ public sealed class AppBundleInstallerTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => Installer().Install(_image));
     }
 
-    [Fact]
-    public void TheAppOfTheDiskImage_TakesThePlaceOfTheOneThatRuns()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheAppOfTheDiskImage_TakesThePlaceOfTheOneThatRuns(bool diskutilMountsImages)
     {
+        _tools.DiskutilMountsImages = diskutilMountsImages;
         var installer = Installer();
 
         installer.Install(_image);
@@ -58,11 +62,12 @@ public sealed class AppBundleInstallerTests : IDisposable
         Assert.Equal("new", ReadBundle(_bundle));
         Assert.Equal("old", ReadBundle(Aside));
         Assert.False(Directory.Exists(Incoming));
+        var (attach, eject) = diskutilMountsImages
+            ? ("diskutil image attach --readOnly --nobrowse --mountPoint", "diskutil eject")
+            : ("hdiutil attach -nobrowse -readonly -noautoopen -mountpoint", "hdiutil detach");
         Assert.Equal(
-            ["hdiutil attach", "codesign --verify", "codesign --display", "ditto", "hdiutil detach"],
-            _tools.Calls.Where(call => !call.EndsWith(_bundle, StringComparison.Ordinal)).Select(call => call.StartsWith("/usr/bin/ditto ", StringComparison.Ordinal)
-                ? "ditto"
-                : string.Join(' ', call.Split(' ').Take(2)).Replace("/usr/bin/", string.Empty, StringComparison.Ordinal)));
+            ["codesign --display --verbose=2", "diskutil image attach --help", attach, "codesign --verify --deep --strict", "codesign --display --verbose=2", "ditto", eject],
+            _tools.Calls);
         Assert.Empty(Directory.GetDirectories(Path.Combine(_directory.Path, "tmp")));
 
         // The old app is removed at the next start, when nothing runs from it any more.
@@ -72,10 +77,13 @@ public sealed class AppBundleInstallerTests : IDisposable
     }
 
     [Theory]
-    [InlineData("ZZZZZ99999")]
-    [InlineData("not set")]
-    public void AnAppOfAnotherTeam_OrOfNone_IsNotInstalled(string team)
+    [InlineData("ZZZZZ99999", true)]
+    [InlineData("ZZZZZ99999", false)]
+    [InlineData("not set", true)]
+    [InlineData("not set", false)]
+    public void AnAppOfAnotherTeam_OrOfNone_IsNotInstalled(string team, bool diskutilMountsImages)
     {
+        _tools.DiskutilMountsImages = diskutilMountsImages;
         _tools.TeamOfTheImage = team;
 
         var failure = Assert.Throws<InvalidOperationException>(() => Installer().Install(_image));
@@ -84,9 +92,12 @@ public sealed class AppBundleInstallerTests : IDisposable
         AssertUntouched();
     }
 
-    [Fact]
-    public void AnAppWhoseSignatureIsNotValid_IsNotInstalled()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnAppWhoseSignatureIsNotValid_IsNotInstalled(bool diskutilMountsImages)
     {
+        _tools.DiskutilMountsImages = diskutilMountsImages;
         _tools.SignatureIsValid = false;
 
         var failure = Assert.Throws<InvalidOperationException>(() => Installer().Install(_image));
@@ -95,21 +106,29 @@ public sealed class AppBundleInstallerTests : IDisposable
         AssertUntouched();
     }
 
-    [Fact]
-    public void ADiskImageWithoutTheApp_OrOneThatCannotBeOpened_IsNotInstalled()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ADiskImageWithoutTheApp_OrOneThatCannotBeOpened_IsNotInstalled(bool diskutilMountsImages)
     {
+        _tools.DiskutilMountsImages = diskutilMountsImages;
         _tools.ImageHoldsTheApp = false;
         Assert.Contains("holds no Meerkat.app", Assert.Throws<InvalidOperationException>(() => Installer().Install(_image)).Message, StringComparison.Ordinal);
         AssertUntouched();
 
         _tools.ImageOpens = false;
-        Assert.Contains("could not be opened", Assert.Throws<InvalidOperationException>(() => Installer().Install(_image)).Message, StringComparison.Ordinal);
+        var failure = Assert.Throws<InvalidOperationException>(() => Installer().Install(_image));
+        Assert.Contains("could not be opened", failure.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("deprecated", failure.Message, StringComparison.Ordinal);
         AssertUntouched();
     }
 
-    [Fact]
-    public void ADiskImageThatCannotBeOpened_LeavesNoFolderToMountItIn()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ADiskImageThatCannotBeOpened_LeavesNoFolderToMountItIn(bool diskutilMountsImages)
     {
+        _tools.DiskutilMountsImages = diskutilMountsImages;
         _tools.ImageOpens = false;
 
         Assert.Throws<InvalidOperationException>(() => Installer().Install(_image));
@@ -117,9 +136,12 @@ public sealed class AppBundleInstallerTests : IDisposable
         Assert.Empty(Directory.GetDirectories(Path.Combine(_directory.Path, "tmp")));
     }
 
-    [Fact]
-    public void ACopyThatFails_LeavesTheAppThatRunsInPlace()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ACopyThatFails_LeavesTheAppThatRunsInPlace(bool diskutilMountsImages)
     {
+        _tools.DiskutilMountsImages = diskutilMountsImages;
         _tools.CopyFails = true;
 
         Assert.Throws<InvalidOperationException>(() => Installer().Install(_image));
@@ -127,9 +149,12 @@ public sealed class AppBundleInstallerTests : IDisposable
         AssertUntouched();
     }
 
-    [Fact]
-    public void WhatAnEarlierInstallationLeft_IsRemovedBeforeTheNext()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhatAnEarlierInstallationLeft_IsRemovedBeforeTheNext(bool diskutilMountsImages)
     {
+        _tools.DiskutilMountsImages = diskutilMountsImages;
         WriteBundle(Aside, "older");
         WriteBundle(Incoming, "half a copy");
 
@@ -137,6 +162,52 @@ public sealed class AppBundleInstallerTests : IDisposable
 
         Assert.Equal("new", ReadBundle(_bundle));
         Assert.Equal("old", ReadBundle(Aside));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ADiskImageThatIsStillInUse_IsEjectedByForce(bool diskutilMountsImages)
+    {
+        _tools.DiskutilMountsImages = diskutilMountsImages;
+        _tools.VolumeIsInUse = true;
+
+        Installer().Install(_image);
+
+        Assert.Equal("new", ReadBundle(_bundle));
+        string[] ejects = diskutilMountsImages ? ["diskutil eject", "diskutil eject force"] : ["hdiutil detach", "hdiutil detach -force"];
+        Assert.Equal(ejects, _tools.Calls.TakeLast(2));
+        Assert.Empty(Directory.GetDirectories(Path.Combine(_directory.Path, "tmp")));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhichToolMountsDiskImages_IsAskedOnce_AndOnlyToInstall(bool diskutilMountsImages)
+    {
+        _tools.DiskutilMountsImages = diskutilMountsImages;
+        var installer = Installer();
+
+        Assert.True(installer.IsSupported);
+        installer.RemoveLeftovers();
+        Assert.DoesNotContain(_tools.Calls, call => call.Contains("diskutil", StringComparison.Ordinal));
+
+        installer.Install(_image);
+        installer.Install(_image);
+
+        Assert.Single(_tools.Calls, call => call == "diskutil image attach --help");
+    }
+
+    [Fact]
+    public void ADiskutilThatCannotBeStarted_LeavesTheDiskImageToHdiutil()
+    {
+        _tools.DiskutilIsMissing = true;
+
+        Installer().Install(_image);
+
+        Assert.Equal("new", ReadBundle(_bundle));
+        Assert.Contains("hdiutil attach -nobrowse -readonly -noautoopen -mountpoint", _tools.Calls);
+        Assert.Contains("hdiutil detach", _tools.Calls);
     }
 
     [Fact]
@@ -150,8 +221,8 @@ public sealed class AppBundleInstallerTests : IDisposable
         Assert.Null(AppBundleInstaller.TeamOf(_tools, "/x/Unsigned.app"));
     }
 
-    // The real hdiutil, codesign and ditto, with an app and a disk image made for the purpose. The
-    // app is signed ad hoc, which has no team, so the team is given.
+    // The real hdiutil, diskutil, codesign and ditto, with an app and a disk image made for the
+    // purpose. The app is signed ad hoc, which has no team, so the team is given.
     [OnMacOSFact]
     public void OnAMac_TheAppOfARealDiskImageIsVerifiedAndPutInPlace()
     {
@@ -228,12 +299,19 @@ public sealed class AppBundleInstallerTests : IDisposable
 
     private static string ReadBundle(string bundle) => File.ReadAllText(Path.Combine(bundle, "Contents", "MacOS", "Meerkat"));
 
-    /// <summary>Answers like hdiutil, codesign and ditto do, with folders in place of a disk image.</summary>
+    /// <summary>Answers like diskutil, hdiutil, codesign and ditto do, with folders in place of a disk image.</summary>
     private sealed class FakeTools : IToolRunner
     {
+        private const string AttachIsDeprecated = "hdiutil: WARNING: 'hdiutil attach -nobrowse -readonly -mountpoint ...' is deprecated. Please use 'diskutil image attach --mountOptions nobrowse --readOnly --mountPoint ...' instead.\n";
+        private const string DetachIsDeprecated = "hdiutil: WARNING: 'hdiutil detach ...' is deprecated. Please use 'diskutil eject ...' instead.\n";
+
         public Dictionary<string, string> Teams { get; } = [];
 
         public List<string> Calls { get; } = [];
+
+        public bool DiskutilMountsImages { get; set; }
+
+        public bool DiskutilIsMissing { get; set; }
 
         public string TeamOfTheImage { get; set; } = Team;
 
@@ -243,46 +321,48 @@ public sealed class AppBundleInstallerTests : IDisposable
 
         public bool ImageOpens { get; set; } = true;
 
+        public bool VolumeIsInUse { get; set; }
+
         public bool CopyFails { get; set; }
 
         private HashSet<string> Mounted { get; } = [];
 
         public ToolResult Run(string fileName, IReadOnlyList<string> arguments, TimeSpan timeout)
         {
-            Calls.Add($"{fileName} {string.Join(' ', arguments)}");
             var tool = Path.GetFileName(fileName);
+
+            // Without the paths, which differ from one run to the next.
+            Calls.Add(string.Join(' ', arguments.Where(argument => !Path.IsPathRooted(argument)).Prepend(tool)));
+            if (tool == "diskutil" && DiskutilIsMissing)
+            {
+                throw new Win32Exception(2);
+            }
+
+            if (tool == "diskutil" && arguments[0] == "image")
+            {
+                if (!DiskutilMountsImages)
+                {
+                    return new ToolResult(1, string.Empty, "diskutil: did not recognize verb \"image\"; type \"diskutil\" for a list");
+                }
+
+                return arguments[^1] == "--help"
+                    ? new ToolResult(0, "OVERVIEW: Attach a disk image as a device.", string.Empty)
+                    : Attach(arguments, "--mountPoint", string.Empty, "Error: The disk image is corrupted");
+            }
+
+            if (tool == "diskutil" && arguments[0] == "eject")
+            {
+                return Eject(arguments, "force", string.Empty, $"Failed to find disk {arguments[^1]}", "Unmount of disk13 failed: at least one volume could not be unmounted");
+            }
+
             if (tool == "hdiutil" && arguments[0] == "attach")
             {
-                if (!ImageOpens)
-                {
-                    return new ToolResult(1, string.Empty, "hdiutil: attach failed - image not recognized");
-                }
-
-                var mount = arguments[^2];
-                Mounted.Add(mount);
-                if (ImageHoldsTheApp)
-                {
-                    WriteBundle(Path.Combine(mount, "Meerkat.app"), "new");
-                    Teams[Path.Combine(mount, "Meerkat.app")] = TeamOfTheImage;
-                }
-
-                return new ToolResult(0, string.Empty, string.Empty);
+                return Attach(arguments, "-mountpoint", DiskutilMountsImages ? AttachIsDeprecated : string.Empty, "hdiutil: attach failed - image not recognized");
             }
 
             if (tool == "hdiutil" && arguments[0] == "detach")
             {
-                // As the real one answers for a folder nothing is mounted in.
-                if (!Mounted.Remove(arguments[^1]))
-                {
-                    return new ToolResult(1, string.Empty, "hdiutil: detach failed - No such file or directory");
-                }
-
-                foreach (var entry in Directory.GetDirectories(arguments[^1]))
-                {
-                    Directory.Delete(entry, recursive: true);
-                }
-
-                return new ToolResult(0, string.Empty, string.Empty);
+                return Eject(arguments, "-force", DiskutilMountsImages ? DetachIsDeprecated : string.Empty, "hdiutil: detach failed - No such file or directory", "hdiutil: couldn't unmount \"disk13\" - Resource busy");
             }
 
             if (tool == "codesign" && arguments[0] == "--verify")
@@ -317,6 +397,46 @@ public sealed class AppBundleInstallerTests : IDisposable
             }
 
             throw new UnreachableException(fileName);
+        }
+
+        private ToolResult Attach(IReadOnlyList<string> arguments, string mountOption, string warning, string failure)
+        {
+            if (!ImageOpens)
+            {
+                return new ToolResult(1, string.Empty, warning + failure);
+            }
+
+            var mount = arguments.SkipWhile(argument => argument != mountOption).ElementAt(1);
+            Mounted.Add(mount);
+            if (ImageHoldsTheApp)
+            {
+                WriteBundle(Path.Combine(mount, "Meerkat.app"), "new");
+                Teams[Path.Combine(mount, "Meerkat.app")] = TeamOfTheImage;
+            }
+
+            return new ToolResult(0, string.Empty, warning);
+        }
+
+        private ToolResult Eject(IReadOnlyList<string> arguments, string forceOption, string warning, string notMounted, string refusal)
+        {
+            // As the real ones answer for a folder nothing is mounted in.
+            if (!Mounted.Contains(arguments[^1]))
+            {
+                return new ToolResult(1, string.Empty, warning + notMounted);
+            }
+
+            if (VolumeIsInUse && !arguments.Contains(forceOption))
+            {
+                return new ToolResult(1, string.Empty, warning + refusal);
+            }
+
+            Mounted.Remove(arguments[^1]);
+            foreach (var entry in Directory.GetDirectories(arguments[^1]))
+            {
+                Directory.Delete(entry, recursive: true);
+            }
+
+            return new ToolResult(0, string.Empty, warning);
         }
     }
 }

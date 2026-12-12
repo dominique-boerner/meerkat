@@ -66,6 +66,11 @@ public sealed class AppBundleInstaller(
     // Asked once: it starts a program, and the answer does not change while Meerkat runs.
     private readonly Lazy<string?> _team = new(() => bundlePath is null ? null : (teamOf ?? (app => TeamOf(tools, app)))(bundlePath));
 
+    // Asked once as well. Where diskutil mounts disk images, hdiutil warns that its attach and
+    // detach are deprecated, and the warning would stand in front of every reason it gives for a
+    // failure. An older macOS has only hdiutil.
+    private readonly Lazy<bool> _diskutilMountsImages = new(() => DiskutilMountsImages(tools));
+
     /// <summary>
     /// True for an app that is signed with a Developer ID, as a release is, in a folder the user may
     /// write to. A build from the source is signed ad hoc and has no team to compare with; an app in
@@ -116,7 +121,7 @@ public sealed class AppBundleInstaller(
         try
         {
             // In here as well, so that the folder is removed again when the image cannot be opened.
-            Require(tools.Run("/usr/bin/hdiutil", ["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount, stagedPath], Long), "The disk image could not be opened");
+            Require(Attach(stagedPath, mount), "The disk image could not be opened");
             var incoming = Path.Combine(mount, Path.GetFileName(bundlePath));
             if (!Directory.Exists(incoming))
             {
@@ -181,6 +186,18 @@ public sealed class AppBundleInstaller(
         }
     }
 
+    private static bool DiskutilMountsImages(IToolRunner tools)
+    {
+        try
+        {
+            return tools.Run("/usr/sbin/diskutil", ["image", "attach", "--help"], Short).ExitCode == 0;
+        }
+        catch (Exception exception) when (exception is Win32Exception or TimeoutException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
     private static void Require(ToolResult result, string what)
     {
         if (result.ExitCode != 0)
@@ -237,9 +254,9 @@ public sealed class AppBundleInstaller(
     {
         try
         {
-            if (tools.Run("/usr/bin/hdiutil", ["detach", mount], Short).ExitCode != 0)
+            if (Eject(mount, force: false).ExitCode != 0)
             {
-                tools.Run("/usr/bin/hdiutil", ["detach", "-force", mount], Short);
+                Eject(mount, force: true);
             }
 
             if (Directory.Exists(mount))
@@ -252,4 +269,12 @@ public sealed class AppBundleInstaller(
             // The image stays mounted until the user signs out; nothing of the update depends on it.
         }
     }
+
+    private ToolResult Attach(string image, string mount) => _diskutilMountsImages.Value
+        ? tools.Run("/usr/sbin/diskutil", ["image", "attach", "--readOnly", "--nobrowse", "--mountPoint", mount, image], Long)
+        : tools.Run("/usr/bin/hdiutil", ["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount, image], Long);
+
+    private ToolResult Eject(string mount, bool force) => _diskutilMountsImages.Value
+        ? tools.Run("/usr/sbin/diskutil", force ? ["eject", "force", mount] : ["eject", mount], Short)
+        : tools.Run("/usr/bin/hdiutil", force ? ["detach", "-force", mount] : ["detach", mount], Short);
 }
