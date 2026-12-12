@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Plugin xmlns="https://dominique-boerner.github.io/meerkat/registry/1">
+  <Id>ConsiderItDone.Meerkat</Id>
+  <Name>Consider it done</Name>
+  <Author>Dominique Börner</Author>
+  <Description>Hand a task to a pipeline of Claude Code agents and get a pull request: an analyst asks what is unclear, an implementer builds it, a reviewer checks it, a reporter writes it up. Nothing is pushed before you say so.</Description>
+  <Repository>https://github.com/dominique-boerner/consider-it-done</Repository>
+  <Platforms>
+    <Platform>windows</Platform>
+    <Platform>linux</Platform>
+    <Platform>macos</Platform>
+  </Platforms>
+  <Contracts>2</Contracts>
+  <Version>0.1.0</Version>
+  <Download>
+    <Url>https://github.com/dominique-boerner/consider-it-done/releases/download/v0.1.0/ConsiderItDone.Meerkat.zip</Url>
+    <Sha256>b9d31a1586de27af38747490771233a444b1ea28023425bbcd97b767e18d528a</Sha256>
+  </Download>
+</Plugin>
