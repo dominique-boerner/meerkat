@@ -194,7 +194,7 @@
                     <Path IsVisible="{Binding IsSensitive}" Width="11" Height="10" Margin="0,0,5,0" VerticalAlignment="Center" Stretch="Uniform" Stroke="{DynamicResource Overlay.Warning}" StrokeThickness="1.2" StrokeJoin="Round" StrokeLineCap="Round" Data="M8 1.5 L15 14 L1 14 Z M8 6 L8 9.5 M8 11.6 L8 11.7" />
                     <TextBlock FontSize="12.5" FontWeight="Medium" Text="{Binding Chip}" ToolTip.Tip="{Binding Text}" />
                 </StackPanel>
-                <TextBlock Grid.Column="1" Classes="fine" Margin="0,1,0,0" Text="{Binding Evidence}" TextWrapping="Wrap" />
+                <TextBlock Grid.Column="1" Classes="fine" Margin="0,2,0,0" LineHeight="15" Text="{Binding Evidence}" TextWrapping="Wrap" />
             </Grid>
         </DataTemplate>
         <DataTemplate x:Key="PluginAbilityTable" DataType="local:PluginViewModel">
@@ -819,13 +819,22 @@
                                                         <!-- What Meerkat found in the code of the plugin: only what is to be weighed, the rest as a number. -->
                                                         <StackPanel Classes="abilities" Margin="48,8,0,0" IsVisible="{Binding ShowsAbilities}">
                                                             <TextBlock Classes="unread" FontSize="12" Text="Meerkat could not check the code of this plugin." TextWrapping="Wrap" IsVisible="{Binding IsUnchecked}" />
-                                                            <ItemsControl ItemsSource="{Binding SensitiveAbilities}" Margin="-8,0,0,0" Focusable="False" IsVisible="{Binding HasSensitiveAbilities}">
+                                                            <ItemsControl ItemsSource="{Binding AbilityChips}" Margin="-8,0,0,0" Focusable="False" IsVisible="{Binding HasSensitiveAbilities}">
                                                                 <ItemsControl.ItemsPanel>
                                                                     <ItemsPanelTemplate>
                                                                         <WrapPanel />
                                                                     </ItemsPanelTemplate>
                                                                 </ItemsControl.ItemsPanel>
-                                                                <ItemsControl.ItemTemplate>
+                                                                <ItemsControl.DataTemplates>
+                                                                    <!-- What folds the findings away stands behind the words it belongs to. -->
+                                                                    <DataTemplate DataType="local:PluginAbilityToggle">
+                                                                        <Button Theme="{StaticResource ActionLink}"
+                                                                                Margin="10,0,0,4"
+                                                                                VerticalAlignment="Center"
+                                                                                Content="{Binding $parent[ItemsControl].DataContext.AbilityDetailsText}"
+                                                                                Command="{Binding $parent[ItemsControl].DataContext.ToggleAbilitiesCommand}"
+                                                                                IsVisible="{Binding $parent[ItemsControl].DataContext.ShowsAbilityDetails}" />
+                                                                    </DataTemplate>
                                                                     <DataTemplate DataType="local:PluginAbilityLine">
                                                                         <!-- The triangle says it too, for who cannot tell the colours apart. -->
                                                                         <Border Classes="chip ability unreviewed" Margin="8,0,0,4" Padding="7,3" ToolTip.Tip="{Binding Text}">
@@ -835,14 +844,14 @@
                                                                             </StackPanel>
                                                                         </Border>
                                                                     </DataTemplate>
-                                                                </ItemsControl.ItemTemplate>
+                                                                </ItemsControl.DataTemplates>
                                                             </ItemsControl>
                                                             <Button Theme="{StaticResource ActionLink}"
                                                                     HorizontalAlignment="Left"
                                                                     Margin="0,3,0,0"
                                                                     Content="{Binding AbilityDetailsText}"
                                                                     Command="{Binding ToggleAbilitiesCommand}"
-                                                                    IsVisible="{Binding HasAbilities}" />
+                                                                    IsVisible="{Binding OffersAbilityDetails}" />
                                                             <ContentControl Margin="0,8,0,0" Content="{Binding}" ContentTemplate="{StaticResource PluginAbilityTable}" IsVisible="{Binding ShowsAbilityDetails}" />
                                                         </StackPanel>
                                                         <DockPanel Margin="48,8,0,0" IsVisible="{Binding ShowsLinks}">

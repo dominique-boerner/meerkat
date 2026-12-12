@@ -11,7 +11,17 @@ public sealed record PluginKind(string Id, string Title, IReadOnlyList<string> N
 /// <summary>A kind that was found in a plugin.</summary>
 /// <param name="Calls">What the plugin itself refers to of the kind; a member says more than its type, which is then left out.</param>
 /// <param name="Libraries">The libraries the plugin brings that refer to something of the kind, by their file names.</param>
-public sealed record PluginFinding(PluginKind Kind, IReadOnlyList<string> Calls, IReadOnlyList<string> Libraries);
+public sealed record PluginFinding(PluginKind Kind, IReadOnlyList<string> Calls, IReadOnlyList<string> Libraries)
+{
+    /// <summary>What the plugin itself refers to, a type each with the members of it that are used.</summary>
+    public IReadOnlyList<PluginFoundType> Types { get; init; } = [];
+
+    /// <summary>The types of the kind the libraries of the plugin refer to, so that what a library does can be checked too.</summary>
+    public IReadOnlyList<PluginFoundType> LibraryTypes { get; init; } = [];
+}
+
+/// <summary>A type that was found in use, by its full name, and the members of it that are referred to.</summary>
+public sealed record PluginFoundType(string Type, IReadOnlyList<string> Members);
 
 /// <summary>
 /// What the code of a plugin can reach for, read from the metadata of its assemblies. Nothing of the
@@ -97,11 +107,60 @@ public sealed record PluginFindings(IReadOnlyList<PluginFinding> Found, IReadOnl
 
             if (calls.Count > 0 || libraries.Count > 0)
             {
-                found.Add(new PluginFinding(kind, calls, libraries));
+                found.Add(new PluginFinding(kind, calls, libraries)
+                {
+                    Types = kind.Id == NativeCode || plugin is null ? [] : Group(plugin.Calls, plugin.Calls.Where(call => MatchesKind(kind, call))),
+                    LibraryTypes = kind.Id == NativeCode
+                        ? []
+                        : Group(
+                            assemblies.Where(assembly => assembly.Key != own).SelectMany(assembly => assembly.Value.Calls).ToHashSet(StringComparer.Ordinal),
+                            assemblies.Where(assembly => assembly.Key != own).SelectMany(assembly => assembly.Value.Calls).Where(call => MatchesKind(kind, call))),
+                });
             }
         }
 
         return new PluginFindings(found, [.. assemblies.Keys.Order(StringComparer.Ordinal)], WasRead: plugin is not null);
+    }
+
+    private static bool MatchesKind(PluginKind kind, string call) =>
+        kind.Names.Any(name => call == name || call.StartsWith(name + ".", StringComparison.Ordinal));
+
+    // "Namespace.Type.Member" is told from "Namespace.Type" by the type being referred to as well.
+    private static IReadOnlyList<PluginFoundType> Group(IReadOnlySet<string> all, IEnumerable<string> matched)
+    {
+        var types = new SortedDictionary<string, SortedSet<string>>(StringComparer.Ordinal);
+        foreach (var call in matched)
+        {
+            var (type, member) = Split(all, call);
+            if (!types.TryGetValue(type, out var members))
+            {
+                types[type] = members = new SortedSet<string>(StringComparer.Ordinal);
+            }
+
+            if (member is not null)
+            {
+                members.Add(member);
+            }
+        }
+
+        return [.. types.Select(type => new PluginFoundType(type.Key, [.. type.Value]))];
+    }
+
+    private static (string Type, string? Member) Split(IReadOnlySet<string> all, string call)
+    {
+        foreach (var constructor in new[] { "..ctor", "..cctor" })
+        {
+            if (call.EndsWith(constructor, StringComparison.Ordinal))
+            {
+                return (call[..^constructor.Length], constructor[1..]);
+            }
+        }
+
+        var dot = call.LastIndexOf('.');
+        var parent = dot > 0 ? call[..dot] : null;
+
+        // An assembly that refers to a member refers to its type as well; a namespace is never referred to.
+        return parent is not null && all.Contains(parent) ? (parent, call[(dot + 1)..]) : (call, null);
     }
 
     /// <summary>What was found in the assemblies of a zip, read in memory: nothing is unpacked to the disk.</summary>

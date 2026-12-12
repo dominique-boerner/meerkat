@@ -116,6 +116,12 @@ public sealed partial class WidgetHotkeyViewModel(string settingsKey, string tit
     public string WidgetTitle { get; } = widgetTitle;
 }
 
+/// <summary>Stands behind the words of a row for the link that belongs to them.</summary>
+public sealed class PluginAbilityToggle
+{
+    public static PluginAbilityToggle Instance { get; } = new();
+}
+
 /// <summary>A plugin as the settings show it: what it is, what it added, or why it does not work.</summary>
 public sealed partial class PluginViewModel : ObservableObject
 {
@@ -242,10 +248,16 @@ public sealed partial class PluginViewModel : ObservableObject
     /// <summary>What nearly every plugin does: only counted in the row, and named in what Meerkat found.</summary>
     public IReadOnlyList<PluginAbilityLine> QuietAbilities { get; }
 
+    /// <summary>What the row names, and behind it the link that folds away what Meerkat found.</summary>
+    public IReadOnlyList<object> AbilityChips => [.. SensitiveAbilities, PluginAbilityToggle.Instance];
+
     /// <summary>True for a plugin whose code could not be read, which is not one in which nothing was found.</summary>
     public bool IsUnchecked { get; }
 
     public bool HasAbilities => Abilities.Count > 0;
+
+    /// <summary>The link below the words of the row; once they are unfolded it stands behind them.</summary>
+    public bool OffersAbilityDetails => HasAbilities && !ShowsAbilityDetails;
 
     public bool HasSensitiveAbilities => SensitiveAbilities.Count > 0;
 
@@ -330,6 +342,7 @@ public sealed partial class PluginViewModel : ObservableObject
     {
         ShowsAbilityDetails = !ShowsAbilityDetails;
         OnPropertyChanged(nameof(ShowsAbilityDetails));
+        OnPropertyChanged(nameof(OffersAbilityDetails));
         OnPropertyChanged(nameof(AbilityDetailsText));
     }
 
@@ -714,7 +727,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public string PluginSubtitle => "Choose what Meerkat watches, or add more. Plugins run with your permissions.";
 
-    public string PluginInfo => "Plugins add widgets that are not part of Meerkat, or extend those that are. A plugin is a folder that is copied into the plugins folder; Meerkat finds it at its next start. Plugins can do whatever you can do on this computer, so only install those you trust.";
+    public string PluginInfo => "Plugins add widgets that are not part of Meerkat, or extend those that are. Meerkat reads from the code of a plugin, without running it, what it can reach for, and names what is to be weighed in its row; what a plugin reaches through reflection is not seen. A plugin is a folder that is copied into the plugins folder; Meerkat finds it at its next start. Plugins can do whatever you can do on this computer, so only install those you trust.";
 
     public IReadOnlyList<MonitorOption> Monitors { get; }
 

@@ -18,12 +18,16 @@ public sealed record FoundAbility(PluginAbility Ability, string Evidence);
 /// <summary>What the kinds Meerkat finds in the code of a plugin mean to the user.</summary>
 public static class PluginAbilities
 {
-    private const int MaxNamed = 6;
+    private const int MaxTypes = 4;
+    private const int MaxMembers = 3;
 
     /// <summary>Every ability, the sensitive ones first, in the order they are shown.</summary>
     public static IReadOnlyList<PluginAbility> All { get; } =
     [
-        new("accounts", "Read your accounts and their secrets", "Tokens, passwords and keys you entered under Accounts.", "Reads accounts", true, [PluginFindings.Accounts, PluginFindings.Secrets]),
+        new("accounts", "Read your accounts and their secrets", "Tokens, passwords and keys you entered under Accounts.", "Reads accounts", true, [PluginFindings.Accounts]),
+
+        // The store is one for all of Meerkat: who is handed it reads under any key, also those of the accounts and the machines.
+        new("secrets", "Read every secret Meerkat keeps", "Its own, and those of your accounts, your machines and other plugins: the store is not divided.", "Reads all secrets", true, [PluginFindings.Secrets]),
         new("ssh", "Connect to your machines over SSH", "Uses the machines you added and their sign-ins.", "Uses SSH", true, [PluginFindings.Machines, PluginFindings.Ssh]),
         new("programs", "Start programs on this computer", null, "Starts programs", true, [PluginFindings.Programs]),
         new("native-code", "Call native code", "Meerkat can't check what it does with that.", "Calls native code", true, [PluginFindings.NativeCode]),
@@ -45,34 +49,70 @@ public static class PluginAbilities
             .Select(ability => new FoundAbility(ability.Ability, Evidence(ability.Found))),
     ];
 
-    // What the plugin itself refers to, shortened to type and member, and the libraries it brings that do the same.
+    // A line for each type the plugin itself uses, with the members that say what for, and a line for what its libraries use.
     private static string Evidence(IReadOnlyList<PluginFinding> found)
     {
-        var calls = found.SelectMany(finding => finding.Calls).Select(Short).Distinct(StringComparer.Ordinal).ToList();
-        var libraries = found.SelectMany(finding => finding.Libraries).Distinct(StringComparer.Ordinal).ToList();
-        var parts = new List<string>();
-        if (calls.Count > 0)
+        var lines = new List<string>();
+        // A type with the members that say what it is used for comes before one that is only named.
+        var own = Merge(found.SelectMany(finding => finding.Types)).OrderBy(type => type.Members.Count == 0).ToList();
+        var imports = found.Where(finding => finding.Kind.Id == PluginFindings.NativeCode).SelectMany(finding => finding.Calls).Distinct(StringComparer.Ordinal).ToList();
+        lines.AddRange(own.Take(MaxTypes).Select(type => type.Members.Count == 0 ? type.Type : $"{type.Type} · {Some(type.Members, MaxMembers)}"));
+        if (own.Count > MaxTypes)
         {
-            parts.Add(string.Join(", ", calls.Take(MaxNamed)) + (calls.Count > MaxNamed ? $" and {calls.Count - MaxNamed} more" : null));
+            lines.Add($"and {own.Count - MaxTypes} more types");
         }
 
+        if (imports.Count > 0)
+        {
+            lines.Add(Some(imports, MaxTypes));
+        }
+
+        if (lines.Count > 0)
+        {
+            lines.Add("in the plugin's code");
+        }
+
+        var libraries = found.SelectMany(finding => finding.Libraries).Distinct(StringComparer.Ordinal).ToList();
         if (libraries.Count > 0)
         {
-            parts.Add("in " + string.Join(", ", libraries));
+            var types = Merge(found.SelectMany(finding => finding.LibraryTypes)).Select(type => type.Type).ToList();
+            var from = libraries.Count == 1 ? $"in {libraries[0]}, a library it ships" : $"in {string.Join(", ", libraries)}, libraries it ships";
+            lines.Add(types.Count == 0 ? from : $"{Some(types, MaxTypes)} · {from}");
         }
 
-        return string.Join(" · ", parts);
+        return string.Join(Environment.NewLine, lines);
     }
 
-    // "System.Diagnostics.Process.Start" as "Process.Start"; a function of a native library stays as it is.
-    private static string Short(string call)
+    // The same type of two kinds once, by its short name, with members a reader knows: no accessor and no constructor.
+    private static List<(string Type, List<string> Members)> Merge(IEnumerable<PluginFoundType> types) =>
+    [
+        .. types
+            .GroupBy(type => type.Type[(type.Type.LastIndexOf('.') + 1)..], StringComparer.Ordinal)
+            .Select(group => (group.Key, group.SelectMany(type => type.Members).OrderBy(IsAccessor).Select(Plain).OfType<string>().Distinct(StringComparer.Ordinal).ToList())),
+    ];
+
+    // What the plugin calls says more than what it reads, so methods come first.
+    private static bool IsAccessor(string member) => Plain(member) != member;
+
+    // "get_ExitCode" is the property ExitCode, "add_Changed" the event Changed; a constructor says nothing the type does not.
+    private static string? Plain(string member)
     {
-        if (call.Contains('!'))
+        if (member is ".ctor" or ".cctor")
         {
-            return call;
+            return null;
         }
 
-        var parts = call.Split('.');
-        return parts.Length <= 2 ? call : parts[^2] + "." + parts[^1];
+        foreach (var prefix in new[] { "get_", "set_", "add_", "remove_" })
+        {
+            if (member.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                return member[prefix.Length..];
+            }
+        }
+
+        return member;
     }
+
+    private static string Some(IReadOnlyList<string> names, int max) =>
+        string.Join(", ", names.Take(max)) + (names.Count > max ? $" and {names.Count - max} more" : null);
 }
