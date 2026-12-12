@@ -1,0 +1,196 @@
+name: Check a plugin
+
+# An entry of the registry names a download, which Meerkat installs when a user asks it to. For
+# every entry a pull request adds or changes, this looks at that download and writes down what it
+# found: that it is what the entry says, what is in it, what it can do, where it is from, and
+# whether a Meerkat built from main loads it. It decides nothing; the report is what the review
+# starts from. See registry/README.md.
+#
+# The pull request is the work of somebody else, and so is the download. So the code that checks is
+# the code of main, not that of the pull request, from which only the registry is taken. Nothing
+# here has a secret, and nothing may write: the comment on the pull request is left by
+# plugin-check-comment.yml, which runs none of this.
+
+on:
+  pull_request:
+    paths:
+      - registry/plugins/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plugin-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  inspect:
+    name: Look at the download
+    runs-on: ubuntu-latest
+    outputs:
+      ids: ${{ steps.changed.outputs.ids }}
+    steps:
+      # What checks: main as the pull request found it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      # What is checked: the registry of the pull request, merged into main. Only read, never run.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: pull-request
+          sparse-checkout: registry
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      # An entry is changed if main has no file of its name, or another one.
+      - name: Find the entries the pull request adds or changes
+        id: changed
+        shell: pwsh
+        run: |
+          $ids = @(Get-ChildItem pull-request/registry/plugins -Filter *.xml | Where-Object {
+              $before = Join-Path registry/plugins $_.Name
+              -not (Test-Path $before) -or (Get-FileHash $before).Hash -ne (Get-FileHash $_.FullName).Hash
+          } | ForEach-Object { $_.BaseName } | Where-Object { $_ -match '^[A-Za-z0-9._-]+$' })
+          "ids=$($ids -join ' ')" >> $env:GITHUB_OUTPUT
+          Write-Host "Changed: $($ids -join ', ')"
+
+      - name: Look at the downloads
+        id: check
+        if: steps.changed.outputs.ids != ''
+        continue-on-error: true
+        env:
+          # Read-only, and only to ask GitHub whether a tag exists: it answers few questions without one.
+          GITHUB_TOKEN: ${{ github.token }}
+          IDS: ${{ steps.changed.outputs.ids }}
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force report | Out-Null
+          dotnet run --project tools/PluginCheck --configuration Release -- check pull-request/registry report/1-download.md @($env:IDS -split ' ')
+
+      # The number travels with the report: the workflow that comments is not told which pull request it was.
+      - name: Keep the report
+        if: always() && steps.changed.outputs.ids != ''
+        env:
+          NUMBER: ${{ github.event.pull_request.number }}
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force report | Out-Null
+          if (-not (Test-Path report/1-download.md)) { 'The downloads could not be looked at; see the log of the run.' > report/1-download.md }
+          $env:NUMBER > report/pull-request.txt
+          Get-Content report/1-download.md >> $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.changed.outputs.ids != ''
+        with:
+          name: plugin-check-report
+          path: report
+
+      - name: Fail if something stands against a plugin
+        if: steps.check.outcome == 'failure'
+        run: exit 1
+
+  # Runs the code of whoever wrote the plugin: in a Meerkat built from main, on a machine that is
+  # thrown away, with nothing but the right to read this repository.
+  load:
+    name: Load it in Meerkat (${{ matrix.platform }})
+    needs: inspect
+    if: needs.inspect.outputs.ids != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows
+            runner: windows-latest
+          - platform: linux
+            runner: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: pull-request
+          sparse-checkout: registry
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build Meerkat
+        run: dotnet build src/Meerkat.App/Meerkat.App.csproj --configuration Release
+
+      - name: Build the check
+        run: dotnet build tools/PluginCheck/Meerkat.PluginCheck.csproj --configuration Release
+
+      # For every entry that names this system and a download: fetch it, unpack it, and start Meerkat
+      # with it. On Linux the runner has no screen and no session bus, so Meerkat gets both.
+      - name: Load the plugins
+        id: load
+        continue-on-error: true
+        env:
+          IDS: ${{ needs.inspect.outputs.ids }}
+          # Not PLATFORM: MSBuild reads that as its property Platform, and then looks for what was built in another folder.
+          RUNS_ON: ${{ matrix.platform }}
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force report | Out-Null
+          $report = "report/2-load-$env:RUNS_ON.md"
+          "### Loading in Meerkat on $env:RUNS_ON`n" > $report
+          $failed = $false
+          foreach ($id in $env:IDS -split ' ') {
+              [xml]$entry = Get-Content "pull-request/registry/plugins/$id.xml" -Raw
+              if (-not $entry.Plugin.Download) {
+                  "- ``$id``: names no download, so nothing is loaded." >> $report
+                  continue
+              }
+
+              if (@($entry.Plugin.Platforms.Platform) -notcontains $env:RUNS_ON) {
+                  "- ``$id``: its entry does not name $env:RUNS_ON, so it is not loaded here." >> $report
+                  continue
+              }
+
+              dotnet run --project tools/PluginCheck --configuration Release --no-build -- fetch pull-request/registry $id unpacked
+              if ($LASTEXITCODE -ne 0) {
+                  "- **Problem:** ``$id``: the download could not be taken." >> $report
+                  $failed = $true
+                  continue
+              }
+
+              if ($env:RUNS_ON -eq 'linux') {
+                  dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24 -noreset" pwsh ./build/Test-Start.ps1 -Plugin "unpacked/$id"
+              }
+              else {
+                  # In a process of its own, as on Linux: a check that fails ends that, and not this list.
+                  pwsh ./build/Test-Start.ps1 -Plugin "unpacked/$id"
+              }
+
+              if ($LASTEXITCODE -ne 0) {
+                  "- **Problem:** ``$id``: Meerkat did not start with it, did not load it, or wrote about it into its error log; see the log of the run." >> $report
+                  $failed = $true
+              }
+              else {
+                  "- ``$id``: Meerkat starts with it, lists it as loaded, opens its panel and quits, and nothing in the error log names it." >> $report
+              }
+          }
+
+          Get-Content $report >> $env:GITHUB_STEP_SUMMARY
+          if ($failed) { exit 1 }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: plugin-check-load-${{ matrix.platform }}
+          path: report
+
+      - name: Fail if a plugin was not loaded
+        if: steps.load.outcome == 'failure'
+        run: exit 1

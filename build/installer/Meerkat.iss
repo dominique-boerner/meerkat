@@ -69,6 +69,9 @@ Filename: "{app}\{#AppExe}"; Flags: nowait; Check: ShouldStartAgain
 [InstallDelete]
 ; What the updater of Meerkat leaves behind until the next start.
 Type: files; Name: "{app}\{#AppExe}.old"
+; A build from the source that was once copied here. Versions up to 2.10.0 took its presence to mean
+; that they cannot update themselves, and what is started should be what was installed.
+Type: files; Name: "{app}\Meerkat.dll"
 
 [UninstallDelete]
 Type: files; Name: "{app}\{#AppExe}.old"

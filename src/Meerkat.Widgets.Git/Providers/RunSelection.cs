@@ -43,6 +43,12 @@ internal sealed class LatestRun(
     public bool IsOwn => string.Equals(repository, run.Project.Id, StringComparison.OrdinalIgnoreCase);
 
     public Func<CancellationToken, Task<RefAnswer>>? AskAsync => askAsync;
+
+    /// <summary>
+    /// Asks whether a later run took the place of this one. Null where the list would have named that run itself,
+    /// as it does unless it holds the runs of one person only.
+    /// </summary>
+    public Func<CancellationToken, Task<bool>>? IsOvertakenAsync { get; init; }
 }
 
 /// <summary>
@@ -69,8 +75,21 @@ internal static class RunSelection
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        var newestPerProject = projects.Where(runs => runs.Count > 0).Select(runs => runs[0]).ToList();
-        var all = projects.SelectMany(runs => runs).OrderByDescending(latest => latest.Run.UpdatedAt).ToList();
+        // A failure that a later run overtook is not the state of its branch any more, so it is none of the runs
+        // to choose from.
+        var overtaken = await refs
+            .OvertakenAsync(
+                [.. projects
+                    .SelectMany(runs => runs)
+                    .Where(latest => latest.Run.Status == PipelineStatus.Failed)
+                    .OrderByDescending(latest => latest.Run.UpdatedAt)],
+                now,
+                cancellationToken)
+            .ConfigureAwait(false);
+        var current = projects.Select(runs => runs.Where(latest => !overtaken.Contains(latest)).ToList()).ToList();
+
+        var newestPerProject = current.Where(runs => runs.Count > 0).Select(runs => runs[0]).ToList();
+        var all = current.SelectMany(runs => runs).OrderByDescending(latest => latest.Run.UpdatedAt).ToList();
 
         // A branch keeps its last run after it was merged or deleted, so every failure is looked into.
         var recent = Fill(newestPerProject, all, runsPerProject, maxRuns);

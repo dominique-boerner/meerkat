@@ -2,6 +2,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using Meerkat.App.Plugins;
+using Meerkat.App.Settings;
 using Meerkat.App.SettingsUi;
 using static Meerkat.Tests.App.PluginListTests;
 
@@ -45,6 +46,95 @@ public sealed class PluginListsTests
         var off = choice with { Off = [Team.AbsoluteUri, "not an address"] };
         Assert.Equal([PluginList.Address], off.Addresses());
         Assert.Equal([Team], off.Added());
+    }
+
+    [Fact]
+    public void TheChoice_ReadsNoListByItself_UnlessThatIsSwitchedOn()
+    {
+        var choice = new PluginListChoice(true, [Team.AbsoluteUri]);
+        Assert.Empty(choice.ReadByItself());
+        Assert.Empty((choice with { KeptUpToDate = [Team.AbsoluteUri] }).ReadByItself());
+
+        // The list of Meerkat takes part as it is; one that was added only where that was said for it.
+        Assert.Equal([PluginList.Address], (choice with { KeepUpToDate = true }).ReadByItself());
+        Assert.Equal([PluginList.Address, Team], (choice with { KeepUpToDate = true, KeptUpToDate = [Team.AbsoluteUri, "not an address"] }).ReadByItself());
+
+        // A list that is switched off is not read, by itself or otherwise.
+        var off = choice with { UsePublic = false, Off = [Team.AbsoluteUri], KeepUpToDate = true, KeptUpToDate = [Team.AbsoluteUri] };
+        Assert.Empty(off.ReadByItself());
+    }
+
+    [Fact]
+    public void InANewInstallation_NoListIsReadByItself_AndWhatWasSwitchedOnIsThereAfterTheNextStart()
+    {
+        using var directory = new TemporaryDirectory();
+        var file = Path.Combine(directory.Path, "settings.json");
+        var settings = new SettingsService(file);
+        Assert.False(settings.Current.KeepPluginsUpToDate);
+        Assert.Empty(PluginListChoice.Of(settings.Current).ReadByItself());
+
+        settings.Current.KeepPluginsUpToDate = true;
+        settings.Current.PluginLists = [Team.AbsoluteUri];
+        settings.Current.PluginListsKeptUpToDate = [Team.AbsoluteUri];
+        settings.Save();
+
+        Assert.Equal([PluginList.Address, Team], PluginListChoice.Of(new SettingsService(file).Current).ReadByItself());
+    }
+
+    [Fact]
+    public void KeepingPluginsUpToDate_IsOffUntilItIsSwitchedOn_AndAListThatWasAddedIsNamedForItSeparately()
+    {
+        PluginListChoice? stored = null;
+        var registry = Create(new FakeSource(), new PluginListChoice(true, [Team.AbsoluteUri]), choose: choice => stored = choice);
+
+        Assert.False(registry.KeepsUpToDate);
+        Assert.Equal([false, false], registry.Lists.Select(list => list.CanKeepUpToDate));
+        Assert.Contains("when you press the button, and not before", registry.Info, StringComparison.Ordinal);
+        Assert.DoesNotContain("once a day", registry.Info, StringComparison.Ordinal);
+
+        registry.KeepsUpToDate = true;
+
+        Assert.Equal([PluginList.Address], stored!.ReadByItself());
+        Assert.Equal([false, true], registry.Lists.Select(list => list.CanKeepUpToDate));
+        Assert.Contains("Asks dominique-boerner.github.io for its list of plugins when Meerkat starts and once a day", registry.Info, StringComparison.Ordinal);
+        Assert.Contains("Asks git.acme.example when you press the button, and not before.", registry.Info, StringComparison.Ordinal);
+
+        registry.Lists[1].KeepsUpToDate = true;
+
+        Assert.Equal([PluginList.Address, Team], stored!.ReadByItself());
+        Assert.Contains("Asks dominique-boerner.github.io and git.acme.example for their lists of plugins when Meerkat starts and once a day", registry.Info, StringComparison.Ordinal);
+
+        registry.KeepsUpToDate = false;
+
+        Assert.Empty(stored!.ReadByItself());
+        Assert.Equal([false, false], registry.Lists.Select(list => list.CanKeepUpToDate));
+    }
+
+    [Fact]
+    public void WhatWasChosenAboutKeepingPluginsUpToDate_IsThereWhenTheSettingsOpenAgain()
+    {
+        var stored = 0;
+        var choice = new PluginListChoice(true, [Team.AbsoluteUri]) { KeepUpToDate = true, KeptUpToDate = [Team.AbsoluteUri] };
+
+        var registry = Create(new FakeSource(), choice, choose: _ => stored++);
+
+        Assert.True(registry.KeepsUpToDate);
+        Assert.Equal([false, true], registry.Lists.Select(list => list.KeepsUpToDate));
+        Assert.Equal([false, true], registry.Lists.Select(list => list.CanKeepUpToDate));
+        Assert.Equal(0, stored);
+    }
+
+    [Fact]
+    public void AListThatIsRemoved_IsNoLongerNamedForKeepingItsPluginsUpToDate()
+    {
+        PluginListChoice? stored = null;
+        var choice = new PluginListChoice(true, [Team.AbsoluteUri]) { KeepUpToDate = true, KeptUpToDate = [Team.AbsoluteUri] };
+        var registry = Create(new FakeSource(), choice, choose: chosen => stored = chosen);
+
+        registry.Lists[1].RemoveCommand.Execute(null);
+
+        Assert.Empty(stored!.KeptUpToDate);
+        Assert.True(stored.KeepUpToDate);
     }
 
     [Fact]

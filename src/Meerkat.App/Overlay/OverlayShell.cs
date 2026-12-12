@@ -16,6 +16,7 @@ using Meerkat.App.SettingsUi;
 using Meerkat.App.Tray;
 using Meerkat.App.Updates;
 using Meerkat.Platform;
+using Meerkat.Platform.Plugins;
 using Meerkat.Platform.Remote;
 using Meerkat.Ssh;
 
@@ -45,6 +46,7 @@ public sealed class OverlayShell(
     IPluginListStore pluginListStore,
     PluginInstaller pluginInstaller,
     PluginListTokens pluginListTokens,
+    PluginUpdateService pluginUpdates,
     IServiceProvider services,
     IScreenCaptureExclusion captureExclusion,
     IOverlayWindows overlayWindows,
@@ -208,6 +210,9 @@ public sealed class OverlayShell(
         _ageTimer = new DispatcherTimer(AgeRefreshInterval, DispatcherPriority.Background, (_, _) => RefreshStatus());
 
         _ = updates.RunAsync(_lifetime.Token);
+
+        // Asks nobody until the user switched on that plugins are kept up to date.
+        _ = pluginUpdates.RunAsync(_lifetime.Token);
         await SyncWidgetsAsync();
         RefreshStatus();
     }
@@ -449,7 +454,9 @@ public sealed class OverlayShell(
                     _paletteWindow is not null,
                     _settingsWindow is not null,
                     bar,
-                    _hostedWidgets.Count(hosted => hosted.IsActive));
+                    _hostedWidgets.Count(hosted => hosted.IsActive),
+                    [.. plugins.Plugins.Where(plugin => !plugin.IsDisabled && plugin.Problems.Count == 0).Select(plugin => plugin.Name)],
+                    [.. plugins.Plugins.SelectMany(plugin => plugin.Problems.Select(problem => $"{plugin.Name}: {problem}"))]);
             default:
                 return null;
         }
@@ -970,20 +977,22 @@ public sealed class OverlayShell(
         var registry = new PluginRegistryViewModel(
             pluginList,
             pluginNames,
-            OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsMacOS() ? "macos" : "linux",
+            PluginDescription.CurrentPlatform,
             PluginContract.Offered[PluginContract.WidgetAssemblyName].Major,
             commands.OpenUrl,
             pluginListStore,
             versionOf: name => plugins.Plugins.FirstOrDefault(plugin => string.Equals(plugin.Name, name, StringComparison.OrdinalIgnoreCase))?.Version,
             installer: pluginInstaller,
-            choice: new PluginListChoice(settings.Current.UsePublicPluginList, [.. settings.Current.PluginLists], [.. settings.Current.PluginListsOff]),
+            choice: PluginListChoice.Of(settings.Current),
             choose: ChoosePluginLists,
-            tokens: pluginListTokens);
+            tokens: pluginListTokens,
+            isHeld: pluginUpdates.IsHeld);
         SettingsViewModel? viewModel = null;
         PluginViewModel Describe(PluginInfo plugin)
         {
             var widget = _hostedWidgets.FirstOrDefault(hosted => string.Equals(PluginOf(hosted), plugin.Name, StringComparison.OrdinalIgnoreCase));
-            return new PluginViewModel(plugin, apps.Describe(plugin.Name), registry.Find(plugin.Name))
+            // Read from the folder each time the settings open: it is what is installed now, by the rules of this Meerkat.
+            return new PluginViewModel(plugin, apps.Describe(plugin.Name), registry.Find(plugin.Name), PluginFindings.ReadFolder(plugin.Directory, plugin.Name))
             {
                 Icon = widget is { Widget.Icon.Length: > 0 } ? widget.Widget.Icon : PluginViewModel.DefaultIcon,
                 ShowSettings = widget is null ? null : () => viewModel?.SelectWidget(widget.Entry.Id),
@@ -1113,6 +1122,8 @@ public sealed class OverlayShell(
         settings.Current.UsePublicPluginList = choice.UsePublic;
         settings.Current.PluginLists = [.. choice.Further];
         settings.Current.PluginListsOff = [.. choice.Off ?? []];
+        settings.Current.KeepPluginsUpToDate = choice.KeepUpToDate;
+        settings.Current.PluginListsKeptUpToDate = [.. choice.KeptUpToDate];
         try
         {
             settings.Save();
@@ -1464,6 +1475,9 @@ public sealed class OverlayShell(
 
         _isExiting = true;
         _ageTimer?.Stop();
+
+        // A change of the settings file that is seen from now on would be read into a Meerkat that is gone.
+        settings.StopWatching();
         await _lifetime.CancelAsync();
         if (restart)
         {

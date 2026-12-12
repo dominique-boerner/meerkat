@@ -15,9 +15,15 @@ public sealed class ShellStatusTests
             isSearchOpen: false,
             isSettingsOpen: false,
             new PixelRect(3200, 12, 620, 48),
-            widgets: 5);
+            widgets: 5,
+            plugins: ["Acme.Deploys", "Acme.Hints"],
+            pluginProblems: ["Acme.Old: It was built for Meerkat.Abstractions 1.0.\nThe plugin has to be rebuilt.", "Acme.Empty: The folder holds no Acme.Empty.dll."]);
 
-        Assert.Equal("visible: yes\npanel: open\nsearch: closed\nsettings: closed\nstatus-bar: 3200,12 620x48\nwidgets: 5\n", status);
+        Assert.Equal(
+            "visible: yes\npanel: open\nsearch: closed\nsettings: closed\nstatus-bar: 3200,12 620x48\nwidgets: 5\n"
+            + "plugins: Acme.Deploys, Acme.Hints\n"
+            + "plugin-problems: Acme.Old: It was built for Meerkat.Abstractions 1.0. The plugin has to be rebuilt. | Acme.Empty: The folder holds no Acme.Empty.dll.\n",
+            status);
     }
 
     [Fact]
@@ -25,6 +31,6 @@ public sealed class ShellStatusTests
     {
         var status = ShellStatus.Describe(isVisible: false, isPanelOpen: false, isSearchOpen: true, isSettingsOpen: true, statusBar: null, widgets: 0);
 
-        Assert.Equal("visible: no\npanel: closed\nsearch: open\nsettings: open\nstatus-bar: none\nwidgets: 0\n", status);
+        Assert.Equal("visible: no\npanel: closed\nsearch: open\nsettings: open\nstatus-bar: none\nwidgets: 0\nplugins: none\nplugin-problems: none\n", status);
     }
 }

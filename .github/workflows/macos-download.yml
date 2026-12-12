@@ -1,4 +1,4 @@
-name: macOS download
+name: "Release: macOS download"
 
 # Builds what a release offers for macOS: Meerkat.app in a disk image, signed with the Developer ID
 # certificate of the author and notarized by Apple, once for Apple silicon and once for Intel. The

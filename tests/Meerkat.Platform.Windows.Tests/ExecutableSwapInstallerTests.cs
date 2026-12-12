@@ -143,6 +143,26 @@ public sealed class ExecutableSwapInstallerTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => installer.Install("anything"));
     }
 
+    // The folder is not asked: a Meerkat.dll that was left beside a published Meerkat.exe changes nothing.
+    [Fact]
+    public void ASingleFileBuild_IsOne_WhateverLiesBesideIt()
+    {
+        File.WriteAllText(Path.Combine(_directory, "Meerkat.dll"), "left behind by a build from the source");
+
+        Assert.True(ExecutableSwapInstaller.IsSingleFile(string.Empty));
+        Assert.True(ExecutableSwapInstaller.IsSingleFile(null));
+        Assert.True(new ExecutableSwapInstaller(Path.Combine(_directory, "Meerkat.exe"), ExecutableSwapInstaller.IsSingleFile(string.Empty)).IsSupported);
+    }
+
+    [Fact]
+    public void ABuildWhoseAssemblyLiesOnDisk_IsNoSingleFile()
+    {
+        Assert.False(ExecutableSwapInstaller.IsSingleFile(Path.Combine(_directory, "Meerkat.dll")));
+
+        // The tests themselves run from assemblies on disk.
+        Assert.False(ExecutableSwapInstaller.ForCurrentProcess().IsSupported);
+    }
+
     private static string Hash(string filePath)
     {
         using var stream = File.OpenRead(filePath);

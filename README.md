@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/dominique-boerner/meerkat/releases/latest"><img src="https://img.shields.io/github/v/release/dominique-boerner/meerkat?label=release" alt="Latest release"></a>
-  <a href="https://github.com/dominique-boerner/meerkat/actions/workflows/ci.yml"><img src="https://github.com/dominique-boerner/meerkat/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/dominique-boerner/meerkat/actions/workflows/ci.yml"><img src="https://github.com/dominique-boerner/meerkat/actions/workflows/ci.yml/badge.svg" alt="Check"></a>
   <a href="docs/contributing/building.md"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fdominique-boerner.github.io%2Fmeerkat%2Fcoverage.json" alt="Test coverage"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D4" alt="Platform: Windows, Linux and macOS">

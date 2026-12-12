@@ -4,11 +4,21 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
+using Meerkat.Platform.Plugins;
 
 namespace Meerkat.App.Plugins;
 
 /// <summary>Why a plugin could not be installed, in words the settings show.</summary>
 public sealed class PluginInstallException(string message, Exception? inner = null) : Exception(message, inner);
+
+/// <summary>A plugin that was fetched and is what the list names, before anything of it is put in place.</summary>
+/// <param name="Zip">The download, whose SHA-256 is the one the list names.</param>
+/// <param name="Found">What its code can reach for.</param>
+public sealed record FetchedPlugin(PluginDescription Plugin, byte[] Zip, PluginFindings Found)
+{
+    /// <summary>The list its entry is from, which is noted in its folder; null where that is not known.</summary>
+    public Uri? List { get; init; }
+}
 
 /// <summary>Fetches what an entry of the list names as its download.</summary>
 public interface IPluginDownloadSource
@@ -60,7 +70,8 @@ public sealed class WebPluginDownloadSource(HttpMessageHandler? handler = null) 
 /// </summary>
 /// <param name="stagingDirectory">Where a plugin waits for the next start, a folder for each.</param>
 /// <param name="tokens">The access tokens of the lists that need a sign-in; null where nothing is sent along.</param>
-public sealed class PluginInstaller(IPluginDownloadSource source, string stagingDirectory, PluginListTokens? tokens = null)
+/// <param name="pluginsDirectory">Where the plugins that are installed lie, a folder for each; null where that is not known.</param>
+public sealed class PluginInstaller(IPluginDownloadSource source, string stagingDirectory, PluginListTokens? tokens = null, string? pluginsDirectory = null)
 {
     /// <summary>More than a plugin with its libraries is, and little enough to hold in memory.</summary>
     public const int MaxDownloadBytes = 100 * 1024 * 1024;
@@ -125,7 +136,47 @@ public sealed class PluginInstaller(IPluginDownloadSource source, string staging
     /// </summary>
     /// <param name="list">The list the entry is from; null where that is not known, and nothing is sent along then.</param>
     /// <exception cref="PluginInstallException">It could not be fetched, is not what the list names, or is no plugin.</exception>
-    public async Task StageAsync(PluginDescription plugin, Uri? list, CancellationToken cancellationToken)
+    public async Task StageAsync(PluginDescription plugin, Uri? list, CancellationToken cancellationToken) =>
+        Stage(await FetchAsync(plugin, list, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>
+    /// What the code of the plugin that is installed can reach for, read from its folder; null where
+    /// no plugin of that id is installed from a folder Meerkat knows.
+    /// </summary>
+    public PluginFindings? InstalledFindings(string id)
+    {
+        if (pluginsDirectory is null || !PluginChanges.IsPluginName(id))
+        {
+            return null;
+        }
+
+        var directory = Path.Combine(pluginsDirectory, id);
+        return Directory.Exists(directory) ? PluginFindings.ReadFolder(directory, id) : null;
+    }
+
+    /// <summary>
+    /// The list the plugin that is installed was installed from; null for one that was copied into
+    /// the folder by hand, for one that is not installed, and where the folder is not known.
+    /// </summary>
+    public Uri? InstalledFrom(string id)
+    {
+        if (pluginsDirectory is null || !PluginChanges.IsPluginName(id))
+        {
+            return null;
+        }
+
+        var directory = Path.Combine(pluginsDirectory, id);
+        return Directory.Exists(directory) ? PluginOrigin.Read(directory, id) : null;
+    }
+
+    /// <summary>
+    /// Fetches the plugin, checks it against what the list names, and reads from its code what it can
+    /// reach for. Nothing is unpacked and nothing of the plugin runs: what is returned is held in
+    /// memory until <see cref="Stage"/> puts it where it waits for the next start, or it is dropped.
+    /// </summary>
+    /// <param name="list">The list the entry is from; null where that is not known, and nothing is sent along then.</param>
+    /// <exception cref="PluginInstallException">It could not be fetched, or is not what the list names.</exception>
+    public async Task<FetchedPlugin> FetchAsync(PluginDescription plugin, Uri? list, CancellationToken cancellationToken)
     {
         if (plugin.Download is not { } download || !PluginChanges.IsPluginName(plugin.Id) || !IsStagedName(plugin.Id))
         {
@@ -163,14 +214,25 @@ public sealed class PluginInstaller(IPluginDownloadSource source, string staging
             throw new PluginInstallException("What was fetched is not what the list names: its SHA-256 differs. Nothing was installed.");
         }
 
+        return new FetchedPlugin(plugin, zip, PluginFindings.ReadZip(zip, plugin.Id, MaxUnpackedBytes)) { List = list };
+    }
+
+    /// <summary>Unpacks what was fetched to where it waits for the next start.</summary>
+    /// <exception cref="PluginInstallException">It is no plugin, or could not be unpacked.</exception>
+    public void Stage(FetchedPlugin fetched)
+    {
+        var plugin = fetched.Plugin;
         var unfinished = Path.Combine(StagingDirectory, UnfinishedPrefix + Guid.NewGuid().ToString("N"));
         try
         {
-            Unpack(zip, unfinished);
+            Unpack(fetched.Zip, unfinished);
             if (!File.Exists(Path.Combine(unfinished, plugin.Id + ".dll")))
             {
                 throw new PluginInstallException($"What was fetched holds no {plugin.Id}.dll at its top, so it is no plugin of that name. Nothing was installed.");
             }
+
+            // Noted before it is in place, so that the note moves in with the plugin and goes with it.
+            PluginOrigin.Note(unfinished, plugin.Id, fetched.List);
 
             var staged = Path.Combine(StagingDirectory, plugin.Id);
             if (Directory.Exists(staged))

@@ -139,6 +139,15 @@ public partial class SettingsWindow : Window
 
     private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
 
+    // All Meerkat found in a plugin, which the page only names in part.
+    private void OnCopyAbilitiesClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: PluginViewModel plugin })
+        {
+            _ = Clipboard?.SetTextAsync(plugin.AbilitiesFullList);
+        }
+    }
+
     // Copied as it stands on the page, so that a report names the version, the system and the runtime.
     private void OnCopyVersionClick(object? sender, RoutedEventArgs e)
     {

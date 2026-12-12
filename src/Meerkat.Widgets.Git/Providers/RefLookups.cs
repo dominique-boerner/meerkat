@@ -5,11 +5,13 @@ namespace Meerkat.Widgets.Git.Providers;
 /// <summary>
 /// Asks what became of the refs of failed runs, and keeps the questions in bounds: one per ref and refresh, not
 /// more than a few refs per refresh and a few requests at a time, and what may change is asked again only after a
-/// while. A ref that was not asked about yet counts as open.
+/// while. A ref that was not asked about yet counts as open. Whether a later run took the place of a failed one
+/// is asked within the same bounds.
 /// </summary>
 internal sealed class RefLookups
 {
     private const int RefsPerRefresh = 10;
+    private const int RunsPerRefresh = 10;
     private const int RequestsAtOnce = 4;
     private static readonly TimeSpan Remembered = TimeSpan.FromMinutes(5);
 
@@ -21,6 +23,9 @@ internal sealed class RefLookups
     // What may change, by ref, with the time it was asked.
     private readonly ConcurrentDictionary<(string Project, string Repository, string Ref), (RefState State, DateTimeOffset AskedAt)> _recent = new();
     private readonly ConcurrentDictionary<string, (IReadOnlySet<string> Names, DateTimeOffset AskedAt)> _tags = new();
+
+    // Whether a later run took the place of a failed one, by run, with the time it was asked.
+    private readonly ConcurrentDictionary<(string Project, string RunId), (bool IsOvertaken, DateTimeOffset AskedAt)> _overtaken = new();
 
     // The stages of a failed run, which stand still until the run changes.
     private readonly ConcurrentDictionary<(string Project, string RunId), (DateTimeOffset UpdatedAt, IReadOnlyList<PipelineStage> Stages)> _failedStages = new();
@@ -99,6 +104,37 @@ internal sealed class RefLookups
         })).ConfigureAwait(false);
 
         return failed.ToDictionary(latest => latest, StateOf);
+    }
+
+    /// <summary>
+    /// The failed runs that a later run took the place of. That one did stays true; that none did yet is asked
+    /// again only after a while, and of a few runs per refresh. A run that was not asked about yet counts as the
+    /// latest.
+    /// </summary>
+    /// <param name="failed">The failed runs, newest first.</param>
+    public async Task<IReadOnlySet<LatestRun>> OvertakenAsync(
+        IReadOnlyList<LatestRun> failed,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        // As with the refs: runs never asked about come first, then those whose answer is the oldest.
+        var due = failed
+            .Where(latest => latest.IsOvertakenAsync is not null)
+            .Select(latest => (
+                Run: latest,
+                Known: _overtaken.TryGetValue(RunKey(latest), out var found) ? found : (IsOvertaken: false, AskedAt: DateTimeOffset.MinValue)))
+            .Where(question => !question.Known.IsOvertaken && now - question.Known.AskedAt >= Remembered)
+            .OrderBy(question => question.Known.AskedAt)
+            .Take(RunsPerRefresh)
+            .ToList();
+
+        await Task.WhenAll(due.Select(async question =>
+        {
+            var isOvertaken = await LimitedAsync(question.Run.IsOvertakenAsync!, cancellationToken).ConfigureAwait(false);
+            _overtaken[RunKey(question.Run)] = (isOvertaken, now);
+        })).ConfigureAwait(false);
+
+        return failed.Where(latest => _overtaken.TryGetValue(RunKey(latest), out var found) && found.IsOvertaken).ToHashSet();
     }
 
     /// <summary>Remembers for good that a newer tag made up for this failure.</summary>

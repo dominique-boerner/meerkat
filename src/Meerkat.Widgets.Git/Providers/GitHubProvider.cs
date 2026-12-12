@@ -12,6 +12,7 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl, HttpClient?
 {
     private const int RunsSearched = 100;
     private const int RunsPerRepository = 30;
+    private const int RunsOfABranchSearched = 20;
     private const int RunsShownPerRepository = 3;
     private const int MaxRuns = 8;
     private const int FailedJobsRead = 3;
@@ -70,7 +71,7 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl, HttpClient?
                     Run: ToRun(project, json),
                     BranchRepository: json.GetObject("head_repository").GetText("full_name"),
                     WorkflowId: json.GetText("workflow_id")))
-                .GroupBy(found => (found.Run.Ref, found.Run.WorkflowName))
+                .GroupBy(found => (found.Run.Ref, WorkflowOf(found.Run, found.WorkflowId)))
                 .Select(group => group.First())
                 .ToList();
 
@@ -78,7 +79,7 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl, HttpClient?
             var defaultBranch = latest.Any(found => found.Run.Status == PipelineStatus.Failed)
                 ? await GetDefaultBranchAsync(project, cancellationToken).ConfigureAwait(false)
                 : null;
-            return latest.Select(found => ToLatestRun(found.Run, found.BranchRepository, found.WorkflowId, defaultBranch)).ToList();
+            return latest.Select(found => ToLatestRun(found.Run, found.BranchRepository, found.WorkflowId, defaultBranch, onlyMine)).ToList();
         })).ConfigureAwait(false);
 
         return await RunSelection
@@ -201,7 +202,10 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl, HttpClient?
 
     /// <param name="branchRepository">The repository the branch is in; a fork for a pull request from one.</param>
     /// <param name="defaultBranch">Of the project; null if unknown, and then nothing counts as merged.</param>
-    private LatestRun ToLatestRun(PipelineRun run, string branchRepository, string workflowId, string? defaultBranch)
+    /// <param name="onlyMine">
+    /// Whether GitHub was asked for the runs of one person, and so left out the run someone else started afterwards.
+    /// </param>
+    private LatestRun ToLatestRun(PipelineRun run, string branchRepository, string workflowId, string? defaultBranch, bool onlyMine)
     {
         var repository = branchRepository.Length > 0 ? branchRepository : run.Project.Id;
         var isOwn = string.Equals(repository, run.Project.Id, StringComparison.OrdinalIgnoreCase);
@@ -209,8 +213,44 @@ public sealed class GitHubProvider(HttpClient client, Uri serverUrl, HttpClient?
         return new LatestRun(
             run,
             repository,
-            workflowId.Length > 0 ? workflowId : run.WorkflowName ?? string.Empty,
-            isDefault ? null : token => AskAboutRefAsync(run, repository, defaultBranch, token));
+            WorkflowOf(run, workflowId),
+            isDefault ? null : token => AskAboutRefAsync(run, repository, defaultBranch, token))
+        {
+            IsOvertakenAsync = onlyMine && workflowId.Length > 0 && run.Ref.Length > 0
+                ? token => IsOvertakenAsync(run, repository, workflowId, token)
+                : null,
+        };
+    }
+
+    // A workflow is known by its id: once it is renamed, the runs under the old name are still its runs.
+    private static string WorkflowOf(PipelineRun run, string workflowId) =>
+        workflowId.Length > 0 ? workflowId : run.WorkflowName ?? string.Empty;
+
+    /// <summary>
+    /// Whether a later run of the same workflow took the place of this one on its branch, whoever started it. Where
+    /// the question cannot be answered the run counts as the latest: a failure is not to be hidden on a guess.
+    /// </summary>
+    private async Task<bool> IsOvertakenAsync(PipelineRun run, string repository, string workflowId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var runs = await _api
+                .FindAsync(
+                    $"repos/{run.Project.Id}/actions/workflows/{Uri.EscapeDataString(workflowId)}/runs?branch={Uri.EscapeDataString(run.Ref)}&per_page={RunsOfABranchSearched}",
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            // The list is newest first, so what stands before this run came after it. A fork may have a branch of
+            // the same name, whose runs say nothing about this one.
+            return (runs?.RootElement.GetObject("workflow_runs").Items() ?? [])
+                .TakeWhile(other => other.GetText("id") != run.Id)
+                .Select(other => other.GetObject("head_repository").GetText("full_name"))
+                .Any(name => string.Equals(name.Length > 0 ? name : run.Project.Id, repository, StringComparison.OrdinalIgnoreCase));
+        }
+        catch (GitProviderException exception) when (exception.Kind == GitFailureKind.Other)
+        {
+            return false;
+        }
     }
 
     /// <summary>

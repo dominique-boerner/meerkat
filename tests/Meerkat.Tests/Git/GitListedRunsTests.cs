@@ -523,6 +523,156 @@ public class GitListedRunsTests
         Assert.False(runs.Single(run => run.Ref == "v1.15.0").IsSettled);
     }
 
+    [Fact]
+    public async Task GitHub_LeavesOutAFailureOfMineOnceALaterRunOfSomeoneElseTookItsPlace()
+    {
+        MyRuns((9, "main", "success"), (8, "feature", "failure"));
+        RunsOfEveryone("feature", (12, "acme/shop"), (8, "acme/shop"));
+        using var provider = GitHub();
+
+        var runs = await provider.ListPipelinesAsync([Shop], onlyMine: true, CancellationToken.None);
+
+        // GitHub lists what "dev" started only, and so not the run 12 that came after the failure.
+        Assert.Equal(["9"], runs.Select(run => run.Id));
+
+        // What was overtaken stays so, and is not asked about again.
+        LetTimePass();
+        _http.Requests.Clear();
+        var again = await provider.ListPipelinesAsync([Shop], onlyMine: true, CancellationToken.None);
+
+        Assert.Equal(["9"], again.Select(run => run.Id));
+        Assert.DoesNotContain(_http.Requests, request => request.Contains("/workflows/"));
+    }
+
+    [Fact]
+    public async Task GitHub_KeepsAFailureOfMineThatIsStillTheLatestRunAndAsksAgainOnlyAfterAWhile()
+    {
+        MyRuns((9, "main", "success"), (8, "feature", "failure"));
+        RunsOfEveryone("feature", (8, "acme/shop"), (5, "acme/shop"));
+        Exists("/repos/acme/shop/branches/feature");
+        using var provider = GitHub();
+
+        var runs = await provider.ListPipelinesAsync([Shop], onlyMine: true, CancellationToken.None);
+        _http.Requests.Clear();
+        LetTimePass(minutes: 4);
+        var soon = await provider.ListPipelinesAsync([Shop], onlyMine: true, CancellationToken.None);
+
+        Assert.Equal(["9", "8"], runs.Select(run => run.Id));
+        Assert.Equal(["9", "8"], soon.Select(run => run.Id));
+        Assert.DoesNotContain(_http.Requests, request => request.Contains("/workflows/"));
+
+        // Someone may start a run on the branch at any time.
+        LetTimePass(minutes: 1);
+        await provider.ListPipelinesAsync([Shop], onlyMine: true, CancellationToken.None);
+
+        Assert.Single(_http.Requests, request => request.Contains("/workflows/7/runs?branch=feature"));
+    }
+
+    [Fact]
+    public async Task GitHub_ARunOnABranchOfTheSameNameInAForkTakesNoPlace()
+    {
+        MyRuns((9, "main", "success"), (8, "patch-1", "failure"));
+        RunsOfEveryone("patch-1", (12, "robin/shop"), (8, "acme/shop"));
+        Exists("/repos/acme/shop/branches/patch-1");
+        using var provider = GitHub();
+
+        var runs = await provider.ListPipelinesAsync([Shop], onlyMine: true, CancellationToken.None);
+
+        Assert.Equal(["9", "8"], runs.Select(run => run.Id));
+    }
+
+    [Fact]
+    public async Task GitHub_KeepsAFailureOfMineWhenItMayNotAskForTheRunsOfOthers()
+    {
+        MyRuns((9, "main", "success"), (8, "feature", "failure"));
+        _http.Respond("/repos/acme/shop/actions/workflows/7/runs", """{"message":"Forbidden"}""", HttpStatusCode.Forbidden);
+        Exists("/repos/acme/shop/branches/feature");
+        using var provider = GitHub();
+
+        var runs = await provider.ListPipelinesAsync([Shop], onlyMine: true, CancellationToken.None);
+
+        Assert.Equal(["9", "8"], runs.Select(run => run.Id));
+        Assert.Contains(_http.Requests, request => request.Contains("/workflows/7/runs?branch=feature"));
+    }
+
+    [Fact]
+    public async Task GitHub_AsksForTheRunsOfOthersOnlyWhereTheListLeavesThemOut()
+    {
+        _http.Respond("/repos/acme/shop/actions/runs?", OneWorkflow((9, "main", "success", "CI", "acme/shop"), (8, "feature", "failure", "CI", "acme/shop")));
+        Exists("/repos/acme/shop/branches/feature");
+        using var provider = GitHub();
+
+        var runs = await provider.ListPipelinesAsync([Shop], onlyMine: false, CancellationToken.None);
+
+        // The list of everyone's runs would have named a later one itself.
+        Assert.Equal(["9", "8"], runs.Select(run => run.Id));
+        Assert.DoesNotContain(_http.Requests, request => request.Contains("/workflows/"));
+    }
+
+    [Fact]
+    public async Task GitHub_AsksAboutAFewFailuresOfMinePerRefreshAndComesToAllOfThem()
+    {
+        var failed = Enumerable.Range(1, 25).Select(id => (id, $"feature-{id:00}", "failure")).ToArray();
+        MyRuns([.. failed, (26, "main", "success")]);
+        using var provider = GitHub();
+        var asked = new List<string>();
+        for (var refresh = 0; refresh < 3; refresh++)
+        {
+            _http.Requests.Clear();
+            await provider.ListPipelinesAsync([Shop], onlyMine: true, CancellationToken.None);
+
+            Assert.True(_http.Requests.Count(request => request.Contains("/workflows/")) <= 10);
+            asked.AddRange(_http.Requests.Where(request => request.Contains("/workflows/")));
+        }
+
+        Assert.Equal(25, asked.Distinct().Count());
+        Assert.Equal(25, asked.Count);
+    }
+
+    [Fact]
+    public async Task GitHub_ARenamedWorkflowIsStillTheSameWorkflow()
+    {
+        _http.Respond("/repos/acme/shop/actions/runs?", OneWorkflow(
+            (9, "main", "success", "Update GitHub Pages", "acme/shop"),
+            (8, "main", "failure", "Pages", "acme/shop")));
+        using var provider = GitHub();
+
+        var runs = await provider.ListPipelinesAsync([Shop], onlyMine: false, CancellationToken.None);
+
+        // The failure ran under the old name; the run under the new one took its place.
+        Assert.Equal(["9"], runs.Select(run => run.Id));
+    }
+
+    /// <summary>What GitHub lists where it is asked for the runs "dev" started, all of them of the workflow 7.</summary>
+    private void MyRuns(params (int Id, string Branch, string Conclusion)[] runs) =>
+        _http.Respond("/user", """{"login":"dev"}""")
+            .Respond("/repos/acme/shop/actions/runs?", OneWorkflow([.. runs.Select(run => (run.Id, run.Branch, run.Conclusion, "CI", "acme/shop"))]));
+
+    /// <summary>What GitHub lists for the workflow 7 on the branches of one name, whoever started the runs.</summary>
+    private void RunsOfEveryone(string branch, params (int Id, string Repository)[] runs) =>
+        _http.Respond(
+            $"/repos/acme/shop/actions/workflows/7/runs?branch={branch}",
+            OneWorkflow([.. runs.Select(run => (run.Id, branch, "success", "CI", run.Repository))]));
+
+    /// <summary>Runs of the workflow 7, which keeps its id whatever it is called.</summary>
+    private static string OneWorkflow(params (int Id, string Branch, string Conclusion, string Name, string Repository)[] runs) =>
+        JsonSerializer.Serialize(new
+        {
+            workflow_runs = runs.Select(run => new
+            {
+                id = run.Id,
+                run_number = run.Id,
+                workflow_id = 7,
+                name = run.Name,
+                head_branch = run.Branch,
+                head_repository = new { full_name = run.Repository },
+                status = "completed",
+                conclusion = run.Conclusion,
+                updated_at = Noon.AddMinutes(run.Id - 1000),
+                html_url = $"https://github.com/acme/shop/actions/runs/{run.Id}",
+            }),
+        });
+
     private static string Workflows(params (int Id, string Branch, string Conclusion, string Name)[] runs) =>
         JsonSerializer.Serialize(new
         {
@@ -530,7 +680,9 @@ public class GitListedRunsTests
             {
                 id = run.Id,
                 run_number = run.Id,
-                workflow_id = run.Name.Length,
+
+                // Every workflow has an id of its own: the letters of the names used here add up differently.
+                workflow_id = run.Name.Sum(letter => letter),
                 name = run.Name,
                 head_branch = run.Branch,
                 head_repository = new { full_name = "acme/shop" },

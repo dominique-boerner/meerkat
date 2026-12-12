@@ -172,10 +172,26 @@ public sealed partial class App : Application
         services.AddSingleton(provider => new PluginInstaller(
             provider.GetRequiredService<IPluginDownloadSource>(),
             PluginStaging(provider.GetRequiredService<IAppPaths>()),
-            provider.GetRequiredService<PluginListTokens>()));
+            provider.GetRequiredService<PluginListTokens>(),
+            provider.GetRequiredService<IAppPaths>().UserPluginDirectory));
         // Next to the folder of the plugins, with the rest of what Meerkat keeps for the user.
         services.AddSingleton<IPluginListStore>(provider => new FilePluginListStore(
             Path.Combine(Path.GetDirectoryName(provider.GetRequiredService<IAppPaths>().UserPluginDirectory)!, "plugin-list.xml")));
+        // Does nothing until the user switches on that plugins are kept up to date.
+        services.AddSingleton(provider =>
+        {
+            var plugins = provider.GetRequiredService<PluginCatalog>();
+            return new PluginUpdateService(
+                provider.GetRequiredService<IPluginListSource>(),
+                provider.GetRequiredService<IPluginListStore>(),
+                provider.GetRequiredService<PluginInstaller>(),
+                provider.GetRequiredService<SettingsService>(),
+                () => plugins.Plugins.Select(plugin => (plugin.Name, plugin.Version)),
+                PluginDescription.CurrentPlatform,
+                PluginContract.Offered[PluginContract.WidgetAssemblyName].Major,
+                provider.GetRequiredService<PluginListTokens>(),
+                provider.GetRequiredService<ErrorLog>());
+        });
         services.AddSingleton(provider => UpdateEnvironment.ForCurrentProcess(provider.GetRequiredService<IAppPaths>().UpdateStagingDirectory));
         services.AddSingleton<UpdateService>();
         services.AddSingleton<UpdateViewModel>();

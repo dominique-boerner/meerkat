@@ -102,6 +102,15 @@ the `Id` is not taken. The same check runs with:
 dotnet run --project tools/Registry -- check registry
 ```
 
+An entry that names a download is looked at further: that the file has the `Sha256`, that the zip
+has `<Id>.dll` and `<Id>.xml` at its top and no contracts in it, that the assembly states the
+`Version` and is built against the `Contracts` of the entry, that the download is a file of a
+release of the `Repository`, and that a Meerkat built from `main` loads the plugin on the systems
+the entry names. What the plugin can do, such as starting programs or using the network, is
+listed for whoever reviews the pull request. The report is left as a comment on the pull request;
+what is looked at, and how to run it before you open the pull request, is in
+[the README of the registry](https://github.com/dominique-boerner/meerkat/blob/main/registry/README.md#what-is-looked-at-before-a-plugin-is-listed).
+
 Once the pull request is merged, the entry is part of
 `https://dominique-boerner.github.io/meerkat/registry/PluginList.xml`, which is built from all of
 them. The page *Plugins* of the settings shows that list once the user asks for it, and keeps what
@@ -111,6 +120,10 @@ browser. For an entry that names a `Download`, it offers *Install*, and *Update*
 names a later version than the one that is installed: the zip is fetched when the button is pressed,
 checked against `Sha256`, and unpacked into the plugins folder when Meerkat starts the next time.
 Until then *Undo* takes it back; nothing of a plugin runs before that start.
+A user who switched on *Keep plugins up to date* gets a later version without pressing *Update*,
+if it can do no more than the one that is installed; see [Updates](../use/updates.md#plugins).
+A version that reaches for more than the one before it waits for the user there as well, so say
+in the pull request what it reaches for now.
 Being listed does not say
 that a plugin was reviewed: what [Trust](project.md#trust) says holds for every plugin on the list. An entry
 is removed when its repository is gone, or when the plugin does harm.
@@ -172,7 +185,10 @@ curl -H "Authorization: Bearer <token>" "<address of the list>"
 ```
 
 What holds for the registry holds here: once it is added, the list is read when the user presses
-the button and not before, and a zip is installed only if it is what its entry names by `Sha256`. A plugin that two
+the button and not before, and a zip is installed only if it is what its entry names by `Sha256`.
+*Keep plugins up to date* reads a list that was added only where the user switched that on in the
+row of the list: nobody reviews what such a list offers, and its access token is sent without a
+button being pressed. A plugin that two
 lists name is taken from the first of them, and the list of Meerkat is the first, so a list that
 was added does not replace a plugin of the registry. Every list can be switched off where it
 stands; one that was added can also be removed, and what was kept of it goes with it. A list that
@@ -223,7 +239,8 @@ sample went it as any plugin does, so each of its files can be read as an exampl
    plugin with *Install*.
 7. **Publish the next version.** Raise `Version` in the project, and in the file if it names one,
    push the tag, and open a pull request that changes `Version`, `Url` and `Sha256` of the entry.
-   Whoever has the plugin installed is offered *Update*.
+   Whoever has the plugin installed is offered *Update*, and gets the version without it where
+   *Keep plugins up to date* is switched on and the version can do no more than the one before.
 
 Two things differ for the sample, both because it lives in the repository of Meerkat: it references
 the contracts as a project instead of the package `DominiqueBoerner.Meerkat.Abstractions`, and its

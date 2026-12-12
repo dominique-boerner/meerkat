@@ -14,15 +14,18 @@ public static class PluginChanges
     /// <summary>
     /// Removes the plugins that wait to be removed and forgets what was noted about them, then moves
     /// in the plugins that were fetched. What could not be done stays as it is, for the next start.
+    /// A plugin that is removed does not come back with a version of it that was fetched: an update
+    /// may have been fetched without a click, and the user asked for the plugin to go.
     /// </summary>
     /// <param name="userPluginDirectory">Where the user installs plugins; nothing outside it is touched.</param>
     /// <param name="stagingDirectory">Where fetched plugins wait, a folder for each; null if nothing is fetched.</param>
     public static void Apply(SettingsService settings, string userPluginDirectory, ErrorLog? errorLog = null, string? stagingDirectory = null)
     {
+        var removed = new HashSet<string>(settings.Current.PluginsToRemove.Where(IsPluginName), StringComparer.OrdinalIgnoreCase);
         Remove(settings, userPluginDirectory, errorLog);
         if (stagingDirectory is not null)
         {
-            MoveIn(userPluginDirectory, stagingDirectory, errorLog);
+            MoveIn(userPluginDirectory, stagingDirectory, removed, errorLog);
         }
     }
 
@@ -83,7 +86,7 @@ public static class PluginChanges
         }
     }
 
-    private static void MoveIn(string userPluginDirectory, string stagingDirectory, ErrorLog? errorLog)
+    private static void MoveIn(string userPluginDirectory, string stagingDirectory, HashSet<string> removed, ErrorLog? errorLog)
     {
         if (!Directory.Exists(stagingDirectory))
         {
@@ -96,8 +99,9 @@ public static class PluginChanges
             try
             {
                 // Only a folder that was finished holds the assembly of its name; anything else is what an
-                // installation left behind that did not get that far.
-                if (!IsPluginName(name) || name.StartsWith('.') || !File.Exists(Path.Combine(staged, name + ".dll")))
+                // installation left behind that did not get that far. What was fetched of a plugin that
+                // was removed just now goes as well.
+                if (!IsPluginName(name) || name.StartsWith('.') || !File.Exists(Path.Combine(staged, name + ".dll")) || removed.Contains(name))
                 {
                     Directory.Delete(staged, recursive: true);
                     continue;

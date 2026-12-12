@@ -17,7 +17,8 @@ The update check contacts `api.github.com` and `github.com` and sends no data be
 itself. Apart from it, Meerkat only uses the network for the Git, Server and Services widgets once you have
 configured them, and only to reach the servers you entered, and for the list of plugins others
 built, which the settings read from `dominique-boerner.github.io` when you ask for it, and for a
-plugin you install from that list, which is fetched from the address its entry names. Where `Meerkat.exe` lies in a folder only administrators may change,
+plugin you install from that list, which is fetched from the address its entry names. Once you
+switch on that [plugins are kept up to date](#plugins), it asks for that list by itself as well. Where `Meerkat.exe` lies in a folder only administrators may change,
 such as `C:\Program Files`, Windows asks for administrator rights when the update is installed.
 With those rights Meerkat checks the download once more by itself, and it looks for it in the profile
 of the account that confirmed, so that has to be the account Meerkat runs under.
@@ -58,6 +59,41 @@ The card in the panel and the *About* page then offer *Show the download* in pla
 install*: on macOS it opens the disk image, on Linux it shows the archive in your file manager.
 Quit Meerkat and put the new one in place of the old one, as the line beside the button says.
 Installing when Meerkat exits is not offered there.
+
+## Plugins
+
+A plugin you installed from a list is not updated by itself unless you say so. The page *Plugins*
+of the settings offers *Update* at a plugin once its list names a later version, and reads the list
+when you press the button there.
+
+*Keep plugins up to date* on that page changes that. It is off in a new installation, and while it
+is off Meerkat asks no list unless you press a button. Switched on, Meerkat reads the list at
+startup and once a day, as it looks for its own updates, and only while a plugin from that list is
+installed. For each of those plugins:
+
+- A later version that fits your system and **can do no more** than the one you have is fetched,
+  checked against the SHA-256 its entry names, and moves in when Meerkat starts the next time.
+  Meerkat does not restart for it and replaces nothing while it runs. Until that start, the page
+  *Plugins* says that it waits, and *Undo* takes it back. While the switch is on, the next look
+  fetches it again: to stay with a version, switch it off.
+- A later version that **can do more**, or whose code Meerkat could not read, is not put in place.
+  The page *Plugins* says that it waits for you, and *Update* asks about it as
+  [any update that can do more](privacy.md) does.
+- What goes wrong, a list or a download that cannot be fetched or a file that is not the one its
+  entry names, changes nothing. It is written to the error log and tried again the next day.
+
+With the switch on, a version that can do no more than the one you have moves in **without
+anybody looking at it** on your side. For the list of Meerkat, the review of the pull request that
+changed its entry stands in for that look. For a list you added, nothing does: nobody at Meerkat
+sees what it offers. That is why such a list takes part only where you switch it on in its row,
+under the lists the page *Plugins* names beside *Available*. Its access token, where it signs in,
+is then sent to its host without a button being pressed.
+
+Meerkat keeps up to date only what it installed from a list itself, and follows a plugin only in
+the list it was installed from. A plugin you copied into the plugins folder by hand is left alone,
+and so is one whose assembly was replaced after it was installed: it may be a build you work on. A
+plugin that was installed before Meerkat kept note of the list counts as copied by hand until you
+press *Update* for it once.
 
 ## A copy that is no download of a release
 

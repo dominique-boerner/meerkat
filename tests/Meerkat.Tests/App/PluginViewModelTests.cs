@@ -82,6 +82,80 @@ public sealed class PluginViewModelTests
         Assert.True(named.CanOpenRepository);
     }
 
+    // The row of a plugin says what Meerkat found in its code: a word each, and spelled out on request.
+    [Fact]
+    public void TheRowOfAPlugin_SaysWhatItCanDo_TheSensitiveFirst()
+    {
+        var folder = Path.Combine(AppContext.BaseDirectory, "plugins", "Meerkat.Plugins.Sample");
+        var plugin = new PluginCatalog([Path.GetDirectoryName(folder)!]).Plugins.Single(plugin => plugin.Name == "Meerkat.Plugins.Sample");
+        var found = Meerkat.Platform.Plugins.PluginFindings.ReadFolder(folder, plugin.Name);
+
+        var card = new PluginViewModel(plugin, found: found);
+
+        Assert.Equal(PluginAbilities.Of(found).Select(ability => ability.Ability.Chip), card.Abilities.Select(line => line.Chip));
+        Assert.Equal(card.Abilities.Select(line => line.Chip), card.SensitiveAbilities.Concat(card.QuietAbilities).Select(line => line.Chip));
+        Assert.All(card.SensitiveAbilities, line => Assert.True(line.IsSensitive));
+
+        // The row names only what is to be weighed; what nearly every plugin does is a number behind it.
+        Assert.Equal(card.HasSensitiveAbilities, card.ShowsAbilities);
+        Assert.Equal(card.HasAbilities, card.HasAbilityReport);
+        Assert.Equal(card.HasSensitiveAbilities && card.HasQuietAbilities ? $"+ {card.QuietAbilities.Count} more · What Meerkat found" : "What Meerkat found", card.AbilityDetailsText);
+        card.ToggleAbilitiesCommand.Execute(null);
+        Assert.True(card.ShowsAbilityDetails);
+        Assert.Equal("Hide", card.AbilityDetailsText);
+        Assert.StartsWith("Found in ", card.AbilitiesNote, StringComparison.Ordinal);
+
+        // Code that could not be read is not code in which nothing was found, and where nobody looked nothing is said.
+        var unread = new PluginViewModel(plugin, found: Meerkat.Platform.Plugins.PluginFindings.Unread);
+        Assert.True(unread.IsUnchecked);
+        Assert.True(unread.ShowsAbilities);
+        Assert.False(unread.HasAbilities);
+        Assert.False(new PluginViewModel(plugin).ShowsAbilities);
+        Assert.False(new PluginViewModel(plugin).HasAbilityReport);
+
+        // Every word of the row begins with what the plugin does.
+        Assert.All(PluginAbilities.All, ability => Assert.Matches("^(Reads|Writes|Uses|Starts|Loads|Calls) ", ability.Chip));
+    }
+
+    // A plugin in which nothing needs trust has no line in its row; its page offers what Meerkat found alone.
+    [Fact]
+    public void APluginInWhichNothingNeedsTrust_OffersWhatMeerkatFoundAlone_AndCanFoldItAwayAgain()
+    {
+        var plugin = Assert.Single(new PluginCatalog([Path.Combine(AppContext.BaseDirectory, "plugins")]).Plugins);
+        var common = new PluginViewModel(plugin, found: Found("System.Net.Http.HttpClient"));
+
+        Assert.False(common.HasSensitiveAbilities);
+        Assert.False(common.ShowsAbilities);
+        Assert.True(common.HasAbilityReport);
+        Assert.Equal("What Meerkat found", common.AbilityDetailsText);
+        Assert.True(common.OffersAbilityDetails);
+
+        // There are no words the link could stand behind once unfolded, so it stays where it is.
+        common.ToggleAbilitiesCommand.Execute(null);
+        Assert.True(common.ShowsAbilityDetails);
+        Assert.True(common.OffersAbilityDetails);
+        Assert.Equal("Hide", common.AbilityDetailsText);
+
+        common.ToggleAbilitiesCommand.Execute(null);
+        Assert.False(common.ShowsAbilityDetails);
+        Assert.Equal("What Meerkat found", common.AbilityDetailsText);
+
+        // With words the link moves behind them, and the one below gives way.
+        var weighed = new PluginViewModel(plugin, found: Found("System.Net.Http.HttpClient", "System.Diagnostics.Process.Start"));
+        Assert.True(weighed.ShowsAbilities);
+        Assert.Equal("+ 1 more · What Meerkat found", weighed.AbilityDetailsText);
+        Assert.True(weighed.OffersAbilityDetails);
+        weighed.ToggleAbilitiesCommand.Execute(null);
+        Assert.False(weighed.OffersAbilityDetails);
+        Assert.Equal("Hide", weighed.AbilityDetailsText);
+    }
+
+    private static Meerkat.Platform.Plugins.PluginFindings Found(params string[] calls) =>
+        Meerkat.Platform.Plugins.PluginFindings.Of("Acme.Deploys", new Dictionary<string, Meerkat.Platform.Plugins.AssemblyFacts>
+        {
+            ["Acme.Deploys.dll"] = new("Acme.Deploys", new Version(1, 0), new Dictionary<string, Version>(), new HashSet<string>(calls, StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal)),
+        });
+
     [Fact]
     public void WhatThePluginSays_ComesBeforeWhatTheListSays()
     {

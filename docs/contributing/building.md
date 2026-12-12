@@ -18,7 +18,7 @@ dotnet test tests/Meerkat.Tests --settings tests/coverage.runsettings --collect 
 
 The report is a Cobertura file under `coverage`. It counts the code of Meerkat itself, without the
 tests, the sample plugin and what the build generates from XAML. The badge in the README shows the
-figure for `main`; the workflow *Pages* measures it with every change there.
+figure for `main`; the workflow *Update GitHub Pages* measures it with every change there.
 
 ## Project structure
 
@@ -87,6 +87,26 @@ story in both looks, and fail for a key of the theme or a control of the contrac
 story. `dotnet run --project tools/Storybook` starts it and says its address; that needs the
 workload once, `dotnet workload install wasm-tools`. It is published with the website and is not
 part of the solution.
+
+## Where the website gets its parts from
+
+The website describes what a user can install, so most of it is built from the last release and
+not from `main`. The workflow in `pages.yml` builds it from two states of the repository:
+
+| Part | Built from |
+|---|---|
+| The pages in `site` | the last release |
+| The documentation, from `docs` with `tools/Docs` | the last release |
+| The storybook, from `tools/Storybook` | the last release; from `main` as long as no release has it |
+| The list of plugins, from `registry` with `tools/Registry` | `main` |
+| The coverage for the badge of the README | `main` |
+
+The last release is the newest tag `v<major>.<minor>.<patch>` that has a release and is no
+pre-release. The workflow runs with every push to `main`, which changes the list of plugins and
+the coverage and nothing else, and when a release is published. A change to `docs` or `site`
+therefore reaches the website with the next release. For a correction that should not wait, start
+the workflow by hand with *everything-from-main*: the website is then built from `main` as a
+whole, until the next run builds it from the release again.
 
 The animation at the top of the README, `docs/images/hero.svg`, is a drawing and not the program:
 an editor, and in it the bar, a card and the action search as Meerkat shows them. It is edited by

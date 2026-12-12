@@ -7,6 +7,7 @@ using Meerkat.App.Overlay;
 using Meerkat.App.Plugins;
 using Meerkat.App.Settings;
 using Meerkat.Platform;
+using Meerkat.Platform.Plugins;
 using Meerkat.App.Updates;
 
 namespace Meerkat.App.SettingsUi;
@@ -115,6 +116,12 @@ public sealed partial class WidgetHotkeyViewModel(string settingsKey, string tit
     public string WidgetTitle { get; } = widgetTitle;
 }
 
+/// <summary>Stands behind the words of a row for the link that belongs to them.</summary>
+public sealed class PluginAbilityToggle
+{
+    public static PluginAbilityToggle Instance { get; } = new();
+}
+
 /// <summary>A plugin as the settings show it: what it is, what it added, or why it does not work.</summary>
 public sealed partial class PluginViewModel : ObservableObject
 {
@@ -141,8 +148,15 @@ public sealed partial class PluginViewModel : ObservableObject
 
     /// <param name="extensions">What the plugin added to Meerkat besides widgets, a line each.</param>
     /// <param name="listed">What the list of plugins says about it, for a plugin that says nothing about itself.</param>
-    public PluginViewModel(PluginInfo plugin, IReadOnlyList<string>? extensions = null, PluginDescription? listed = null)
+    /// <param name="found">What Meerkat found in the code of the plugin; null where nobody looked.</param>
+    public PluginViewModel(PluginInfo plugin, IReadOnlyList<string>? extensions = null, PluginDescription? listed = null, PluginFindings? found = null)
     {
+        Abilities = found is null
+            ? []
+            : [.. PluginAbilities.Of(found).Select(ability => new PluginAbilityLine(ability.Ability.Text, ability.Ability.Detail, ability.Ability.Chip, ability.Ability.IsSensitive, false, ability.Evidence) { Sources = ability.Sources, Full = ability.Full })];
+        SensitiveAbilities = [.. Abilities.Where(ability => ability.IsSensitive)];
+        QuietAbilities = [.. Abilities.Where(ability => !ability.IsSensitive)];
+        IsUnchecked = found is { WasRead: false };
         var description = plugin.Description ?? listed;
         var adds = new[]
         {
@@ -225,19 +239,80 @@ public sealed partial class PluginViewModel : ObservableObject
     /// </summary>
     public Action<bool>? SetRemoval { get; init; }
 
+    /// <summary>What Meerkat found in the code of the plugin that it can do, the sensitive first.</summary>
+    public IReadOnlyList<PluginAbilityLine> Abilities { get; }
+
+    /// <summary>What reaches for sign-ins, machines, the system or what the user wrote: what the row of the plugin names.</summary>
+    public IReadOnlyList<PluginAbilityLine> SensitiveAbilities { get; }
+
+    /// <summary>What nearly every plugin does: only counted in the row, and named in what Meerkat found.</summary>
+    public IReadOnlyList<PluginAbilityLine> QuietAbilities { get; }
+
+    /// <summary>What the row names, and behind it the link that folds away what Meerkat found.</summary>
+    public IReadOnlyList<object> AbilityChips => [.. SensitiveAbilities, PluginAbilityToggle.Instance];
+
+    /// <summary>True for a plugin whose code could not be read, which is not one in which nothing was found.</summary>
+    public bool IsUnchecked { get; }
+
+    public bool HasAbilities => Abilities.Count > 0;
+
+    /// <summary>
+    /// The link below the words; once they are unfolded it stands behind them. A plugin without words,
+    /// which only its page shows, has nothing to stand behind: there the link stays below and reads "Hide".
+    /// </summary>
+    public bool OffersAbilityDetails => HasAbilities && (!ShowsAbilityDetails || !HasSensitiveAbilities);
+
+    public bool HasSensitiveAbilities => SensitiveAbilities.Count > 0;
+
+    public bool HasQuietAbilities => QuietAbilities.Count > 0;
+
+    /// <summary>The row says something only where there is something to weigh: nothing sensitive is nothing to report.</summary>
+    public bool ShowsAbilities => IsUnchecked || HasSensitiveAbilities;
+
+    /// <summary>
+    /// True where the page of the plugin has something to say about its code: the words of the row, or
+    /// for a plugin in which nothing needs trust the link to what Meerkat found alone.
+    /// </summary>
+    public bool HasAbilityReport => IsUnchecked || HasAbilities;
+
+    /// <summary>
+    /// True while all the plugin can do and what told Meerkat so is spelled out. The row and the page
+    /// of the plugin share it: what is unfolded in the one is unfolded in the other.
+    /// </summary>
+    public bool ShowsAbilityDetails { get; private set; }
+
+    public string AbilityDetailsText =>
+        ShowsAbilityDetails ? "Hide"
+        : HasSensitiveAbilities && HasQuietAbilities ? $"+ {QuietAbilities.Count} more · What Meerkat found"
+        : "What Meerkat found";
+
+    /// <summary>Stands below what Meerkat found, and says what the list is and is not.</summary>
+    public string AbilitiesNote =>
+        (Version is null ? "Found in its code." : $"Found in the code of {Version}.") + " Plugins run with your rights; this list is what Meerkat could see.";
+
+    /// <summary>All that was found, type by type and member by member, for the clipboard.</summary>
+    public string AbilitiesFullList =>
+        string.Join(Environment.NewLine + Environment.NewLine, new[] { $"{Identity}: what Meerkat found in its code" }.Concat(Abilities.Select(ability => ability.Full)));
+
+    /// <summary>True for a plugin the user did not install: it can be switched off, not removed.</summary>
+    public bool IsIncluded => !CanRemove;
+
     public bool CanShowSettings => ShowSettings is not null;
 
     /// <summary>What the row says below the name: what the plugin does, or else what it added.</summary>
     public string? Line => Summary ?? Adds;
 
-    /// <summary>A plugin that simply works needs no word for how it does.</summary>
-    public bool ShowsState => IsOff || !IsLoaded || HasProblem;
+    /// <summary>
+    /// A plugin that simply works needs no word for how it does, and one that is off has its switch
+    /// and a row that stands back.
+    /// </summary>
+    public bool ShowsState => !IsOff && (!IsLoaded || HasProblem);
 
     /// <summary>
-    /// What else can be done with the plugin is at the foot of the page of its widget. A plugin without
-    /// such a page, or one with a problem, offers it in its row.
+    /// What can be done with the plugin stands at the foot of its row, which every plugin the user
+    /// installed has; one that came with Meerkat has it only without a page of its own, or with a problem.
     /// </summary>
-    public bool ShowsLinks => !CanShowSettings || HasProblem;
+    public bool ShowsLinks => CanRemove || !CanShowSettings || HasProblem;
 
     /// <summary>The name of its folder and its version, as the foot of its page names the plugin.</summary>
     public string Identity => Version is null ? Name : $"{Name} · {Version}";
@@ -274,6 +349,15 @@ public sealed partial class PluginViewModel : ObservableObject
 
     [RelayCommand]
     private void Settings() => ShowSettings?.Invoke();
+
+    [RelayCommand]
+    private void ToggleAbilities()
+    {
+        ShowsAbilityDetails = !ShowsAbilityDetails;
+        OnPropertyChanged(nameof(ShowsAbilityDetails));
+        OnPropertyChanged(nameof(OffersAbilityDetails));
+        OnPropertyChanged(nameof(AbilityDetailsText));
+    }
 
     [RelayCommand]
     private void Folder() => OpenFolder?.Invoke(Directory);
@@ -656,7 +740,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public string PluginSubtitle => "Choose what Meerkat watches, or add more. Plugins run with your permissions.";
 
-    public string PluginInfo => "Plugins add widgets that are not part of Meerkat, or extend those that are. A plugin is a folder that is copied into the plugins folder; Meerkat finds it at its next start. Plugins can do whatever you can do on this computer, so only install those you trust.";
+    public string PluginInfo => "Plugins add widgets that are not part of Meerkat, or extend those that are. Meerkat reads from the code of a plugin, without running it, what it can reach for, and names what is to be weighed in its row; what a plugin reaches through reflection is not seen. A plugin is a folder that is copied into the plugins folder; Meerkat finds it at its next start. Plugins can do whatever you can do on this computer, so only install those you trust.";
 
     public IReadOnlyList<MonitorOption> Monitors { get; }
 

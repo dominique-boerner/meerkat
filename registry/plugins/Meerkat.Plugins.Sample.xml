@@ -3,7 +3,7 @@
   <Id>Meerkat.Plugins.Sample</Id>
   <Name>Disk</Name>
   <Author>Dominique Börner</Author>
-  <Description>Shows how much of a drive is free. The plugin others start from: a widget with a status and a page, and little else.</Description>
+  <Description>Shows how much of a drive is free.</Description>
   <Repository>https://github.com/dominique-boerner/meerkat/tree/main/samples/Meerkat.Plugins.Sample</Repository>
   <Platforms>
     <Platform>windows</Platform>

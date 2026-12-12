@@ -15,12 +15,23 @@
     ./build/Test-Start.ps1
     Checks the Release build of this repository.
 
+    With -Plugin it also checks a plugin: the folder is copied into the "plugins" folder beside the
+    program, Meerkat has to list it as loaded, and after the quit nothing new in the error log may
+    name it. The copy is removed again.
+
 .EXAMPLE
     ./build/Test-Start.ps1 -Executable artifacts/Meerkat.exe
+
+.EXAMPLE
+    ./build/Test-Start.ps1 -Plugin unpacked/Acme.Deploys
+    Checks that the Release build of this repository loads the plugin in that folder.
 #>
 [CmdletBinding()]
 param(
     [string]$Executable,
+
+    # The folder of an unpacked plugin, named like its Id. It runs the code of whoever wrote it.
+    [string]$Plugin,
 
     # How long Meerkat may take to come up, in seconds. A build that is not published starts slowly.
     [int]$StartTimeout = 90
@@ -97,6 +108,28 @@ if (Get-Status) {
     throw 'A Meerkat is running. This check would send its commands to it and end it; close it first.'
 }
 
+# What Meerkat writes down about what went wrong. macOS keeps the logs of its apps in a folder of their own.
+$errorLog = if ($IsMacOS) {
+    Join-Path $HOME 'Library/Logs/Meerkat/error.log'
+}
+else {
+    Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'Meerkat/error.log'
+}
+$errorLogLength = if (Test-Path $errorLog) { (Get-Item $errorLog).Length } else { 0 }
+
+$installedPlugin = $null
+if ($Plugin) {
+    $Plugin = (Resolve-Path $Plugin).Path
+    $pluginName = Split-Path $Plugin -Leaf
+    $installedPlugin = Join-Path (Join-Path (Split-Path $Executable) 'plugins') $pluginName
+    if (Test-Path $installedPlugin) {
+        throw "There is a plugin '$pluginName' beside the program already: $installedPlugin"
+    }
+
+    New-Item -ItemType Directory -Force (Split-Path $installedPlugin) | Out-Null
+    Copy-Item $Plugin $installedPlugin -Recurse
+}
+
 # What Meerkat writes is kept, and shown if the check fails: it is often the only word on why.
 $output = Join-Path ([System.IO.Path]::GetTempPath()) "meerkat-start-$PID.out"
 $errors = Join-Path ([System.IO.Path]::GetTempPath()) "meerkat-start-$PID.err"
@@ -121,6 +154,14 @@ try {
 
     if ([int]$status['widgets'] -lt 1) {
         throw 'No widget is running.'
+    }
+
+    if ($Plugin) {
+        if (($status['plugins'] -split ', ') -notcontains $pluginName) {
+            throw "Meerkat did not load the plugin '$pluginName'. Loaded: $($status['plugins']). Problems: $($status['plugin-problems'])"
+        }
+
+        Write-Host "ok  the plugin $pluginName is loaded"
     }
 
     Send-Accepted 'toggle'
@@ -148,16 +189,33 @@ try {
     }
 
     Write-Host 'ok  quit'
+
+    if ($Plugin -and (Test-Path $errorLog) -and (Get-Item $errorLog).Length -gt $errorLogLength) {
+        # Only what was written during this start. Being offline is written down too, so only what
+        # names the plugin counts against it.
+        $stream = [System.IO.File]::OpenRead($errorLog)
+        try {
+            $stream.Position = $errorLogLength
+            $written = [System.IO.StreamReader]::new($stream).ReadToEnd()
+        }
+        finally {
+            $stream.Dispose()
+        }
+
+        Write-Host "--- written to $errorLog during this start"
+        Write-Host $written
+        if ($written.Contains($pluginName)) {
+            throw "The error log names the plugin '$pluginName'."
+        }
+    }
+
+    if ($Plugin) {
+        Write-Host "ok  nothing in the error log names $pluginName"
+    }
 }
 catch {
     # What Meerkat wrote down itself says more than that it did not answer.
-    # macOS keeps the logs of its apps in a folder of their own.
-    $log = if ($IsMacOS) {
-        Join-Path $HOME 'Library/Logs/Meerkat/error.log'
-    }
-    else {
-        Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'Meerkat/error.log'
-    }
+    $log = $errorLog
     if (Test-Path $log) {
         Write-Host "--- $log"
         Get-Content $log -Tail 40 | Out-Host
@@ -175,5 +233,10 @@ catch {
 finally {
     if (-not $meerkat.HasExited) {
         $meerkat.Kill()
+        $meerkat.WaitForExit(10000) | Out-Null
+    }
+
+    if ($installedPlugin -and (Test-Path $installedPlugin)) {
+        Remove-Item $installedPlugin -Recurse -Force
     }
 }
