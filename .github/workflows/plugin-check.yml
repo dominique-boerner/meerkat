@@ -138,12 +138,13 @@ jobs:
         continue-on-error: true
         env:
           IDS: ${{ needs.inspect.outputs.ids }}
-          PLATFORM: ${{ matrix.platform }}
+          # Not PLATFORM: MSBuild reads that as its property Platform, and then looks for what was built in another folder.
+          RUNS_ON: ${{ matrix.platform }}
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force report | Out-Null
-          $report = "report/2-load-$env:PLATFORM.md"
-          "### Loading in Meerkat on $env:PLATFORM`n" > $report
+          $report = "report/2-load-$env:RUNS_ON.md"
+          "### Loading in Meerkat on $env:RUNS_ON`n" > $report
           $failed = $false
           foreach ($id in $env:IDS -split ' ') {
               [xml]$entry = Get-Content "pull-request/registry/plugins/$id.xml" -Raw
@@ -152,8 +153,8 @@ jobs:
                   continue
               }
 
-              if (@($entry.Plugin.Platforms.Platform) -notcontains $env:PLATFORM) {
-                  "- ``$id``: its entry does not name $env:PLATFORM, so it is not loaded here." >> $report
+              if (@($entry.Plugin.Platforms.Platform) -notcontains $env:RUNS_ON) {
+                  "- ``$id``: its entry does not name $env:RUNS_ON, so it is not loaded here." >> $report
                   continue
               }
 
@@ -164,7 +165,7 @@ jobs:
                   continue
               }
 
-              if ($env:PLATFORM -eq 'linux') {
+              if ($env:RUNS_ON -eq 'linux') {
                   dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24 -noreset" pwsh ./build/Test-Start.ps1 -Plugin "unpacked/$id"
               }
               else {
