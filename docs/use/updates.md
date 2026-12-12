@@ -1,6 +1,6 @@
 # Updates
 
-Meerkat looks for new versions on Windows, Linux and macOS. On Windows and macOS it installs them itself, with your consent; on Linux it downloads the new release and you put it in place.
+Meerkat looks for new versions on Windows, Linux and macOS, and installs them itself, with your consent. Where it cannot, it downloads the new release and you put it in place.
 
 On Windows, Meerkat keeps itself up to date. At startup and once a day it asks the GitHub API for the releases of
 this repository, downloads a newer version in the background and verifies it against the published
@@ -41,9 +41,24 @@ when the app lies in a folder you may not write to, as *Applications* is for an 
 administrator, and when installing fails. The card in the panel and the *About* page then say what
 went wrong. Meerkat does not ask for the password of an administrator.
 
+## On Linux
+
+A Meerkat that was unpacked from the archive of a release, into a folder you may write to, updates
+itself as on Windows: it downloads the archive that fits your copy, with or without the runtime,
+verifies it against the published checksum and its signature, and offers *Restart and install*
+and *Install on exit*. To install, it takes the program `Meerkat` out of the archive, puts it in
+place of the one that runs and starts it. `LICENSE` and `README.md` are replaced as well where
+they lie beside the program. The entry of *Start when you sign in* names the same path and stays
+as it is.
+
+Where Meerkat cannot do that, it hands the archive to you as described [below](#where-meerkat-hands-the-download-over):
+when the program lies in a folder you may not write to, as `/opt` or `/usr/local/bin`, and when
+installing fails. Meerkat does not ask for `sudo`. A Meerkat that a package manager installed is
+updated by that package manager.
+
 ## Where Meerkat hands the download over
 
-On Linux, and on macOS in the cases above, Meerkat looks for a new version the same way, at
+On Linux and macOS in the cases above, Meerkat looks for a new version the same way, at
 startup and once a day, and shows the same hint,
 the same dot and the release notes. It does not put the new version in place itself. It downloads
 the file of the release that fits your copy, verifies it against the published checksum and its

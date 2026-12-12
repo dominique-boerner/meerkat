@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Runtime.InteropServices;
 
 namespace Meerkat.Platform.Linux;
@@ -33,14 +34,21 @@ public sealed class ArchiveHandOver(bool isReleaseArchive, string home, string c
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var configurationHome = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") is { Length: > 0 } set ? set : Path.Combine(home, ".config");
 
-        // An archive of a release holds one program and no assembly next to it. An AppImage is no
-        // archive of a release, whatever it holds.
-        var isSingleFile = !File.Exists(Path.Combine(AppContext.BaseDirectory, "Meerkat.dll"));
+        return new ArchiveHandOver(RunsFromReleaseArchive(), home, configurationHome, new SystemCommandRunner());
+    }
+
+    /// <summary>True where the running program is the single file an archive of a release holds.</summary>
+    internal static bool RunsFromReleaseArchive()
+    {
+        // Asked of the program and not of its folder: in a single file the assemblies are inside the
+        // program and have no location on disk. An AppImage is no archive of a release, whatever it holds.
+#pragma warning disable IL3000 // That the location is empty in a single file is what is asked here.
+        var isSingleFile = string.IsNullOrEmpty((Assembly.GetEntryAssembly() ?? typeof(ArchiveHandOver).Assembly).Location);
+#pragma warning restore IL3000
         var isAppImage = Environment.GetEnvironmentVariable("APPIMAGE") is { Length: > 0 };
 
         // A release has an archive for x64 only.
-        var isReleased = RuntimeInformation.ProcessArchitecture == Architecture.X64;
-        return new ArchiveHandOver(isSingleFile && !isAppImage && isReleased, home, configurationHome, new SystemCommandRunner());
+        return isSingleFile && !isAppImage && RuntimeInformation.ProcessArchitecture == Architecture.X64;
     }
 
     public string AssetName(SemanticVersion version, bool selfContained) =>
