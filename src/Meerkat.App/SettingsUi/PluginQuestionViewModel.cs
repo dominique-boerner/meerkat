@@ -10,6 +10,12 @@ namespace Meerkat.App.SettingsUi;
 public sealed record PluginAbilityLine(string Text, string? Detail, string Chip, bool IsSensitive, bool IsNew, string Evidence)
 {
     public bool HasDetail => Detail is not null;
+
+    /// <summary>What told Meerkat so, a line for the code of the plugin and one for its libraries.</summary>
+    public IReadOnlyList<Meerkat.App.Plugins.AbilitySource> Sources { get; init; } = [];
+
+    /// <summary>Every type and member that was found.</summary>
+    public string Full { get; init; } = string.Empty;
 }
 
 /// <summary>

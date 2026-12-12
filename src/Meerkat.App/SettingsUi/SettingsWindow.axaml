@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:settings="using:Meerkat.Abstractions.Settings"
         xmlns:local="using:Meerkat.App.SettingsUi"
+        xmlns:plugins="using:Meerkat.App.Plugins"
         xmlns:accounts="using:Meerkat.Abstractions.Accounts"
         xmlns:updates="using:Meerkat.App.Updates"
         Title="Meerkat – Settings"
@@ -189,13 +190,27 @@
         </ResourceDictionary>
         <!-- What Meerkat found in the code of a plugin, in two groups, each line with what told Meerkat so. -->
         <DataTemplate x:Key="PluginAbilityRow" DataType="local:PluginAbilityLine">
-            <Grid ColumnDefinitions="170,*" Margin="0,4">
+            <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1" Padding="0,7">
+            <Grid ColumnDefinitions="170,*">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Top">
                     <Path IsVisible="{Binding IsSensitive}" Width="11" Height="10" Margin="0,0,5,0" VerticalAlignment="Center" Stretch="Uniform" Stroke="{DynamicResource Overlay.Warning}" StrokeThickness="1.2" StrokeJoin="Round" StrokeLineCap="Round" Data="M8 1.5 L15 14 L1 14 Z M8 6 L8 9.5 M8 11.6 L8 11.7" />
                     <TextBlock FontSize="12.5" FontWeight="Medium" Text="{Binding Chip}" ToolTip.Tip="{Binding Text}" />
                 </StackPanel>
-                <TextBlock Grid.Column="1" Classes="fine" Margin="0,2,0,0" LineHeight="15" Text="{Binding Evidence}" TextWrapping="Wrap" />
+                <!-- Where it was found, and the type that tells it. Only types and members stand in the fixed-width font. -->
+                <ItemsControl Grid.Column="1" ItemsSource="{Binding Sources}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="plugins:AbilitySource">
+                            <Grid ColumnDefinitions="74,*" Margin="0,1,0,2">
+                                <TextBlock FontSize="11.5" Foreground="{DynamicResource Overlay.TextMuted}" Text="{Binding Origin}" />
+                                <TextBlock Grid.Column="1" FontSize="11.5" LineHeight="16" TextWrapping="Wrap">
+                                    <Run Text="{Binding Type}" FontFamily="{DynamicResource Overlay.MonoFont}" FontWeight="SemiBold" Foreground="{DynamicResource Overlay.Text}" /><Run Text="{Binding Members}" FontFamily="{DynamicResource Overlay.MonoFont}" Foreground="{DynamicResource Overlay.TextMuted}" /><Run Text="{Binding Rest}" Foreground="{DynamicResource Overlay.TextMuted}" />
+                                </TextBlock>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </Grid>
+            </Border>
         </DataTemplate>
         <DataTemplate x:Key="PluginAbilityTable" DataType="local:PluginViewModel">
             <Border Background="{DynamicResource Overlay.FieldSurface}"
@@ -209,7 +224,17 @@
                     <ItemsControl ItemsSource="{Binding SensitiveAbilities}" ItemTemplate="{StaticResource PluginAbilityRow}" Focusable="False" IsVisible="{Binding HasSensitiveAbilities}" />
                     <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Margin="0,8,0,3" Text="COMMON" IsVisible="{Binding HasQuietAbilities}" />
                     <ItemsControl ItemsSource="{Binding QuietAbilities}" ItemTemplate="{StaticResource PluginAbilityRow}" Focusable="False" IsVisible="{Binding HasQuietAbilities}" />
-                    <TextBlock Theme="{DynamicResource Overlay.Hint}" Margin="0,8,0,0" Text="{Binding AbilitiesNote}" TextWrapping="Wrap" TextTrimming="None" />
+                    <DockPanel Margin="0,9,0,0">
+                        <Button DockPanel.Dock="Right"
+                                Theme="{StaticResource ActionLink}"
+                                Margin="12,0,0,0"
+                                VerticalAlignment="Bottom"
+                                Content="Copy full list"
+                                ToolTip.Tip="Copies every type and member Meerkat found, also those the list only counts"
+                                Click="OnCopyAbilitiesClick"
+                                IsVisible="{Binding HasAbilities}" />
+                        <TextBlock Theme="{DynamicResource Overlay.Hint}" Text="{Binding AbilitiesNote}" TextWrapping="Wrap" TextTrimming="None" />
+                    </DockPanel>
                 </StackPanel>
             </Border>
         </DataTemplate>

@@ -76,10 +76,14 @@ public sealed class PluginFindingsTests : IDisposable
 
         var found = PluginAbilities.Of(PluginFindings.Of("Acme", new Dictionary<string, AssemblyFacts> { ["Acme.dll"] = own, ["Lib.dll"] = library }));
 
-        Assert.Equal(
-            string.Join(Environment.NewLine, "Process · Kill, Start, WaitForExitAsync and 2 more", "ProcessStartInfo · FileName", "in the plugin's code"),
-            found.Single(ability => ability.Ability.Id == "programs").Evidence);
-        Assert.Equal("AssemblyLoadContext · in Lib.dll, a library it ships", found.Single(ability => ability.Ability.Id == "loads-code").Evidence);
+        // The type the ability rests on, three of its members, and the rest as a number; where it was found is its own word.
+        var programs = found.Single(ability => ability.Ability.Id == "programs");
+        Assert.Equal(new AbilitySource("Plugin", "Process", " · Kill, Start, WaitForExitAsync", " and 2 more · 1 more type"), Assert.Single(programs.Sources));
+        Assert.Equal("Process · Kill, Start, WaitForExitAsync and 2 more · 1 more type", programs.Evidence);
+        Assert.Contains("System.Diagnostics.ProcessStartInfo · set_FileName", programs.Full, StringComparison.Ordinal);
+
+        var loads = found.Single(ability => ability.Ability.Id == "loads-code");
+        Assert.Equal(new AbilitySource("Library", "AssemblyLoadContext", " · LoadFromAssemblyPath", " · in Lib.dll"), Assert.Single(loads.Sources));
     }
 
     // The store of secrets is one for all of Meerkat, so who is handed it can read more than its own.

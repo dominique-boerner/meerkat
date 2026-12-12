@@ -153,7 +153,7 @@ public sealed partial class PluginViewModel : ObservableObject
     {
         Abilities = found is null
             ? []
-            : [.. PluginAbilities.Of(found).Select(ability => new PluginAbilityLine(ability.Ability.Text, ability.Ability.Detail, ability.Ability.Chip, ability.Ability.IsSensitive, false, ability.Evidence))];
+            : [.. PluginAbilities.Of(found).Select(ability => new PluginAbilityLine(ability.Ability.Text, ability.Ability.Detail, ability.Ability.Chip, ability.Ability.IsSensitive, false, ability.Evidence) { Sources = ability.Sources, Full = ability.Full })];
         SensitiveAbilities = [.. Abilities.Where(ability => ability.IsSensitive)];
         QuietAbilities = [.. Abilities.Where(ability => !ability.IsSensitive)];
         IsUnchecked = found is { WasRead: false };
@@ -280,6 +280,10 @@ public sealed partial class PluginViewModel : ObservableObject
     /// <summary>Stands below what Meerkat found, and says what the list is and is not.</summary>
     public string AbilitiesNote =>
         (Version is null ? "Found in its code." : $"Found in the code of {Version}.") + " Plugins run with your rights; this list is what Meerkat could see.";
+
+    /// <summary>All that was found, type by type and member by member, for the clipboard.</summary>
+    public string AbilitiesFullList =>
+        string.Join(Environment.NewLine + Environment.NewLine, new[] { $"{Identity}: what Meerkat found in its code" }.Concat(Abilities.Select(ability => ability.Full)));
 
     /// <summary>True for a plugin the user did not install: it can be switched off, not removed.</summary>
     public bool IsIncluded => !CanRemove;

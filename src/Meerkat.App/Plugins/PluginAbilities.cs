@@ -13,12 +13,28 @@ public sealed record PluginAbility(string Id, string Text, string? Detail, strin
 
 /// <summary>An ability that was found in a plugin, with what told it.</summary>
 /// <param name="Evidence">The types and members that were found, and the libraries of the plugin that do the same.</param>
-public sealed record FoundAbility(PluginAbility Ability, string Evidence);
+public sealed record FoundAbility(PluginAbility Ability, string Evidence)
+{
+    /// <summary>The same in parts: a line for the code of the plugin and one for the libraries it ships.</summary>
+    public IReadOnlyList<AbilitySource> Sources { get; init; } = [];
+
+    /// <summary>Every type and member that was found, for who wants to see all of it.</summary>
+    public string Full { get; init; } = string.Empty;
+}
+
+/// <summary>Where an ability was found, and the type that tells it.</summary>
+/// <param name="Origin">"Plugin" for the code of the plugin itself, "Library" or "Libraries" for what it ships.</param>
+/// <param name="Type">The type the ability rests on, such as Process; types a library uses, where there are few.</param>
+/// <param name="Members">Up to three members of it that say what it is used for, led by " · "; empty where none is named.</param>
+/// <param name="Rest">What is not named, as a number, and the files of the libraries.</param>
+public sealed record AbilitySource(string Origin, string Type, string Members, string Rest)
+{
+    public string Line => (Type + Members + Rest).TrimStart(' ', '·');
+}
 
 /// <summary>What the kinds Meerkat finds in the code of a plugin mean to the user.</summary>
 public static class PluginAbilities
 {
-    private const int MaxTypes = 4;
     private const int MaxMembers = 3;
 
     /// <summary>Every ability, the sensitive ones first, in the order they are shown.</summary>
@@ -46,38 +62,94 @@ public static class PluginAbilities
         .. All
             .Select(ability => (Ability: ability, Found: found.Found.Where(finding => ability.Kinds.Contains(finding.Kind.Id)).ToList()))
             .Where(ability => ability.Found.Count > 0)
-            .Select(ability => new FoundAbility(ability.Ability, Evidence(ability.Found))),
+            .Select(ability => Found(ability.Ability, ability.Found)),
     ];
 
-    // A line for each type the plugin itself uses, with the members that say what for, and a line for what its libraries use.
-    private static string Evidence(IReadOnlyList<PluginFinding> found)
+    // The types an ability rests on, the first that is found being named: HttpClient says "network", HttpMethod only comes with it.
+    private static readonly Dictionary<string, string[]> Entries = new(StringComparer.Ordinal)
     {
-        var lines = new List<string>();
-        // A type with the members that say what it is used for comes before one that is only named.
-        var own = Merge(found.SelectMany(finding => finding.Types)).OrderBy(type => type.Members.Count == 0).ToList();
+        ["accounts"] = ["IMeerkatAccounts"],
+        ["secrets"] = ["IWidgetSecretStore"],
+        ["ssh"] = ["ISshClient", "IMeerkatMachines", "IMachineActions"],
+        ["programs"] = ["Process"],
+        ["loads-code"] = ["AssemblyLoadContext", "Assembly"],
+        ["notes"] = ["IMeerkatNotes"],
+        ["writes-notes"] = ["IMeerkatNotes"],
+        ["reports"] = ["IMeerkatReports"],
+        ["registry"] = ["Registry", "RegistryKey"],
+        ["network"] = ["HttpClient", "Socket", "TcpClient", "ClientWebSocket"],
+        ["files"] = ["File", "Directory", "FileStream"],
+    };
+
+    private static FoundAbility Found(PluginAbility ability, IReadOnlyList<PluginFinding> found)
+    {
+        var sources = Sources(ability, found);
+        return new FoundAbility(ability, string.Join(Environment.NewLine, sources.Select(source => source.Line)))
+        {
+            Sources = sources,
+            Full = Full(ability, found),
+        };
+    }
+
+    // A line for the code of the plugin and one for its libraries: the type the ability rests on, three of its members, the rest as a number.
+    private static List<AbilitySource> Sources(PluginAbility ability, IReadOnlyList<PluginFinding> found)
+    {
+        var sources = new List<AbilitySource>();
+        var own = InOrder(ability, Merge(found.SelectMany(finding => finding.Types)));
         var imports = found.Where(finding => finding.Kind.Id == PluginFindings.NativeCode).SelectMany(finding => finding.Calls).Distinct(StringComparer.Ordinal).ToList();
-        lines.AddRange(own.Take(MaxTypes).Select(type => type.Members.Count == 0 ? type.Type : $"{type.Type} · {Some(type.Members, MaxMembers)}"));
-        if (own.Count > MaxTypes)
+        if (own.Count > 0)
         {
-            lines.Add($"and {own.Count - MaxTypes} more types");
+            var (type, members) = own[0];
+            var rest = (members.Count > MaxMembers ? $" and {members.Count - MaxMembers} more" : string.Empty)
+                + (own.Count == 2 ? " · 1 more type" : own.Count > 2 ? $" · {own.Count - 1} more types" : string.Empty);
+            sources.Add(new AbilitySource("Plugin", type, members.Count == 0 ? string.Empty : " · " + string.Join(", ", members.Take(MaxMembers)), rest));
         }
-
-        if (imports.Count > 0)
+        else if (imports.Count > 0)
         {
-            lines.Add(Some(imports, MaxTypes));
-        }
-
-        if (lines.Count > 0)
-        {
-            lines.Add("in the plugin's code");
+            sources.Add(new AbilitySource("Plugin", string.Join(", ", imports.Take(MaxMembers)), string.Empty, imports.Count > MaxMembers ? $" and {imports.Count - MaxMembers} more" : string.Empty));
         }
 
         var libraries = found.SelectMany(finding => finding.Libraries).Distinct(StringComparer.Ordinal).ToList();
         if (libraries.Count > 0)
         {
-            var types = Merge(found.SelectMany(finding => finding.LibraryTypes)).Select(type => type.Type).ToList();
-            var from = libraries.Count == 1 ? $"in {libraries[0]}, a library it ships" : $"in {string.Join(", ", libraries)}, libraries it ships";
-            lines.Add(types.Count == 0 ? from : $"{Some(types, MaxTypes)} · {from}");
+            var types = InOrder(ability, Merge(found.SelectMany(finding => finding.LibraryTypes)));
+            var from = " · in " + string.Join(", ", libraries);
+            var origin = libraries.Count == 1 ? "Library" : "Libraries";
+            sources.Add(types.Count switch
+            {
+                0 => new AbilitySource(origin, string.Empty, string.Empty, from),
+                1 => new AbilitySource(origin, types[0].Type, types[0].Members.Count == 0 ? string.Empty : " · " + Some(types[0].Members, MaxMembers), from),
+                <= MaxMembers => new AbilitySource(origin, string.Join(", ", types.Select(type => type.Type)), string.Empty, from),
+                _ => new AbilitySource(origin, types[0].Type, string.Empty, $" and {types.Count - 1} more" + from),
+            });
+        }
+
+        return sources;
+    }
+
+    // The type the ability rests on first; of the others, those whose members say something before those that are only named.
+    private static List<(string Type, List<string> Members)> InOrder(PluginAbility ability, List<(string Type, List<string> Members)> types)
+    {
+        var entries = Entries.GetValueOrDefault(ability.Id, []);
+        return
+        [
+            .. types
+                .OrderBy(type => Array.IndexOf(entries, type.Type) is >= 0 and var index ? index : int.MaxValue)
+                .ThenByDescending(type => type.Members.Count),
+        ];
+    }
+
+    // All of it, as it stands in the metadata: for the clipboard, not for the page.
+    private static string Full(PluginAbility ability, IReadOnlyList<PluginFinding> found)
+    {
+        var lines = new List<string> { ability.Text };
+        lines.AddRange(found.SelectMany(finding => finding.Types).Select(type => $"  plugin: {type.Type}" + (type.Members.Count == 0 ? null : " · " + string.Join(", ", type.Members))));
+        lines.AddRange(found.Where(finding => finding.Kind.Id == PluginFindings.NativeCode).SelectMany(finding => finding.Calls).Select(import => $"  plugin: {import}"));
+        var libraries = found.SelectMany(finding => finding.Libraries).Distinct(StringComparer.Ordinal).ToList();
+        if (libraries.Count > 0)
+        {
+            lines.Add($"  libraries: {string.Join(", ", libraries)}");
+            lines.AddRange(found.SelectMany(finding => finding.LibraryTypes).Select(type => $"    {type.Type}" + (type.Members.Count == 0 ? null : " · " + string.Join(", ", type.Members))));
         }
 
         return string.Join(Environment.NewLine, lines);
