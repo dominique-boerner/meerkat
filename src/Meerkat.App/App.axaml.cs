@@ -169,7 +169,8 @@ public sealed partial class App : Application
         services.AddSingleton(provider => new PluginInstaller(
             provider.GetRequiredService<IPluginDownloadSource>(),
             PluginStaging(provider.GetRequiredService<IAppPaths>()),
-            provider.GetRequiredService<PluginListTokens>()));
+            provider.GetRequiredService<PluginListTokens>(),
+            provider.GetRequiredService<IAppPaths>().UserPluginDirectory));
         // Next to the folder of the plugins, with the rest of what Meerkat keeps for the user.
         services.AddSingleton<IPluginListStore>(provider => new FilePluginListStore(
             Path.Combine(Path.GetDirectoryName(provider.GetRequiredService<IAppPaths>().UserPluginDirectory)!, "plugin-list.xml")));
