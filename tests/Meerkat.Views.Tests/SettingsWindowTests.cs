@@ -1192,6 +1192,113 @@ public sealed class SettingsWindowTests : IDisposable
         window.Close();
     });
 
+    // The foot of the page says what the plugin can do in the words of its row, and spells it out only on request.
+    [Fact]
+    public Task PageOfAPluginsWidget_NamesWhatThePluginCanDo_AsItsRowDoes() => Headless.Run(() =>
+    {
+        // The code of Meerkat itself stands in for that of a plugin: it does nearly all there is.
+        var code = Meerkat.Platform.Plugins.AssemblyInspection.Read(File.ReadAllBytes(typeof(PluginViewModel).Assembly.Location))!;
+        var plugin = PluginThatWasRead(Found(code));
+        var (window, viewModel) = Show(fromPlugin: true, widgetPlugin: plugin);
+
+        viewModel.SelectWidget("deploys");
+        Headless.Settle(window);
+
+        var more = $"+ {plugin.QuietAbilities.Count} more · What Meerkat found";
+        var texts = Texts(window);
+        Assert.True(IsShown(window, "PluginFound"));
+        Assert.Contains("What this plugin can do", texts);
+        Assert.Contains("Starts programs", texts);
+        Assert.Contains("Reads notes", texts);
+        Assert.DoesNotContain("Uses files", texts);
+        Assert.DoesNotContain("NEEDS YOUR TRUST", texts);
+        Assert.DoesNotContain("COMMON", texts);
+        Picture(window, "plugin-foot-abilities");
+
+        window.Click(window.ButtonWith(more));
+
+        texts = Texts(window);
+        Assert.Contains("NEEDS YOUR TRUST", texts);
+        Assert.Contains("COMMON", texts);
+        Assert.Contains("Uses files", texts);
+        Assert.Contains(plugin.AbilitiesNote, texts);
+        Assert.DoesNotContain(window.Visible<Button>(), button => button.Content as string == more);
+        Picture(window, "plugin-foot-abilities-details");
+
+        window.Click(window.ButtonWith("Hide"));
+
+        texts = Texts(window);
+        Assert.Contains("Starts programs", texts);
+        Assert.DoesNotContain("NEEDS YOUR TRUST", texts);
+        Assert.DoesNotContain("Uses files", texts);
+        Assert.NotNull(window.ButtonWith(more));
+        window.Close();
+    });
+
+    [Fact]
+    public Task PageOfAPluginsWidget_SaysThatTheCodeCouldNotBeRead_InPlaceOfTheWords() => Headless.Run(() =>
+    {
+        var (window, viewModel) = Show(fromPlugin: true, widgetPlugin: PluginThatWasRead(Meerkat.Platform.Plugins.PluginFindings.Unread));
+
+        viewModel.SelectWidget("deploys");
+        Headless.Settle(window);
+
+        var texts = Texts(window);
+        Assert.Contains("What this plugin can do", texts);
+        Assert.Contains("Meerkat could not check the code of this plugin.", texts);
+        Assert.DoesNotContain("NEEDS YOUR TRUST", texts);
+        Assert.DoesNotContain(window.Visible<Button>(), button => button.Content is string text && (text.EndsWith("What Meerkat found", StringComparison.Ordinal) || text == "Hide"));
+        Picture(window, "plugin-foot-abilities-unread");
+        window.Close();
+    });
+
+    // In the row such a plugin has no line at all, so the page is the only place to look at what is common.
+    [Fact]
+    public Task PageOfAPluginsWidget_OffersWhatMeerkatFoundAlone_WhereNothingNeedsTrust() => Headless.Run(() =>
+    {
+        var code = new Meerkat.Platform.Plugins.AssemblyFacts(
+            "Acme.Deploys",
+            new Version(1, 0),
+            new Dictionary<string, Version>(),
+            new HashSet<string>(["System.Net.Http.HttpClient"], StringComparer.Ordinal),
+            new HashSet<string>(StringComparer.Ordinal));
+        var plugin = PluginThatWasRead(Found(code));
+        Assert.False(plugin.ShowsAbilities);
+        var (window, viewModel) = Show(fromPlugin: true, widgetPlugin: plugin);
+
+        viewModel.SelectWidget("deploys");
+        Headless.Settle(window);
+
+        var texts = Texts(window);
+        Assert.Contains("What this plugin can do", texts);
+        Assert.DoesNotContain("COMMON", texts);
+        Assert.DoesNotContain(window.Visible<Border>(), border => border.Classes.Contains("ability"));
+        Picture(window, "plugin-foot-abilities-common");
+
+        window.Click(window.ButtonWith("What Meerkat found"));
+
+        texts = Texts(window);
+        Assert.Contains("COMMON", texts);
+        Assert.DoesNotContain("NEEDS YOUR TRUST", texts);
+        Assert.Single(window.Visible<Button>(), button => button.Content as string == "Hide");
+
+        window.Click(window.ButtonWith("Hide"));
+
+        Assert.DoesNotContain("COMMON", Texts(window));
+        Assert.NotNull(window.ButtonWith("What Meerkat found"));
+        window.Close();
+    });
+
+    private static Meerkat.Platform.Plugins.PluginFindings Found(Meerkat.Platform.Plugins.AssemblyFacts code) =>
+        Meerkat.Platform.Plugins.PluginFindings.Of("Acme.Deploys", new Dictionary<string, Meerkat.Platform.Plugins.AssemblyFacts> { ["Acme.Deploys.dll"] = code });
+
+    private static PluginViewModel PluginThatWasRead(Meerkat.Platform.Plugins.PluginFindings found)
+    {
+        var root = Directory.CreateTempSubdirectory("meerkat-settings-").FullName;
+        Directory.CreateDirectory(Path.Combine(root, "Acme.Deploys"));
+        return new PluginViewModel(Assert.Single(new Meerkat.App.Plugins.PluginCatalog([root]).Plugins), found: found);
+    }
+
     [Fact]
     public Task PageOfAWidget_DrawsAnActionAsAButtonWithWhatItCameTo_AndALinkThatOpensAPage() => Headless.Run(() =>
     {

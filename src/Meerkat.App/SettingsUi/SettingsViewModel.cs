@@ -256,8 +256,11 @@ public sealed partial class PluginViewModel : ObservableObject
 
     public bool HasAbilities => Abilities.Count > 0;
 
-    /// <summary>The link below the words of the row; once they are unfolded it stands behind them.</summary>
-    public bool OffersAbilityDetails => HasAbilities && !ShowsAbilityDetails;
+    /// <summary>
+    /// The link below the words; once they are unfolded it stands behind them. A plugin without words,
+    /// which only its page shows, has nothing to stand behind: there the link stays below and reads "Hide".
+    /// </summary>
+    public bool OffersAbilityDetails => HasAbilities && (!ShowsAbilityDetails || !HasSensitiveAbilities);
 
     public bool HasSensitiveAbilities => SensitiveAbilities.Count > 0;
 
@@ -266,15 +269,21 @@ public sealed partial class PluginViewModel : ObservableObject
     /// <summary>The row says something only where there is something to weigh: nothing sensitive is nothing to report.</summary>
     public bool ShowsAbilities => IsUnchecked || HasSensitiveAbilities;
 
-    /// <summary>True where the page of the plugin has something to say about its code.</summary>
+    /// <summary>
+    /// True where the page of the plugin has something to say about its code: the words of the row, or
+    /// for a plugin in which nothing needs trust the link to what Meerkat found alone.
+    /// </summary>
     public bool HasAbilityReport => IsUnchecked || HasAbilities;
 
-    /// <summary>True while the row spells out all the plugin can do and what told Meerkat so.</summary>
+    /// <summary>
+    /// True while all the plugin can do and what told Meerkat so is spelled out. The row and the page
+    /// of the plugin share it: what is unfolded in the one is unfolded in the other.
+    /// </summary>
     public bool ShowsAbilityDetails { get; private set; }
 
     public string AbilityDetailsText =>
         ShowsAbilityDetails ? "Hide"
-        : HasQuietAbilities ? $"+ {QuietAbilities.Count} more · What Meerkat found"
+        : HasSensitiveAbilities && HasQuietAbilities ? $"+ {QuietAbilities.Count} more · What Meerkat found"
         : "What Meerkat found";
 
     /// <summary>Stands below what Meerkat found, and says what the list is and is not.</summary>

@@ -16,6 +16,12 @@ The section of a version becomes the text of its GitHub release and is what Meer
   your machines over SSH, your notes, starting programs, native code, the network, files. Nothing
   is put in place before you say so. An update asks only when the new version can do more than the
   one you have. This holds for a plugin of any list, also one of your team.
+- The settings say what an installed plugin can do. Its row under *Plugins* and the foot of the page
+  of its widget name what needs your trust in a word each, such as *Reads all secrets* or *Starts
+  programs*, and count the rest. *What Meerkat found* unfolds the types and members that told
+  Meerkat so, and *Hide* folds them away again. A plugin whose code could not be read says so. One
+  in which nothing needs your trust has no such line in its row; its page still offers *What
+  Meerkat found*.
 - Linux and macOS: Meerkat looks for new versions, as it does on Windows, and shows the hint, the dot
   on the tray icon and the release notes. It does not install the new version there; it downloads
   the archive or the disk image that fits your copy, verifies it, and puts it into your folder for
