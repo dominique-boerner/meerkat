@@ -122,6 +122,8 @@ does. Meerkat loads a plugin built against the same major version and a minor ve
 A plugin is code that runs as part of Meerkat with all rights of the user: it can read files, reach
 the network and read what other widgets stored in the keyring of the system. Meerkat only loads what
 lies in the two folders. It fetches a plugin only when you press *Install* on the page *Plugins*,
+or, once you switched on *Keep plugins up to date* there, a later version of one you installed
+that can do no more than the one you have,
 and installs what it fetched only if it is the file the registry names by its SHA-256: that says
 the file is the one its author listed, not that anybody reviewed it. Install only plugins whose
 source you

@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
+using Meerkat.App.Settings;
 
 namespace Meerkat.App.Plugins;
 
@@ -94,6 +95,39 @@ public sealed record PluginListChoice(bool UsePublic, IReadOnlyList<string> Furt
 {
     /// <summary>The list of Meerkat and no other, which is what Meerkat starts with.</summary>
     public static PluginListChoice Default { get; } = new(true, []);
+
+    /// <summary>
+    /// True if the lists are read without a click, to keep the plugins that were installed from them
+    /// up to date. False until the user switches it on.
+    /// </summary>
+    public bool KeepUpToDate { get; init; }
+
+    /// <summary>The ones of <see cref="Further"/> that take part in that. The list of Meerkat always does.</summary>
+    public IReadOnlyList<string> KeptUpToDate { get; init; } = [];
+
+    /// <summary>What the settings say about the lists.</summary>
+    public static PluginListChoice Of(OverlaySettings settings) =>
+        new(settings.UsePublicPluginList, [.. settings.PluginLists], [.. settings.PluginListsOff])
+        {
+            KeepUpToDate = settings.KeepPluginsUpToDate,
+            KeptUpToDate = [.. settings.PluginListsKeptUpToDate],
+        };
+
+    /// <summary>
+    /// The lists that are read without a click: none unless that is switched on, then the list of
+    /// Meerkat and, of the lists that were added, the ones the user named for it. A list that is
+    /// switched off is not read this way either.
+    /// </summary>
+    public IReadOnlyList<Uri> ReadByItself()
+    {
+        if (!KeepUpToDate)
+        {
+            return [];
+        }
+
+        var named = KeptUpToDate.Select(text => PluginList.TryAddress(text, out var address) ? address : null).ToList();
+        return [.. Addresses().Where(address => address == PluginList.Address || named.Contains(address))];
+    }
 
     /// <summary>The lists to read, the one of Meerkat first: the ones that are not switched off.</summary>
     public IReadOnlyList<Uri> Addresses()

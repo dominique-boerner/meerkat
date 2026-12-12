@@ -691,6 +691,81 @@ public sealed class SettingsWindowTests : IDisposable
     });
 
     [Fact]
+    public Task PluginsPage_KeepsPluginsUpToDateOnceThatIsSwitchedOn_AndAsksForEachListThatWasAdded() => Headless.Run(() =>
+    {
+        const string Team = "https://git.acme.example/plugins/PluginList.xml";
+        const string ForThisList = "Keep the plugins from this list up to date";
+        var chosen = new List<Meerkat.App.Plugins.PluginListChoice>();
+        var registry = new PluginRegistryViewModel(
+            new ListSource(),
+            [],
+            "windows",
+            2,
+            _ => { },
+            choice: new Meerkat.App.Plugins.PluginListChoice(true, [Team]),
+            choose: chosen.Add,
+            wait: (_, _) => Task.CompletedTask);
+        var (window, viewModel) = Show(registry: registry);
+        viewModel.SelectPlugins();
+        Headless.Settle(window);
+
+        // Off until it is switched on, and the page says what switching it on means.
+        var keep = window.FindControl<Avalonia.Controls.Primitives.ToggleButton>("KeepPluginsUpToDate")!;
+        Assert.False(keep.IsChecked);
+        Assert.Contains("Keep plugins up to date", Texts(window));
+        Assert.Contains(Texts(window), text => text?.StartsWith("Off: Meerkat asks no list of plugins unless you press a button.", StringComparison.Ordinal) == true);
+
+        // While it is off, no list is asked whether it takes part.
+        window.Click(window.FindControl<Avalonia.Controls.Primitives.ToggleButton>("PluginListsButton")!);
+        var lists = window.FindControl<Avalonia.Controls.Primitives.Popup>("PluginListsPopup")!.Child!;
+        Assert.DoesNotContain(ForThisList, lists.Visible<CheckBox>().Select(box => box.Content as string));
+        registry.ShowsLists = false;
+        Headless.Settle(window);
+
+        window.Click(keep);
+        Headless.Settle(window);
+        Assert.True(chosen[^1].KeepUpToDate);
+        Assert.Equal([Meerkat.App.Plugins.PluginList.Address], chosen[^1].ReadByItself());
+        Picture(window, "keep-up-to-date");
+
+        // The list of Meerkat takes part as it is; one that was added is asked for, in its row.
+        window.Click(window.FindControl<Avalonia.Controls.Primitives.ToggleButton>("PluginListsButton")!);
+        Headless.Settle(window);
+        var own = Assert.Single(lists.Visible<CheckBox>(), box => box.Content as string == ForThisList);
+        Assert.False(own.IsChecked);
+        Headless.Click(window, own);
+        Headless.Settle(window);
+
+        Assert.Equal([Team], chosen[^1].KeptUpToDate);
+        Picture(window, "keep-up-to-date-lists");
+        window.Close();
+    });
+
+    [Fact]
+    public Task PluginsPage_SaysWhereAnUpdateWaitsForTheUser() => Headless.Run(() =>
+    {
+        var hash = new string('a', 64);
+        var registry = new PluginRegistryViewModel(
+            new ListSource { Download = $"<Version>1.4.0</Version><Download><Url>https://example.org/Acme.Deploys.zip</Url><Sha256>{hash}</Sha256></Download>" },
+            ["Acme.Deploys"],
+            "windows",
+            2,
+            _ => { },
+            versionOf: _ => "0.1.0",
+            installer: new Meerkat.App.Plugins.PluginInstaller(new Meerkat.App.Plugins.WebPluginDownloadSource(), Path.Combine(Path.GetTempPath(), Path.GetRandomFileName())),
+            isHeld: plugin => plugin.Id == "Acme.Deploys");
+        var (window, viewModel) = Show(registry: registry);
+        viewModel.SelectPlugins();
+        window.Click(window.FindControl<Button>("LoadPluginList")!);
+        Headless.Settle(window);
+
+        var held = Assert.Single(registry.Listed, card => card.HeldNote is not null);
+        Assert.Contains(held.HeldNote, Texts(window));
+        Picture(window, "update-waits");
+        window.Close();
+    });
+
+    [Fact]
     public Task PluginsPage_AsksForAnAccount_WhereAListWantsASignIn() => Headless.Run(() =>
     {
         var source = new ListSource { Token = "glpat-of-the-team" };

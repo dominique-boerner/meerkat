@@ -7,6 +7,9 @@ Meerkat holds access tokens and reaches your servers, so here is all it does wit
   the servers and services you configured; the vulnerability database Trivy fetches for the
   [image scan](../widgets/docker.md); and the website of Meerkat for the list of plugins others built,
   once you ask for it. A plugin is fetched from where that list says, when you choose to install it.
+  Only if you switch on *Keep plugins up to date* does Meerkat read that list by itself, at startup
+  and once a day, and fetch a later version of a plugin you installed from it; see
+  [Updates](updates.md#plugins).
 - **Secrets are not in the settings file.** Tokens and passwords are kept in the Windows Credential
   Manager, on Linux in your keyring, on macOS in your login keychain.
 - **Other machines are read-only** until you allow more for each of them, and an action that changes
@@ -18,7 +21,8 @@ Meerkat holds access tokens and reaches your servers, so here is all it does wit
   secrets, your machines over SSH, your notes, starting programs, native code, loading more code,
   the network and files. Meerkat lists that, with a triangle at what reaches for sign-ins, machines,
   the system or what you wrote, and puts nothing in place before you say so. An update asks only
-  when the new version can do more than the one you have. It is what Meerkat found, not what the
+  when the new version can do more than the one you have, and only such an update is ever fetched
+  without a click, where you switched that on. It is what Meerkat found, not what the
   plugin is allowed: nothing can be switched off there, what a plugin reaches through reflection
   is not seen, and a plugin runs with your rights whatever the list says.
 

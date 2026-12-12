@@ -769,7 +769,7 @@
                                                 Margin="12,0,0,0"
                                                 Command="{Binding RestartCommand}"
                                                 IsVisible="{Binding CanRestart}" />
-                                        <TextBlock Text="What you changed about the plugins takes effect when Meerkat restarts." TextWrapping="Wrap" VerticalAlignment="Center" />
+                                        <TextBlock Text="What changed about the plugins takes effect when Meerkat restarts." TextWrapping="Wrap" VerticalAlignment="Center" />
                                     </DockPanel>
                                 </Border>
                                 <DockPanel Margin="0,0,0,6">
@@ -916,9 +916,15 @@
                                     </ItemsControl>
                                 </Border>
 
-                                <!-- What others built. The website is only asked for the list when the button is pressed. -->
+                                <!-- What others built. The website is only asked for the list when the button is pressed, unless plugins are kept up to date. -->
                                 <Panel IsVisible="{Binding Registry, Converter={x:Static ObjectConverters.IsNotNull}}">
                                     <StackPanel Name="Registry" DataContext="{Binding Registry}" Margin="0,16,0,0">
+                                        <!-- Off until it is switched on: with it, Meerkat asks a website without a button being pressed. -->
+                                        <Border Classes="card settings" Theme="{DynamicResource Overlay.SettingsCard}" Margin="0,0,0,16">
+                                            <settings:SettingRow Title="Keep plugins up to date" Hint="{Binding KeepsUpToDateInfo}">
+                                                <ToggleButton Name="KeepPluginsUpToDate" Theme="{DynamicResource Overlay.Switch}" IsChecked="{Binding KeepsUpToDate}" />
+                                            </settings:SettingRow>
+                                        </Border>
                                         <DockPanel>
                                             <Button Name="LoadPluginList"
                                                     DockPanel.Dock="Right"
@@ -1012,6 +1018,13 @@
                                                                                     <TextBlock Classes="fine" Margin="0,2,0,0" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Address}" />
                                                                                 </StackPanel>
                                                                             </DockPanel>
+                                                                            <!-- Nobody reviewed what a list of one's own offers, so it takes part in keeping plugins up to date only where that is said. -->
+                                                                            <CheckBox Margin="44,0,10,8"
+                                                                                      FontSize="12.5"
+                                                                                      Content="Keep the plugins from this list up to date"
+                                                                                      IsChecked="{Binding KeepsUpToDate}"
+                                                                                      ToolTip.Tip="{Binding KeepUpToDateHint}"
+                                                                                      IsVisible="{Binding CanKeepUpToDate}" />
                                                                             <!-- The token is entered once, as an account: the list only says which account it signs in with. -->
                                                                             <StackPanel Margin="44,0,10,10" IsVisible="{Binding IsChoosingAccount}">
                                                                                 <DockPanel>
@@ -1192,6 +1205,12 @@
                                                                             Command="{Binding DiscardCommand}" />
                                                                     <TextBlock Foreground="{DynamicResource Overlay.Accent}" Text="{Binding Waiting}" TextWrapping="Wrap" VerticalAlignment="Center" />
                                                                 </DockPanel>
+                                                                <!-- Meerkat looked into the later version by itself and left it where it is: it can do more, and that is for the user to say yes to. -->
+                                                                <TextBlock Margin="48,8,0,0"
+                                                                           Foreground="{DynamicResource Overlay.Warning}"
+                                                                           Text="{Binding HeldNote}"
+                                                                           TextWrapping="Wrap"
+                                                                           IsVisible="{Binding HeldNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
                                                                 <TextBlock Margin="48,8,0,0"
                                                                            Foreground="{DynamicResource Overlay.Danger}"
                                                                            Text="{Binding Error}"

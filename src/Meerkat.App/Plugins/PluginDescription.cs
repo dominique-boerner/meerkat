@@ -33,6 +33,20 @@ public sealed record PluginDescription(
     /// <summary>What to fetch to install it; null for a plugin that is listed and linked only.</summary>
     public PluginDownload? Download { get; init; }
 
+    /// <summary>The system Meerkat runs on, as an entry names it among its <see cref="Platforms"/>.</summary>
+    public static string CurrentPlatform => OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsMacOS() ? "macos" : "linux";
+
+    /// <summary>
+    /// True if the entry offers a later version than the one that is installed. False where one of
+    /// the two is not known: nothing is called an update that cannot be told to be one.
+    /// </summary>
+    public bool IsLaterThan(string? installed) =>
+        Number(Version) is { } offered && Number(installed) is { } present && offered > present;
+
+    // The numbers of a version, without what follows them: "1.4.0-preview.2" counts as 1.4.0.
+    private static Version? Number(string? version) =>
+        System.Version.TryParse(version?.Split('-', '+')[0], out var number) ? number : null;
+
     /// <summary>More than a description will ever hold, and little enough to read whatever lies there instead.</summary>
     public const int MaxCharacters = 100_000;
 

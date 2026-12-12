@@ -11,6 +11,13 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ### Added
 
+- Plugins can be kept up to date. *Keep plugins up to date* on the page *Plugins* is off until you
+  switch it on; until then Meerkat asks no list unless you press a button, as before. Switched on,
+  Meerkat reads the list at startup and once a day and fetches a later version of a plugin you
+  installed from it, if that version can do no more than the one you have. It moves in when Meerkat
+  restarts, and *Undo* takes it back until then. A version that can do more waits for you, and
+  *Update* asks about it. A list you added takes part only where you switch that on in its row.
+  A plugin you copied into the folder by hand is left alone.
 - Before a plugin from the list is installed, Meerkat says what it can do. *Install* fetches the
   plugin and reads from its code, without running any of it, what it reaches for: your accounts,
   your machines over SSH, your notes, starting programs, native code, the network, files. Nothing

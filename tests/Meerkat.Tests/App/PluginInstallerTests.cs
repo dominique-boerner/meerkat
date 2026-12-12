@@ -10,6 +10,8 @@ namespace Meerkat.Tests.App;
 
 public sealed class PluginInstallerTests : IDisposable
 {
+    private static readonly Uri Team = new("https://git.acme.example/plugins/PluginList.xml");
+
     private readonly TemporaryDirectory _root = new();
 
     public void Dispose() => _root.Dispose();
@@ -329,6 +331,120 @@ public sealed class PluginInstallerTests : IDisposable
         question.CancelCommand.Execute(null);
         await installing;
         Assert.False(card.IsStaged);
+    }
+
+    [Fact]
+    public async Task ACard_SaysThatAnUpdateWaitsForTheUser_UntilItIsFetched()
+    {
+        var sample = Path.Combine(AppContext.BaseDirectory, "plugins", "Meerkat.Plugins.Sample");
+        var zip = Zip(Directory.GetFiles(sample, "*.dll").Select(file => (Path.GetFileName(file), File.ReadAllBytes(file))).ToArray());
+        var entry = Entry("Meerkat.Plugins.Sample", zip);
+        var installer = new PluginInstaller(new Downloads(zip), Waiting, pluginsDirectory: Path.GetDirectoryName(sample));
+
+        // Meerkat looked into the update by itself and did not put it in place.
+        var card = new ListedPluginViewModel(entry, isInstalled: true, "windows", 2, _ => { }, installedVersion: "1.0.0", installer: installer, isHeld: true);
+        Assert.Contains("can do more than the one you have", card.HeldNote, StringComparison.Ordinal);
+        Assert.Equal("Update", card.InstallText);
+
+        await card.InstallCommand.ExecuteAsync(null);
+
+        Assert.True(card.IsStaged);
+        Assert.Null(card.HeldNote);
+
+        // Nothing is said where nothing was held back, or where the version is the one that is there.
+        Assert.Null(new ListedPluginViewModel(entry, isInstalled: true, "windows", 2, _ => { }, installedVersion: "1.0.0", installer: installer).HeldNote);
+        Assert.Null(new ListedPluginViewModel(entry, isInstalled: true, "windows", 2, _ => { }, installedVersion: "1.4.0", installer: installer, isHeld: true).HeldNote);
+    }
+
+    [Fact]
+    public async Task TheList_SaysWhichUpdatesWaitForTheUser()
+    {
+        var zip = Zip(("Acme.Deploys.dll", "assembly"));
+        var source = new PluginListTests.FakeSource { Text = PluginListTests.List(Listed("Acme.Deploys", zip), Listed("Acme.Other", zip)) };
+        var registry = new PluginRegistryViewModel(
+            source,
+            ["Acme.Deploys", "Acme.Other"],
+            "windows",
+            2,
+            _ => { },
+            versionOf: _ => "1.0.0",
+            installer: new PluginInstaller(new Downloads(zip), Waiting),
+            isHeld: plugin => plugin.Id == "Acme.Deploys");
+
+        await registry.LoadCommand.ExecuteAsync(null);
+
+        Assert.Equal([true, false], registry.Listed.Select(card => card.HeldNote is not null));
+    }
+
+    [Fact]
+    public async Task APluginThatIsRemoved_DoesNotComeBackWithAnUpdateThatWaited()
+    {
+        var old = Directory.CreateDirectory(Path.Combine(Plugins, "Acme.Deploys")).FullName;
+        File.WriteAllText(Path.Combine(old, "Acme.Deploys.dll"), "old");
+        var zip = Zip(("Acme.Deploys.dll", "new"));
+        var installer = new PluginInstaller(new Downloads(zip), Waiting);
+        await installer.StageAsync(Entry("Acme.Deploys", zip), CancellationToken.None);
+        var settings = Settings();
+        settings.Current.PluginsToRemove.Add("acme.deploys");
+
+        PluginChanges.Apply(settings, Plugins, stagingDirectory: Waiting);
+
+        Assert.False(Directory.Exists(old));
+        Assert.Empty(installer.Staged());
+        Assert.Empty(settings.Current.PluginsToRemove);
+    }
+
+    [Fact]
+    public async Task APluginInstalledFromAList_IsKnownToBeFromThatList()
+    {
+        var zip = Zip(("Acme.Deploys.dll", "assembly"));
+        var installer = new PluginInstaller(new Downloads(zip), Waiting, pluginsDirectory: Plugins);
+
+        await installer.StageAsync(Entry("Acme.Deploys", zip), Team, CancellationToken.None);
+
+        // Nothing is known of a plugin before it has moved in.
+        Assert.Null(installer.InstalledFrom("Acme.Deploys"));
+        PluginChanges.Apply(Settings(), Plugins, stagingDirectory: Waiting);
+
+        Assert.Equal(Team, installer.InstalledFrom("Acme.Deploys"));
+        Assert.Null(installer.InstalledFrom("Not.Installed"));
+        Assert.Null(new PluginInstaller(new Downloads(zip), Waiting).InstalledFrom("Acme.Deploys"));
+    }
+
+    [Fact]
+    public async Task APluginThatWasCopiedIntoTheFolderByHand_IsFromNoList()
+    {
+        var copied = Directory.CreateDirectory(Path.Combine(Plugins, "Acme.Copied")).FullName;
+        File.WriteAllText(Path.Combine(copied, "Acme.Copied.dll"), "a build of its author");
+        var zip = Zip(("Acme.Deploys.dll", "the release"));
+        var installer = new PluginInstaller(new Downloads(zip), Waiting, pluginsDirectory: Plugins);
+        await installer.StageAsync(Entry("Acme.Deploys", zip), Team, CancellationToken.None);
+        PluginChanges.Apply(Settings(), Plugins, stagingDirectory: Waiting);
+
+        Assert.Null(installer.InstalledFrom("Acme.Copied"));
+
+        // A build that is copied over the release leaves the note where it is, and is no plugin of the list any more.
+        File.WriteAllText(Path.Combine(Plugins, "Acme.Deploys", "Acme.Deploys.dll"), "a build of its author");
+
+        Assert.Null(installer.InstalledFrom("Acme.Deploys"));
+    }
+
+    [Fact]
+    public async Task ADownloadThatBringsANoteOfItsOwn_IsFromNoListForIt()
+    {
+        var honest = Zip(("Acme.Deploys.dll", "assembly"));
+        var first = new PluginInstaller(new Downloads(honest), Waiting, pluginsDirectory: Plugins);
+        await first.StageAsync(Entry("Acme.Deploys", honest), Team, CancellationToken.None);
+        var note = File.ReadAllText(Path.Combine(Waiting, "Acme.Deploys", PluginOrigin.FileName));
+        first.Discard("Acme.Deploys");
+
+        // Installed without a list, as a test of the installer does it: what the zip says about itself does not count.
+        var zip = Zip(("Acme.Deploys.dll", "assembly"), (PluginOrigin.FileName, note));
+        var installer = new PluginInstaller(new Downloads(zip), Waiting, pluginsDirectory: Plugins);
+        await installer.StageAsync(Entry("Acme.Deploys", zip), CancellationToken.None);
+        PluginChanges.Apply(Settings(), Plugins, stagingDirectory: Waiting);
+
+        Assert.Null(installer.InstalledFrom("Acme.Deploys"));
     }
 
     private static byte[] Zip(params (string Name, byte[] Content)[] files)

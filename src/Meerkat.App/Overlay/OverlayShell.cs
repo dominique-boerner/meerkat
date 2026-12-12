@@ -46,6 +46,7 @@ public sealed class OverlayShell(
     IPluginListStore pluginListStore,
     PluginInstaller pluginInstaller,
     PluginListTokens pluginListTokens,
+    PluginUpdateService pluginUpdates,
     IServiceProvider services,
     IScreenCaptureExclusion captureExclusion,
     IOverlayWindows overlayWindows,
@@ -209,6 +210,9 @@ public sealed class OverlayShell(
         _ageTimer = new DispatcherTimer(AgeRefreshInterval, DispatcherPriority.Background, (_, _) => RefreshStatus());
 
         _ = updates.RunAsync(_lifetime.Token);
+
+        // Asks nobody until the user switched on that plugins are kept up to date.
+        _ = pluginUpdates.RunAsync(_lifetime.Token);
         await SyncWidgetsAsync();
         RefreshStatus();
     }
@@ -973,15 +977,16 @@ public sealed class OverlayShell(
         var registry = new PluginRegistryViewModel(
             pluginList,
             pluginNames,
-            OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsMacOS() ? "macos" : "linux",
+            PluginDescription.CurrentPlatform,
             PluginContract.Offered[PluginContract.WidgetAssemblyName].Major,
             commands.OpenUrl,
             pluginListStore,
             versionOf: name => plugins.Plugins.FirstOrDefault(plugin => string.Equals(plugin.Name, name, StringComparison.OrdinalIgnoreCase))?.Version,
             installer: pluginInstaller,
-            choice: new PluginListChoice(settings.Current.UsePublicPluginList, [.. settings.Current.PluginLists], [.. settings.Current.PluginListsOff]),
+            choice: PluginListChoice.Of(settings.Current),
             choose: ChoosePluginLists,
-            tokens: pluginListTokens);
+            tokens: pluginListTokens,
+            isHeld: pluginUpdates.IsHeld);
         SettingsViewModel? viewModel = null;
         PluginViewModel Describe(PluginInfo plugin)
         {
@@ -1117,6 +1122,8 @@ public sealed class OverlayShell(
         settings.Current.UsePublicPluginList = choice.UsePublic;
         settings.Current.PluginLists = [.. choice.Further];
         settings.Current.PluginListsOff = [.. choice.Off ?? []];
+        settings.Current.KeepPluginsUpToDate = choice.KeepUpToDate;
+        settings.Current.PluginListsKeptUpToDate = [.. choice.KeptUpToDate];
         try
         {
             settings.Save();

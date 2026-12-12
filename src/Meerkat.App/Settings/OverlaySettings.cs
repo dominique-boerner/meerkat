@@ -110,6 +110,20 @@ public sealed class OverlaySettings
     /// <summary>The ones of <see cref="PluginLists"/> that are switched off for now.</summary>
     public List<string> PluginListsOff { get; set; } = [];
 
+    /// <summary>
+    /// True if Meerkat reads the lists of plugins by itself, when it starts and once a day, and fetches
+    /// a later version of a plugin that was installed from one. False until the user switches it on:
+    /// before that no list is asked unless a button is pressed.
+    /// </summary>
+    public bool KeepPluginsUpToDate { get; set; }
+
+    /// <summary>
+    /// The ones of <see cref="PluginLists"/> whose plugins are kept up to date as well. The list of
+    /// Meerkat needs no entry. A list that was added takes part only where the user said so: nobody
+    /// reviewed what it offers, and its access token would be sent without a button being pressed.
+    /// </summary>
+    public List<string> PluginListsKeptUpToDate { get; set; } = [];
+
     /// <summary>Ids of the widgets in the order the user arranged their tabs; widgets not listed follow in their built-in order.</summary>
     public List<string> WidgetOrder { get; set; } = [];
 

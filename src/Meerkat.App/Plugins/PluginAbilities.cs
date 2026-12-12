@@ -65,6 +65,20 @@ public static class PluginAbilities
             .Select(ability => Found(ability.Ability, ability.Found)),
     ];
 
+    /// <summary>The ids of the abilities that were found in a version and not in the one before it.</summary>
+    public static IReadOnlySet<string> NewIn(PluginFindings found, PluginFindings before)
+    {
+        var known = Of(before).Select(ability => ability.Ability.Id).ToHashSet(StringComparer.Ordinal);
+        return Of(found).Select(ability => ability.Ability.Id).Where(id => !known.Contains(id)).ToHashSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// True if a version can do more than the one before it: something was found in it that was not
+    /// found in that one, or its code could not be read, and then nothing is known of what it can do.
+    /// This decides both whether an update is asked about and whether it is fetched without a click.
+    /// </summary>
+    public static bool CanDoMore(PluginFindings found, PluginFindings before) => !found.WasRead || NewIn(found, before).Count > 0;
+
     // The types an ability rests on, the first that is found being named: HttpClient says "network", HttpMethod only comes with it.
     private static readonly Dictionary<string, string[]> Entries = new(StringComparer.Ordinal)
     {

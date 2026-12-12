@@ -17,6 +17,7 @@ public sealed partial class ListedPluginViewModel : ObservableObject
     private readonly PluginInstaller? _installer;
     private readonly Action<Uri> _open;
     private readonly string _searched;
+    private readonly bool _isHeld;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanInstall))]
@@ -24,7 +25,7 @@ public sealed partial class ListedPluginViewModel : ObservableObject
 
     /// <summary>True once the plugin was fetched: it moves in when Meerkat starts the next time.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanInstall), nameof(Waiting))]
+    [NotifyPropertyChangedFor(nameof(CanInstall), nameof(Waiting), nameof(HeldNote))]
     private bool _isStaged;
 
     /// <summary>Why it could not be installed; null if nothing went wrong.</summary>
@@ -45,6 +46,7 @@ public sealed partial class ListedPluginViewModel : ObservableObject
     /// <param name="installer">Fetches the plugin; null where nothing is installed from the list.</param>
     /// <param name="source">The list the entry is from, where more than one is read; null where that says nothing.</param>
     /// <param name="list">The address of that list, whose access token signs in where the plugin is fetched from its host.</param>
+    /// <param name="isHeld">True if Meerkat looked into this version by itself and did not put it in place, because it can do more.</param>
     public ListedPluginViewModel(
         PluginDescription plugin,
         bool isInstalled,
@@ -55,10 +57,12 @@ public sealed partial class ListedPluginViewModel : ObservableObject
         PluginInstaller? installer = null,
         bool isStaged = false,
         string? source = null,
-        Uri? list = null)
+        Uri? list = null,
+        bool isHeld = false)
     {
         _plugin = plugin;
         _list = list;
+        _isHeld = isHeld;
         _installer = installer;
         _open = open;
         _isStaged = isStaged;
@@ -71,7 +75,7 @@ public sealed partial class ListedPluginViewModel : ObservableObject
         Version = plugin.Version;
         Platforms = string.Join(" · ", plugin.Platforms.Select(Title));
         IsInstalled = isInstalled;
-        IsNewer = isInstalled && Number(plugin.Version) is { } offered && Number(installedVersion) is { } installed && offered > installed;
+        IsNewer = isInstalled && plugin.IsLaterThan(installedVersion);
         _searched = string.Join('\n', plugin.Name, plugin.Author, plugin.Description, plugin.Id);
         if (!plugin.Platforms.Contains(platform, StringComparer.Ordinal))
         {
@@ -136,6 +140,15 @@ public sealed partial class ListedPluginViewModel : ObservableObject
         "Meerkat says what it found and asks before it puts the plugin in place. It moves in when Meerkat restarts; until then you can undo it.";
 
     public string Waiting => IsNewer ? "Is updated when Meerkat restarts." : "Is installed when Meerkat restarts.";
+
+    /// <summary>
+    /// Why a later version is not there although the plugins are kept up to date; null where nothing
+    /// was held back. Meerkat fetches by itself only what can do no more than the version that is
+    /// installed, so this one waits for the user, and <i>Update</i> asks about it.
+    /// </summary>
+    public string? HeldNote => _isHeld && IsNewer && !IsStaged
+        ? $"Meerkat did not install {(Version is null ? "the later version" : "version " + Version)} by itself: it can do more than the one you have, or that could not be told. Update says what was found, and asks."
+        : null;
 
     /// <summary>Whether every word of the search is found in the name, the author, the description or the Id.</summary>
     public bool Matches(string query) =>
@@ -221,10 +234,6 @@ public sealed partial class ListedPluginViewModel : ObservableObject
         "macos" => "macOS",
         _ => platform,
     };
-
-    // The numbers of a version, without what follows them: "1.4.0-preview.2" counts as 1.4.0.
-    private static Version? Number(string? version) =>
-        System.Version.TryParse(version?.Split('-', '+')[0], out var number) ? number : null;
 }
 
 /// <summary>A list of plugins as the settings name it: the one of Meerkat, or one a team added.</summary>
@@ -257,25 +266,42 @@ public sealed partial class PluginListViewModel : ObservableObject
 
     /// <summary>True if the list is read with the access token of an account.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AccountText), nameof(AccountHint))]
+    [NotifyPropertyChangedFor(nameof(AccountText), nameof(AccountHint), nameof(KeepUpToDateHint))]
     private bool _hasToken;
 
     /// <summary>True while the row has a field to choose the account the list signs in with.</summary>
     [ObservableProperty]
     private bool _isChoosingAccount;
 
+    /// <summary>
+    /// True if the plugins that were installed from this list are kept up to date. It is said for each
+    /// list that was added, and counts while keeping plugins up to date is switched on at all.
+    /// </summary>
+    [ObservableProperty]
+    private bool _keepsUpToDate;
+
+    /// <summary>
+    /// True while the row offers <see cref="KeepsUpToDate"/>: for a list that was added and is read,
+    /// while plugins are kept up to date. The list of Meerkat takes part without being asked for it.
+    /// </summary>
+    [ObservableProperty]
+    private bool _canKeepUpToDate;
+
     /// <param name="tokens">Knows which account the list signs in with; null where a list is not signed in to.</param>
     /// <param name="signedIn">Told that the list is read with a token now or without one, and that the field for it came or went.</param>
+    /// <param name="keepsUpToDate">True if the plugins that were installed from the list are kept up to date.</param>
     public PluginListViewModel(
         Uri address,
         bool isUsed,
         Action use,
         Action<PluginListViewModel> remove,
         PluginListTokens? tokens = null,
-        Action? signedIn = null)
+        Action? signedIn = null,
+        bool keepsUpToDate = false)
     {
         Address = address;
         _isUsed = isUsed;
+        _keepsUpToDate = keepsUpToDate;
         _use = use;
         _remove = remove;
         _tokens = tokens;
@@ -331,6 +357,13 @@ public sealed partial class PluginListViewModel : ObservableObject
         ? $"The token of this account is sent to {Address.Host} only. It is renewed on the page Accounts."
         : $"For a list that needs a sign-in. The token of the account is sent to {Address.Host} only.";
 
+    /// <summary>What keeping the plugins of this list up to date means, which is more than for the list of Meerkat.</summary>
+    public string KeepUpToDateHint =>
+        $"Meerkat asks {Address.Host} for this list when it starts and once a day, as long as a plugin from it is installed" +
+        $"{(HasToken ? ", and sends the access token of its account for that" : null)}. " +
+        "A later version that can do no more than the one you have is fetched and moves in when Meerkat restarts, without anybody looking at it. " +
+        "Nobody at Meerkat reviews what this list offers: switch it on for a list you trust as you trust the plugins on it.";
+
     /// <summary>False for the list of Meerkat, which is switched off but not removed.</summary>
     public bool CanRemove => !IsPublic;
 
@@ -341,6 +374,8 @@ public sealed partial class PluginListViewModel : ObservableObject
     public string Place => Address.Host + Address.AbsolutePath;
 
     partial void OnIsUsedChanged(bool value) => _use();
+
+    partial void OnKeepsUpToDateChanged(bool value) => _use();
 
     partial void OnHasTokenChanged(bool value) => _signedIn?.Invoke();
 
@@ -373,8 +408,9 @@ public sealed partial class PluginListViewModel : ObservableObject
 /// <summary>
 /// The plugins others built, from the registry of Meerkat and from the lists a team added for
 /// plugins of its own. A website is asked for its list when the user wants it and not before:
-/// Meerkat contacts nobody on its own for it. What was read is kept, so that it is there the next
-/// time without asking again.
+/// Meerkat contacts nobody on its own for it, unless the user switched on that plugins are kept up
+/// to date, which is said here and is off until then. What was read is kept, so that it is there
+/// the next time without asking again.
 /// </summary>
 public sealed partial class PluginRegistryViewModel : ObservableObject
 {
@@ -393,6 +429,7 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
     private readonly Action<PluginListChoice>? _choose;
     private readonly Func<TimeSpan, CancellationToken, Task> _wait;
     private readonly PluginListTokens? _tokens;
+    private readonly Func<PluginDescription, bool>? _isHeld;
     private readonly Dictionary<Uri, (IReadOnlyList<PluginDescription> Plugins, DateTimeOffset ReadAt)> _read = [];
     private PluginListChoice _choice;
     private IReadOnlyList<PluginDescription> _plugins = [];
@@ -465,6 +502,13 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
     [ObservableProperty]
     private string? _newAccountId;
 
+    /// <summary>
+    /// True if Meerkat reads the lists by itself, when it starts and once a day, and fetches a later
+    /// version of a plugin that was installed from one. Off until the user switches it on.
+    /// </summary>
+    [ObservableProperty]
+    private bool _keepsUpToDate;
+
     /// <param name="installed">The names of the plugins that are installed.</param>
     /// <param name="open">Opens the repository of a plugin in the browser.</param>
     /// <param name="store">Keeps the lists between two times they are asked for; null keeps nothing.</param>
@@ -475,6 +519,7 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
     /// <param name="choose">Stores which lists are read, when the user changes them.</param>
     /// <param name="wait">Waits, in place of the clock; left out everywhere but in tests.</param>
     /// <param name="tokens">Knows which account a list that needs a sign-in uses; null where no list is signed in to.</param>
+    /// <param name="isHeld">Tells whether Meerkat looked into the version an entry offers and did not put it in place by itself.</param>
     public PluginRegistryViewModel(
         IPluginListSource source,
         IEnumerable<string> installed,
@@ -488,10 +533,12 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
         PluginListChoice? choice = null,
         Action<PluginListChoice>? choose = null,
         Func<TimeSpan, CancellationToken, Task>? wait = null,
-        PluginListTokens? tokens = null)
+        PluginListTokens? tokens = null,
+        Func<PluginDescription, bool>? isHeld = null)
     {
         _source = source;
         _tokens = tokens;
+        _isHeld = isHeld;
         _store = store;
         _now = now ?? (() => DateTimeOffset.UtcNow);
         _installed = new HashSet<string>(installed, StringComparer.OrdinalIgnoreCase);
@@ -503,13 +550,17 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
         _choice = choice ?? PluginListChoice.Default;
         _choose = choose;
         _wait = wait ?? Task.Delay;
+        _keepsUpToDate = _choice.KeepUpToDate;
 
         var used = _choice.Addresses();
+        var kept = _choice.KeptUpToDate.Select(text => PluginList.TryAddress(text, out var named) ? named : null).ToList();
         Lists.Add(new PluginListViewModel(PluginList.Address, _choice.UsePublic, Choose, Remove));
         foreach (var address in _choice.Added())
         {
-            Lists.Add(Added(address, used.Contains(address)));
+            Lists.Add(Added(address, used.Contains(address), kept.Contains(address)));
         }
+
+        Offer();
 
         foreach (var address in used)
         {
@@ -548,11 +599,13 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
         get
         {
             var hosts = _choice.Addresses().Select(address => address.Host).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var itself = _choice.ReadByItself().Select(address => address.Host).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             var asks = hosts switch
             {
                 [] => "Asks nobody for a list of plugins while none is read. ",
+                _ when itself.Count > 0 => AsksByItself(itself, [.. hosts.Except(itself, StringComparer.OrdinalIgnoreCase)]),
                 [var host] => $"Asks {host} for the list of plugins when you press the button, and not before. ",
-                _ => $"Asks {string.Join(", ", hosts.SkipLast(1))} and {hosts[^1]} for their lists of plugins when you press the button, and not before. ",
+                _ => $"Asks {Named(hosts)} for their lists of plugins when you press the button, and not before. ",
             };
             var signsIn = Lists.Any(list => list.HasToken)
                 ? "A list that signs in sends the access token of its account to the host of that list only, to read it and to fetch its plugins from there. "
@@ -565,6 +618,27 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
                 "the entry names by its SHA-256. That a plugin is listed does not say anybody reviewed it: read its source before you install it.";
         }
     }
+
+    // What is said once plugins are kept up to date: who is asked without a click, what comes of it, and who still is not.
+    private static string AsksByItself(IReadOnlyList<string> itself, IReadOnlyList<string> others) =>
+        $"Asks {Named(itself)} for {(itself.Count == 1 ? "its list" : "their lists")} of plugins when Meerkat starts and once a day, " +
+        $"as long as a plugin is installed from {(itself.Count == 1 ? "it" : "them")}, and when you press the button. " +
+        "A later version of such a plugin that can do no more than the one you have is fetched and moves in when Meerkat restarts; " +
+        "one that can do more waits until you press Update. " +
+        (others.Count == 0 ? string.Empty : $"Asks {Named(others)} when you press the button, and not before. ");
+
+    private static string Named(IReadOnlyList<string> hosts) =>
+        hosts.Count == 1 ? hosts[0] : $"{string.Join(", ", hosts.SkipLast(1))} and {hosts[^1]}";
+
+    /// <summary>
+    /// What the switch for keeping plugins up to date does, and what Meerkat does without it. That a
+    /// list of one's own is asked for separately is only said where there is one.
+    /// </summary>
+    public string KeepsUpToDateInfo =>
+        "Off: Meerkat asks no list of plugins unless you press a button. " +
+        "On: it asks when it starts and once a day, and fetches a later version of a plugin you installed from a list if that version can do no more than the one you have. " +
+        "It moves in when Meerkat restarts." +
+        (Lists.Any(list => !list.IsPublic) ? " A list you added takes part only where you say so at the list." : string.Empty);
 
     /// <summary>True while a plugin that was fetched waits for Meerkat to start again.</summary>
     public bool NeedsRestart => _cards.Any(card => card.IsStaged);
@@ -596,6 +670,8 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
         _plugins.FirstOrDefault(plugin => string.Equals(plugin.Id, id, StringComparison.OrdinalIgnoreCase));
 
     partial void OnQueryChanged(string value) => Filter();
+
+    partial void OnKeepsUpToDateChanged(bool value) => Choose();
 
     partial void OnNewListChanged(string value)
     {
@@ -725,7 +801,7 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
 
         _read[found.Address] = (found.Plugins, _now());
         _store?.Save(found.Address, found.Text);
-        var list = Added(found.Address, isUsed: true);
+        var list = Added(found.Address, isUsed: true, keepsUpToDate: false);
         list.IsNew = true;
         Lists.Add(list);
         CancelAdd();
@@ -739,8 +815,17 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
         OnPropertyChanged(nameof(KeepsListsOpen));
     }
 
-    private PluginListViewModel Added(Uri address, bool isUsed) =>
-        new(address, isUsed, Choose, Remove, _tokens, Told);
+    private PluginListViewModel Added(Uri address, bool isUsed, bool keepsUpToDate) =>
+        new(address, isUsed, Choose, Remove, _tokens, Told, keepsUpToDate);
+
+    // A row offers to keep its plugins up to date where that says something: for a list that was added and is read, while it is switched on at all.
+    private void Offer()
+    {
+        foreach (var list in Lists)
+        {
+            list.CanKeepUpToDate = KeepsUpToDate && !list.IsPublic && list.IsUsed;
+        }
+    }
 
     /// <summary>
     /// Looks at what was typed once nothing more is typed for a moment, and asks the address for its
@@ -845,7 +930,12 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
         _choice = new PluginListChoice(
             Lists.First(list => list.IsPublic).IsUsed,
             [.. added.Select(list => list.Address.AbsoluteUri)],
-            [.. added.Where(list => !list.IsUsed).Select(list => list.Address.AbsoluteUri)]);
+            [.. added.Where(list => !list.IsUsed).Select(list => list.Address.AbsoluteUri)])
+        {
+            KeepUpToDate = KeepsUpToDate,
+            KeptUpToDate = [.. added.Where(list => list.KeepsUpToDate).Select(list => list.Address.AbsoluteUri)],
+        };
+        Offer();
         _choose?.Invoke(_choice);
         foreach (var address in _choice.Addresses())
         {
@@ -910,7 +1000,8 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
                     _installer,
                     staged.Contains(plugin.Id),
                     several ? list.Name : null,
-                    list.Address));
+                    list.Address,
+                    _isHeld?.Invoke(plugin) == true));
             }
         }
 
@@ -939,6 +1030,7 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
         OnPropertyChanged(nameof(Origin));
         OnPropertyChanged(nameof(ButtonText));
         OnPropertyChanged(nameof(Info));
+        OnPropertyChanged(nameof(KeepsUpToDateInfo));
         OnPropertyChanged(nameof(KeepsListsOpen));
         OnPropertyChanged(nameof(NeedsRestart));
         Filter();

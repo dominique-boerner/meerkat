@@ -14,7 +14,11 @@ public sealed class PluginInstallException(string message, Exception? inner = nu
 /// <summary>A plugin that was fetched and is what the list names, before anything of it is put in place.</summary>
 /// <param name="Zip">The download, whose SHA-256 is the one the list names.</param>
 /// <param name="Found">What its code can reach for.</param>
-public sealed record FetchedPlugin(PluginDescription Plugin, byte[] Zip, PluginFindings Found);
+public sealed record FetchedPlugin(PluginDescription Plugin, byte[] Zip, PluginFindings Found)
+{
+    /// <summary>The list its entry is from, which is noted in its folder; null where that is not known.</summary>
+    public Uri? List { get; init; }
+}
 
 /// <summary>Fetches what an entry of the list names as its download.</summary>
 public interface IPluginDownloadSource
@@ -151,6 +155,21 @@ public sealed class PluginInstaller(IPluginDownloadSource source, string staging
     }
 
     /// <summary>
+    /// The list the plugin that is installed was installed from; null for one that was copied into
+    /// the folder by hand, for one that is not installed, and where the folder is not known.
+    /// </summary>
+    public Uri? InstalledFrom(string id)
+    {
+        if (pluginsDirectory is null || !PluginChanges.IsPluginName(id))
+        {
+            return null;
+        }
+
+        var directory = Path.Combine(pluginsDirectory, id);
+        return Directory.Exists(directory) ? PluginOrigin.Read(directory, id) : null;
+    }
+
+    /// <summary>
     /// Fetches the plugin, checks it against what the list names, and reads from its code what it can
     /// reach for. Nothing is unpacked and nothing of the plugin runs: what is returned is held in
     /// memory until <see cref="Stage"/> puts it where it waits for the next start, or it is dropped.
@@ -195,7 +214,7 @@ public sealed class PluginInstaller(IPluginDownloadSource source, string staging
             throw new PluginInstallException("What was fetched is not what the list names: its SHA-256 differs. Nothing was installed.");
         }
 
-        return new FetchedPlugin(plugin, zip, PluginFindings.ReadZip(zip, plugin.Id, MaxUnpackedBytes));
+        return new FetchedPlugin(plugin, zip, PluginFindings.ReadZip(zip, plugin.Id, MaxUnpackedBytes)) { List = list };
     }
 
     /// <summary>Unpacks what was fetched to where it waits for the next start.</summary>
@@ -211,6 +230,9 @@ public sealed class PluginInstaller(IPluginDownloadSource source, string staging
             {
                 throw new PluginInstallException($"What was fetched holds no {plugin.Id}.dll at its top, so it is no plugin of that name. Nothing was installed.");
             }
+
+            // Noted before it is in place, so that the note moves in with the plugin and goes with it.
+            PluginOrigin.Note(unfinished, plugin.Id, fetched.List);
 
             var staged = Path.Combine(StagingDirectory, plugin.Id);
             if (Directory.Exists(staged))

@@ -44,7 +44,7 @@ public sealed partial class PluginQuestionViewModel : ObservableObject
         Byline = IsUpdate || version is null ? author : $"{author} · {version}";
         Repository = repository;
 
-        var before = installed is null ? [] : PluginAbilities.Of(installed).Select(ability => ability.Ability.Id).ToHashSet(StringComparer.Ordinal);
+        var added = installed is null ? null : PluginAbilities.NewIn(found, installed);
         _all =
         [
             .. PluginAbilities.Of(found).Select(ability => new PluginAbilityLine(
@@ -52,10 +52,11 @@ public sealed partial class PluginQuestionViewModel : ObservableObject
                 ability.Ability.Detail,
                 ability.Ability.Chip,
                 ability.Ability.IsSensitive,
-                IsUpdate && !before.Contains(ability.Ability.Id),
+                added?.Contains(ability.Ability.Id) == true,
                 ability.Evidence) { Sources = ability.Sources, Full = ability.Full }),
         ];
         Details = _all;
+        IsNeeded = installed is null || PluginAbilities.CanDoMore(found, installed);
     }
 
     /// <summary>True for a plugin that is installed in an earlier version: only what is new is asked then.</summary>
@@ -85,9 +86,10 @@ public sealed partial class PluginQuestionViewModel : ObservableObject
 
     /// <summary>
     /// True if the question has to be asked. An update that can do no more than the version that is
-    /// installed is not asked about; a plugin that is new always is.
+    /// installed is not asked about; a plugin that is new always is. An update that is fetched
+    /// without a click goes by the same rule, <see cref="PluginAbilities.CanDoMore"/>.
     /// </summary>
-    public bool IsNeeded => !IsUpdate || !WasRead || _all.Any(line => line.IsNew);
+    public bool IsNeeded { get; }
 
     public string Intro => !WasRead
         ? "Meerkat could not check its code, so it cannot say what this plugin can do."
