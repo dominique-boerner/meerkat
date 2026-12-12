@@ -405,6 +405,34 @@ public sealed class ShellSettingsTests : IDisposable
         Assert.Equal(after, Volatile.Read(ref reloads));
     }
 
+    // The reload is dispatched to the UI thread, which is gone once Meerkat ends: nothing may reach for it then.
+    [Fact]
+    public async Task OnceTheWatchingIsStopped_AChangeToTheFileIsDispatchedNowhere()
+    {
+        using var service = new SettingsService(FilePath);
+        service.Save();
+        var dispatched = 0;
+        service.Watch(_ => Interlocked.Increment(ref dispatched));
+
+        // Seen, and not yet read: the file has to settle first.
+        var editor = new SettingsService(Path.Combine(_directory, "edited.json"));
+        editor.Current.Opacity = 0.5;
+        editor.Save();
+        File.Copy(editor.FilePath, FilePath, overwrite: true);
+        service.StopWatching();
+
+        File.Copy(editor.FilePath, FilePath, overwrite: true);
+        await Task.Delay(1000);
+
+        Assert.Equal(0, Volatile.Read(ref dispatched));
+
+        // Stopping twice is fine, and it can be followed again.
+        service.StopWatching();
+        service.Watch(_ => Interlocked.Increment(ref dispatched));
+        File.WriteAllText(FilePath, "{}");
+        await WaitUntilAsync(() => Volatile.Read(ref dispatched) > 0);
+    }
+
     [Fact]
     public void WidgetSettingsThatDoNotFit_GiveWayToTheDefaults()
     {

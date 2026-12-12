@@ -1466,6 +1466,9 @@ public sealed class OverlayShell(
 
         _isExiting = true;
         _ageTimer?.Stop();
+
+        // A change of the settings file that is seen from now on would be read into a Meerkat that is gone.
+        settings.StopWatching();
         await _lifetime.CancelAsync();
         if (restart)
         {
