@@ -3,7 +3,7 @@
 macOS opens a download without a warning only when two things hold: the app is signed with a
 *Developer ID Application* certificate, which Apple issues to members of the Apple Developer Program,
 and Apple has notarized it, which means that it looked at the file for malware and knows it from then
-on. The workflow *macOS download* does both for a release, on the Macs of GitHub. The author needs no
+on. The workflow *Release: macOS download* does both for a release, on the Macs of GitHub. The author needs no
 Mac for it, only the certificate and a key for the notary service of Apple, both as secrets of the
 repository.
 
@@ -71,7 +71,7 @@ Windows; use Git Bash there.
 
 ## Trying it
 
-Start the workflow *macOS download* by hand, on `main` or on a branch of this repository. It builds,
+Start the workflow *Release: macOS download* by hand, on `main` or on a branch of this repository. It builds,
 signs and notarizes as a release does and keeps the two disk images with the run for three days.
 Nothing is published. Do this after the secrets changed, and before a release when the last one was
 long ago.

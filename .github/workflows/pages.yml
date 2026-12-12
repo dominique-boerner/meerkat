@@ -1,4 +1,4 @@
-name: Pages
+name: Update GitHub Pages
 
 # Publishes the folder "site" as the website of the project, with the documentation that is built
 # from the folder "docs", the list of plugins that is built from the registry, and next to it how

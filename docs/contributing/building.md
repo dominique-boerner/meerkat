@@ -18,7 +18,7 @@ dotnet test tests/Meerkat.Tests --settings tests/coverage.runsettings --collect 
 
 The report is a Cobertura file under `coverage`. It counts the code of Meerkat itself, without the
 tests, the sample plugin and what the build generates from XAML. The badge in the README shows the
-figure for `main`; the workflow *Pages* measures it with every change there.
+figure for `main`; the workflow *Update GitHub Pages* measures it with every change there.
 
 ## Project structure
 

@@ -1,4 +1,4 @@
-name: macOS
+name: Check on macOS
 
 # Meerkat for macOS is tested in a workflow of its own. GitHub often has no Mac free at once: a job
 # for one waits a few minutes, at times a quarter of an hour, while Windows and Linux are done in
