@@ -12,7 +12,7 @@ with this package you build a widget of your own as a plugin, without the source
   </PropertyGroup>
   <ItemGroup>
     <!-- Meerkat brings the contracts itself, so they are built against but not copied. -->
-    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="2.5.0" ExcludeAssets="runtime" />
+    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="2.6.0" ExcludeAssets="runtime" />
   </ItemGroup>
 </Project>
 ```
@@ -43,6 +43,7 @@ describes the interface, the services of the shell and the theme.
 | `MachineAction`, `IMeerkatMachines` | What a plugin does for one of the shared machines, offered where the machine is shown |
 | `Accounts.IMeerkatAccounts`, `Accounts.AccountInput`, `WidgetAccountOption` | The accounts the user entered once, and the field a widget shows to have one chosen in place of asking for a token |
 | `WidgetMachineAction`, `IWidgetMachineActions` | The same as the contracts 2.0 had it, offered by a widget only; obsolete, and still working |
+| `Settings.SettingRow` | One row of a page of settings, for a section a widget draws itself: a title, a hint, and at the right the control that sets it |
 | `IPowerStatus` | Whether the computer runs on battery |
 | `Themes/OverlayTheme.axaml` | Colors, fonts and control themes of the shell for Avalonia, reached with keys such as `Overlay.Text`, and the icon font they name |
 

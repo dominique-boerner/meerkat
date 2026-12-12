@@ -1,12 +1,14 @@
 using Avalonia;
 using Avalonia.Controls;
 
-namespace Meerkat.App.SettingsUi;
+namespace Meerkat.Abstractions.Settings;
 
 /// <summary>
 /// One setting as a row of a card: what it is called, a line that says what it does, and at the right
-/// the control that sets it. Every setting of the shell looks like this, so a page reads the same
-/// wherever it is opened.
+/// the control that sets it. Every setting of the shell looks like this, and Meerkat draws the
+/// options of a widget with it, so a section a widget draws itself reads the same when it is built
+/// from these rows. A row draws a line above itself; in a card with the theme
+/// <c>Overlay.SettingsCard</c> the line of the first row lies on the edge of the card.
 /// </summary>
 public sealed class SettingRow : ContentControl
 {

@@ -1,6 +1,7 @@
 <Window x:Class="Meerkat.App.SettingsUi.SettingsWindow"
         xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:settings="using:Meerkat.Abstractions.Settings"
         xmlns:local="using:Meerkat.App.SettingsUi"
         xmlns:accounts="using:Meerkat.Abstractions.Accounts"
         xmlns:updates="using:Meerkat.App.Updates"
@@ -16,23 +17,14 @@
     <Window.Resources>
         <ResourceDictionary>
             <!--
-              What differs between the looks beyond the colours of the theme: dark, a card is lighter than
-              the page and a field darker; light, a card is white with a line and a field is grey.
+              What the window has beside the colours of the theme: the surface its navigation stands on.
             -->
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="CardSurface" Color="#FF1B1E23" />
-                    <SolidColorBrush x:Key="FieldSurface" Color="#FF16181C" />
                     <SolidColorBrush x:Key="Sidebar" Color="#FF16181C" />
-                    <SolidColorBrush x:Key="SwitchOff" Color="#FF3A3F47" />
-                    <SolidColorBrush x:Key="SwitchKnob" Color="#FFE6E8EB" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Light">
-                    <SolidColorBrush x:Key="CardSurface" Color="#FFFFFFFF" />
-                    <SolidColorBrush x:Key="FieldSurface" Color="#FFF3F4F6" />
                     <SolidColorBrush x:Key="Sidebar" Color="#FFF6F7F9" />
-                    <SolidColorBrush x:Key="SwitchOff" Color="#FFD0D5DC" />
-                    <SolidColorBrush x:Key="SwitchKnob" Color="#FFFFFFFF" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
@@ -66,74 +58,6 @@
                 <TextBlock Classes="navigation" Classes.off="{Binding Widget?.IsEnabled, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:False}}" Text="{Binding Title}" VerticalAlignment="Center" />
             </DockPanel>
         </DataTemplate>
-
-        <!-- One setting: its name, a line on what it does, and at the right what sets it. The line above it parts it from the row before. -->
-        <ControlTheme x:Key="{x:Type local:SettingRow}" TargetType="local:SettingRow">
-            <Setter Property="Template">
-                <ControlTemplate TargetType="local:SettingRow">
-                    <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0">
-                        <DockPanel Margin="0,11">
-                            <ContentPresenter Name="PART_ContentPresenter"
-                                              DockPanel.Dock="Right"
-                                              Margin="16,0,0,0"
-                                              VerticalAlignment="Center"
-                                              Content="{TemplateBinding Content}"
-                                              ContentTemplate="{TemplateBinding ContentTemplate}" />
-                            <StackPanel VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal">
-                                    <!-- Marks what differs from what Meerkat starts with. -->
-                                    <Ellipse Classes="changed"
-                                             Width="6"
-                                             Height="6"
-                                             Margin="0,1,8,0"
-                                             VerticalAlignment="Center"
-                                             Fill="{DynamicResource Overlay.Accent}"
-                                             ToolTip.Tip="Changed from the default"
-                                             IsVisible="{TemplateBinding IsChanged}" />
-                                    <TextBlock Text="{TemplateBinding Title}" FontSize="13" />
-                                </StackPanel>
-                                <TextBlock Theme="{DynamicResource Overlay.Hint}"
-                                           Margin="0,2,0,0"
-                                           Text="{TemplateBinding Hint}"
-                                           TextWrapping="Wrap"
-                                           TextTrimming="None"
-                                           IsVisible="{TemplateBinding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                            </StackPanel>
-                        </DockPanel>
-                    </Border>
-                </ControlTemplate>
-            </Setter>
-        </ControlTheme>
-
-        <!-- Opens and closes what is below it: for the settings few change. -->
-        <ControlTheme x:Key="Fold" TargetType="ToggleButton">
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
-            <Setter Property="HorizontalAlignment" Value="Left" />
-            <Setter Property="Template">
-                <ControlTemplate TargetType="ToggleButton">
-                    <Border Background="Transparent" Padding="2,6">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Name="Chevron"
-                                       Text="&#xE70D;"
-                                       FontFamily="{DynamicResource Overlay.IconFont}"
-                                       FontSize="9"
-                                       Width="10"
-                                       Margin="0,1,9,0"
-                                       VerticalAlignment="Center"
-                                       RenderTransform="rotate(-90deg)"
-                                       Foreground="{DynamicResource Overlay.TextMuted}" />
-                            <ContentPresenter Name="PART_ContentPresenter"
-                                              Content="{TemplateBinding Content}"
-                                              ContentTemplate="{TemplateBinding ContentTemplate}" />
-                        </StackPanel>
-                    </Border>
-                </ControlTemplate>
-            </Setter>
-            <Style Selector="^:checked /template/ TextBlock#Chevron">
-                <Setter Property="RenderTransform" Value="none" />
-            </Style>
-        </ControlTheme>
 
         <ControlTheme x:Key="{x:Type local:HotkeyBox}" TargetType="local:HotkeyBox">
             <Setter Property="Cursor" Value="Hand" />
@@ -187,16 +111,6 @@
             </Style>
         </ControlTheme>
 
-        <ControlTheme x:Key="LinkButton" TargetType="Button">
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Foreground" Value="{DynamicResource Overlay.Accent}" />
-            <Setter Property="Template">
-                <ControlTemplate TargetType="Button">
-                    <TextBlock Background="Transparent" Text="{TemplateBinding Content}" TextDecorations="Underline" />
-                </ControlTemplate>
-            </Setter>
-        </ControlTheme>
-
         <!-- Something to do with what a card shows, said in a word: no frame, and no line below it. -->
         <ControlTheme x:Key="ActionLink" TargetType="Button">
             <Setter Property="Cursor" Value="Hand" />
@@ -238,33 +152,6 @@
             </Style>
             <Style Selector="^:checked">
                 <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Text}" />
-            </Style>
-        </ControlTheme>
-
-        <!-- On or off, as a switch: for what takes effect later, where a tick would look as if it were done. -->
-        <ControlTheme x:Key="Switch" TargetType="ToggleButton">
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Background" Value="{DynamicResource SwitchOff}" />
-            <Setter Property="Template">
-                <ControlTemplate TargetType="ToggleButton">
-                    <!-- The knob is moved by its margin, as that can be seen on its way; an alignment only jumps. -->
-                    <Border Name="Track" Width="36" Height="20" CornerRadius="10" Background="{TemplateBinding Background}">
-                        <Border Name="Knob"
-                                Width="14"
-                                Height="14"
-                                CornerRadius="7"
-                                Margin="3,0,0,0"
-                                HorizontalAlignment="Left"
-                                VerticalAlignment="Center"
-                                Background="{DynamicResource SwitchKnob}" />
-                    </Border>
-                </ControlTemplate>
-            </Setter>
-            <Style Selector="^:checked">
-                <Setter Property="Background" Value="{DynamicResource Overlay.Accent}" />
-            </Style>
-            <Style Selector="^:checked /template/ Border#Knob">
-                <Setter Property="Margin" Value="19,0,0,0" />
             </Style>
         </ControlTheme>
 
@@ -373,7 +260,7 @@
         </Style>
         <!-- Holds a few choices side by side, of which one is taken. -->
         <Style Selector="Border.segments">
-            <Setter Property="Background" Value="{DynamicResource FieldSurface}" />
+            <Setter Property="Background" Value="{DynamicResource Overlay.FieldSurface}" />
             <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="5" />
@@ -397,30 +284,12 @@
             <Setter Property="Text" Value="&#xE7BA;" />
             <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
         </Style>
-        <Style Selector="Border.card">
-            <Setter Property="Background" Value="{DynamicResource CardSurface}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Padding" Value="14,12" />
-        </Style>
         <Style Selector="Border.card.problem">
             <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Warning}" />
         </Style>
         <!-- The card of a version that waits to be installed stands out. -->
         <Style Selector="Border.card.pending">
             <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Accent}" />
-        </Style>
-        <!-- A card of settings: every row draws a line above itself, and the card cuts off the one of its first row. -->
-        <Style Selector="Border.card.settings">
-            <Setter Property="Padding" Value="16,0" />
-            <Setter Property="ClipToBounds" Value="True" />
-        </Style>
-        <Style Selector="Border.card.settings > :is(Panel)">
-            <Setter Property="Margin" Value="0,-1,0,0" />
-        </Style>
-        <Style Selector="Border.card.settings > ItemsControl">
-            <Setter Property="Margin" Value="0,-1,0,0" />
         </Style>
         <!-- Where a picture of the plugin would be: the icon of its widget, or its first letter. -->
         <Style Selector="Border.avatar">
@@ -570,7 +439,7 @@
                         <!-- A widget is switched on and off where it is configured. -->
                         <ToggleButton Name="WidgetSwitch"
                                       DockPanel.Dock="Right"
-                                      Theme="{StaticResource Switch}"
+                                      Theme="{DynamicResource Overlay.Switch}"
                                       VerticalAlignment="Center"
                                       Margin="12,0,0,0"
                                       ToolTip.Tip="Whether the widget is on"
@@ -600,19 +469,19 @@
                         <StackPanel Margin="26,0,26,20">
 
                             <StackPanel IsVisible="{Binding IsGeneralSelected}">
-                                <Border Classes="card settings">
+                                <Border Classes="card settings" Theme="{DynamicResource Overlay.SettingsCard}">
                                     <StackPanel>
-                                        <local:SettingRow Title="Start Meerkat when I sign in" Hint="{Binding AutostartInfo}" IsVisible="{Binding CanStartWithWindows}">
-                                            <ToggleButton Name="StartWithWindows" Theme="{StaticResource Switch}" IsChecked="{Binding StartWithWindows}" />
-                                        </local:SettingRow>
+                                        <settings:SettingRow Title="Start Meerkat when I sign in" Hint="{Binding AutostartInfo}" IsVisible="{Binding CanStartWithWindows}">
+                                            <ToggleButton Name="StartWithWindows" Theme="{DynamicResource Overlay.Switch}" IsChecked="{Binding StartWithWindows}" />
+                                        </settings:SettingRow>
                                         <!-- Only where the system can leave a window out of what is captured. -->
-                                        <local:SettingRow Title="Hide Meerkat from screen sharing" Hint="{Binding ScreenCaptureInfo}" IsVisible="{Binding CanHideFromScreenCapture}">
-                                            <ToggleButton Name="HideFromScreenCapture" Theme="{StaticResource Switch}" IsChecked="{Binding HideFromScreenCapture}" />
-                                        </local:SettingRow>
-                                        <local:SettingRow Title="Keep Meerkat in front" Hint="{Binding AlwaysOnTopInfo}">
-                                            <ToggleButton Name="AlwaysOnTop" Theme="{StaticResource Switch}" IsChecked="{Binding AlwaysOnTop}" />
-                                        </local:SettingRow>
-                                        <local:SettingRow Title="Monitor" Hint="{Binding MonitorInfo}">
+                                        <settings:SettingRow Title="Hide Meerkat from screen sharing" Hint="{Binding ScreenCaptureInfo}" IsVisible="{Binding CanHideFromScreenCapture}">
+                                            <ToggleButton Name="HideFromScreenCapture" Theme="{DynamicResource Overlay.Switch}" IsChecked="{Binding HideFromScreenCapture}" />
+                                        </settings:SettingRow>
+                                        <settings:SettingRow Title="Keep Meerkat in front" Hint="{Binding AlwaysOnTopInfo}">
+                                            <ToggleButton Name="AlwaysOnTop" Theme="{DynamicResource Overlay.Switch}" IsChecked="{Binding AlwaysOnTop}" />
+                                        </settings:SettingRow>
+                                        <settings:SettingRow Title="Monitor" Hint="{Binding MonitorInfo}">
                                             <ComboBox Width="220"
                                                       ItemsSource="{Binding Monitors}"
                                                       SelectedItem="{Binding SelectedMonitor}">
@@ -622,14 +491,14 @@
                                                     </DataTemplate>
                                                 </ComboBox.ItemTemplate>
                                             </ComboBox>
-                                        </local:SettingRow>
+                                        </settings:SettingRow>
                                     </StackPanel>
                                 </Border>
 
                                 <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Margin="0,16,0,6" Text="APPEARANCE" />
-                                <Border Name="Appearance" Classes="card settings">
+                                <Border Name="Appearance" Classes="card settings" Theme="{DynamicResource Overlay.SettingsCard}">
                                     <StackPanel>
-                                        <local:SettingRow Title="Theme" Hint="Dark, light, or as your system is.">
+                                        <settings:SettingRow Title="Theme" Hint="Dark, light, or as your system is.">
                                             <Border Classes="segments">
                                                 <StackPanel Orientation="Horizontal">
                                                     <RadioButton Name="LookSystem" Theme="{DynamicResource Overlay.Segment}" GroupName="Look" Content="System" IsChecked="{Binding IsLookSystem}" />
@@ -637,24 +506,24 @@
                                                     <RadioButton Name="LookLight" Theme="{DynamicResource Overlay.Segment}" GroupName="Look" Content="Light" IsChecked="{Binding IsLookLight}" />
                                                 </StackPanel>
                                             </Border>
-                                        </local:SettingRow>
+                                        </settings:SettingRow>
                                     </StackPanel>
                                 </Border>
 
                                 <!-- The shortcuts have a page of their own; here they are only named, with the way there. -->
-                                <Border Classes="card settings" Margin="0,12,0,0">
+                                <Border Classes="card settings" Theme="{DynamicResource Overlay.SettingsCard}" Margin="0,12,0,0">
                                     <StackPanel>
-                                        <local:SettingRow Title="Shortcuts" Hint="{Binding ShortcutSummary}">
+                                        <settings:SettingRow Title="Shortcuts" Hint="{Binding ShortcutSummary}">
                                             <Button Name="ChangeShortcuts"
                                                     Theme="{StaticResource ActionLink}"
                                                     Classes="accent"
                                                     Content="Change …"
                                                     Command="{Binding ShowShortcutsCommand}" />
-                                        </local:SettingRow>
+                                        </settings:SettingRow>
                                     </StackPanel>
                                 </Border>
 
-                                <ToggleButton Name="GeneralAdvanced" Theme="{StaticResource Fold}" Margin="0,12,0,4" IsChecked="{Binding GeneralAdvanced.IsOpen}">
+                                <ToggleButton Name="GeneralAdvanced" Theme="{DynamicResource Overlay.Fold}" Margin="0,12,0,4" IsChecked="{Binding GeneralAdvanced.IsOpen}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="Advanced settings" FontWeight="SemiBold" VerticalAlignment="Center" />
                                         <TextBlock Classes="fine" Margin="8,0,0,0" VerticalAlignment="Center" Text="{Binding GeneralAdvanced.CountText}" />
@@ -666,9 +535,9 @@
                                                    IsVisible="{Binding GeneralAdvanced.ChangedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                                     </StackPanel>
                                 </ToggleButton>
-                                <Border Classes="card settings" IsVisible="{Binding GeneralAdvanced.IsOpen}">
+                                <Border Classes="card settings" Theme="{DynamicResource Overlay.SettingsCard}" IsVisible="{Binding GeneralAdvanced.IsOpen}">
                                     <StackPanel>
-                                        <local:SettingRow Title="Bar opacity" Hint="{Binding OpacityInfo}" IsChanged="{Binding IsOpacityChanged}">
+                                        <settings:SettingRow Title="Bar opacity" Hint="{Binding OpacityInfo}" IsChanged="{Binding IsOpacityChanged}">
                                             <StackPanel Orientation="Horizontal">
                                                 <Slider Width="170"
                                                         VerticalAlignment="Center"
@@ -680,19 +549,19 @@
                                                            FontFamily="{DynamicResource Overlay.MonoFont}"
                                                            Text="{Binding OpacityText}" />
                                             </StackPanel>
-                                        </local:SettingRow>
-                                        <local:SettingRow Title="Always show all sources"
+                                        </settings:SettingRow>
+                                        <settings:SettingRow Title="Always show all sources"
                                                           Hint="{Binding AllSourcesInfo}"
                                                           IsChanged="{Binding IsAlwaysShowAllSourcesChanged}">
-                                            <ToggleButton Name="AlwaysShowAllSources" Theme="{StaticResource Switch}" IsChecked="{Binding AlwaysShowAllSources}" />
-                                        </local:SettingRow>
+                                            <ToggleButton Name="AlwaysShowAllSources" Theme="{DynamicResource Overlay.Switch}" IsChecked="{Binding AlwaysShowAllSources}" />
+                                        </settings:SettingRow>
                                         <!-- Only where the system can show notifications, which stand in for the bar. -->
-                                        <local:SettingRow Title="Show the status bar"
+                                        <settings:SettingRow Title="Show the status bar"
                                                           Hint="{Binding StatusBarInfo}"
                                                           IsChanged="{Binding IsShowStatusBarChanged}"
                                                           IsVisible="{Binding CanSwitchOffStatusBar}">
-                                            <ToggleButton Name="ShowStatusBar" Theme="{StaticResource Switch}" IsChecked="{Binding ShowStatusBar}" />
-                                        </local:SettingRow>
+                                            <ToggleButton Name="ShowStatusBar" Theme="{DynamicResource Overlay.Switch}" IsChecked="{Binding ShowStatusBar}" />
+                                        </settings:SettingRow>
                                         <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0">
                                             <DockPanel Margin="0,10">
                                                 <Button Name="ResetGeneral"
@@ -702,7 +571,7 @@
                                                         Command="{Binding GeneralAdvanced.ResetCommand}" />
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Theme="{DynamicResource Overlay.Hint}" Text="More in" />
-                                                    <Button Theme="{StaticResource LinkButton}"
+                                                    <Button Theme="{DynamicResource Overlay.LinkButton}"
                                                             Margin="6,0,0,0"
                                                             VerticalAlignment="Center"
                                                             FontFamily="{DynamicResource Overlay.MonoFont}"
@@ -738,26 +607,26 @@
                                     <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="MEERKAT" />
                                     <ContentControl Theme="{DynamicResource Overlay.Info}" ToolTip.Tip="{Binding HotkeyInfo}" />
                                 </StackPanel>
-                                <Border Classes="card settings">
+                                <Border Classes="card settings" Theme="{DynamicResource Overlay.SettingsCard}">
                                     <StackPanel>
-                                        <local:SettingRow Title="Open or close the panel" Hint="The details, when something is red.">
+                                        <settings:SettingRow Title="Open or close the panel" Hint="The details, when something is red.">
                                             <local:HotkeyBox Classes="row"
                                                              Hotkey="{Binding TogglePanelHotkey}"
                                                              RecordingStarted="OnHotkeyRecordingStarted"
                                                              RecordingStopped="OnHotkeyRecordingStopped" />
-                                        </local:SettingRow>
-                                        <local:SettingRow Title="Find action" Hint="Search what the widgets can do, and run it.">
+                                        </settings:SettingRow>
+                                        <settings:SettingRow Title="Find action" Hint="Search what the widgets can do, and run it.">
                                             <local:HotkeyBox Classes="row"
                                                              Hotkey="{Binding ActionSearchHotkey}"
                                                              RecordingStarted="OnHotkeyRecordingStarted"
                                                              RecordingStopped="OnHotkeyRecordingStopped" />
-                                        </local:SettingRow>
-                                        <local:SettingRow Title="Show or hide Meerkat" Hint="While it is hidden, nothing is polled.">
+                                        </settings:SettingRow>
+                                        <settings:SettingRow Title="Show or hide Meerkat" Hint="While it is hidden, nothing is polled.">
                                             <local:HotkeyBox Classes="row"
                                                              Hotkey="{Binding ToggleVisibilityHotkey}"
                                                              RecordingStarted="OnHotkeyRecordingStarted"
                                                              RecordingStopped="OnHotkeyRecordingStopped" />
-                                        </local:SettingRow>
+                                        </settings:SettingRow>
                                     </StackPanel>
                                 </Border>
 
@@ -770,11 +639,11 @@
                                                     <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="{Binding Title}" />
                                                     <TextBlock Theme="{DynamicResource Overlay.Hint}" Margin="10,0,0,0" Text="there while the widget is on" />
                                                 </StackPanel>
-                                                <Border Classes="card settings">
+                                                <Border Classes="card settings" Theme="{DynamicResource Overlay.SettingsCard}">
                                                     <ItemsControl ItemsSource="{Binding Hotkeys}" Focusable="False">
                                                         <ItemsControl.ItemTemplate>
                                                             <DataTemplate DataType="local:WidgetHotkeyViewModel">
-                                                                <local:SettingRow Title="{Binding Title}" IsVisible="{Binding IsAvailable}">
+                                                                <settings:SettingRow Title="{Binding Title}" IsVisible="{Binding IsAvailable}">
                                                                     <StackPanel Orientation="Horizontal">
                                                                         <TextBlock Theme="{DynamicResource Overlay.Hint}" Margin="0,0,12,0" Text="{Binding WidgetTitle}" />
                                                                         <local:HotkeyBox Classes="row"
@@ -782,7 +651,7 @@
                                                                                          RecordingStarted="OnHotkeyRecordingStarted"
                                                                                          RecordingStopped="OnHotkeyRecordingStopped" />
                                                                     </StackPanel>
-                                                                </local:SettingRow>
+                                                                </settings:SettingRow>
                                                             </DataTemplate>
                                                         </ItemsControl.ItemTemplate>
                                                     </ItemsControl>
@@ -804,7 +673,7 @@
                             <!-- What plugins are there, and what others built. -->
                             <StackPanel IsVisible="{Binding IsPluginsSelected}">
                                 <!-- A plugin is loaded when Meerkat starts, so what was chosen here waits for that. -->
-                                <Border Name="PluginRestart" Classes="card" Margin="0,0,0,14" IsVisible="{Binding PluginsNeedRestart}">
+                                <Border Name="PluginRestart" Classes="card" Theme="{DynamicResource Overlay.Card}" Margin="0,0,0,14" IsVisible="{Binding PluginsNeedRestart}">
                                     <DockPanel>
                                         <Button DockPanel.Dock="Right"
                                                 Theme="{DynamicResource Overlay.PrimaryButton}"
@@ -833,7 +702,7 @@
                                            Text="No plugin is installed."
                                            IsVisible="{Binding !HasPlugins}" />
                                 <!-- A plugin is a row: what it is, the way to its settings, and its switch. What else can be done with it is on its own page, or below the row of one that has no page. -->
-                                <Border Name="InstalledPlugins" Classes="card settings" IsVisible="{Binding HasPlugins}">
+                                <Border Name="InstalledPlugins" Classes="card settings" Theme="{DynamicResource Overlay.SettingsCard}" IsVisible="{Binding HasPlugins}">
                                     <ItemsControl ItemsSource="{Binding Plugins}" Focusable="False">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate DataType="local:PluginViewModel">
@@ -841,7 +710,7 @@
                                                     <StackPanel>
                                                         <DockPanel>
                                                             <ToggleButton DockPanel.Dock="Right"
-                                                                          Theme="{StaticResource Switch}"
+                                                                          Theme="{DynamicResource Overlay.Switch}"
                                                                           VerticalAlignment="Center"
                                                                           Margin="16,0,0,0"
                                                                           IsChecked="{Binding IsEnabled}"
@@ -1136,7 +1005,7 @@
                                                    Text="Nothing on the list matches."
                                                    IsVisible="{Binding NothingFound}" />
                                         <!-- A row each, like what is installed. Install fetches at once: nothing of a plugin runs before Meerkat restarts, and until then it can be undone. -->
-                                        <Border Name="AvailablePlugins" Classes="card settings" Margin="0,8,0,0" IsVisible="{Binding !!Listed.Count}">
+                                        <Border Name="AvailablePlugins" Classes="card settings" Theme="{DynamicResource Overlay.SettingsCard}" Margin="0,8,0,0" IsVisible="{Binding !!Listed.Count}">
                                             <ItemsControl ItemsSource="{Binding Listed}" Focusable="False">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate DataType="local:ListedPluginViewModel">
@@ -1213,7 +1082,7 @@
 
                             <!-- What Meerkat says about itself: its version, and the newer one once there is one. -->
                             <StackPanel Name="AboutPage" IsVisible="{Binding IsAboutSelected}">
-                                <Border Classes="card" Classes.pending="{Binding Update.HasUpdate}" Padding="16,14">
+                                <Border Classes="card" Theme="{DynamicResource Overlay.Card}" Classes.pending="{Binding Update.HasUpdate}" Padding="16,14">
                                     <StackPanel DataContext="{Binding Update}">
                                         <DockPanel>
                                             <Image DockPanel.Dock="Left"
@@ -1280,7 +1149,7 @@
 
                                         <DockPanel Margin="48,12,0,0" IsVisible="{Binding IsSupported}">
                                             <Button DockPanel.Dock="Right"
-                                                    Theme="{StaticResource LinkButton}"
+                                                    Theme="{DynamicResource Overlay.LinkButton}"
                                                     Content="Full release notes"
                                                     VerticalAlignment="Center"
                                                     Margin="12,0,0,0"
@@ -1319,20 +1188,20 @@
                                 <!-- A build that cannot update itself has nothing to choose about updates. -->
                                 <StackPanel Name="UpdateOptions" IsVisible="{Binding Update.IsSupported}">
                                     <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Text="UPDATES" Margin="0,20,0,6" HorizontalAlignment="Left" />
-                                    <Border Classes="card settings">
+                                    <Border Classes="card settings" Theme="{DynamicResource Overlay.SettingsCard}">
                                         <StackPanel>
-                                            <local:SettingRow Title="Channel" Hint="Pre-release gets new things earlier, and less tried.">
+                                            <settings:SettingRow Title="Channel" Hint="Pre-release gets new things earlier, and less tried.">
                                                 <Border Classes="segments">
                                                     <StackPanel Orientation="Horizontal">
                                                         <RadioButton Name="StableChannel" Theme="{DynamicResource Overlay.Segment}" GroupName="UpdateChannel" Content="Stable" IsChecked="{Binding IsStableChannel}" />
                                                         <RadioButton Name="PrereleaseChannel" Theme="{DynamicResource Overlay.Segment}" GroupName="UpdateChannel" Content="Pre-release" IsChecked="{Binding IsPrereleaseChannel}" />
                                                     </StackPanel>
                                                 </Border>
-                                            </local:SettingRow>
+                                            </settings:SettingRow>
                                         </StackPanel>
                                     </Border>
 
-                                    <ToggleButton Name="UpdateAdvanced" Theme="{StaticResource Fold}" Margin="0,12,0,4" IsChecked="{Binding UpdateAdvanced.IsOpen}">
+                                    <ToggleButton Name="UpdateAdvanced" Theme="{DynamicResource Overlay.Fold}" Margin="0,12,0,4" IsChecked="{Binding UpdateAdvanced.IsOpen}">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="Advanced settings" FontWeight="SemiBold" VerticalAlignment="Center" />
                                             <TextBlock Classes="fine" Margin="8,0,0,0" VerticalAlignment="Center" Text="{Binding UpdateAdvanced.CountText}" />
@@ -1343,18 +1212,18 @@
                                                        IsVisible="{Binding UpdateAdvanced.ChangedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                                         </StackPanel>
                                     </ToggleButton>
-                                    <Border Classes="card settings" IsVisible="{Binding UpdateAdvanced.IsOpen}">
+                                    <Border Classes="card settings" Theme="{DynamicResource Overlay.SettingsCard}" IsVisible="{Binding UpdateAdvanced.IsOpen}">
                                         <StackPanel>
-                                            <local:SettingRow Title="Check for updates automatically"
+                                            <settings:SettingRow Title="Check for updates automatically"
                                                               Hint="At start and every 24 h."
                                                               IsChanged="{Binding IsCheckForUpdatesAutomaticallyChanged}">
-                                                <ToggleButton Name="CheckForUpdatesAutomatically" Theme="{StaticResource Switch}" IsChecked="{Binding CheckForUpdatesAutomatically}" />
-                                            </local:SettingRow>
-                                            <local:SettingRow Title="Download in the background"
+                                                <ToggleButton Name="CheckForUpdatesAutomatically" Theme="{DynamicResource Overlay.Switch}" IsChecked="{Binding CheckForUpdatesAutomatically}" />
+                                            </settings:SettingRow>
+                                            <settings:SettingRow Title="Download in the background"
                                                               Hint="So that installing is quick."
                                                               IsChanged="{Binding IsDownloadUpdatesInBackgroundChanged}">
-                                                <ToggleButton Name="DownloadUpdatesInBackground" Theme="{StaticResource Switch}" IsChecked="{Binding DownloadUpdatesInBackground}" />
-                                            </local:SettingRow>
+                                                <ToggleButton Name="DownloadUpdatesInBackground" Theme="{DynamicResource Overlay.Switch}" IsChecked="{Binding DownloadUpdatesInBackground}" />
+                                            </settings:SettingRow>
                                             <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0">
                                                 <DockPanel Margin="0,10">
                                                     <Button Name="ResetUpdates"
@@ -1364,7 +1233,7 @@
                                                             Command="{Binding UpdateAdvanced.ResetCommand}" />
                                                     <StackPanel Orientation="Horizontal">
                                                         <TextBlock Theme="{DynamicResource Overlay.Hint}" Text="More in" />
-                                                        <Button Theme="{StaticResource LinkButton}"
+                                                        <Button Theme="{DynamicResource Overlay.LinkButton}"
                                                                 Margin="6,0,0,0"
                                                                 VerticalAlignment="Center"
                                                                 FontFamily="{DynamicResource Overlay.MonoFont}"
@@ -1381,15 +1250,15 @@
 
                                 <!-- Where to read on and where to turn to, and below it what a report should name. -->
                                 <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,20,0,0">
-                                    <Button Theme="{StaticResource LinkButton}"
+                                    <Button Theme="{DynamicResource Overlay.LinkButton}"
                                             Content="Repository on GitHub"
                                             Command="{Binding OpenRepositoryCommand}"
                                             IsVisible="{Binding CanOpenUrl}" />
-                                    <Button Theme="{StaticResource LinkButton}"
+                                    <Button Theme="{DynamicResource Overlay.LinkButton}"
                                             Content="Changelog"
                                             Command="{Binding OpenChangelogCommand}"
                                             IsVisible="{Binding CanOpenUrl}" />
-                                    <Button Theme="{StaticResource LinkButton}"
+                                    <Button Theme="{DynamicResource Overlay.LinkButton}"
                                             Content="Report a problem"
                                             Command="{Binding ReportProblemCommand}"
                                             IsVisible="{Binding CanOpenUrl}" />

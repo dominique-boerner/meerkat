@@ -1,7 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Meerkat.Abstractions.Settings;
 
 namespace Meerkat.Views.Tests;
 
@@ -42,6 +45,17 @@ public class OverlayThemeTests
         { "Overlay.SliderFill", typeof(ControlTheme) },
         { "Overlay.Meter", typeof(ControlTheme) },
         { "Overlay.Info", typeof(ControlTheme) },
+
+        // What a page of the settings is built from, in the contracts since 2.6.
+        { "Overlay.CardSurface", typeof(IBrush) },
+        { "Overlay.FieldSurface", typeof(IBrush) },
+        { "Overlay.SwitchOff", typeof(IBrush) },
+        { "Overlay.SwitchKnob", typeof(IBrush) },
+        { "Overlay.Switch", typeof(ControlTheme) },
+        { "Overlay.LinkButton", typeof(ControlTheme) },
+        { "Overlay.Fold", typeof(ControlTheme) },
+        { "Overlay.Card", typeof(ControlTheme) },
+        { "Overlay.SettingsCard", typeof(ControlTheme) },
     };
 
     [Theory]
@@ -116,6 +130,48 @@ public class OverlayThemeTests
         // The template of the theme was applied, and laid out to a size.
         Assert.True(icon.Bounds.Width > 0);
         Assert.Equal(Application.Current!.FindResource("Overlay.IconFont"), icon.FontFamily);
+        window.Close();
+    });
+
+    [Fact]
+    public Task ASettingsCard_HoldsRows_AndTheLineOfItsFirstRowLiesOnItsEdge() => Headless.Run(() =>
+    {
+        var toggle = new ToggleButton { Theme = Theme("Overlay.Switch") };
+        var first = new SettingRow { Title = "Watch the build", Hint = "Asks the server once a minute.", Content = toggle };
+        var second = new SettingRow { Title = "Server", IsChanged = true, Content = new Button { Content = "Sign in", Theme = Theme("Overlay.LinkButton") } };
+        var card = new Border { Theme = Theme("Overlay.SettingsCard"), Child = new StackPanel { Children = { first, second } } };
+        var window = Headless.Show(card);
+
+        // Every row draws a line above itself; the one of the first row is where the card draws its edge.
+        Assert.Equal(0, first.TranslatePoint(default, card)!.Value.Y);
+        Assert.True(second.TranslatePoint(default, card)!.Value.Y > first.Bounds.Height - 1);
+
+        // A row says its title and what it does, and only the one that was changed is marked.
+        Assert.Equal(["Watch the build", "Asks the server once a minute."], first.Visible<TextBlock>().Select(text => text.Text));
+        Assert.Empty(first.Visible<Ellipse>());
+        Assert.Single(second.Visible<Ellipse>());
+
+        // What sets it stands at the right, and the switch goes to its other end when it is pressed.
+        Assert.True(toggle.TranslatePoint(default, first)!.Value.X > first.Bounds.Width / 2);
+        var knob = toggle.All<Border>().Single(border => border.Name == "Knob");
+        Assert.Equal(3, knob.Margin.Left);
+        window.Click(toggle);
+        Headless.Settle(window);
+        Assert.True(toggle.IsChecked);
+        Assert.Equal(19, knob.Margin.Left);
+        window.Close();
+    });
+
+    [Fact]
+    public Task AFold_AndACard_AreShownWithTheThemeWithoutAComplaint() => Headless.Run(() =>
+    {
+        var fold = new ToggleButton { Content = "Advanced settings", Theme = Theme("Overlay.Fold") };
+        var card = new Border { Theme = Theme("Overlay.Card"), Child = new TextBlock { Text = "In a card" } };
+        var window = Headless.Show(new StackPanel { Children = { fold, card } });
+
+        Assert.True(fold.Bounds.Height > 0);
+        Assert.Equal(new Thickness(14, 12), card.Padding);
+        Assert.Equal(Colour("Overlay.CardSurface", ThemeVariant.Dark), ((ISolidColorBrush)card.Background!).Color);
         window.Close();
     });
 

@@ -3,6 +3,7 @@ using Avalonia.Headless;
 using Avalonia.LogicalTree;
 using Meerkat.Abstractions;
 using Meerkat.Abstractions.Accounts;
+using Meerkat.Abstractions.Settings;
 using Meerkat.App.Accounts;
 using Meerkat.App.SettingsUi;
 

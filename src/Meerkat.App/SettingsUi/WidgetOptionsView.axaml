@@ -1,6 +1,7 @@
 <UserControl x:Class="Meerkat.App.SettingsUi.WidgetOptionsView"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:settings="using:Meerkat.Abstractions.Settings"
              xmlns:local="using:Meerkat.App.SettingsUi"
              xmlns:accounts="using:Meerkat.Abstractions.Accounts">
     <!--
@@ -9,13 +10,13 @@
     -->
     <UserControl.DataTemplates>
         <DataTemplate DataType="local:ToggleRowViewModel">
-            <local:SettingRow Title="{Binding Title}" Hint="{Binding Hint}" IsChanged="{Binding IsChanged}" IsVisible="{Binding IsAvailable}">
-                <ToggleButton Theme="{DynamicResource Switch}" IsChecked="{Binding Value}" />
-            </local:SettingRow>
+            <settings:SettingRow Title="{Binding Title}" Hint="{Binding Hint}" IsChanged="{Binding IsChanged}" IsVisible="{Binding IsAvailable}">
+                <ToggleButton Theme="{DynamicResource Overlay.Switch}" IsChecked="{Binding Value}" />
+            </settings:SettingRow>
         </DataTemplate>
 
         <DataTemplate DataType="local:ChoiceRowViewModel">
-            <local:SettingRow Title="{Binding Title}" Hint="{Binding Hint}" IsChanged="{Binding IsChanged}" IsVisible="{Binding IsAvailable}">
+            <settings:SettingRow Title="{Binding Title}" Hint="{Binding Hint}" IsChanged="{Binding IsChanged}" IsVisible="{Binding IsAvailable}">
                 <Panel>
                     <!-- Few answers are all in view, side by side. -->
                     <Border Classes="segments" IsVisible="{Binding IsSideBySide}">
@@ -38,11 +39,11 @@
                               DisplayMemberBinding="{Binding Title}"
                               IsVisible="{Binding IsList}" />
                 </Panel>
-            </local:SettingRow>
+            </settings:SettingRow>
         </DataTemplate>
 
         <DataTemplate DataType="local:TextRowViewModel">
-            <local:SettingRow Title="{Binding Title}" Hint="{Binding Hint}" IsChanged="{Binding IsChanged}" IsVisible="{Binding IsAvailable}">
+            <settings:SettingRow Title="{Binding Title}" Hint="{Binding Hint}" IsChanged="{Binding IsChanged}" IsVisible="{Binding IsAvailable}">
                 <StackPanel Width="240">
                     <TextBox Classes.code="{Binding IsCode}"
                              Text="{Binding Text}"
@@ -59,18 +60,18 @@
                                TextWrapping="Wrap"
                                IsVisible="{Binding HasError}" />
                 </StackPanel>
-            </local:SettingRow>
+            </settings:SettingRow>
         </DataTemplate>
 
         <DataTemplate DataType="local:AccountRowViewModel">
-            <local:SettingRow Title="{Binding Title}" Hint="{Binding Hint}" IsChanged="{Binding IsChanged}" IsVisible="{Binding IsAvailable}">
+            <settings:SettingRow Title="{Binding Title}" Hint="{Binding Hint}" IsChanged="{Binding IsChanged}" IsVisible="{Binding IsAvailable}">
                 <!-- The same field a widget shows on a page it draws itself. -->
                 <accounts:AccountInput Width="240" Label="" Kind="{Binding Kind}" IdLabels="{Binding IdLabels}" OptionalIdLabels="{Binding OptionalIdLabels}" Accounts="{Binding Accounts}" AccountId="{Binding AccountId}" />
-            </local:SettingRow>
+            </settings:SettingRow>
         </DataTemplate>
 
         <DataTemplate DataType="local:ActionRowViewModel">
-            <local:SettingRow Title="{Binding Title}" Hint="{Binding Hint}" IsVisible="{Binding IsAvailable}">
+            <settings:SettingRow Title="{Binding Title}" Hint="{Binding Hint}" IsVisible="{Binding IsAvailable}">
                 <StackPanel HorizontalAlignment="Right">
                     <!-- A link leaves Meerkat for the browser; nothing happens here, so it has no result. -->
                     <Button Name="ActionLinkButton"
@@ -97,7 +98,7 @@
                         <TextBlock Classes="result" Classes.bad="{Binding IsBad}" Text="{Binding ResultText}" TextWrapping="Wrap" MaxWidth="246" />
                     </StackPanel>
                 </StackPanel>
-            </local:SettingRow>
+            </settings:SettingRow>
         </DataTemplate>
 
         <!-- A list takes the width of the card: its title and hint stand above it, not beside it. -->
@@ -242,12 +243,12 @@
                    Margin="0,4,0,6"
                    Text="{Binding OptionsTitle}"
                    IsVisible="{Binding HasOptionsTitle}" />
-        <Border Name="Options" Classes="card settings" IsVisible="{Binding HasOptions}">
+        <Border Name="Options" Classes="card settings" Theme="{DynamicResource Overlay.SettingsCard}" IsVisible="{Binding HasOptions}">
             <ItemsControl ItemsSource="{Binding Options}" Focusable="False" />
         </Border>
 
         <StackPanel IsVisible="{Binding HasAdvancedOptions}">
-            <ToggleButton Name="Advanced" Theme="{DynamicResource Fold}" Margin="0,12,0,4" IsChecked="{Binding Advanced.IsOpen}">
+            <ToggleButton Name="Advanced" Theme="{DynamicResource Overlay.Fold}" Margin="0,12,0,4" IsChecked="{Binding Advanced.IsOpen}">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="Advanced settings" FontWeight="SemiBold" VerticalAlignment="Center" />
                     <TextBlock Classes="fine" Margin="8,0,0,0" VerticalAlignment="Center" Text="{Binding Advanced.CountText}" />
@@ -258,7 +259,7 @@
                                IsVisible="{Binding Advanced.ChangedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 </StackPanel>
             </ToggleButton>
-            <Border Name="AdvancedOptions" Classes="card settings" IsVisible="{Binding Advanced.IsOpen}">
+            <Border Name="AdvancedOptions" Classes="card settings" Theme="{DynamicResource Overlay.SettingsCard}" IsVisible="{Binding Advanced.IsOpen}">
                 <StackPanel>
                     <ItemsControl ItemsSource="{Binding AdvancedOptions}" Focusable="False" />
                     <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0">

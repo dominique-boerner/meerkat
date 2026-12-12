@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:settings="using:Meerkat.Abstractions.Settings">
     <!--
       The theme of the shell, which widgets reach as well. What was a named style in WPF is a ControlTheme with the same key:
       Style="{DynamicResource Overlay.X}" becomes Theme="{DynamicResource Overlay.X}". See docs/porting-views.md.
@@ -29,6 +30,11 @@
                     <SolidColorBrush x:Key="Overlay.WarningSurface" Color="#1FFBBF24" />
                     <SolidColorBrush x:Key="Overlay.Danger" Color="#FFF87171" />
                     <SolidColorBrush x:Key="Overlay.DangerSurface" Color="#2EF87171" />
+                    <!-- A page of settings: a card is lighter than the page, and a field darker. -->
+                    <SolidColorBrush x:Key="Overlay.CardSurface" Color="#FF1B1E23" />
+                    <SolidColorBrush x:Key="Overlay.FieldSurface" Color="#FF16181C" />
+                    <SolidColorBrush x:Key="Overlay.SwitchOff" Color="#FF3A3F47" />
+                    <SolidColorBrush x:Key="Overlay.SwitchKnob" Color="#FFE6E8EB" />
                 </ResourceDictionary>
                 <!-- Green, red, yellow and the accent are a step darker here, so that they can be read on white. -->
                 <ResourceDictionary x:Key="Light">
@@ -47,6 +53,11 @@
                     <SolidColorBrush x:Key="Overlay.WarningSurface" Color="#FFFEF3C7" />
                     <SolidColorBrush x:Key="Overlay.Danger" Color="#FFDC2626" />
                     <SolidColorBrush x:Key="Overlay.DangerSurface" Color="#FFFEE2E2" />
+                    <!-- A page of settings: a card is white with a line, and a field is grey. -->
+                    <SolidColorBrush x:Key="Overlay.CardSurface" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="Overlay.FieldSurface" Color="#FFF3F4F6" />
+                    <SolidColorBrush x:Key="Overlay.SwitchOff" Color="#FFD0D5DC" />
+                    <SolidColorBrush x:Key="Overlay.SwitchKnob" Color="#FFFFFFFF" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
@@ -537,6 +548,136 @@
                 <Style Selector="^:checked /template/ Border#Chrome">
                     <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
                 </Style>
+            </ControlTheme>
+
+            <!--
+              Settings: what a page of the settings is built from. Meerkat draws the options of a widget
+              with these, so a section a plugin brings itself looks like the rows above it.
+            -->
+            <!-- On or off, as a switch: for what takes effect later, where a tick would look as if it were done. -->
+            <ControlTheme x:Key="Overlay.Switch" TargetType="ToggleButton">
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Background" Value="{DynamicResource Overlay.SwitchOff}" />
+                <Setter Property="Template">
+                    <ControlTemplate TargetType="ToggleButton">
+                        <!-- The knob is moved by its margin, as that can be seen on its way; an alignment only jumps. -->
+                        <Border Name="Track" Width="36" Height="20" CornerRadius="10" Background="{TemplateBinding Background}">
+                            <Border Name="Knob"
+                                    Width="14"
+                                    Height="14"
+                                    CornerRadius="7"
+                                    Margin="3,0,0,0"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Center"
+                                    Background="{DynamicResource Overlay.SwitchKnob}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter>
+                <Style Selector="^:checked">
+                    <Setter Property="Background" Value="{DynamicResource Overlay.Accent}" />
+                </Style>
+                <Style Selector="^:checked /template/ Border#Knob">
+                    <Setter Property="Margin" Value="19,0,0,0" />
+                </Style>
+                <Style Selector="^:disabled">
+                    <Setter Property="Opacity" Value="0.5" />
+                </Style>
+            </ControlTheme>
+
+            <!-- Something to do that leads elsewhere or is said in a word, as a link. -->
+            <ControlTheme x:Key="Overlay.LinkButton" TargetType="Button">
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Foreground" Value="{DynamicResource Overlay.Accent}" />
+                <Setter Property="Template">
+                    <ControlTemplate TargetType="Button">
+                        <TextBlock Background="Transparent" Text="{TemplateBinding Content}" TextDecorations="Underline" />
+                    </ControlTemplate>
+                </Setter>
+            </ControlTheme>
+
+            <!-- Opens and closes what is below it: for the settings few change. -->
+            <ControlTheme x:Key="Overlay.Fold" TargetType="ToggleButton">
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Foreground" Value="{DynamicResource Overlay.Text}" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+                <Setter Property="Template">
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border Background="Transparent" Padding="2,6">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Name="Chevron"
+                                           Text="&#xE70D;"
+                                           FontFamily="{DynamicResource Overlay.IconFont}"
+                                           FontSize="9"
+                                           Width="10"
+                                           Margin="0,1,9,0"
+                                           VerticalAlignment="Center"
+                                           RenderTransform="rotate(-90deg)"
+                                           Foreground="{DynamicResource Overlay.TextMuted}" />
+                                <ContentPresenter Name="PART_ContentPresenter"
+                                                  Content="{TemplateBinding Content}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}" />
+                            </StackPanel>
+                        </Border>
+                    </ControlTemplate>
+                </Setter>
+                <Style Selector="^:checked /template/ TextBlock#Chevron">
+                    <Setter Property="RenderTransform" Value="none" />
+                </Style>
+            </ControlTheme>
+
+            <!-- A card: what belongs together, on a surface of its own. -->
+            <ControlTheme x:Key="Overlay.Card" TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource Overlay.CardSurface}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Overlay.Border}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Padding" Value="14,12" />
+            </ControlTheme>
+            <!--
+              A card of settings, which holds rows. Every row draws a line above itself; what is in the card
+              begins one pixel higher, so the line of its first row lies on the edge of the card.
+            -->
+            <ControlTheme x:Key="Overlay.SettingsCard" TargetType="Border" BasedOn="{StaticResource Overlay.Card}">
+                <Setter Property="Padding" Value="16,-1,16,0" />
+                <Setter Property="ClipToBounds" Value="True" />
+            </ControlTheme>
+
+            <!-- One setting: its name, a line on what it does, and at the right what sets it. The line above it parts it from the row before. -->
+            <ControlTheme x:Key="{x:Type settings:SettingRow}" TargetType="settings:SettingRow">
+                <Setter Property="Template">
+                    <ControlTemplate TargetType="settings:SettingRow">
+                        <Border BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0">
+                            <DockPanel Margin="0,11">
+                                <ContentPresenter Name="PART_ContentPresenter"
+                                                  DockPanel.Dock="Right"
+                                                  Margin="16,0,0,0"
+                                                  VerticalAlignment="Center"
+                                                  Content="{TemplateBinding Content}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <!-- Marks what differs from what Meerkat starts with. -->
+                                        <Ellipse Classes="changed"
+                                                 Width="6"
+                                                 Height="6"
+                                                 Margin="0,1,8,0"
+                                                 VerticalAlignment="Center"
+                                                 Fill="{DynamicResource Overlay.Accent}"
+                                                 ToolTip.Tip="Changed from the default"
+                                                 IsVisible="{TemplateBinding IsChanged}" />
+                                        <TextBlock Text="{TemplateBinding Title}" FontSize="13" />
+                                    </StackPanel>
+                                    <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                                               Margin="0,2,0,0"
+                                               Text="{TemplateBinding Hint}"
+                                               TextWrapping="Wrap"
+                                               TextTrimming="None"
+                                               IsVisible="{TemplateBinding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </ControlTemplate>
+                </Setter>
             </ControlTheme>
         </ResourceDictionary>
     </Styles.Resources>

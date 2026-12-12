@@ -24,6 +24,10 @@ The section of a version becomes the text of its GitHub release and is what Meer
 - Docker: this computer can be taken off the widget like a machine, with *Remove* in the settings,
   and added again with *+ Add a machine …*. A computer without Docker then reports no error, and
   the widget shows the other machines only.
+- For plugins: what a page of the settings is built from is part of the contracts, so a section a
+  widget draws itself looks like the options Meerkat draws. `Settings.SettingRow` is the row, and
+  the theme has `Overlay.Switch`, `Overlay.LinkButton`, `Overlay.Fold`, `Overlay.Card`,
+  `Overlay.SettingsCard`, `Overlay.CardSurface` and `Overlay.FieldSurface`. Contracts 2.6.
 
 ### Fixed
 

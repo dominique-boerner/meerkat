@@ -39,13 +39,44 @@ Commonly used keys:
 
 | Kind | Keys |
 |---|---|
-| Brushes | `Overlay.Text`, `Overlay.TextMuted`, `Overlay.Accent`, `Overlay.OnAccent`, `Overlay.Success`, `Overlay.Warning`, `Overlay.Danger`, `Overlay.SuccessSurface`, `Overlay.WarningSurface`, `Overlay.DangerSurface`, `Overlay.SurfaceRaised`, `Overlay.Border`, `Overlay.Hover` |
+| Brushes | `Overlay.Text`, `Overlay.TextMuted`, `Overlay.Accent`, `Overlay.OnAccent`, `Overlay.Success`, `Overlay.Warning`, `Overlay.Danger`, `Overlay.SuccessSurface`, `Overlay.WarningSurface`, `Overlay.DangerSurface`, `Overlay.SurfaceRaised`, `Overlay.Border`, `Overlay.Hover`, `Overlay.CardSurface`, `Overlay.FieldSurface` |
 | Fonts | `Overlay.UiFont`, `Overlay.MonoFont`, `Overlay.IconFont` |
-| Control themes | `Overlay.Button`, `Overlay.PrimaryButton`, `Overlay.IconButton`, `Overlay.Chip`, `Overlay.Segment`, `Overlay.Meter`, `Overlay.Info`, `Overlay.SectionTitle`, `Overlay.ColumnHeader`, `Overlay.Hint`, `Overlay.FormLabel` |
+| Control themes | `Overlay.Button`, `Overlay.PrimaryButton`, `Overlay.IconButton`, `Overlay.Chip`, `Overlay.Segment`, `Overlay.Meter`, `Overlay.Info`, `Overlay.SectionTitle`, `Overlay.ColumnHeader`, `Overlay.Hint`, `Overlay.FormLabel`, `Overlay.Switch`, `Overlay.LinkButton`, `Overlay.Fold`, `Overlay.Card`, `Overlay.SettingsCard` |
 
 A named style is a control theme, set with `Theme`, and an element has only one. For variations of
 your own on top of it, use classes and a style in your view: `<TextBlock Classes="value" />` with
 `<Style Selector="TextBlock.value">`.
+
+## What a page of settings is built from
+
+Meerkat draws the options of a widget as rows in a card. A section the widget draws itself, in
+`CreateSection()`, is built from the same parts, so it reads as part of the page. They are in the
+contracts since 2.6:
+
+```xml
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:settings="using:Meerkat.Abstractions.Settings">
+    <Border Theme="{DynamicResource Overlay.SettingsCard}">
+        <StackPanel>
+            <settings:SettingRow Title="Watch the build" Hint="Asks the server once a minute.">
+                <ToggleButton Theme="{DynamicResource Overlay.Switch}" IsChecked="{Binding Watches}" />
+            </settings:SettingRow>
+            <settings:SettingRow Title="Server">
+                <Button Theme="{DynamicResource Overlay.LinkButton}" Content="Sign in" Command="{Binding SignInCommand}" />
+            </settings:SettingRow>
+        </StackPanel>
+    </Border>
+</UserControl>
+```
+
+- `SettingRow` is one setting: its `Title`, a `Hint` below it that says what it does, and as its
+  content the control that sets it, which stands at the right. `IsChanged` marks the row with a dot.
+  A row draws a line above itself.
+- `Overlay.SettingsCard` is the card that holds rows; the line of its first row lies on its edge.
+  `Overlay.Card` is the same card with room around what it holds, for anything else.
+- `Overlay.Switch` makes a `ToggleButton` a switch, `Overlay.Fold` makes it the line that opens and
+  closes what is below it, and `Overlay.LinkButton` makes a `Button` a link.
+- `Overlay.CardSurface` is the surface of a card and `Overlay.FieldSurface` the one of a field in it.
 
 ## Icons
 

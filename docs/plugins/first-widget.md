@@ -120,7 +120,7 @@ Two lines of the project file are what makes it a plugin:
 <EnableDynamicLoading>true</EnableDynamicLoading>
 
 <!-- Meerkat brings the contracts itself, so they are built against but not copied. -->
-<PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="2.5.0" ExcludeAssets="runtime" />
+<PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="2.6.0" ExcludeAssets="runtime" />
 ```
 
 Avalonia comes with the contracts, in the version Meerkat uses; do not reference it yourself in

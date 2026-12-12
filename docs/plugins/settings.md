@@ -91,7 +91,8 @@ means. That line is where an explanation goes; there are no tooltips to find.
 - `CreateSection()` returns what a list of options cannot say, such as a list of machines or a
   sign-in, as a control the widget draws itself. It is shown at the top of the page, above the
   options. Return a fresh control every time; the rules below for a page hold for it. Give its
-  headings the theme `Overlay.ColumnHeader`.
+  headings the theme `Overlay.ColumnHeader`, and build it from the rows, the card and the switch
+  Meerkat draws the options with; see [Styling](styling.md#what-a-page-of-settings-is-built-from).
 - `OptionsTitle` is a heading above the options that are in view, such as "Show", for a page whose
   section has headings as well. Meerkat writes it in capitals.
 - Raise `Changed` on the UI thread when a value changed for another reason than the user setting an
