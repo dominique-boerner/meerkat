@@ -29,6 +29,10 @@ The section of a version becomes the text of its GitHub release and is what Meer
   Meerkat so, and *Hide* folds them away again. A plugin whose code could not be read says so. One
   in which nothing needs your trust has no such line in its row; its page still offers *What
   Meerkat found*.
+- macOS: Meerkat installs its updates itself, as on Windows. It opens the disk image it downloaded,
+  takes the app in it only if its signature is valid and from the same Developer ID team as the one
+  that runs, puts it in place and starts it. Where it cannot write to the folder of the app, or
+  installing fails, it hands the disk image over as described below.
 - Linux and macOS: Meerkat looks for new versions, as it does on Windows, and shows the hint, the dot
   on the tray icon and the release notes. It does not install the new version there; it downloads
   the archive or the disk image that fits your copy, verifies it, and puts it into your folder for

@@ -4,9 +4,8 @@ namespace Meerkat.Platform.MacOS;
 // has for a system that cannot do it, so the shell needs no word about macOS.
 
 /// <summary>
-/// Meerkat does not replace its app itself on macOS. A copy that runs from an app is handed the disk
-/// image of the new release, see <see cref="DiskImageHandOver"/>; one that was built from the source and
-/// started without an app is updated by building it again.
+/// For a system where Meerkat does not replace itself. On macOS an app of a release does, see
+/// <see cref="AppBundleInstaller"/>; this stands in where a test needs an installer that cannot.
 /// </summary>
 internal sealed class NoUpdateInstaller : IUpdateInstaller
 {
