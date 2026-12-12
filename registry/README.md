@@ -38,8 +38,9 @@ trusted. It fails where one of these does not hold:
    - Native libraries are listed with the system they are for, beside the `Platforms` of the entry.
 3. **What it can do.** Read from the metadata of the assemblies, and listed, not judged: starting
    programs, the network, files, the registry of Windows, native code by library and function,
-   loading code while it runs, and what it asks Meerkat for: accounts, the secret store, machines
-   and SSH. What the plugin itself calls is named; of a library it brings, only that it does.
+   loading code while it runs, and what it asks Meerkat for: accounts, the secret store, the notes
+   (reading them, writing them, and adding to the menu of a note), what the widgets report,
+   machines and SSH. What the plugin itself calls is named; of a library it brings, only that it does.
    What is reached through reflection is not seen.
 4. **Where it is from.** The download is a file of a release of the repository the entry names, on
    github.com, and the tag of that release exists.

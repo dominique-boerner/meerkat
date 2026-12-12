@@ -78,6 +78,13 @@ public sealed class PluginChecker(IPluginSources sources, IReadOnlyDictionary<st
         ("Loads code while it runs", ["System.Reflection.Assembly.Load", "System.Reflection.Assembly.LoadFrom", "System.Reflection.Assembly.LoadFile", "System.Runtime.Loader.AssemblyLoadContext", "System.Reflection.Emit", "System.Runtime.InteropServices.NativeLibrary"]),
         ("Asks Meerkat for the accounts", ["Meerkat.Abstractions.Accounts.IMeerkatAccounts", "Meerkat.Abstractions.IMeerkatApp.get_Accounts"]),
         ("Asks Meerkat for the secret store", ["Meerkat.Abstractions.IWidgetSecretStore"]),
+
+        // What the user wrote and what the widgets know of their work: said apart from files, as it is theirs.
+        ("Reads the notes", ["Meerkat.Abstractions.Notes.IMeerkatNotes.ListNotes", "Meerkat.Abstractions.Notes.IMeerkatNotes.SearchNotes", "Meerkat.Abstractions.Notes.NoteContext.get_FilePath", "Meerkat.Abstractions.Notes.NoteSummary", "Meerkat.Abstractions.Notes.NoteMatch"]),
+        ("Writes notes", ["Meerkat.Abstractions.Notes.IMeerkatNotes.AddQuickNote", "Meerkat.Abstractions.Notes.IMeerkatNotes.CreateNote"]),
+        ("Adds to the menu of a note", ["Meerkat.Abstractions.Notes.IMeerkatNotes.get_NoteMenu"]),
+        ("Reads what the widgets report", ["Meerkat.Abstractions.IMeerkatReports.All", "Meerkat.Abstractions.IMeerkatReports.add_Changed", "Meerkat.Abstractions.WidgetReportSource"]),
+        ("Adds actions to what the widgets report", ["Meerkat.Abstractions.IMeerkatReports.get_Actions"]),
         ("Asks Meerkat for the machines", ["Meerkat.Abstractions.IMeerkatMachines", "Meerkat.Abstractions.IMeerkatApp.get_Machines", "Meerkat.Abstractions.IMachineActions", "Meerkat.Abstractions.IWidgetMachineActions"]),
         ("Uses SSH", ["Meerkat.Ssh"]),
     ];
@@ -319,7 +326,10 @@ public sealed class PluginChecker(IPluginSources sources, IReadOnlyDictionary<st
         }
     }
 
-    private static CheckStep DescribeCapabilities(string id, Dictionary<string, AssemblyFacts> assemblies)
+    /// <summary>What the plugin can reach for, read from what its assemblies refer to. It is listed and not judged.</summary>
+    /// <param name="id">The id of the plugin, whose assembly is the plugin itself; the others are libraries it brings.</param>
+    /// <param name="assemblies">The assemblies of the download, by their file names.</param>
+    public static CheckStep DescribeCapabilities(string id, IReadOnlyDictionary<string, AssemblyFacts> assemblies)
     {
         // What the plugin itself calls is named; of the libraries it brings, only that they do.
         var own = id + ".dll";
@@ -347,7 +357,7 @@ public sealed class PluginChecker(IPluginSources sources, IReadOnlyDictionary<st
 
         if (findings.Count == 0)
         {
-            findings.Add("Nothing of what is looked for: no programs, network, files, registry, native code, loading of code, accounts, secrets, machines or SSH.");
+            findings.Add("Nothing of what is looked for: no programs, network, files, registry, native code, loading of code, accounts, secrets, notes, reports, machines or SSH.");
         }
 
         findings.Add($"Read from the metadata of {assemblies.Count} {(assemblies.Count == 1 ? "assembly" : "assemblies")}: {Listed([.. assemblies.Keys.Order(StringComparer.Ordinal)])}. What a plugin reaches through reflection is not seen this way.");

@@ -206,6 +206,46 @@ public sealed class PluginCheckerTests
         Assert.Contains("Meerkat.Abstractions.IOverlayWidget", facts.Calls);
     }
 
+    // What the user wrote is said by its name, and not only as files that are read.
+    [Fact]
+    public void WhatAPluginAsksMeerkatForOfTheUser_IsNamedForWhatItIs()
+    {
+        var step = PluginChecker.DescribeCapabilities("Acme.Plugin", new Dictionary<string, AssemblyFacts>
+        {
+            ["Acme.Plugin.dll"] = Facts(
+                "Meerkat.Abstractions.IMeerkatApp.get_Notes",
+                "Meerkat.Abstractions.Notes.IMeerkatNotes.SearchNotes",
+                "Meerkat.Abstractions.Notes.NoteContext.get_FilePath",
+                "Meerkat.Abstractions.Notes.IMeerkatNotes.CreateNote",
+                "Meerkat.Abstractions.IMeerkatReports.All",
+                "System.IO.File.ReadAllTextAsync"),
+            ["Acme.Library.dll"] = Facts("Meerkat.Abstractions.Notes.IMeerkatNotes.get_NoteMenu"),
+        });
+
+        Assert.Contains("**Reads the notes:** `Meerkat.Abstractions.Notes.IMeerkatNotes.SearchNotes`, `Meerkat.Abstractions.Notes.NoteContext.get_FilePath`", step.Findings);
+        Assert.Contains("**Writes notes:** `Meerkat.Abstractions.Notes.IMeerkatNotes.CreateNote`", step.Findings);
+        Assert.Contains("**Adds to the menu of a note:** a library it brings does: `Acme.Library.dll`", step.Findings);
+        Assert.Contains("**Reads what the widgets report:** `Meerkat.Abstractions.IMeerkatReports.All`", step.Findings);
+        Assert.Contains("**Reads or writes files:** `System.IO.File.ReadAllTextAsync`", step.Findings);
+        Assert.DoesNotContain(step.Findings, finding => finding.StartsWith("**Adds actions", StringComparison.Ordinal));
+    }
+
+    // A plugin that only adds an entry to the menu of a note neither reads nor writes the notes.
+    [Fact]
+    public void APluginThatOnlyAddsToTheMenuOfANote_IsNotSaidToReadTheNotes()
+    {
+        var step = PluginChecker.DescribeCapabilities("Acme.Plugin", new Dictionary<string, AssemblyFacts>
+        {
+            ["Acme.Plugin.dll"] = Facts("Meerkat.Abstractions.Notes.IMeerkatNotes.get_NoteMenu", "Meerkat.Abstractions.Notes.NoteContext.get_Title"),
+        });
+
+        Assert.Contains("**Adds to the menu of a note:** `Meerkat.Abstractions.Notes.IMeerkatNotes.get_NoteMenu`", step.Findings);
+        Assert.DoesNotContain(step.Findings, finding => finding.Contains("the notes:", StringComparison.Ordinal) || finding.StartsWith("**Writes", StringComparison.Ordinal));
+    }
+
+    private static AssemblyFacts Facts(params string[] calls) =>
+        new("Acme", new Version(1, 0), new Dictionary<string, Version>(), new HashSet<string>(calls, StringComparer.Ordinal), new HashSet<string>());
+
     private static CheckStep Step(PluginReport report, string title) => report.Steps.Single(step => step.Title == title);
 
     private Task<PluginReport> CheckAsync(
