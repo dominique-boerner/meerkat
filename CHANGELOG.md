@@ -31,6 +31,10 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ### Fixed
 
+- Windows: a `Meerkat.dll` beside `Meerkat.exe` no longer switches updates off. Such a file is left
+  where a build from the source was once copied into the folder; Meerkat then said "Updates are
+  unavailable in this build" and never looked for a new version. Whether Meerkat can update itself
+  is now asked of the program and not of its folder, and the setup removes such a file.
 - The status bar stays under the pointer when it is dragged onto a monitor that is scaled
   differently. It could end up more than a hundred pixels away from it, the further from the top
   left corner of that monitor it crossed, the more.
