@@ -33,7 +33,7 @@ public sealed class PluginQuestionTests
 
         // What the plugin itself refers to is named; of a library it brings, the file.
         Assert.Equal("IMeerkatAccounts.Read", question.Details[0].Evidence);
-        Assert.Equal("in Acme.Library.dll", question.Details.Single(line => line.Chip == "Notes").Evidence);
+        Assert.Equal("in Acme.Library.dll", question.Details.Single(line => line.Chip == "Reads notes").Evidence);
         Assert.False(question.ShowsDetails);
         question.ToggleDetailsCommand.Execute(null);
         Assert.Equal((true, "Hide what Meerkat found"), (question.ShowsDetails, question.DetailsText));
@@ -91,7 +91,7 @@ public sealed class PluginQuestionTests
         Assert.All(question.Sensitive, line => Assert.True(line.IsNew));
         Assert.Empty(question.Quiet);
         Assert.True(question.OffersAll);
-        Assert.Equal("kernel32!OpenProcess", question.Details.Single(line => line.Chip == "Native code").Evidence);
+        Assert.Equal("kernel32!OpenProcess", question.Details.Single(line => line.Chip == "Calls native code").Evidence);
 
         question.ShowAllCommand.Execute(null);
 

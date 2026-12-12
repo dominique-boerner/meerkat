@@ -92,22 +92,29 @@ public sealed class PluginViewModelTests
 
         var card = new PluginViewModel(plugin, found: found);
 
-        Assert.True(card.ShowsAbilities);
         Assert.Equal(PluginAbilities.Of(found).Select(ability => ability.Ability.Chip), card.Abilities.Select(line => line.Chip));
-        Assert.Equal(card.Abilities.OrderByDescending(line => line.IsSensitive).Select(line => line.Chip), card.Abilities.Select(line => line.Chip));
-        Assert.Equal(card.HasAbilities ? "What this plugin can do" : "Meerkat found nothing in its code that reaches beyond the plugin.", card.AbilitiesTitle);
+        Assert.Equal(card.Abilities.Select(line => line.Chip), card.SensitiveAbilities.Concat(card.QuietAbilities).Select(line => line.Chip));
+        Assert.All(card.SensitiveAbilities, line => Assert.True(line.IsSensitive));
 
-        Assert.Equal("Details", card.AbilityDetailsText);
+        // The row names only what is to be weighed; what nearly every plugin does is a number behind it.
+        Assert.Equal(card.HasSensitiveAbilities, card.ShowsAbilities);
+        Assert.Equal(card.HasAbilities, card.HasAbilityReport);
+        Assert.Equal(card.HasQuietAbilities ? $"+ {card.QuietAbilities.Count} more · What Meerkat found" : "What Meerkat found", card.AbilityDetailsText);
         card.ToggleAbilitiesCommand.Execute(null);
         Assert.True(card.ShowsAbilityDetails);
-        Assert.Equal("Hide details", card.AbilityDetailsText);
+        Assert.Equal("Hide", card.AbilityDetailsText);
+        Assert.StartsWith("Found in ", card.AbilitiesNote, StringComparison.Ordinal);
 
         // Code that could not be read is not code in which nothing was found, and where nobody looked nothing is said.
         var unread = new PluginViewModel(plugin, found: Meerkat.Platform.Plugins.PluginFindings.Unread);
-        Assert.Equal("Meerkat could not check the code of this plugin.", unread.AbilitiesTitle);
+        Assert.True(unread.IsUnchecked);
+        Assert.True(unread.ShowsAbilities);
         Assert.False(unread.HasAbilities);
         Assert.False(new PluginViewModel(plugin).ShowsAbilities);
-        Assert.Null(new PluginViewModel(plugin).AbilitiesTitle);
+        Assert.False(new PluginViewModel(plugin).HasAbilityReport);
+
+        // Every word of the row begins with what the plugin does.
+        Assert.All(PluginAbilities.All, ability => Assert.Matches("^(Reads|Writes|Uses|Starts|Loads|Calls) ", ability.Chip));
     }
 
     [Fact]

@@ -187,6 +187,32 @@
             </Style>
         </ControlTheme>
         </ResourceDictionary>
+        <!-- What Meerkat found in the code of a plugin, in two groups, each line with what told Meerkat so. -->
+        <DataTemplate x:Key="PluginAbilityRow" DataType="local:PluginAbilityLine">
+            <Grid ColumnDefinitions="170,*" Margin="0,4">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Top">
+                    <Path IsVisible="{Binding IsSensitive}" Width="11" Height="10" Margin="0,0,5,0" VerticalAlignment="Center" Stretch="Uniform" Stroke="{DynamicResource Overlay.Warning}" StrokeThickness="1.2" StrokeJoin="Round" StrokeLineCap="Round" Data="M8 1.5 L15 14 L1 14 Z M8 6 L8 9.5 M8 11.6 L8 11.7" />
+                    <TextBlock FontSize="12.5" FontWeight="Medium" Text="{Binding Chip}" ToolTip.Tip="{Binding Text}" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" Classes="fine" Margin="0,1,0,0" Text="{Binding Evidence}" TextWrapping="Wrap" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="PluginAbilityTable" DataType="local:PluginViewModel">
+            <Border Background="{DynamicResource Overlay.FieldSurface}"
+                    BorderBrush="{DynamicResource Overlay.Border}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="14,11">
+                <StackPanel>
+                    <TextBlock Classes="unread" FontSize="12" Margin="0,0,0,6" Text="Meerkat could not check the code of this plugin, so it cannot say what it can do." TextWrapping="Wrap" IsVisible="{Binding IsUnchecked}" />
+                    <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Margin="0,0,0,3" Text="NEEDS YOUR TRUST" IsVisible="{Binding HasSensitiveAbilities}" />
+                    <ItemsControl ItemsSource="{Binding SensitiveAbilities}" ItemTemplate="{StaticResource PluginAbilityRow}" Focusable="False" IsVisible="{Binding HasSensitiveAbilities}" />
+                    <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Margin="0,8,0,3" Text="COMMON" IsVisible="{Binding HasQuietAbilities}" />
+                    <ItemsControl ItemsSource="{Binding QuietAbilities}" ItemTemplate="{StaticResource PluginAbilityRow}" Focusable="False" IsVisible="{Binding HasQuietAbilities}" />
+                    <TextBlock Theme="{DynamicResource Overlay.Hint}" Margin="0,8,0,0" Text="{Binding AbilitiesNote}" TextWrapping="Wrap" TextTrimming="None" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
     </Window.Resources>
 
     <Window.Styles>
@@ -356,8 +382,17 @@
         <Style Selector="ToggleButton:checked TextBlock.chevron">
             <Setter Property="RenderTransform" Value="rotate(180deg)" />
         </Style>
-        <Style Selector="Border.chip.ability > TextBlock">
+        <Style Selector="Border.chip.ability TextBlock">
+            <Setter Property="FontSize" Value="11.5" />
             <Setter Property="FontFamily" Value="{DynamicResource Overlay.UiFont}" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <Style Selector="Border.chip.ability.unreviewed TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <!-- A plugin that is switched off stands back as a whole; its switch says the rest. -->
+        <Style Selector="Border.row.plugin.off">
+            <Setter Property="Opacity" Value="0.55" />
         </Style>
         <Style Selector="Border.chip.unreviewed">
             <Setter Property="Background" Value="{DynamicResource Overlay.WarningSurface}" />
@@ -733,7 +768,7 @@
                                     <ItemsControl ItemsSource="{Binding Plugins}" Focusable="False">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate DataType="local:PluginViewModel">
-                                                <Border Classes="row">
+                                                <Border Classes="row plugin" Classes.off="{Binding !IsEnabled}">
                                                     <StackPanel>
                                                         <DockPanel>
                                                             <ToggleButton DockPanel.Dock="Right"
@@ -761,6 +796,9 @@
                                                                                VerticalAlignment="Center"
                                                                                Text="{Binding Version}"
                                                                                IsVisible="{Binding Version, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                                                    <Border Classes="chip ability" IsVisible="{Binding IsIncluded}" ToolTip.Tip="Not installed by you: it can be switched off, not removed.">
+                                                                        <TextBlock Text="Included" />
+                                                                    </Border>
                                                                     <Border Classes="chip state" Classes.problem="{Binding HasProblem}" Classes.off="{Binding IsOff}" IsVisible="{Binding ShowsState}">
                                                                         <TextBlock Text="{Binding State}" />
                                                                     </Border>
@@ -778,10 +816,38 @@
                                                                            IsVisible="{Binding Problems, Converter={x:Static ObjectConverters.IsNotNull}}" />
                                                             </StackPanel>
                                                         </DockPanel>
+                                                        <!-- What Meerkat found in the code of the plugin: only what is to be weighed, the rest as a number. -->
+                                                        <StackPanel Classes="abilities" Margin="48,8,0,0" IsVisible="{Binding ShowsAbilities}">
+                                                            <TextBlock Classes="unread" FontSize="12" Text="Meerkat could not check the code of this plugin." TextWrapping="Wrap" IsVisible="{Binding IsUnchecked}" />
+                                                            <ItemsControl ItemsSource="{Binding SensitiveAbilities}" Margin="-8,0,0,0" Focusable="False" IsVisible="{Binding HasSensitiveAbilities}">
+                                                                <ItemsControl.ItemsPanel>
+                                                                    <ItemsPanelTemplate>
+                                                                        <WrapPanel />
+                                                                    </ItemsPanelTemplate>
+                                                                </ItemsControl.ItemsPanel>
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate DataType="local:PluginAbilityLine">
+                                                                        <!-- The triangle says it too, for who cannot tell the colours apart. -->
+                                                                        <Border Classes="chip ability unreviewed" Margin="8,0,0,4" Padding="7,3" ToolTip.Tip="{Binding Text}">
+                                                                            <StackPanel Orientation="Horizontal">
+                                                                                <Path Width="11" Height="10" Margin="0,0,5,0" VerticalAlignment="Center" Stretch="Uniform" Stroke="{DynamicResource Overlay.Warning}" StrokeThickness="1.2" StrokeJoin="Round" StrokeLineCap="Round" Data="M8 1.5 L15 14 L1 14 Z M8 6 L8 9.5 M8 11.6 L8 11.7" />
+                                                                                <TextBlock Text="{Binding Chip}" VerticalAlignment="Center" />
+                                                                            </StackPanel>
+                                                                        </Border>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                            <Button Theme="{StaticResource ActionLink}"
+                                                                    HorizontalAlignment="Left"
+                                                                    Margin="0,3,0,0"
+                                                                    Content="{Binding AbilityDetailsText}"
+                                                                    Command="{Binding ToggleAbilitiesCommand}"
+                                                                    IsVisible="{Binding HasAbilities}" />
+                                                            <ContentControl Margin="0,8,0,0" Content="{Binding}" ContentTemplate="{StaticResource PluginAbilityTable}" IsVisible="{Binding ShowsAbilityDetails}" />
+                                                        </StackPanel>
                                                         <DockPanel Margin="48,8,0,0" IsVisible="{Binding ShowsLinks}">
                                                             <Button DockPanel.Dock="Right"
                                                                     Theme="{StaticResource ActionLink}"
-                                                                    Classes="strong"
                                                                     Content="Remove …"
                                                                     Command="{Binding RemoveCommand}"
                                                                     IsVisible="{Binding CanAskToRemove}" />
@@ -791,42 +857,6 @@
                                                                 <Button Theme="{StaticResource ActionLink}" Content="Show log" Command="{Binding LogCommand}" IsVisible="{Binding CanShowLog}" />
                                                             </StackPanel>
                                                         </DockPanel>
-                                                        <!-- What Meerkat found in the code of the plugin: what it can do, not what it is allowed. -->
-                                                        <StackPanel Classes="abilities" Margin="48,8,0,0" IsVisible="{Binding ShowsAbilities}">
-                                                            <DockPanel>
-                                                                <Button DockPanel.Dock="Right"
-                                                                        Theme="{StaticResource ActionLink}"
-                                                                        Content="{Binding AbilityDetailsText}"
-                                                                        Command="{Binding ToggleAbilitiesCommand}"
-                                                                        ToolTip.Tip="What Meerkat found in the code of the plugin. A plugin runs with your rights whatever stands here."
-                                                                        IsVisible="{Binding HasAbilities}" />
-                                                                <TextBlock Classes="fine" Text="{Binding AbilitiesTitle}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                                                            </DockPanel>
-                                                            <ItemsControl ItemsSource="{Binding Abilities}" Margin="-8,6,0,0" Focusable="False" IsVisible="{Binding !ShowsAbilityDetails}">
-                                                                <ItemsControl.ItemsPanel>
-                                                                    <ItemsPanelTemplate>
-                                                                        <WrapPanel />
-                                                                    </ItemsPanelTemplate>
-                                                                </ItemsControl.ItemsPanel>
-                                                                <ItemsControl.ItemTemplate>
-                                                                    <DataTemplate DataType="local:PluginAbilityLine">
-                                                                        <Border Classes="chip ability" Classes.unreviewed="{Binding IsSensitive}" Margin="8,0,0,4" ToolTip.Tip="{Binding Text}">
-                                                                            <TextBlock Text="{Binding Chip}" />
-                                                                        </Border>
-                                                                    </DataTemplate>
-                                                                </ItemsControl.ItemTemplate>
-                                                            </ItemsControl>
-                                                            <ItemsControl ItemsSource="{Binding Abilities}" Margin="0,6,0,0" Focusable="False" IsVisible="{Binding ShowsAbilityDetails}">
-                                                                <ItemsControl.ItemTemplate>
-                                                                    <DataTemplate DataType="local:PluginAbilityLine">
-                                                                        <StackPanel Margin="0,0,0,7">
-                                                                            <TextBlock Classes="ability" Classes.quiet="{Binding !IsSensitive}" FontSize="12.5" Text="{Binding Text}" TextWrapping="Wrap" />
-                                                                            <TextBlock Classes="fine" FontFamily="{DynamicResource Overlay.MonoFont}" Margin="0,1,0,0" Text="{Binding Evidence}" TextWrapping="Wrap" />
-                                                                        </StackPanel>
-                                                                    </DataTemplate>
-                                                                </ItemsControl.ItemTemplate>
-                                                            </ItemsControl>
-                                                        </StackPanel>
                                                         <!-- Removing asks first, in the row, and can be taken back until Meerkat restarts. -->
                                                         <DockPanel Margin="48,8,0,0" IsVisible="{Binding IsConfirmingRemoval}">
                                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="12,0,0,0">
@@ -1368,6 +1398,11 @@
                                                         BorderThickness="0,1,0,0"
                                                         IsVisible="{Binding Widget?.Plugin, Converter={x:Static ObjectConverters.IsNotNull}}">
                                                     <StackPanel DataContext="{Binding Widget?.Plugin}">
+                                                        <!-- All the plugin can do, as the row of the plugin spells it out on request. -->
+                                                        <StackPanel Name="PluginFound" Margin="0,0,0,14" IsVisible="{Binding HasAbilityReport}">
+                                                            <TextBlock FontSize="12" FontWeight="SemiBold" Margin="0,0,0,6" Text="What this plugin can do" />
+                                                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PluginAbilityTable}" />
+                                                        </StackPanel>
                                                         <DockPanel>
                                                             <Button DockPanel.Dock="Right"
                                                                     Theme="{StaticResource ActionLink}"

@@ -148,14 +148,9 @@ public sealed partial class PluginViewModel : ObservableObject
         Abilities = found is null
             ? []
             : [.. PluginAbilities.Of(found).Select(ability => new PluginAbilityLine(ability.Ability.Text, ability.Ability.Detail, ability.Ability.Chip, ability.Ability.IsSensitive, false, ability.Evidence))];
-        ShowsAbilities = found is not null;
-        AbilitiesTitle = found switch
-        {
-            null => null,
-            { WasRead: false } => "Meerkat could not check the code of this plugin.",
-            _ when Abilities.Count == 0 => "Meerkat found nothing in its code that reaches beyond the plugin.",
-            _ => "What this plugin can do",
-        };
+        SensitiveAbilities = [.. Abilities.Where(ability => ability.IsSensitive)];
+        QuietAbilities = [.. Abilities.Where(ability => !ability.IsSensitive)];
+        IsUnchecked = found is { WasRead: false };
         var description = plugin.Description ?? listed;
         var adds = new[]
         {
@@ -241,32 +236,58 @@ public sealed partial class PluginViewModel : ObservableObject
     /// <summary>What Meerkat found in the code of the plugin that it can do, the sensitive first.</summary>
     public IReadOnlyList<PluginAbilityLine> Abilities { get; }
 
-    /// <summary>False for a plugin whose code nobody looked into.</summary>
-    public bool ShowsAbilities { get; }
+    /// <summary>What reaches for sign-ins, machines, the system or what the user wrote: what the row of the plugin names.</summary>
+    public IReadOnlyList<PluginAbilityLine> SensitiveAbilities { get; }
 
-    /// <summary>Stands above what the plugin can do, or says that nothing was found or could be read.</summary>
-    public string? AbilitiesTitle { get; }
+    /// <summary>What nearly every plugin does: only counted in the row, and named in what Meerkat found.</summary>
+    public IReadOnlyList<PluginAbilityLine> QuietAbilities { get; }
+
+    /// <summary>True for a plugin whose code could not be read, which is not one in which nothing was found.</summary>
+    public bool IsUnchecked { get; }
 
     public bool HasAbilities => Abilities.Count > 0;
 
-    /// <summary>True while the row spells out what the plugin can do and what told Meerkat so, in place of a word each.</summary>
+    public bool HasSensitiveAbilities => SensitiveAbilities.Count > 0;
+
+    public bool HasQuietAbilities => QuietAbilities.Count > 0;
+
+    /// <summary>The row says something only where there is something to weigh: nothing sensitive is nothing to report.</summary>
+    public bool ShowsAbilities => IsUnchecked || HasSensitiveAbilities;
+
+    /// <summary>True where the page of the plugin has something to say about its code.</summary>
+    public bool HasAbilityReport => IsUnchecked || HasAbilities;
+
+    /// <summary>True while the row spells out all the plugin can do and what told Meerkat so.</summary>
     public bool ShowsAbilityDetails { get; private set; }
 
-    public string AbilityDetailsText => ShowsAbilityDetails ? "Hide details" : "Details";
+    public string AbilityDetailsText =>
+        ShowsAbilityDetails ? "Hide"
+        : HasQuietAbilities ? $"+ {QuietAbilities.Count} more · What Meerkat found"
+        : "What Meerkat found";
+
+    /// <summary>Stands below what Meerkat found, and says what the list is and is not.</summary>
+    public string AbilitiesNote =>
+        (Version is null ? "Found in its code." : $"Found in the code of {Version}.") + " Plugins run with your rights; this list is what Meerkat could see.";
+
+    /// <summary>True for a plugin the user did not install: it can be switched off, not removed.</summary>
+    public bool IsIncluded => !CanRemove;
 
     public bool CanShowSettings => ShowSettings is not null;
 
     /// <summary>What the row says below the name: what the plugin does, or else what it added.</summary>
     public string? Line => Summary ?? Adds;
 
-    /// <summary>A plugin that simply works needs no word for how it does.</summary>
-    public bool ShowsState => IsOff || !IsLoaded || HasProblem;
+    /// <summary>
+    /// A plugin that simply works needs no word for how it does, and one that is off has its switch
+    /// and a row that stands back.
+    /// </summary>
+    public bool ShowsState => !IsOff && (!IsLoaded || HasProblem);
 
     /// <summary>
-    /// What else can be done with the plugin is at the foot of the page of its widget. A plugin without
-    /// such a page, or one with a problem, offers it in its row.
+    /// What can be done with the plugin stands at the foot of its row, which every plugin the user
+    /// installed has; one that came with Meerkat has it only without a page of its own, or with a problem.
     /// </summary>
-    public bool ShowsLinks => !CanShowSettings || HasProblem;
+    public bool ShowsLinks => CanRemove || !CanShowSettings || HasProblem;
 
     /// <summary>The name of its folder and its version, as the foot of its page names the plugin.</summary>
     public string Identity => Version is null ? Name : $"{Name} · {Version}";

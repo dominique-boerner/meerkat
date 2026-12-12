@@ -894,19 +894,22 @@ public sealed class SettingsWindowTests : IDisposable
         Headless.Settle(window);
 
         var texts = Texts(window);
-        Assert.Contains("What this plugin can do", texts);
         Assert.Contains("Starts programs", texts);
-        Assert.Contains("Files", texts);
-        Assert.DoesNotContain("Start programs on this computer", texts);
+        Assert.Contains("Reads notes", texts);
+        Assert.DoesNotContain("Uses files", texts);
+        Assert.Contains($"+ {plugin.QuietAbilities.Count} more · What Meerkat found", texts);
+        Assert.DoesNotContain("NEEDS YOUR TRUST", texts);
         Picture(window, "plugin-abilities");
 
         plugin.ToggleAbilitiesCommand.Execute(null);
         Headless.Settle(window);
 
         texts = Texts(window);
-        Assert.Contains("Start programs on this computer", texts);
-        Assert.Contains("Hide details", texts);
-        Assert.DoesNotContain("Starts programs", texts);
+        Assert.Contains("NEEDS YOUR TRUST", texts);
+        Assert.Contains("COMMON", texts);
+        Assert.Contains("Uses files", texts);
+        Assert.Contains("Hide", texts);
+        Assert.Contains(plugin.AbilitiesNote, texts);
         Picture(window, "plugin-abilities-details");
         window.Close();
     });
