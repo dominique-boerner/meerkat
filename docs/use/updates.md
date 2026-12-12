@@ -38,7 +38,8 @@ keychain goes on handing Meerkat its secrets without asking.
 
 Where Meerkat cannot do that, it hands the disk image to you as described [below](#where-meerkat-hands-the-download-over):
 when the app lies in a folder you may not write to, as *Applications* is for an account that is no
-administrator, and when installing fails. Meerkat does not ask for the password of an administrator.
+administrator, and when installing fails. The card in the panel and the *About* page then say what
+went wrong. Meerkat does not ask for the password of an administrator.
 
 ## Where Meerkat hands the download over
 

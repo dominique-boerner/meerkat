@@ -108,6 +108,16 @@ public sealed class AppBundleInstallerTests : IDisposable
     }
 
     [Fact]
+    public void ADiskImageThatCannotBeOpened_LeavesNoFolderToMountItIn()
+    {
+        _tools.ImageOpens = false;
+
+        Assert.Throws<InvalidOperationException>(() => Installer().Install(_image));
+
+        Assert.Empty(Directory.GetDirectories(Path.Combine(_directory.Path, "tmp")));
+    }
+
+    [Fact]
     public void ACopyThatFails_LeavesTheAppThatRunsInPlace()
     {
         _tools.CopyFails = true;
@@ -154,7 +164,11 @@ public sealed class AppBundleInstallerTests : IDisposable
         Run(tools, "/usr/bin/codesign", "--force", "--sign", "-", installed);
         Run(tools, "/usr/bin/codesign", "--force", "--sign", "-", next);
         var image = Path.Combine(_directory.Path, "Real.dmg");
-        Run(tools, "/usr/bin/hdiutil", "create", "-srcfolder", source, "-volname", "Meerkat", "-format", "UDZO", image);
+
+        // HFS+, as build/Publish-MacOS.sh makes the image of a release. With APFS, which hdiutil takes by itself,
+        // it at times leaves the image it just made attached, and opening it right after that fails with
+        // "Resource temporarily unavailable".
+        Run(tools, "/usr/bin/hdiutil", "create", "-srcfolder", source, "-volname", "Meerkat", "-fs", "HFS+", "-format", "UDZO", image);
 
         Assert.Null(AppBundleInstaller.TeamOf(tools, installed));
         var installer = new AppBundleInstaller(installed, tools, temporaryDirectory: Path.Combine(_directory.Path, "tmp"), teamOf: _ => Team);
@@ -231,6 +245,8 @@ public sealed class AppBundleInstallerTests : IDisposable
 
         public bool CopyFails { get; set; }
 
+        private HashSet<string> Mounted { get; } = [];
+
         public ToolResult Run(string fileName, IReadOnlyList<string> arguments, TimeSpan timeout)
         {
             Calls.Add($"{fileName} {string.Join(' ', arguments)}");
@@ -243,6 +259,7 @@ public sealed class AppBundleInstallerTests : IDisposable
                 }
 
                 var mount = arguments[^2];
+                Mounted.Add(mount);
                 if (ImageHoldsTheApp)
                 {
                     WriteBundle(Path.Combine(mount, "Meerkat.app"), "new");
@@ -254,6 +271,12 @@ public sealed class AppBundleInstallerTests : IDisposable
 
             if (tool == "hdiutil" && arguments[0] == "detach")
             {
+                // As the real one answers for a folder nothing is mounted in.
+                if (!Mounted.Remove(arguments[^1]))
+                {
+                    return new ToolResult(1, string.Empty, "hdiutil: detach failed - No such file or directory");
+                }
+
                 foreach (var entry in Directory.GetDirectories(arguments[^1]))
                 {
                     Directory.Delete(entry, recursive: true);
