@@ -5,17 +5,82 @@ using Meerkat.Platform.Plugins;
 
 namespace Meerkat.App.SettingsUi;
 
-/// <summary>A line of the question: something the plugin can do.</summary>
+/// <summary>
+/// A line of the question: something the plugin can do. It is what Meerkat found in the code, with
+/// what the author says about it, or what the author declared and Meerkat did not find.
+/// </summary>
 /// <param name="IsNew">True for what the version that is installed could not do.</param>
 public sealed record PluginAbilityLine(string Text, string? Detail, string Chip, bool IsSensitive, bool IsNew, string Evidence)
 {
+    public const string NotDeclaredNote = "not declared by the author";
+
+    public const string NotSeenNote = "declared, not seen in the code";
+
     public bool HasDetail => Detail is not null;
 
     /// <summary>What told Meerkat so, a line for the code of the plugin and one for its libraries.</summary>
-    public IReadOnlyList<Meerkat.App.Plugins.AbilitySource> Sources { get; init; } = [];
+    public IReadOnlyList<AbilitySource> Sources { get; init; } = [];
 
     /// <summary>Every type and member that was found.</summary>
     public string Full { get; init; } = string.Empty;
+
+    /// <summary>The sentence of the author on what the plugin uses it for; null where the author wrote none.</summary>
+    public string? Declared { get; init; }
+
+    public bool HasDeclared => Declared is not null;
+
+    /// <summary>True for what Meerkat found and the author, who declared other things, did not.</summary>
+    public bool IsNotDeclared { get; init; }
+
+    /// <summary>True for what the author declared and Meerkat did not find: a plugin may reach for it in a way Meerkat cannot see.</summary>
+    public bool IsNotSeen { get; init; }
+
+    /// <summary>True for what was found in the code, declared or not.</summary>
+    public bool IsFound => !IsNotSeen;
+
+    /// <summary>Where the declaration and the code differ, in the words the line is marked with; null where they agree or nothing was declared.</summary>
+    public string? DeclarationNote => IsNotDeclared ? NotDeclaredNote : IsNotSeen ? NotSeenNote : null;
+
+    public bool HasDeclarationNote => DeclarationNote is not null;
+
+    /// <summary>
+    /// The lines of a plugin, in the order of <see cref="PluginAbilities.All"/>: what was found, each
+    /// with the sentence of the author, and between them what the author declared and was not found.
+    /// The question and the row of an installed plugin are both built from this.
+    /// </summary>
+    /// <param name="declared">What the author declared; null for a plugin that says nothing of it, which is then shown as what was found and no more.</param>
+    /// <param name="added">The ids of what the version that is installed could not do; null where there is none.</param>
+    public static IReadOnlyList<PluginAbilityLine> Of(PluginFindings found, IReadOnlyList<DeclaredCapability>? declared, IReadOnlySet<string>? added = null)
+    {
+        var abilities = PluginAbilities.Of(found).ToDictionary(ability => ability.Ability.Id, StringComparer.Ordinal);
+        var sentences = declared?.ToDictionary(capability => capability.Id, capability => capability.Text, StringComparer.Ordinal);
+        var lines = new List<PluginAbilityLine>();
+        foreach (var ability in PluginAbilities.All)
+        {
+            var sentence = sentences is not null && sentences.TryGetValue(ability.Id, out var text) ? text : null;
+            if (abilities.TryGetValue(ability.Id, out var seen))
+            {
+                lines.Add(new PluginAbilityLine(ability.Text, ability.Detail, ability.Chip, ability.IsSensitive, added?.Contains(ability.Id) == true, seen.Evidence)
+                {
+                    Sources = seen.Sources,
+                    Full = seen.Full,
+                    Declared = sentence is { Length: > 0 } ? sentence : null,
+                    IsNotDeclared = sentences is not null && sentence is null,
+                });
+            }
+            else if (sentence is not null)
+            {
+                // Not found, so not new either: an update asks about what its code can do more, not about what is said of it.
+                lines.Add(new PluginAbilityLine(ability.Text, ability.Detail, ability.Chip, ability.IsSensitive, false, string.Empty)
+                {
+                    Declared = sentence.Length > 0 ? sentence : null,
+                    IsNotSeen = true,
+                });
+            }
+        }
+
+        return lines;
+    }
 }
 
 /// <summary>
@@ -30,12 +95,12 @@ public sealed partial class PluginQuestionViewModel : ObservableObject
     private readonly Action _open;
     private readonly IReadOnlyList<PluginAbilityLine> _all;
 
-
     /// <param name="name">What the plugin is called.</param>
     /// <param name="found">What was found in the code that was fetched.</param>
     /// <param name="installed">What is found in the version that is installed; null for a plugin that is not, and then everything is asked.</param>
     /// <param name="open">Opens the repository of the plugin.</param>
-    public PluginQuestionViewModel(string name, string? version, string author, string? repository, PluginFindings found, PluginFindings? installed, Action open)
+    /// <param name="declared">What the author says the plugin can do, as the list has it; null where it says nothing. It is shown and decides nothing: whether to ask goes by what was found.</param>
+    public PluginQuestionViewModel(string name, string? version, string author, string? repository, PluginFindings found, PluginFindings? installed, Action open, IReadOnlyList<DeclaredCapability>? declared = null)
     {
         _open = open;
         IsUpdate = installed is not null;
@@ -45,16 +110,7 @@ public sealed partial class PluginQuestionViewModel : ObservableObject
         Repository = repository;
 
         var added = installed is null ? null : PluginAbilities.NewIn(found, installed);
-        _all =
-        [
-            .. PluginAbilities.Of(found).Select(ability => new PluginAbilityLine(
-                ability.Ability.Text,
-                ability.Ability.Detail,
-                ability.Ability.Chip,
-                ability.Ability.IsSensitive,
-                added?.Contains(ability.Ability.Id) == true,
-                ability.Evidence) { Sources = ability.Sources, Full = ability.Full }),
-        ];
+        _all = PluginAbilityLine.Of(found, declared, added);
         Details = _all;
         IsNeeded = installed is null || PluginAbilities.CanDoMore(found, installed);
     }
@@ -94,7 +150,7 @@ public sealed partial class PluginQuestionViewModel : ObservableObject
     public string Intro => !WasRead
         ? "Meerkat could not check its code, so it cannot say what this plugin can do."
         : IsUpdate ? "This version can do more than the one you have:"
-        : _all.Count == 0 ? "Meerkat checked its code and found nothing of what it looks for."
+        : !_all.Any(line => line.IsFound) ? "Meerkat checked its code and found nothing of what it looks for."
         : "Meerkat checked its code. It can:";
 
     /// <summary>What reaches for sign-ins, machines, the system or what the user wrote.</summary>
@@ -130,7 +186,7 @@ public sealed partial class PluginQuestionViewModel : ObservableObject
     public string DetailsText => ShowsDetails ? "Hide what Meerkat found" : "Show what Meerkat found";
 
     /// <summary>True if the reminder is shown that a plugin runs with the rights of the user: whenever something sensitive was found, or nothing could be.</summary>
-    public bool Warns => !WasRead || _all.Any(line => line.IsSensitive);
+    public bool Warns => !WasRead || _all.Any(line => line.IsSensitive && line.IsFound);
 
     public string ConfirmText => IsUpdate ? "Update" : "Install";
 

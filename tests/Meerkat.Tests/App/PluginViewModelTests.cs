@@ -1,6 +1,7 @@
 using System.IO;
 using Meerkat.App.Plugins;
 using Meerkat.App.SettingsUi;
+using Meerkat.Platform.Plugins;
 
 namespace Meerkat.Tests.App;
 
@@ -155,6 +156,70 @@ public sealed class PluginViewModelTests
         {
             ["Acme.Deploys.dll"] = new("Acme.Deploys", new Version(1, 0), new Dictionary<string, Version>(), new HashSet<string>(calls, StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal)),
         });
+
+    // What the author declared stands in the table beside what was found; the row and the full list go by the code alone.
+    [Fact]
+    public void WhatTheAuthorDeclared_StandsBesideWhatWasFound_AndTheRowStaysAsItWas()
+    {
+        using var root = new TemporaryDirectory();
+        var folder = Directory.CreateDirectory(Path.Combine(root.Path, "Acme.Deploys")).FullName;
+        File.WriteAllText(
+            Path.Combine(folder, "Acme.Deploys.xml"),
+            Open + "<Id>Acme.Deploys</Id><Name>Deploys</Name><Author>Acme</Author><Description>Says it.</Description><Capabilities>" +
+            "<Capability Id=\"programs\">Runs kubectl to list the pods.</Capability><Capability Id=\"ssh\">Asks your servers which version runs.</Capability><Capability Id=\"files\">Reads your kubeconfig.</Capability></Capabilities></Plugin>");
+        var plugin = Assert.Single(new PluginCatalog([root.Path]).Plugins);
+        var found = Found("System.Diagnostics.Process.Start", "System.Net.Http.HttpClient", "Meerkat.Abstractions.Notes.IMeerkatNotes.SearchNotes");
+
+        var card = new PluginViewModel(plugin, found: found);
+        var silent = new PluginViewModel(new PluginInfo("Acme.Deploys", folder), found: found);
+
+        // Declared and found: the sentence. Found only: marked. Declared only: listed, and marked as not seen.
+        Assert.Equal(["Uses SSH", "Starts programs", "Reads notes"], card.SensitiveReport.Select(line => line.Chip));
+        Assert.Equal(["Uses network", "Uses files"], card.QuietReport.Select(line => line.Chip));
+        var programs = card.SensitiveReport[1];
+        Assert.Equal(("Runs kubectl to list the pods.", false, false, (string?)null), (programs.Declared, programs.IsNotDeclared, programs.IsNotSeen, programs.DeclarationNote));
+        var notes = card.SensitiveReport[2];
+        Assert.Equal(((string?)null, true, "not declared by the author"), (notes.Declared, notes.IsNotDeclared, notes.DeclarationNote));
+        var ssh = card.SensitiveReport[0];
+        Assert.Equal(("Asks your servers which version runs.", true, "declared, not seen in the code"), (ssh.Declared, ssh.IsNotSeen, ssh.DeclarationNote));
+        Assert.Empty(ssh.Sources);
+        Assert.True(card.QuietReport[0].IsNotDeclared);
+        Assert.True(card.QuietReport[1].IsNotSeen);
+
+        // The words of the row, their count and the full list are what was found, with or without a declaration.
+        Assert.Equal(silent.Abilities.Select(line => line.Chip), card.Abilities.Select(line => line.Chip));
+        Assert.Equal(["Starts programs", "Reads notes"], card.SensitiveAbilities.Select(line => line.Chip));
+        Assert.Equal(3, card.AbilityChips.Count);
+        Assert.Equal("+ 1 more · What Meerkat found", card.AbilityDetailsText);
+        Assert.Equal(silent.AbilitiesFullList, card.AbilitiesFullList);
+
+        // A plugin that declares nothing is shown as before: what was found, and no word about a declaration.
+        Assert.Equal(silent.Abilities, silent.AbilityReport);
+        Assert.All(silent.AbilityReport, line => Assert.Equal(((string?)null, false, false, false), (line.Declared, line.IsNotDeclared, line.IsNotSeen, line.HasDeclarationNote)));
+
+        // What is declared and not found is still to be read, also where nothing was found at all; where nobody looked, nothing is said.
+        var unseen = new PluginViewModel(plugin, found: Found());
+        Assert.False(unseen.HasAbilities);
+        Assert.False(unseen.ShowsAbilities);
+        Assert.True(unseen.HasAbilityReport);
+        Assert.True(unseen.OffersAbilityDetails);
+        Assert.Equal(3, unseen.AbilityReport.Count);
+        Assert.Empty(new PluginViewModel(plugin).AbilityReport);
+    }
+
+    // A plugin that says nothing of it takes the declaration of the list, as it takes its name from there.
+    [Fact]
+    public void TheDeclarationOfTheList_IsUsed_WhereThePluginBringsNoDescription()
+    {
+        using var root = new TemporaryDirectory();
+        var plugin = new PluginInfo("Acme.Deploys", root.Path);
+        var listed = PluginDescription.Read(System.Xml.Linq.XElement.Parse(
+            Open + "<Id>Acme.Deploys</Id><Name>Listed</Name><Author>Acme</Author><Description>Listed.</Description><Capabilities><Capability Id=\"network\">Asks the cluster.</Capability></Capabilities></Plugin>"));
+
+        var card = new PluginViewModel(plugin, listed: listed, found: Found("System.Net.Http.HttpClient"));
+
+        Assert.Equal("Asks the cluster.", Assert.Single(card.AbilityReport).Declared);
+    }
 
     [Fact]
     public void WhatThePluginSays_ComesBeforeWhatTheListSays()

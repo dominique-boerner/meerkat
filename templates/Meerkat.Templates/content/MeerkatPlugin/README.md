@@ -27,6 +27,10 @@ one does not work.
   secrets, and reaching other machines over SSH.
 - `Acme.Plugin.xml` is what the plugin says about itself: its name, its author and what it does.
   Meerkat shows it in its settings. Put your name into it.
+  Under `<Capabilities>` it also says what the plugin reaches for and what for, such as starting a
+  program or using the network: Meerkat reads that from the code and shows your sentence beside it.
+  [Saying what your plugin can do](https://dominique-boerner.github.io/meerkat/docs/plugins/publishing/#saying-what-your-plugin-can-do)
+  lists what to name.
 
 ## Giving it to others
 

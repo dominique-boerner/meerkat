@@ -13,7 +13,9 @@ entry names. An entry says nothing about whether a plugin can be trusted: read i
 before you install it.
 
 To add a plugin of yours, see
-[Getting listed](../docs/plugins/publishing.md#getting-listed). To check the entries as CI does:
+[Getting listed](../docs/plugins/publishing.md#getting-listed). How an entry says what its plugin can
+do and what for is in
+[Saying what your plugin can do](../docs/plugins/publishing.md#saying-what-your-plugin-can-do). To check the entries as CI does:
 
 ```
 dotnet run --project tools/Registry -- check registry
@@ -42,6 +44,26 @@ trusted. It fails where one of these does not hold:
    (reading them, writing them, and adding to the menu of a note), what the widgets report,
    machines and SSH. What the plugin itself calls is named; of a library it brings, only that it does.
    What is reached through reflection is not seen.
+
+   This is held against what the author declares in the `Capabilities` of the entry. The report has
+   a table for it: for each ability whether it was found in the code, whether it is declared, and
+   the sentence of the author word for word, so that the review reads what the author says beside
+   what the code does.
+   - What needs trust has to be declared: the check fails where accounts, secrets, SSH, programs,
+     native code, loading code or reading the notes (`accounts`, `secrets`, `ssh`, `programs`,
+     `native-code`, `loads-code`, `notes`) was found and the entry does not declare it. An entry
+     without `Capabilities` declares nothing.
+   - What is common (`writes-notes`, `reports`, `registry`, `network`, `files`) and not declared is
+     named, and does not fail the check.
+   - What is declared and was not found is named too, and does not fail it: a plugin may reach for
+     it in a way that is not seen.
+   - `<Id>.xml` in the zip may leave `Capabilities` out; where it has them, they are those of the
+     entry, with the same sentences.
+
+   The ids, what tells each, and what the sentence is to say are in
+   [Saying what your plugin can do](../docs/plugins/publishing.md#saying-what-your-plugin-can-do).
+   An entry that was listed before gets its declaration with the next version of its plugin: the
+   check looks only at the entries a pull request adds or changes.
 4. **Where it is from.** The download is a file of a release of the repository the entry names, on
    github.com, and the tag of that release exists.
 5. **Loading it.** The plugin is put into a Meerkat built from `main`, on Windows and on Linux

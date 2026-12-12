@@ -17,13 +17,23 @@
       <xs:selector xpath="r:Platforms/r:Platform" />
       <xs:field xpath="." />
     </xs:unique>
+    <!-- An ability is declared once. -->
+    <xs:unique name="CapabilityOnce">
+      <xs:selector xpath="r:Capabilities/r:Capability" />
+      <xs:field xpath="@Id" />
+    </xs:unique>
   </xs:element>
 
   <!-- The list Meerkat reads: every entry, ordered by Id. -->
   <xs:element name="Plugins">
     <xs:complexType>
       <xs:sequence>
-        <xs:element name="Plugin" type="Plugin" minOccurs="0" maxOccurs="unbounded" />
+        <xs:element name="Plugin" type="Plugin" minOccurs="0" maxOccurs="unbounded">
+          <xs:unique name="CapabilityOnceInList">
+            <xs:selector xpath="r:Capabilities/r:Capability" />
+            <xs:field xpath="@Id" />
+          </xs:unique>
+        </xs:element>
       </xs:sequence>
     </xs:complexType>
     <xs:unique name="IdOnce">
@@ -104,6 +114,44 @@
                   <xs:pattern value="[0-9a-f]{64}" />
                 </xs:restriction>
               </xs:simpleType>
+            </xs:element>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <!--
+        What the author says the plugin can do, and what for: an entry for each ability, named by the
+        id Meerkat has for it, with a sentence in the words of a user. Meerkat shows the sentence below
+        what it found in the code. Left out, nothing is said. The ids are part of this form and are
+        never renamed. See docs/plugins/publishing.md, "Saying what your plugin can do".
+      -->
+      <xs:element name="Capabilities" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="Capability" minOccurs="0" maxOccurs="12">
+              <xs:complexType>
+                <xs:simpleContent>
+                  <xs:extension base="Line240">
+                    <xs:attribute name="Id" use="required">
+                      <xs:simpleType>
+                        <xs:restriction base="xs:string">
+                          <xs:enumeration value="accounts" />
+                          <xs:enumeration value="secrets" />
+                          <xs:enumeration value="ssh" />
+                          <xs:enumeration value="programs" />
+                          <xs:enumeration value="native-code" />
+                          <xs:enumeration value="loads-code" />
+                          <xs:enumeration value="notes" />
+                          <xs:enumeration value="writes-notes" />
+                          <xs:enumeration value="reports" />
+                          <xs:enumeration value="registry" />
+                          <xs:enumeration value="network" />
+                          <xs:enumeration value="files" />
+                        </xs:restriction>
+                      </xs:simpleType>
+                    </xs:attribute>
+                  </xs:extension>
+                </xs:simpleContent>
+              </xs:complexType>
             </xs:element>
           </xs:sequence>
         </xs:complexType>

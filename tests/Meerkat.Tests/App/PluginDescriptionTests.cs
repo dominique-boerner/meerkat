@@ -1,6 +1,7 @@
 using System.IO;
 using System.Xml.Linq;
 using Meerkat.App.Plugins;
+using Meerkat.Platform.Plugins;
 
 namespace Meerkat.Tests.App;
 
@@ -127,6 +128,39 @@ public sealed class PluginDescriptionTests : IDisposable
         Assert.Equal("Deploys", description?.Name);
         Assert.Null(description?.Contracts);
         Assert.Equal("Acme.Deploys.xml", PluginDescription.FileName("Acme.Deploys"));
+    }
+
+    // What the author declares the plugin can do: left out, nothing is said; empty, the plugin is said to do none of it.
+    [Fact]
+    public void AnEntry_MayDeclareWhatThePluginCanDo()
+    {
+        const string start = Open + "<Id>Acme.Deploys</Id><Name>Deploys</Name><Author>Acme</Author><Description>Says it.</Description>";
+
+        Assert.Null(PluginDescription.Read(XElement.Parse(start + "</Plugin>"))!.Capabilities);
+        Assert.Empty(PluginDescription.Read(XElement.Parse(start + "<Capabilities /></Plugin>"))!.Capabilities!);
+
+        var declared = PluginDescription.Read(XElement.Parse(
+            start + "<Capabilities>" +
+            "<Capability Id=\"files\">Reads\n      your kubeconfig.  </Capability>" +
+            "<Capability Id=\"teleport\">Beams the pods up.</Capability>" +
+            "<Capability Id=\"programs\">Runs kubectl to list the pods.</Capability>" +
+            "<Capability Id=\"programs\">Runs something else.</Capability>" +
+            "<Capability>Names nothing.</Capability>" +
+            "<Capability Id=\"network\" />" +
+            "</Capabilities></Plugin>"))!.Capabilities;
+
+        // In the order Meerkat lists them, a line each; an id it does not know is left out, and of one that is named twice the first counts.
+        Assert.Equal(
+            [new DeclaredCapability("programs", "Runs kubectl to list the pods."), new DeclaredCapability("network", string.Empty), new DeclaredCapability("files", "Reads your kubeconfig.")],
+            declared);
+    }
+
+    [Fact]
+    public void Folder_HoldsWhatThePluginDeclares()
+    {
+        var directory = Install("Acme.Deploys", Open + "<Id>Acme.Deploys</Id><Name>Deploys</Name><Author>Acme</Author><Description>Says it.</Description><Capabilities><Capability Id=\"ssh\">Asks your servers which version runs.</Capability></Capabilities></Plugin>");
+
+        Assert.Equal([new DeclaredCapability("ssh", "Asks your servers which version runs.")], PluginDescription.ReadFrom(directory)!.Capabilities);
     }
 
     [Fact]

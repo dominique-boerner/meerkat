@@ -63,13 +63,14 @@ each. To have a plugin of yours on it, open a pull request that adds one file, t
 | `Contracts` | The major version of the contracts it is built against. |
 | `Version` | Optional: the version that is offered, as the assembly states it, such as `1.4.0`. |
 | `Download` | Optional: what to fetch to install the plugin, see below. |
+| `Capabilities` | Optional: what the plugin can do and what for, see [Saying what your plugin can do](#saying-what-your-plugin-can-do). What needs trust has to be declared. |
 
 A plugin is expected to run on Windows, on Linux and on macOS, as Meerkat does. Name one of them only if the
 plugin is about something the other does not have, and say so in its README; do not name one you
 did not try it on.
 
 An entry may also name what is fetched to install the plugin. Both come after `Contracts`, in
-this order:
+this order, and before `Capabilities`:
 
 ```xml
   <Version>1.4.0</Version>
@@ -107,7 +108,9 @@ has `<Id>.dll` and `<Id>.xml` at its top and no contracts in it, that the assemb
 `Version` and is built against the `Contracts` of the entry, that the download is a file of a
 release of the `Repository`, and that a Meerkat built from `main` loads the plugin on the systems
 the entry names. What the plugin can do, such as starting programs or using the network, is
-listed for whoever reviews the pull request. The report is left as a comment on the pull request;
+listed for whoever reviews the pull request, beside what the entry
+[declares](#saying-what-your-plugin-can-do): the check fails where the plugin can do something that
+needs trust and the entry does not declare it. The report is left as a comment on the pull request;
 what is looked at, and how to run it before you open the pull request, is in
 [the README of the registry](https://github.com/dominique-boerner/meerkat/blob/main/registry/README.md#what-is-looked-at-before-a-plugin-is-listed).
 
@@ -127,6 +130,156 @@ in the pull request what it reaches for now.
 Being listed does not say
 that a plugin was reviewed: what [Trust](project.md#trust) says holds for every plugin on the list. An entry
 is removed when its repository is gone, or when the plugin does harm.
+
+## Saying what your plugin can do
+
+Meerkat reads from the code of a plugin what it can reach for, and says so before the plugin is
+installed and in its row on the page *Plugins*: "Starts programs", "Reads notes". That is what
+Meerkat found, and it does not say what for. You know what for, and the file the plugin
+[says about itself](#what-a-plugin-says-about-itself) is where you say it: in an element
+`Capabilities`, with a `Capability` for each thing the plugin can do and a sentence on what it
+uses it for.
+
+The element is optional. A plugin without it is shown as before, and nothing is said about a
+declaration that is missing. For a plugin that is to be [listed](#getting-listed) in the registry
+of Meerkat, what needs trust has to be declared, see [below](#where-the-two-differ).
+
+### What a user sees
+
+- **Before the plugin is installed**, the question lists what Meerkat found, and your sentence stands
+  below the ability it belongs to, marked *Author*.
+- **Once it is installed**, *What Meerkat found* in the row of the plugin and at the foot of the
+  page of its widget shows the sentence beside the types and members that told Meerkat so.
+- Where what you declared and what Meerkat found differ, the line is marked, see
+  [below](#where-the-two-differ).
+
+The sentence is yours and is shown as such. Meerkat does not check it, and it changes nothing about
+what the plugin may do, whether the question is asked, or whether an update is fetched without a
+click: all of that goes by the code alone.
+
+### Where it stands
+
+In `<Id>.xml` in the folder of the plugin, and the same in the entry of the registry,
+`registry/plugins/<Id>.xml`, which is that file. `Capabilities` is the last element: it comes after
+`Contracts`, and after `Version` and `Download` where the entry names them.
+
+Before a plugin is installed Meerkat reads the declaration from the list, afterwards from the file
+in the folder of the plugin. So both have to say the same; the simplest way is to hand in the file
+the plugin brings. A file in the zip that has no `Capabilities` is in order, one that declares
+something else than the entry is not.
+
+A Meerkat from before the element exists ignores it, so a plugin that declares what it can do is
+still installed and shown by an older Meerkat, without the sentences.
+
+### An example
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<Plugin xmlns="https://dominique-boerner.github.io/meerkat/registry/1">
+  <Id>Acme.Deploys</Id>
+  <Name>Deploys</Name>
+  <Author>Acme</Author>
+  <Description>Says which version runs on which of your servers, and since when.</Description>
+  <Repository>https://github.com/acme/meerkat-deploys</Repository>
+  <Platforms>
+    <Platform>windows</Platform>
+    <Platform>linux</Platform>
+  </Platforms>
+  <Contracts>2</Contracts>
+  <Version>1.4.0</Version>
+  <Download>
+    <Url>https://github.com/acme/meerkat-deploys/releases/download/v1.4.0/Acme.Deploys.zip</Url>
+    <Sha256>9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08</Sha256>
+  </Download>
+  <Capabilities>
+    <Capability Id="ssh">Asks each of your servers which version of your service runs on it.</Capability>
+    <Capability Id="programs">Runs kubectl to list the pods of the cluster you chose.</Capability>
+    <Capability Id="network">Asks your GitLab when each version was released.</Capability>
+    <Capability Id="files">Reads your kubeconfig to offer its clusters.</Capability>
+  </Capabilities>
+</Plugin>
+```
+
+A plugin that reaches for nothing of the table below says so with an empty element,
+`<Capabilities />`. That is not the same as leaving the element out: left out, nothing is
+declared and nothing is said; empty, you say that the plugin does none of it, and whatever Meerkat
+finds all the same is marked.
+
+### The ids
+
+Each `Capability` names one of these in its attribute `Id`, in lower case, and each at most once.
+The order does not matter. An id is part of the format: none is renamed, also when the words
+Meerkat shows for it change.
+
+| `Id` | What Meerkat shows | What in the code makes Meerkat find it | Needs trust |
+|---|---|---|---|
+| `accounts` | Read your accounts and their secrets | `IMeerkatAccounts`, `IMeerkatApp.Accounts` | yes |
+| `secrets` | Read every secret Meerkat keeps | `IWidgetSecretStore`: the store is one for all of Meerkat | yes |
+| `ssh` | Connect to your machines over SSH | `IMeerkatMachines`, `IMeerkatApp.Machines`, `IMachineActions`, `IWidgetMachineActions`, and anything of the namespace `Meerkat.Ssh`, such as `ISshClient` | yes |
+| `programs` | Start programs on this computer | `System.Diagnostics.Process`, `ProcessStartInfo` | yes |
+| `native-code` | Call native code | A function of a native library that an assembly declares, with `DllImport` or `LibraryImport` | yes |
+| `loads-code` | Load more code while it runs | `Assembly.Load`, `Assembly.LoadFrom`, `Assembly.LoadFile`, `AssemblyLoadContext`, `System.Reflection.Emit`, `NativeLibrary` | yes |
+| `notes` | Read your notes | `IMeerkatNotes.ListNotes`, `IMeerkatNotes.SearchNotes`, `NoteContext.FilePath`, `NoteSummary`, `NoteMatch` | yes |
+| `writes-notes` | Write notes | `IMeerkatNotes.AddQuickNote`, `IMeerkatNotes.CreateNote` | no |
+| `reports` | Read what your widgets report | `IMeerkatReports.All`, `IMeerkatReports.Changed`, `WidgetReportSource` | no |
+| `registry` | Read and change the Windows registry | `Microsoft.Win32.Registry`, `RegistryKey` | no |
+| `network` | Connect to the internet and your network | Anything of the namespace `System.Net`, such as `HttpClient` | no |
+| `files` | Read and change files | `File`, `Directory`, `FileInfo`, `DirectoryInfo`, `FileStream`, `FileSystemWatcher`, `DriveInfo` of `System.IO` | no |
+
+Meerkat reads what the assemblies refer to and runs nothing of them. It looks into the assembly of
+the plugin and into every library the plugin brings, so what a library does counts as something the
+plugin can do: a client for an API that you ship makes the plugin one that uses the network. What
+is reached through reflection is not seen. Adding an entry to the menu of a note, or an action to
+what the widgets report, is none of these and is not declared.
+
+To see what Meerkat finds in your plugin, install it and open *What Meerkat found* in its row, or
+run the check of the registry for its entry, as
+[the README of the registry](https://github.com/dominique-boerner/meerkat/blob/main/registry/README.md#what-is-looked-at-before-a-plugin-is-listed)
+describes.
+
+### What the sentence is to say
+
+What the plugin uses it for, in the words of somebody who uses the plugin. Not that it uses it:
+Meerkat says that already, right above your sentence.
+
+| | |
+|---|---|
+| Good | `<Capability Id="programs">Runs kubectl to list the pods of the cluster you chose.</Capability>` |
+| Says nothing | `<Capability Id="programs">Starts processes.</Capability>` |
+| Good | `<Capability Id="secrets">Keeps the token of your cluster, and reads no other secret.</Capability>` |
+| Says nothing | `<Capability Id="secrets">Uses IWidgetSecretStore.</Capability>` |
+
+- Name the program, the server or the file where there is one: "kubectl", "your GitLab", "your
+  kubeconfig".
+- Say what the user gets from it, not how the code does it. No names of types.
+- One sentence on one line, up to 240 characters, as plain text.
+- Where the plugin uses an ability for several things, name the one a user would ask about first,
+  and the rest in the README.
+
+### Where the two differ
+
+| | In Meerkat | In the check of the public registry |
+|---|---|---|
+| Found and declared | Your sentence stands below the ability. | The report shows your sentence beside what was found. |
+| Found, not declared | The line is marked *not declared by the author*. | For what needs trust, the check **fails**. What is common is named and does not fail it. |
+| Declared, not found | It is listed too, marked *declared, not seen in the code*: a plugin may reach for it in a way Meerkat cannot see. | It is named and does not fail the check. |
+| No `Capabilities` at all | The plugin is shown as before; nothing is said about the declaration. | Everything that was found counts as not declared. |
+
+What needs trust are the ids with "yes" in the table above: `accounts`, `secrets`, `ssh`,
+`programs`, `native-code`, `loads-code` and `notes`. A pull request to the registry of Meerkat
+whose plugin can do one of them has to declare it, so that whoever reviews it reads what you say
+beside what the code does. The report of the check has a table for that: each ability, whether it
+was found, whether it is declared, and your sentence word for word.
+
+The check looks at the entries a pull request adds or changes and at no others. An entry that was
+listed before the element existed stays as it is, and gets its declaration with the pull request
+for the next version of its plugin.
+
+A [list of your own](#a-list-of-your-own) is not checked this way. Its entries may declare what
+their plugins can do, and Meerkat shows it the same; they may also leave it out.
+
+A new version that reaches for something new needs its `Capability` in the same pull request that
+changes `Version`, `Url` and `Sha256`, and one that no longer needs something loses the line.
 
 ## A list of your own
 
@@ -204,7 +357,8 @@ sample went it as any plugin does, so each of its files can be read as an exampl
    the file the plugin says about itself and a workflow that publishes it, as
    [above](project.md#starting-from-the-template). The sample is `samples/Meerkat.Plugins.Sample`.
 2. **Say what it is.** Put the name, the author and a description into `Acme.Deploys.xml`, and add
-   `Repository` once there is one. The file of the sample
+   `Repository` once there is one. Under `Capabilities`, say
+   [what the plugin can do](#saying-what-your-plugin-can-do) and what for. The file of the sample
    is `registry/plugins/Meerkat.Plugins.Sample.xml`; its project copies it next to the assembly.
 3. **Try it.** `dotnet build -t:InstallPlugin` copies the plugin into the plugins folder; start
    Meerkat and see it on the page *Plugins* of the settings.

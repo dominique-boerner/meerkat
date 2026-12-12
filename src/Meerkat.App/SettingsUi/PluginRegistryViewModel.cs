@@ -178,7 +178,8 @@ public sealed partial class ListedPluginViewModel : ObservableObject
                 Repository.ToString(),
                 fetched.Found,
                 IsNewer ? _installer.InstalledFindings(_plugin.Id) : null,
-                () => _open(Repository));
+                () => _open(Repository),
+                fetched.Plugin.Capabilities);
             if (question.IsNeeded)
             {
                 Question = question;

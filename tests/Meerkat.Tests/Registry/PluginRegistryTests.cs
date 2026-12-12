@@ -266,6 +266,65 @@ public sealed class PluginRegistryTests : IDisposable
         Assert.NotEmpty(content.Problems);
     }
 
+    private const string Declared = "<Capabilities><Capability Id=\"programs\">Runs kubectl to list the pods.</Capability><Capability Id=\"network\">Asks the cluster which version runs.</Capability></Capabilities>";
+
+    [Theory]
+    [InlineData(Declared)]
+    [InlineData("<Capabilities />")]
+    [InlineData("<Version>1.0.0</Version><Capabilities><Capability Id=\"native-code\">Asks Windows for the free space of a drive.</Capability></Capabilities>")]
+    public void Entry_MayDeclareWhatThePluginCanDo(string more)
+    {
+        Write("Acme.Deploys", Entry("Acme.Deploys").Replace("</Plugin>", more + "</Plugin>", StringComparison.Ordinal));
+
+        var content = PluginRegistry.Read(_registry.Path);
+
+        Assert.Empty(content.Problems);
+        Assert.Single(content.Entries);
+    }
+
+    [Theory]
+    // An ability is named by an id Meerkat has, once, and with a sentence on one line.
+    [InlineData("<Capabilities><Capability Id=\"teleport\">Beams the pods up.</Capability></Capabilities>")]
+    [InlineData("<Capabilities><Capability Id=\"Programs\">Runs kubectl.</Capability></Capabilities>")]
+    [InlineData("<Capabilities><Capability Id=\"programs\">Runs kubectl.</Capability><Capability Id=\"programs\">Runs helm.</Capability></Capabilities>")]
+    [InlineData("<Capabilities><Capability>Runs kubectl.</Capability></Capabilities>")]
+    [InlineData("<Capabilities><Capability Id=\"programs\" /></Capabilities>")]
+    [InlineData("<Capabilities><Capability Id=\"programs\">Runs kubectl\nto list the pods.</Capability></Capabilities>")]
+    // At the end, after what is fetched.
+    [InlineData(Declared + "<Version>1.0.0</Version>")]
+    public void Capabilities_ThatDoNotKeepToTheForm_AreRefused(string more)
+    {
+        Write("Acme.Deploys", Entry("Acme.Deploys").Replace("</Plugin>", more + "</Plugin>", StringComparison.Ordinal));
+
+        var content = PluginRegistry.Read(_registry.Path);
+
+        Assert.Empty(content.Entries);
+        Assert.NotEmpty(content.Problems);
+    }
+
+    // The id of an ability is an attribute, and the list says what the entry says.
+    [Fact]
+    public void List_KeepsWhatAnEntryDeclares_AndAnAbilityTwiceDoesNotKeepToTheSchema()
+    {
+        Write("Acme.Deploys", Entry("Acme.Deploys").Replace("</Plugin>", "<!-- what for -->" + Declared + "</Plugin>", StringComparison.Ordinal));
+        var content = PluginRegistry.Read(_registry.Path);
+        Assert.Empty(content.Problems);
+
+        using var target = new TemporaryDirectory();
+        PluginRegistry.Publish(_registry.Path, content.Entries, target.Path);
+
+        var text = File.ReadAllText(target.File(PluginRegistry.ListFile));
+        Assert.Contains("    <Capabilities>\n      <Capability Id=\"programs\">Runs kubectl to list the pods.</Capability>\n      <Capability Id=\"network\">Asks the cluster which version runs.</Capability>\n    </Capabilities>\n", text, StringComparison.Ordinal);
+        Assert.Equal(1, text.Split("xmlns").Length - 1);
+        var schemas = PluginRegistry.LoadSchema(target.File(PluginRegistry.SchemaFile));
+        var list = XDocument.Parse(text);
+        Assert.Empty(PluginRegistry.Validate(list, schemas));
+
+        var capabilities = list.Root!.Element(PluginRegistry.Namespace + "Plugin")!.Element(PluginRegistry.Namespace + "Capabilities")!;
+        capabilities.Add(new XElement(capabilities.Elements().First()));
+        Assert.NotEmpty(PluginRegistry.Validate(list, schemas));
+    }
+
     private static string Entry(string id, string platforms = "<Platform>windows</Platform><Platform>linux</Platform>") =>
         $"""
         <Plugin xmlns="{PluginRegistry.Namespace}">

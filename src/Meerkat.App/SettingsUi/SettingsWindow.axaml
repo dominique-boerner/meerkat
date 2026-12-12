@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:settings="using:Meerkat.Abstractions.Settings"
         xmlns:local="using:Meerkat.App.SettingsUi"
-        xmlns:plugins="using:Meerkat.App.Plugins"
+        xmlns:plugins="using:Meerkat.Platform.Plugins"
         xmlns:accounts="using:Meerkat.Abstractions.Accounts"
         xmlns:updates="using:Meerkat.App.Updates"
         Title="Meerkat – Settings"
@@ -197,18 +197,31 @@
                     <TextBlock FontSize="12.5" FontWeight="Medium" Text="{Binding Chip}" ToolTip.Tip="{Binding Text}" />
                 </StackPanel>
                 <!-- Where it was found, and the type that tells it. Only types and members stand in the fixed-width font. -->
-                <ItemsControl Grid.Column="1" ItemsSource="{Binding Sources}" Focusable="False">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="plugins:AbilitySource">
-                            <Grid ColumnDefinitions="74,*" Margin="0,1,0,2">
-                                <TextBlock FontSize="11.5" Foreground="{DynamicResource Overlay.TextMuted}" Text="{Binding Origin}" />
-                                <TextBlock Grid.Column="1" FontSize="11.5" LineHeight="16" TextWrapping="Wrap">
-                                    <Run Text="{Binding Type}" FontFamily="{DynamicResource Overlay.MonoFont}" FontWeight="SemiBold" Foreground="{DynamicResource Overlay.Text}" /><Run Text="{Binding Members}" FontFamily="{DynamicResource Overlay.MonoFont}" Foreground="{DynamicResource Overlay.TextMuted}" /><Run Text="{Binding Rest}" Foreground="{DynamicResource Overlay.TextMuted}" />
-                                </TextBlock>
-                            </Grid>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <StackPanel Grid.Column="1">
+                    <ItemsControl ItemsSource="{Binding Sources}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="plugins:AbilitySource">
+                                <Grid ColumnDefinitions="74,*" Margin="0,1,0,2">
+                                    <TextBlock FontSize="11.5" Foreground="{DynamicResource Overlay.TextMuted}" Text="{Binding Origin}" />
+                                    <TextBlock Grid.Column="1" FontSize="11.5" LineHeight="16" TextWrapping="Wrap">
+                                        <Run Text="{Binding Type}" FontFamily="{DynamicResource Overlay.MonoFont}" FontWeight="SemiBold" Foreground="{DynamicResource Overlay.Text}" /><Run Text="{Binding Members}" FontFamily="{DynamicResource Overlay.MonoFont}" Foreground="{DynamicResource Overlay.TextMuted}" /><Run Text="{Binding Rest}" Foreground="{DynamicResource Overlay.TextMuted}" />
+                                    </TextBlock>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <!-- What the author says it is for, word for word, beside what the code told; and where the two differ. -->
+                    <Grid ColumnDefinitions="74,*" Margin="0,1,0,2" IsVisible="{Binding HasDeclared}">
+                        <TextBlock FontSize="11.5" Foreground="{DynamicResource Overlay.TextMuted}" Text="Author" />
+                        <TextBlock Grid.Column="1" FontSize="11.5" LineHeight="16" FontStyle="Italic" Text="{Binding Declared}" TextWrapping="Wrap" />
+                    </Grid>
+                    <TextBlock Classes="declaration"
+                               Classes.missing="{Binding IsNotDeclared}"
+                               Margin="74,1,0,2"
+                               Text="{Binding DeclarationNote}"
+                               TextWrapping="Wrap"
+                               IsVisible="{Binding HasDeclarationNote}" />
+                </StackPanel>
             </Grid>
             </Border>
         </DataTemplate>
@@ -220,10 +233,10 @@
                     Padding="14,11">
                 <StackPanel>
                     <TextBlock Classes="unread" FontSize="12" Margin="0,0,0,6" Text="Meerkat could not check the code of this plugin, so it cannot say what it can do." TextWrapping="Wrap" IsVisible="{Binding IsUnchecked}" />
-                    <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Margin="0,0,0,3" Text="NEEDS YOUR TRUST" IsVisible="{Binding HasSensitiveAbilities}" />
-                    <ItemsControl ItemsSource="{Binding SensitiveAbilities}" ItemTemplate="{StaticResource PluginAbilityRow}" Focusable="False" IsVisible="{Binding HasSensitiveAbilities}" />
-                    <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Margin="0,8,0,3" Text="COMMON" IsVisible="{Binding HasQuietAbilities}" />
-                    <ItemsControl ItemsSource="{Binding QuietAbilities}" ItemTemplate="{StaticResource PluginAbilityRow}" Focusable="False" IsVisible="{Binding HasQuietAbilities}" />
+                    <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Margin="0,0,0,3" Text="NEEDS YOUR TRUST" IsVisible="{Binding HasSensitiveReport}" />
+                    <ItemsControl ItemsSource="{Binding SensitiveReport}" ItemTemplate="{StaticResource PluginAbilityRow}" Focusable="False" IsVisible="{Binding HasSensitiveReport}" />
+                    <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Margin="0,8,0,3" Text="COMMON" IsVisible="{Binding HasQuietReport}" />
+                    <ItemsControl ItemsSource="{Binding QuietReport}" ItemTemplate="{StaticResource PluginAbilityRow}" Focusable="False" IsVisible="{Binding HasQuietReport}" />
                     <DockPanel Margin="0,9,0,0">
                         <Button DockPanel.Dock="Right"
                                 Theme="{StaticResource ActionLink}"
@@ -412,6 +425,14 @@
             <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
         </Style>
         <Style Selector="TextBlock.unread">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <!-- Where what the author declared and what Meerkat found differ: found and not declared stands out, declared and not seen stands back. -->
+        <Style Selector="TextBlock.declaration">
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <Style Selector="TextBlock.declaration.missing">
             <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
         </Style>
         <Style Selector="Border.new">
@@ -1567,6 +1588,17 @@
                                         </Border>
                                     </StackPanel>
                                     <TextBlock Theme="{DynamicResource Overlay.Hint}" Margin="0,2,0,0" Text="{Binding Detail}" TextWrapping="Wrap" TextTrimming="None" IsVisible="{Binding HasDetail}" />
+                                    <!-- What the author says it is for, word for word; and where that and the code differ. -->
+                                    <DockPanel Margin="0,3,0,0" IsVisible="{Binding HasDeclared}">
+                                        <TextBlock DockPanel.Dock="Left" Margin="0,0,6,0" FontSize="12.5" Foreground="{DynamicResource Overlay.TextMuted}" Text="Author:" />
+                                        <TextBlock FontSize="12.5" FontStyle="Italic" Text="{Binding Declared}" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                    <TextBlock Classes="declaration"
+                                               Classes.missing="{Binding IsNotDeclared}"
+                                               Margin="0,3,0,0"
+                                               Text="{Binding DeclarationNote}"
+                                               TextWrapping="Wrap"
+                                               IsVisible="{Binding HasDeclarationNote}" />
                                 </StackPanel>
                             </DockPanel>
                         </DataTemplate>

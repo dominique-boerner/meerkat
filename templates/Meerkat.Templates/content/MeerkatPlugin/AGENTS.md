@@ -15,6 +15,15 @@ for how they are meant to be used.
 - `dotnet build -t:InstallPlugin` also copies it into the plugins folder, `%LocalAppData%\Meerkat\plugins`
   on Linux `~/.local/share/Meerkat/plugins`, on macOS `~/Library/Application Support/Meerkat/plugins`. It fails while Meerkat runs, as a loaded plugin keeps its files open. Do not end Meerkat yourself; ask.
 
+## What the plugin declares
+
+`Acme.Plugin.xml` names under `<Capabilities>` what the plugin can do, each with a sentence on what it
+uses it for. Meerkat reads the same from the code and marks what is found and not declared. When a
+change makes the plugin start programs, use the network, files or the registry, call native code,
+load code, or ask Meerkat for accounts, secrets, machines, notes or reports, add the `<Capability>`
+for it in the same change, and remove one the plugin no longer needs. The ids and what tells each are in
+[Saying what your plugin can do](https://dominique-boerner.github.io/meerkat/docs/plugins/publishing/#saying-what-your-plugin-can-do).
+
 ## What a widget consists of
 
 - `Status` is its entry in the status bar, `Alerts` what needs attention, `View` its page in the

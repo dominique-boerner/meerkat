@@ -14,7 +14,11 @@ namespace Meerkat.PluginCheck;
 /// <summary>One step of the check: what it found, and what is wrong.</summary>
 /// <param name="Findings">What a reviewer should know, a line each.</param>
 /// <param name="Problems">What makes the check fail, a line each.</param>
-public sealed record CheckStep(string Title, IReadOnlyList<string> Findings, IReadOnlyList<string> Problems);
+public sealed record CheckStep(string Title, IReadOnlyList<string> Findings, IReadOnlyList<string> Problems)
+{
+    /// <summary>A table of the step, as lines of Markdown that stand between the problems and the findings; empty for a step without one.</summary>
+    public IReadOnlyList<string> Table { get; init; } = [];
+}
 
 /// <summary>What the check found about the download of one entry.</summary>
 public sealed record PluginReport(string Id, string? Version, IReadOnlyList<CheckStep> Steps)
@@ -36,6 +40,18 @@ public sealed record PluginReport(string Id, string? Version, IReadOnlyList<Chec
             foreach (var problem in step.Problems)
             {
                 text.Append(CultureInfo.InvariantCulture, $"- **Problem:** {problem}\n");
+            }
+
+            if (step.Table.Count > 0)
+            {
+                // A table is none unless a blank line stands before it, and what follows is no part of it after one.
+                text.Append(step.Problems.Count > 0 ? "\n" : string.Empty);
+                foreach (var row in step.Table)
+                {
+                    text.Append(CultureInfo.InvariantCulture, $"{row}\n");
+                }
+
+                text.Append(step.Findings.Count > 0 ? "\n" : string.Empty);
             }
 
             foreach (var finding in step.Findings)
@@ -66,6 +82,13 @@ public sealed class PluginChecker(IPluginSources sources, IReadOnlyDictionary<st
     public const int MaxFiles = 5000;
 
     private const int MaxListed = 20;
+
+    // Where an author reads how to declare what a plugin can do.
+    private const string DeclarationHelp = "https://dominique-boerner.github.io/meerkat/docs/plugins/publishing/#saying-what-your-plugin-can-do";
+
+    // The words Meerkat marks a line with, where the declaration and the code differ.
+    private const string NotDeclared = "not declared by the author";
+    private const string NotSeen = "declared, not seen in the code";
 
     private static readonly XNamespace Ns = PluginRegistry.Namespace;
 
@@ -177,7 +200,7 @@ public sealed class PluginChecker(IPluginSources sources, IReadOnlyDictionary<st
             .ToDictionary(file => file.Key, file => file.Facts!, StringComparer.Ordinal);
 
         steps.Add(CheckContent(entry, files, assemblies));
-        steps.Add(DescribeCapabilities(entry.Id, assemblies));
+        steps.Add(DescribeCapabilities(entry.Id, assemblies, PluginDeclaration.Read(entry.Element)));
         steps.Add(await CheckOriginAsync(entry, url, cancellationToken).ConfigureAwait(false));
         return new PluginReport(entry.Id, version, steps);
     }
@@ -271,6 +294,20 @@ public sealed class PluginChecker(IPluginSources sources, IReadOnlyDictionary<st
                 problems.Add($"`{entry.Id}.xml` in the zip says `{name}` is {Quoted(packed)}, the entry says {Quoted(listed)}.");
             }
         }
+
+        // The file a plugin brings need not declare what it can do; one that does says what the entry says, as Meerkat reads the one before and the other after the installation.
+        if (PluginDeclaration.Read(root) is { } inZip)
+        {
+            var inEntry = PluginDeclaration.Read(entry.Element) ?? [];
+            var differing = PluginAbilities.All
+                .Select(ability => ability.Id)
+                .Where(id => inZip.FirstOrDefault(capability => capability.Id == id) != inEntry.FirstOrDefault(capability => capability.Id == id))
+                .ToList();
+            if (differing.Count > 0)
+            {
+                problems.Add($"`{entry.Id}.xml` in the zip declares other `<Capabilities>` than the entry: they differ in {Listed(differing)}. Both have to name the same abilities with the same sentences.");
+            }
+        }
     }
 
     private void CheckContracts(RegistryEntry entry, AssemblyFacts plugin, List<string> findings, List<string> problems)
@@ -306,15 +343,21 @@ public sealed class PluginChecker(IPluginSources sources, IReadOnlyDictionary<st
         }
     }
 
-    /// <summary>What the plugin can reach for, read from what its assemblies refer to. It is listed and not judged.</summary>
+    /// <summary>
+    /// What the plugin can reach for, read from what its assemblies refer to, held against what its
+    /// author declares. What was found is listed and not judged; what needs trust and is not declared
+    /// is a problem, as the author has to say what the plugin uses it for.
+    /// </summary>
     /// <param name="id">The id of the plugin, whose assembly is the plugin itself; the others are libraries it brings.</param>
     /// <param name="assemblies">The assemblies of the download, by their file names.</param>
-    public static CheckStep DescribeCapabilities(string id, IReadOnlyDictionary<string, AssemblyFacts> assemblies)
+    /// <param name="declared">What the entry declares; null for an entry without &lt;Capabilities&gt;, which declares nothing.</param>
+    public static CheckStep DescribeCapabilities(string id, IReadOnlyDictionary<string, AssemblyFacts> assemblies, IReadOnlyList<DeclaredCapability>? declared)
     {
         // What the plugin itself calls is named; of the libraries it brings, only that they do.
         var own = id + ".dll";
+        var all = PluginFindings.Of(id, assemblies);
         var findings = new List<string>();
-        foreach (var found in PluginFindings.Of(id, assemblies).Found.Where(found => found.Kind.Id != PluginFindings.NativeCode))
+        foreach (var found in all.Found.Where(found => found.Kind.Id != PluginFindings.NativeCode))
         {
             findings.Add($"**{found.Kind.Title}:** {Join(found.Calls.Count > 0 ? Listed(found.Calls) : null, found.Libraries.Count > 0 ? $"a library it brings does: {Listed(found.Libraries)}" : null)}");
         }
@@ -330,8 +373,80 @@ public sealed class PluginChecker(IPluginSources sources, IReadOnlyDictionary<st
             findings.Add("Nothing of what is looked for: no programs, network, files, registry, native code, loading of code, accounts, secrets, notes, reports, machines or SSH.");
         }
 
+        // The declaration beside the code: an ability a line, by the list Meerkat itself reads a declaration by.
+        var seen = PluginAbilities.Of(all).Select(ability => ability.Ability.Id).ToHashSet(StringComparer.Ordinal);
+        var sentences = (declared ?? []).ToDictionary(capability => capability.Id, capability => capability.Text, StringComparer.Ordinal);
+        var table = new List<string>();
+        var problems = new List<string>();
+        var notes = new List<string>();
+        foreach (var ability in PluginAbilities.All)
+        {
+            var isFound = seen.Contains(ability.Id);
+            var isDeclared = sentences.TryGetValue(ability.Id, out var sentence);
+            if (!isFound && !isDeclared)
+            {
+                continue;
+            }
+
+            table.Add($"| {ability.Text} (`{ability.Id}`) | {(ability.IsSensitive ? "needs trust" : "common")} | {(isFound ? "yes" : "**no**")} | {(isDeclared ? "yes" : "**no**")} | {(isDeclared ? Verbatim(sentence!) : string.Empty)} |");
+            if (isFound && !isDeclared && ability.IsSensitive)
+            {
+                problems.Add($"It can **{Lower(ability.Text)}** and the entry does not declare it. What needs trust has to be declared: add `<Capability Id=\"{ability.Id}\">` to the `<Capabilities>` of the entry, with a sentence on what the plugin uses it for. See [Saying what your plugin can do]({DeclarationHelp}).");
+            }
+            else if (isFound && !isDeclared)
+            {
+                notes.Add($"Not declared: **{Lower(ability.Text)}** (`{ability.Id}`). It is common, so nothing stands against it; Meerkat marks it “{NotDeclared}”.");
+            }
+            else if (!isFound)
+            {
+                notes.Add($"Declared and not seen in the code: **{Lower(ability.Text)}** (`{ability.Id}`). A plugin may reach for it in a way that is not seen here; Meerkat lists it as “{NotSeen}”.");
+            }
+        }
+
+        if (table.Count > 0)
+        {
+            table.InsertRange(0, ["| It can | Group | Found in the code | Declared | What the author says |", "| --- | --- | --- | --- | --- |"]);
+        }
+
+        if (declared is null && seen.Count > 0)
+        {
+            notes.Add($"The entry has no `<Capabilities>`, so nothing is declared. See [Saying what your plugin can do]({DeclarationHelp}).");
+        }
+
+        findings.AddRange(notes);
         findings.Add($"Read from the metadata of {assemblies.Count} {(assemblies.Count == 1 ? "assembly" : "assemblies")}: {Listed([.. assemblies.Keys.Order(StringComparer.Ordinal)])}. What a plugin reaches through reflection is not seen this way.");
-        return new CheckStep("What it can do", findings, []);
+        return new CheckStep("What it can do", findings, problems) { Table = table };
+    }
+
+    // "Start programs on this computer" within a sentence.
+    private static string Lower(string text) => char.ToLowerInvariant(text[0]) + text[1..];
+
+    /// <summary>
+    /// The sentence of an author as a cell of a table in a comment on GitHub: every word as it was
+    /// written, and nothing of it read as Markdown or HTML. It is text of a stranger, so it may neither
+    /// break the table, nor draw a link or a picture, nor mention somebody or refer to an issue.
+    /// </summary>
+    public static string Verbatim(string text)
+    {
+        var cell = new StringBuilder();
+        foreach (var character in text)
+        {
+            _ = character switch
+            {
+                '&' => cell.Append("&amp;"),
+                '<' => cell.Append("&lt;"),
+                '>' => cell.Append("&gt;"),
+                '\\' or '`' or '*' or '_' or '[' or ']' or '(' or ')' or '|' or '~' or '!' or '$' => cell.Append('\\').Append(character),
+
+                // No backslash keeps GitHub from a mention or a reference: a space of no width after the sign does.
+                '@' or '#' => cell.Append(character).Append("&#8203;"),
+                '\r' or '\n' or '\t' => cell.Append(' '),
+                _ => cell.Append(character),
+            };
+        }
+
+        // An address is shown and not linked.
+        return cell.ToString().Replace("://", ":&#8203;//", StringComparison.Ordinal).Replace("www.", "www&#8203;.", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string Join(string? first, string? second) => first is null ? second! : second is null ? first : $"{first}; {second}";

@@ -15,4 +15,7 @@
     <Url>https://github.com/dominique-boerner/meerkat/releases/download/sample-v1.0.0/Meerkat.Plugins.Sample.zip</Url>
     <Sha256>37a748f96f15b52382be90be4c8709e19748fd773d0463b6a09de42ecbab1797</Sha256>
   </Download>
+  <Capabilities>
+    <Capability Id="files">Reads how much of the drive of your user folder is free.</Capability>
+  </Capabilities>
 </Plugin>

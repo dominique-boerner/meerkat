@@ -221,7 +221,7 @@ public sealed class PluginCheckerTests
                 "Meerkat.Abstractions.IMeerkatReports.All",
                 "System.IO.File.ReadAllTextAsync"),
             ["Acme.Library.dll"] = Facts("Meerkat.Abstractions.Notes.IMeerkatNotes.get_NoteMenu"),
-        });
+        }, null);
 
         Assert.Contains("**Reads the notes:** `Meerkat.Abstractions.Notes.IMeerkatNotes.SearchNotes`, `Meerkat.Abstractions.Notes.NoteContext.get_FilePath`", step.Findings);
         Assert.Contains("**Writes notes:** `Meerkat.Abstractions.Notes.IMeerkatNotes.CreateNote`", step.Findings);
@@ -238,10 +238,151 @@ public sealed class PluginCheckerTests
         var step = PluginChecker.DescribeCapabilities("Acme.Plugin", new Dictionary<string, AssemblyFacts>
         {
             ["Acme.Plugin.dll"] = Facts("Meerkat.Abstractions.Notes.IMeerkatNotes.get_NoteMenu", "Meerkat.Abstractions.Notes.NoteContext.get_Title"),
-        });
+        }, null);
 
         Assert.Contains("**Adds to the menu of a note:** `Meerkat.Abstractions.Notes.IMeerkatNotes.get_NoteMenu`", step.Findings);
         Assert.DoesNotContain(step.Findings, finding => finding.Contains("the notes:", StringComparison.Ordinal) || finding.StartsWith("**Writes", StringComparison.Ordinal));
+    }
+
+    // What needs trust has to be declared; what is common and not declared is named and stands against nothing.
+    [Fact]
+    public void WhatNeedsTrustAndIsNotDeclared_IsAProblem_AndWhatIsCommonIsOnlyNamed()
+    {
+        var assemblies = new Dictionary<string, AssemblyFacts>
+        {
+            ["Acme.Plugin.dll"] = Facts("System.Diagnostics.Process.Start", "System.Net.Http.HttpClient"),
+        };
+
+        var silent = PluginChecker.DescribeCapabilities("Acme.Plugin", assemblies, null);
+        var empty = PluginChecker.DescribeCapabilities("Acme.Plugin", assemblies, []);
+        var declared = PluginChecker.DescribeCapabilities("Acme.Plugin", assemblies, [new("programs", "Runs kubectl to list the pods.")]);
+
+        // An entry without the element declares nothing, as one with an empty element does.
+        foreach (var step in new[] { silent, empty })
+        {
+            var problem = Assert.Single(step.Problems);
+            Assert.Contains("start programs on this computer", problem, StringComparison.Ordinal);
+            Assert.Contains("<Capability Id=\"programs\">", problem, StringComparison.Ordinal);
+            Assert.Contains("publishing/#saying-what-your-plugin-can-do", problem, StringComparison.Ordinal);
+            Assert.Contains("| Start programs on this computer (`programs`) | needs trust | yes | **no** |  |", step.Table);
+        }
+
+        Assert.Contains(silent.Findings, finding => finding.StartsWith("The entry has no `<Capabilities>`", StringComparison.Ordinal));
+        Assert.DoesNotContain(empty.Findings, finding => finding.StartsWith("The entry has no `<Capabilities>`", StringComparison.Ordinal));
+
+        // Declared, the sentence of the author stands beside what the code does, word for word.
+        Assert.Empty(declared.Problems);
+        Assert.Equal(
+            [
+                "| It can | Group | Found in the code | Declared | What the author says |",
+                "| --- | --- | --- | --- | --- |",
+                "| Start programs on this computer (`programs`) | needs trust | yes | yes | Runs kubectl to list the pods. |",
+                "| Connect to the internet and your network (`network`) | common | yes | **no** |  |",
+            ],
+            declared.Table);
+        Assert.Contains(declared.Findings, finding => finding.StartsWith("Not declared: **connect to the internet and your network** (`network`). It is common", StringComparison.Ordinal));
+
+        // What the code told stays listed as before.
+        Assert.Contains("**Starts programs:** `System.Diagnostics.Process.Start`", declared.Findings);
+    }
+
+    // A plugin may reach for it in a way that is not seen, so it is said and stands against nothing.
+    [Fact]
+    public void WhatIsDeclaredAndNotFound_IsNamed()
+    {
+        var step = PluginChecker.DescribeCapabilities(
+            "Acme.Plugin",
+            new Dictionary<string, AssemblyFacts> { ["Acme.Plugin.dll"] = Facts("Meerkat.Abstractions.IOverlayWidget") },
+            [new("ssh", "Asks your servers which version runs.")]);
+
+        Assert.Empty(step.Problems);
+        Assert.Contains("| Connect to your machines over SSH (`ssh`) | needs trust | **no** | yes | Asks your servers which version runs. |", step.Table);
+        Assert.Contains(step.Findings, finding => finding.StartsWith("Declared and not seen in the code: **connect to your machines over SSH** (`ssh`).", StringComparison.Ordinal));
+        Assert.Contains(step.Findings, finding => finding.StartsWith("Nothing of what is looked for", StringComparison.Ordinal));
+    }
+
+    // A plugin that reaches for nothing and declares nothing has no table.
+    [Fact]
+    public void APluginThatReachesForNothing_HasNoTable_AndNothingAgainstIt()
+    {
+        var step = PluginChecker.DescribeCapabilities("Acme.Plugin", new Dictionary<string, AssemblyFacts> { ["Acme.Plugin.dll"] = Facts("Meerkat.Abstractions.IOverlayWidget") }, null);
+
+        Assert.Empty(step.Problems);
+        Assert.Empty(step.Table);
+        Assert.DoesNotContain(step.Findings, finding => finding.Contains("<Capabilities>", StringComparison.Ordinal));
+    }
+
+    // The sentence is text of a stranger in a comment on GitHub: every word of it, and nothing of it read as Markdown or HTML.
+    [Theory]
+    [InlineData("Runs kubectl to list the pods.", "Runs kubectl to list the pods.")]
+    [InlineData("a | b", "a \\| b")]
+    [InlineData("**bold** _it_ `code` ~no~", "\\*\\*bold\\*\\* \\_it\\_ \\`code\\` \\~no\\~")]
+    [InlineData("![x](https://example.org/x.png)", "\\!\\[x\\]\\(https:&#8203;//example.org/x.png\\)")]
+    [InlineData("<img src=x> &amp; <!-- -->", "&lt;img src=x&gt; &amp;amp; &lt;\\!-- --&gt;")]
+    [InlineData("thanks @octocat, see #1", "thanks @&#8203;octocat, see #&#8203;1")]
+    [InlineData("see www.example.org\\now", "see www&#8203;.example.org\\\\now")]
+    public void TheSentenceOfTheAuthor_IsShownAsItWasWritten(string sentence, string cell)
+    {
+        Assert.Equal(cell, PluginChecker.Verbatim(sentence));
+
+        var step = PluginChecker.DescribeCapabilities(
+            "Acme.Plugin",
+            new Dictionary<string, AssemblyFacts> { ["Acme.Plugin.dll"] = Facts("System.Diagnostics.Process.Start") },
+            [new("programs", sentence)]);
+
+        Assert.Equal($"| Start programs on this computer (`programs`) | needs trust | yes | yes | {cell} |", step.Table[^1]);
+    }
+
+    // In the report the table stands between what is wrong and what was found, as a table of its own.
+    [Fact]
+    public void TheTable_StandsBetweenTheProblemsAndTheFindings()
+    {
+        var report = new PluginReport("Acme.Plugin", "1.0.0", [new CheckStep("What it can do", ["found"], ["wrong"]) { Table = ["| a | b |", "| --- | --- |", "| 1 | 2 |"] }]);
+
+        Assert.EndsWith("### What it can do\n\n- **Problem:** wrong\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\n- found\n", report.ToMarkdown(), StringComparison.Ordinal);
+    }
+
+    // The entry is what Meerkat reads before the plugin is installed, the file in the zip what it reads after.
+    [Fact]
+    public async Task TheDescriptionInTheZip_MayLeaveTheDeclarationOut_ButNotSayAnotherOne()
+    {
+        const string programs = "<Capabilities><Capability Id=\"programs\">Runs kubectl to list the pods.</Capability></Capabilities>";
+        byte[] Packed(string? capabilities)
+        {
+            var description = XDocument.Load(new MemoryStream(Description));
+            description.Root!.Element(Ns + "Capabilities")?.Remove();
+            if (capabilities is not null)
+            {
+                description.Root.Add(Capabilities(capabilities));
+            }
+
+            return Zip((Id + ".dll", Assembly), (Id + ".xml", Bytes(description)));
+        }
+
+        var without = await CheckAsync(Packed(null));
+        var same = await CheckAsync(Packed(AsTheSample));
+        var other = await CheckAsync(Packed(programs));
+        var reworded = await CheckAsync(Packed("<Capabilities><Capability Id=\"files\">Something else.</Capability></Capabilities>"));
+        var onlyInZip = await CheckAsync(Packed(AsTheSample), capabilities: null);
+
+        Assert.True(without.Passed, without.ToMarkdown());
+        Assert.True(same.Passed, same.ToMarkdown());
+        Assert.Contains("declares other `<Capabilities>` than the entry: they differ in `programs`, `files`", Assert.Single(Step(other, "Content").Problems), StringComparison.Ordinal);
+        Assert.Contains("they differ in `files`", Assert.Single(Step(reworded, "Content").Problems), StringComparison.Ordinal);
+        Assert.Contains("they differ in `files`", Assert.Single(Step(onlyInZip, "Content").Problems), StringComparison.Ordinal);
+    }
+
+    // What the sample declares is what is found in it, so its entry passes the check of the public registry.
+    [Fact]
+    public async Task TheSamplePlugin_DeclaresWhatIsFoundInIt()
+    {
+        var report = await CheckAsync(Zip((Id + ".dll", Assembly), (Id + ".xml", Description)));
+
+        var step = Step(report, "What it can do");
+        Assert.Empty(step.Problems);
+        Assert.Equal(3, step.Table.Count);
+        Assert.StartsWith("| Read and change files (`files`) | common | yes | yes | ", step.Table[2], StringComparison.Ordinal);
+        Assert.DoesNotContain(step.Findings, finding => finding.StartsWith("Not declared", StringComparison.Ordinal) || finding.StartsWith("Declared and not seen", StringComparison.Ordinal));
     }
 
     private static AssemblyFacts Facts(params string[] calls) =>
@@ -256,10 +397,16 @@ public sealed class PluginCheckerTests
         string version = "1.0.0",
         int contracts = 2,
         string repository = "https://github.com/dominique-boerner/meerkat/tree/main/samples/Meerkat.Plugins.Sample",
-        IReadOnlyDictionary<string, Version>? offered = null)
+        IReadOnlyDictionary<string, Version>? offered = null,
+        string? capabilities = AsTheSample)
     {
         _sources.Zip = zip;
         var entry = Entry(url, sha256 ?? Convert.ToHexStringLower(SHA256.HashData(zip)), version, contracts, repository);
+        if (capabilities is not null)
+        {
+            entry.Element.Add(Capabilities(capabilities));
+        }
+
         return new PluginChecker(_sources, offered).CheckAsync(entry, CancellationToken.None);
     }
 
@@ -273,6 +420,13 @@ public sealed class PluginCheckerTests
             new XElement(Ns + "Contracts", contracts),
             new XElement(Ns + "Version", version),
             new XElement(Ns + "Download", new XElement(Ns + "Url", url), new XElement(Ns + "Sha256", sha256))));
+
+    // Stands for what the sample declares in the description it brings, which its entry says as well.
+    private const string AsTheSample = "as the sample";
+
+    private static XElement Capabilities(string capabilities) => capabilities == AsTheSample
+        ? new XElement(XDocument.Load(new MemoryStream(Description)).Root!.Element(Ns + "Capabilities")!)
+        : XElement.Parse(capabilities.Replace("<Capabilities>", $"<Capabilities xmlns=\"{Ns}\">", StringComparison.Ordinal));
 
     private static byte[] Bytes(XDocument document)
     {

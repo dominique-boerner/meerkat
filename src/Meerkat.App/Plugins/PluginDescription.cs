@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Xml;
 using System.Xml.Linq;
+using Meerkat.Platform.Plugins;
 
 namespace Meerkat.App.Plugins;
 
@@ -32,6 +33,12 @@ public sealed record PluginDescription(
 
     /// <summary>What to fetch to install it; null for a plugin that is listed and linked only.</summary>
     public PluginDownload? Download { get; init; }
+
+    /// <summary>
+    /// What the author says the plugin can do, and what for. Null where the description says nothing
+    /// of it, and then nothing is said about it; empty where the author says the plugin does none of it.
+    /// </summary>
+    public IReadOnlyList<DeclaredCapability>? Capabilities { get; init; }
 
     /// <summary>The system Meerkat runs on, as an entry names it among its <see cref="Platforms"/>.</summary>
     public static string CurrentPlatform => OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsMacOS() ? "macos" : "linux";
@@ -123,6 +130,7 @@ public sealed record PluginDescription(
         {
             Version = Text(plugin, "Version"),
             Download = ReadDownload(plugin.Element(Namespace + "Download")),
+            Capabilities = PluginDeclaration.Read(plugin),
         };
     }
 
