@@ -1,12 +1,25 @@
 name: Pages
 
-# Publishes the folder "site" as the website of the project, with the documentation that is built
-# from the folder "docs", the list of plugins that is built from the registry, and next to it how
-# much of the code the tests cover: the README shows that figure, and reads it from the website.
+# Publishes the website of the project from two states of the repository:
+#
+#   from the last release   the pages in "site", the documentation built from "docs", and the
+#                           storybook, so that the website describes what a user can install;
+#   from main               the list of plugins built from the registry, which Meerkat reads for its
+#                           page "Plugins" and which has to hold an entry as soon as it is merged,
+#                           and how much of the code the tests cover, which the README shows.
+#
+# GitHub Pages publishes the website as one piece, so every run builds all of it. A push to main
+# changes the list of plugins and the coverage and nothing else. A release starts this workflow
+# when it is published, see release.yml, and so does whoever needs it by hand.
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      everything-from-main:
+        description: Build the pages, the documentation and the storybook from main too, for a correction that should not wait for a release
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -64,26 +77,82 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # main: the registry, and the tool that builds the list from it.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      # The newest release that is no pre-release, by its version: the releases of the sample plugin
+      # have tags of their own and do not count.
+      - name: Find the last release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM_MAIN: ${{ inputs.everything-from-main }}
+        shell: pwsh
+        run: |
+          if ($env:FROM_MAIN -eq 'true') {
+            $ref = $env:GITHUB_SHA
+          }
+          else {
+            $tags = gh release list --repo $env:GITHUB_REPOSITORY --exclude-drafts --exclude-pre-releases --limit 100 --json tagName --jq '.[].tagName'
+            if ($LASTEXITCODE -ne 0) { throw 'The releases could not be listed.' }
+            $ref = $tags | Where-Object { $_ -match '^v\d+\.\d+\.\d+$' } | Sort-Object { [version]$_.Substring(1) } -Descending | Select-Object -First 1
+            if (-not $ref) { throw 'There is no release to build the website from.' }
+          }
+
+          "ref=$ref" >> $env:GITHUB_OUTPUT
+          Write-Host "The pages, the documentation and the storybook are built from $ref."
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          name: coverage-badge
-          path: site
+          ref: ${{ steps.release.outputs.ref }}
+          path: release
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
 
-      # One list from the entries of the registry, and the schema it follows, at /registry/ of the
-      # website. An entry that is not in order stops the website from being published.
-      - name: Build the list of plugins
-        run: dotnet run --project tools/Registry --configuration Release -- build registry site/registry
+      # The pages as the release has them.
+      - name: Take the pages of the release
+        run: cp -R release/site website
 
-      # The pages of the documentation, from the Markdown files in the folder "docs", at /docs/ of
-      # the website. A link that leads nowhere stops the website from being published.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage-badge
+          path: website
+
+      # One list from the entries of the registry, and the schema it follows, at /registry/ of the
+      # website. From main, with the tool of main. An entry that is not in order stops the website
+      # from being published.
+      - name: Build the list of plugins
+        run: dotnet run --project tools/Registry --configuration Release -- build registry website/registry
+
+      # The pages of the documentation, from the Markdown files in the folder "docs" of the release,
+      # with the tool of the release, at /docs/ of the website. A link that leads nowhere stops the
+      # website from being published.
       - name: Build the documentation
-        run: dotnet run --project tools/Docs --configuration Release -- build docs site/docs
+        run: dotnet run --project release/tools/Docs --configuration Release -- build release/docs website/docs
+
+      # A release before the storybook has none. The one of main then stands in, so that the
+      # storybook does not leave the website until the first release that has it.
+      - name: Find the storybook
+        id: storybook
+        run: |
+          if [ -f release/tools/Storybook/Meerkat.Storybook.csproj ]; then
+            echo "source=release" >> "$GITHUB_OUTPUT"
+            echo "key=${{ steps.release.outputs.ref }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "source=." >> "$GITHUB_OUTPUT"
+            echo "key=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The storybook of a release does not change, and building it takes minutes: it is kept under
+      # the name of the tag and built only when that is new.
+      - name: Look for the storybook of this state
+        id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: storybook/wwwroot
+          key: storybook-${{ steps.storybook.outputs.key }}
 
       # The components of the contracts, live, at /storybook/ of the website: a program for the browser,
       # whose native parts are linked in by the workload. The workload has to be the one for .NET 10,
@@ -91,16 +160,21 @@ jobs:
       # of .NET 10 itself "wasm-tools". WasmBuildNative makes the build fail where the parts cannot be
       # linked in; without it the page is published and cannot draw.
       - name: Build the storybook
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          SOURCE: ${{ steps.storybook.outputs.source }}
         run: |
           dotnet workload install wasm-tools-net10 || dotnet workload install wasm-tools
-          dotnet publish tools/Storybook --configuration Release -p:CompressionEnabled=false -p:WasmBuildNative=true --output storybook
-          mv storybook/wwwroot site/storybook
+          dotnet publish "$SOURCE/tools/Storybook" --configuration Release -p:CompressionEnabled=false -p:WasmBuildNative=true --output storybook
+
+      - name: Take the storybook
+        run: cp -R storybook/wwwroot website/storybook
 
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: site
+          path: website
 
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

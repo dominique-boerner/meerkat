@@ -198,6 +198,24 @@ jobs:
           ./wingetcreate.exe update DominiqueBoerner.Meerkat --version $env:VERSION --urls $url --submit --token $env:WINGET_TOKEN
           if ($LASTEXITCODE -ne 0) { throw 'Submitting to winget failed.' }
 
+  # The website describes the last release, so it is built anew when there is one. A release that a
+  # workflow publishes starts no other workflow by itself; this one is started by name, for main, as
+  # the website may only be published from there.
+  website:
+    name: Update GitHub Pages
+    needs: release
+    # A pre-release is not what the website describes.
+    if: ${{ needs.release.result == 'success' && !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Start the workflow of the website
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+
   # Brings the contracts to nuget.org, so that a plugin needs no more than a package reference, and
   # the template "dotnet new" creates a plugin from.
   # nuget.org trusts this workflow of this repository and hands out a key that lasts for one run;

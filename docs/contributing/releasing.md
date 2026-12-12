@@ -54,5 +54,9 @@ the project it creates references the contracts in the version of `ContractVersi
 fails when the two differ. `./build/Test-Template.ps1` creates a plugin from it and builds it, and
 runs for every pull request.
 
+A release without a version suffix also starts the workflow of the website, which builds the
+pages, the documentation and the storybook from the new tag; see
+[Where the website gets its parts from](building.md#where-the-website-gets-its-parts-from).
+
 Tags with a suffix, such as `v1.0.0-beta.1`, are published as pre-releases. To produce the same
 archives locally, run `./build/Publish-Release.ps1 -Version 1.0.0`.
