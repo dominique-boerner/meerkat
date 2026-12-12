@@ -153,7 +153,10 @@ public sealed partial class App : Application
         services.AddSingleton<OverlayState>();
         services.AddSingleton<IOverlayState>(provider => provider.GetRequiredService<OverlayState>());
         services.AddSingleton<ApplicationRestart>();
-        services.AddSingleton<IReleaseFeed, GitHubReleaseFeed>();
+        // Where Meerkat hands a download over instead of installing it, the file is another than the archive for Windows.
+        services.AddSingleton<IReleaseFeed>(provider => provider.GetRequiredService<IUpdateHandOver>() is { IsSupported: true } handOver
+            ? new GitHubReleaseFeed(assetName: handOver.AssetName)
+            : new GitHubReleaseFeed());
         services.AddSingleton<IPluginListSource, WebPluginListSource>();
         services.AddSingleton<IPluginDownloadSource, WebPluginDownloadSource>();
         services.AddSingleton(provider =>

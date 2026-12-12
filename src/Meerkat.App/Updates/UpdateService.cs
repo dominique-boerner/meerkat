@@ -10,7 +10,7 @@ namespace Meerkat.App.Updates;
 
 public enum UpdateState
 {
-    /// <summary>This build cannot update itself.</summary>
+    /// <summary>This build has nothing to do with updates: it neither replaces itself nor is it handed a download.</summary>
     Unsupported,
 
     /// <summary>No newer version is known.</summary>
@@ -21,7 +21,7 @@ public enum UpdateState
     Available,
     Downloading,
 
-    /// <summary>The newer version is downloaded, verified and ready to be installed.</summary>
+    /// <summary>The newer version is downloaded and verified: ready to be installed, or handed to the user.</summary>
     Ready,
     Failed,
 }
@@ -29,6 +29,7 @@ public enum UpdateState
 public sealed partial class UpdateService(
     IReleaseFeed feed,
     IUpdateInstaller installer,
+    IUpdateHandOver handOver,
     SettingsService settings,
     UpdateEnvironment environment,
     ErrorLog errorLog) : ObservableObject
@@ -46,11 +47,12 @@ public sealed partial class UpdateService(
     private readonly Lazy<bool> _needsAdministrator = new(() => installer.NeedsAdministrator);
 
     private CancellationTokenSource? _downloadCancellation;
+    // The new executable where Meerkat installs it; the file in the folder for downloads where it is handed over.
     private string? _stagedExecutable;
     private bool _isChecking;
 
     [ObservableProperty]
-    private UpdateState _state = installer.IsSupported ? UpdateState.Idle : UpdateState.Unsupported;
+    private UpdateState _state = installer.IsSupported || CanHandOver(installer, handOver, environment) ? UpdateState.Idle : UpdateState.Unsupported;
 
     [ObservableProperty]
     private ReleaseInfo? _release;
@@ -69,10 +71,19 @@ public sealed partial class UpdateService(
 
     public SemanticVersion InstalledVersion => environment.InstalledVersion;
 
+    /// <summary>
+    /// True where Meerkat does not put a new version in place itself: it downloads the file of the
+    /// release, checks it, and puts it into the folder for downloads of the user.
+    /// </summary>
+    public bool HandsOver { get; } = CanHandOver(installer, handOver, environment);
+
+    /// <summary>What the user does with a download that was handed over, in a sentence.</summary>
+    public string HandOverInstruction => HandsOver ? handOver.Instruction : string.Empty;
+
     private bool RequiresSignature => environment.SigningKeys is { Count: > 0 };
 
     /// <summary>True where installing makes Windows ask for administrator rights.</summary>
-    public bool NeedsAdministrator => _needsAdministrator.Value;
+    public bool NeedsAdministrator => !HandsOver && _needsAdministrator.Value;
 
     /// <summary>Checks at startup and then once a day for as long as the application runs.</summary>
     public async Task RunAsync(CancellationToken cancellationToken)
@@ -209,10 +220,17 @@ public sealed partial class UpdateService(
 
     public void CancelDownload() => _downloadCancellation?.Cancel();
 
-    /// <summary>Installs the downloaded update and asks the application to restart.</summary>
+    /// <summary>
+    /// Installs the downloaded update and asks the application to restart. Where the download is handed
+    /// over, it brings the user to it instead.
+    /// </summary>
     public void RestartAndInstall()
     {
-        if (TryInstall())
+        if (HandsOver)
+        {
+            ShowDownload();
+        }
+        else if (TryInstall())
         {
             RestartRequested?.Invoke(this, EventArgs.Empty);
         }
@@ -227,9 +245,33 @@ public sealed partial class UpdateService(
         }
     }
 
+    /// <summary>Brings the user to a download that was handed over: opens it, or shows it among the files.</summary>
+    public void ShowDownload()
+    {
+        if (!HandsOver || State != UpdateState.Ready || _stagedExecutable is null)
+        {
+            return;
+        }
+
+        try
+        {
+            handOver.Show(_stagedExecutable);
+        }
+        catch (Exception exception)
+        {
+            // The download is still there and still good, so the state stays; only this is said.
+            errorLog.Write("Showing the downloaded update failed", exception);
+            ErrorMessage = $"The download is at {_stagedExecutable}, but it could not be shown: {exception.Message}";
+        }
+    }
+
+    // A copy without a version is no download of a release, wherever it runs from.
+    private static bool CanHandOver(IUpdateInstaller installer, IUpdateHandOver handOver, UpdateEnvironment environment) =>
+        !installer.IsSupported && handOver.IsSupported && environment.InstalledVersion is not { Major: 0, Minor: 0, Patch: 0 };
+
     private bool TryInstall()
     {
-        if (State != UpdateState.Ready || _stagedExecutable is null)
+        if (HandsOver || State != UpdateState.Ready || _stagedExecutable is null)
         {
             return false;
         }
@@ -270,6 +312,17 @@ public sealed partial class UpdateService(
             throw new InvalidDataException("The downloaded file does not match its published checksum.");
         }
 
+        if (HandsOver)
+        {
+            // Nothing is unpacked: the user gets the file as the release has it, where downloads go.
+            var downloads = handOver.DownloadsDirectory;
+            Directory.CreateDirectory(downloads);
+            var handedOver = Path.Combine(downloads, release.AssetName);
+            File.Move(archivePath, handedOver, overwrite: true);
+            await WriteMarkerAsync(directory, expectedHash, cancellationToken).ConfigureAwait(false);
+            return handedOver;
+        }
+
         var extractedDirectory = Path.Combine(directory, ExtractedDirectoryName);
         ZipFile.ExtractToDirectory(archivePath, extractedDirectory);
         if (!NeedsAdministrator)
@@ -284,10 +337,12 @@ public sealed partial class UpdateService(
             throw new InvalidDataException($"The release archive does not contain {StagedUpdate.ExecutableName}.");
         }
 
-        var marker = RequiresSignature ? $"{expectedHash}\n{SignedMark}" : expectedHash;
-        await File.WriteAllTextAsync(Path.Combine(directory, VerifiedMarkerName), marker, cancellationToken).ConfigureAwait(false);
+        await WriteMarkerAsync(directory, expectedHash, cancellationToken).ConfigureAwait(false);
         return executable;
     }
+
+    private Task WriteMarkerAsync(string directory, string hash, CancellationToken cancellationToken) =>
+        File.WriteAllTextAsync(Path.Combine(directory, VerifiedMarkerName), RequiresSignature ? $"{hash}\n{SignedMark}" : hash, cancellationToken);
 
     /// <summary>
     /// The published checksums; with a signing key built in, only if their signature is right. Both are then
@@ -321,8 +376,13 @@ public sealed partial class UpdateService(
     private string? FindVerifiedDownload(ReleaseInfo release)
     {
         var directory = GetStagingDirectory(release);
-        var executable = Path.Combine(directory, ExtractedDirectoryName, StagedUpdate.ExecutableName);
         var marker = Path.Combine(directory, VerifiedMarkerName);
+        if (HandsOver)
+        {
+            return FindHandedOverDownload(release, marker);
+        }
+
+        var executable = Path.Combine(directory, ExtractedDirectoryName, StagedUpdate.ExecutableName);
         if (!File.Exists(marker) || !File.Exists(executable))
         {
             return null;
@@ -336,6 +396,32 @@ public sealed partial class UpdateService(
         // A download an earlier version without a key left behind has had no signature checked. And one that an
         // earlier version left without its archive has nothing the check with administrator rights could start from.
         return File.ReadLines(marker).Contains(SignedMark) && (!NeedsAdministrator || HasPublishedFiles(release, directory)) ? executable : null;
+    }
+
+    /// <summary>
+    /// A download that was handed over lies where the user can change or remove it, so it only counts
+    /// while it is still the file that was checked.
+    /// </summary>
+    private string? FindHandedOverDownload(ReleaseInfo release, string marker)
+    {
+        try
+        {
+            var handedOver = Path.Combine(handOver.DownloadsDirectory, release.AssetName);
+            if (!File.Exists(marker) || !File.Exists(handedOver))
+            {
+                return null;
+            }
+
+            var lines = File.ReadAllLines(marker);
+            var isChecked = lines.Length > 0
+                && string.Equals(lines[0], ChecksumFile.ComputeHash(handedOver), StringComparison.OrdinalIgnoreCase)
+                && (!RequiresSignature || lines.Contains(SignedMark));
+            return isChecked ? handedOver : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     private static bool HasPublishedFiles(ReleaseInfo release, string directory) =>

@@ -161,7 +161,7 @@ public sealed class UpdateViewModelTests : IDisposable
         using var unsupported = new UpdateTestContext(isSupported: false);
 
         Assert.Equal("Updates are unavailable in this build", unsupported.ViewModel.Headline);
-        Assert.Equal("Only the published single-file releases can update themselves.", unsupported.ViewModel.StatusText);
+        Assert.Equal("This copy is no download of a release. It is updated the way it got here, such as by building it again.", unsupported.ViewModel.StatusText);
         Assert.False(unsupported.ViewModel.CheckNowCommand.CanExecute(null));
         Assert.False(unsupported.ViewModel.DownloadCommand.CanExecute(null));
         Assert.Null(unsupported.ViewModel.TrayActionText);

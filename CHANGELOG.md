@@ -16,6 +16,12 @@ The section of a version becomes the text of its GitHub release and is what Meer
   your machines over SSH, your notes, starting programs, native code, the network, files. Nothing
   is put in place before you say so. An update asks only when the new version can do more than the
   one you have. This holds for a plugin of any list, also one of your team.
+- Linux and macOS: Meerkat looks for new versions, as it does on Windows, and shows the hint, the dot
+  on the tray icon and the release notes. It does not install the new version there; it downloads
+  the archive or the disk image that fits your copy, verifies it, and puts it into your folder for
+  downloads. *Show the download* in the panel and on the *About* page brings you to it. Until now
+  the *About* page said there that only the single-file releases can update themselves, and a new
+  release was never mentioned.
 - For authors of plugins: a pull request that adds or changes an entry of the registry gets a
   report on the download the entry names, as a comment. It says whether the file is what the entry
   says, what is in it, what the plugin can do, where it is from, and whether Meerkat loads it; see
@@ -44,6 +50,11 @@ The section of a version becomes the text of its GitHub release and is what Meer
   where a build from the source was once copied into the folder; Meerkat then said "Updates are
   unavailable in this build" and never looked for a new version. Whether Meerkat can update itself
   is now asked of the program and not of its folder, and the setup removes such a file.
+- Git: a workflow run on GitHub that failed is no longer listed, and no longer turns the status
+  red, once a later run of the same workflow took its place on the branch. With *Only runs I
+  triggered* Meerkat did not see the run that someone else started afterwards, so a failure of
+  yours stayed in the list although the branch had long been green again. And a workflow that was
+  renamed counted as a new one, which left its last failure under the old name in the list.
 - The status bar stays under the pointer when it is dragged onto a monitor that is scaled
   differently. It could end up more than a hundred pixels away from it, the further from the top
   left corner of that monitor it crossed, the more.

@@ -36,8 +36,9 @@ The releases up to 2.7.0 have no disk images. It was tried on one Mac with Apple
   `~/Library/Application Support/Meerkat/plugins`, the error log in `~/Library/Logs/Meerkat`.
 - **Notes** that are deleted go to the trash of the Finder, which can put them back.
 - **A terminal on a server** opens in Terminal, or in the app you open `.command` files with.
-- **Updates** are not installed by Meerkat itself: download the disk image of the new release and
-  drag Meerkat into *Applications* again, over the one that is there.
+- **Updates** are not installed by Meerkat itself. Meerkat tells you when there is a new release and
+  puts its disk image into *Downloads*, see [Updates](../use/updates.md): quit Meerkat and drag the
+  new one into *Applications*, over the one that is there.
 - **Starting when you sign in**, a setting under *General*, writes a launch agent to
   `~/Library/LaunchAgents`; System Settings lists it under *General → Login Items*.
 - **Notifications** are those of macOS, and only come from Meerkat.app, not from a build started with

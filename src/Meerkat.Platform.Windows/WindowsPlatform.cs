@@ -18,6 +18,9 @@ public static class WindowsPlatform
         services.AddSingleton<IAutostart>(_ => new RegistryAutostart(
             Environment.ProcessPath ?? throw new InvalidOperationException("The path of the running program is unknown.")));
         services.AddSingleton<IUpdateInstaller>(_ => ExecutableSwapInstaller.ForCurrentProcess());
+
+        // Meerkat replaces itself here, so a download is never handed to the user.
+        services.AddSingleton<IUpdateHandOver>(_ => new NoUpdateHandOver());
         services.AddSingleton<IInstallationRecord>(_ => new SetupRegistration(Environment.ProcessPath));
         services.AddSingleton<IGlobalShortcuts>(_ => new WindowsGlobalShortcuts());
         services.AddSingleton<IScreenCaptureExclusion>(_ => new CaptureExclusion(new ProcessCaptureWindows()));

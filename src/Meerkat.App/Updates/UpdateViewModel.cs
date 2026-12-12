@@ -34,6 +34,18 @@ public sealed partial class UpdateViewModel : ObservableObject
 
     public bool IsReady => _service.State == UpdateState.Ready;
 
+    /// <summary>
+    /// True where Meerkat does not install a new version itself: it puts the download where the user
+    /// finds it, and says what to do with it.
+    /// </summary>
+    public bool HandsOver => _service.HandsOver;
+
+    /// <summary>What the button does that takes a version that is ready: installs it, or shows the download.</summary>
+    public string InstallActionText => HandsOver ? "Show the download" : "Restart and install";
+
+    /// <summary>Installing when Meerkat exits is only offered where Meerkat installs.</summary>
+    public bool CanInstallOnExit => IsReady && !HandsOver;
+
     /// <summary>True while a newer version is known, whether downloaded or not.</summary>
     public bool HasUpdate => _service.State is UpdateState.Available or UpdateState.Downloading or UpdateState.Ready;
 
@@ -51,6 +63,7 @@ public sealed partial class UpdateViewModel : ObservableObject
         UpdateState.Unsupported => "Updates are unavailable in this build",
         UpdateState.Checking => "Checking for updates …",
         UpdateState.Available or UpdateState.Downloading => $"Version {VersionText} is available",
+        UpdateState.Ready when HandsOver => $"Version {VersionText} is downloaded",
         UpdateState.Ready => $"Version {VersionText} is ready to install",
         UpdateState.Failed => "Update failed",
         _ => "Meerkat is up to date",
@@ -62,8 +75,11 @@ public sealed partial class UpdateViewModel : ObservableObject
 
     public string StatusText => _service.State switch
     {
-        UpdateState.Unsupported => "Only the published single-file releases can update themselves.",
+        UpdateState.Unsupported => "This copy is no download of a release. It is updated the way it got here, such as by building it again.",
         UpdateState.Downloading => "Downloading …",
+
+        // What went wrong when the download was to be shown stands in place of what to do with it.
+        UpdateState.Ready when HandsOver => _service.ErrorMessage ?? _service.HandOverInstruction,
         UpdateState.Ready when _service.InstallOnExit && _service.NeedsAdministrator => "Will be installed when Meerkat exits. Windows will ask for administrator rights then.",
         UpdateState.Ready when _service.InstallOnExit => "Will be installed when Meerkat exits.",
         UpdateState.Ready when _service.NeedsAdministrator => "Meerkat is in a folder only administrators may change, so Windows will ask for administrator rights.",
@@ -89,9 +105,9 @@ public sealed partial class UpdateViewModel : ObservableObject
             ? Math.Clamp(100.0 * _service.DownloadedBytes / release.AssetSize, 0, 100)
             : 0;
 
-    public string CardTitle => $"Meerkat {VersionText} is ready";
+    public string CardTitle => HandsOver ? $"Meerkat {VersionText} is downloaded" : $"Meerkat {VersionText} is ready";
 
-    public string CardSubtitle => $"Installed: {_service.InstalledVersion} · downloaded";
+    public string CardSubtitle => HandsOver ? _service.HandOverInstruction : $"Installed: {_service.InstalledVersion} · downloaded";
 
     public IReadOnlyList<string> Highlights =>
         ReleaseNotesFormatter.GetHighlights(_service.Release?.Notes ?? string.Empty, MaxHighlights);
@@ -114,6 +130,7 @@ public sealed partial class UpdateViewModel : ObservableObject
     /// <summary>Short status for places that only have room for a hint; null when there is nothing to report.</summary>
     public string? Notice => _service.State switch
     {
+        UpdateState.Ready when HandsOver => $"Update {VersionText} downloaded",
         UpdateState.Ready => $"Update {VersionText} ready",
         UpdateState.Available or UpdateState.Downloading => $"Update {VersionText} available",
         _ => null,
@@ -121,6 +138,7 @@ public sealed partial class UpdateViewModel : ObservableObject
 
     public string? TrayActionText => _service.State switch
     {
+        UpdateState.Ready when HandsOver => $"Show update {VersionText}",
         UpdateState.Ready => $"Install update {VersionText}",
         UpdateState.Available => $"Download update {VersionText}",
         UpdateState.Downloading => $"Downloading update {VersionText} …",
@@ -165,9 +183,18 @@ public sealed partial class UpdateViewModel : ObservableObject
     private void CancelDownload() => _service.CancelDownload();
 
     [RelayCommand(CanExecute = nameof(IsReady))]
-    private void RestartAndInstall() => _service.RestartAndInstall();
+    private void RestartAndInstall()
+    {
+        _service.RestartAndInstall();
 
-    [RelayCommand(CanExecute = nameof(IsReady))]
+        // Whoever was brought to the download has seen that it is there; the card has said its piece.
+        if (HandsOver)
+        {
+            IsCardDismissed = true;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanInstallOnExit))]
     private void InstallOnExit()
     {
         _service.InstallOnExit = true;

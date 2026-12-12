@@ -13,11 +13,19 @@ public static class GitHubReleaseParser
     private const string TrustedDownloadPrefix = "https://github.com/" + Repository + "/releases/download/";
 
     /// <summary>Picks the highest version from the JSON returned by the GitHub "list releases" endpoint.</summary>
-    public static ReleaseInfo? SelectLatest(string releasesJson, bool includePrerelease, bool selfContained)
+    /// <param name="assetName">
+    /// Names the file of a release that fits the running copy, by its version and whether it brings its
+    /// runtime; left out, the archive for Windows, which Meerkat installs itself.
+    /// </param>
+    public static ReleaseInfo? SelectLatest(
+        string releasesJson,
+        bool includePrerelease,
+        bool selfContained,
+        Func<SemanticVersion, bool, string>? assetName = null)
     {
         using var document = JsonDocument.Parse(releasesJson);
         return document.RootElement.EnumerateArray()
-            .Select(release => ToReleaseInfo(release, includePrerelease, selfContained))
+            .Select(release => ToReleaseInfo(release, includePrerelease, selfContained, assetName ?? GetAssetName))
             .OfType<ReleaseInfo>()
             .OrderByDescending(release => release.Version)
             .FirstOrDefault();
@@ -26,7 +34,11 @@ public static class GitHubReleaseParser
     public static string GetAssetName(SemanticVersion version, bool selfContained) =>
         $"Meerkat-{version}-win-x64{(selfContained ? "-self-contained" : string.Empty)}.zip";
 
-    private static ReleaseInfo? ToReleaseInfo(JsonElement release, bool includePrerelease, bool selfContained)
+    private static ReleaseInfo? ToReleaseInfo(
+        JsonElement release,
+        bool includePrerelease,
+        bool selfContained,
+        Func<SemanticVersion, bool, string> nameAsset)
     {
         if (GetBoolean(release, "draft")
             || (GetBoolean(release, "prerelease") && !includePrerelease)
@@ -38,7 +50,7 @@ public static class GitHubReleaseParser
             return null;
         }
 
-        var assetName = GetAssetName(version, selfContained);
+        var assetName = nameAsset(version, selfContained);
         var asset = FindAsset(assets, assetName);
         var checksums = FindAsset(assets, ChecksumsFileName);
         if (asset is not { } archive || checksums is not { } checksumFile)

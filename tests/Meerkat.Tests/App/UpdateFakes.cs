@@ -100,6 +100,32 @@ internal sealed class FakeUpdateInstaller : IUpdateInstaller
     }
 }
 
+/// <summary>Stands in for a system that hands a download to the user instead of installing it.</summary>
+internal sealed class FakeUpdateHandOver(string downloadsDirectory) : IUpdateHandOver
+{
+    public bool IsSupported { get; set; }
+
+    public string Instruction => "Put the new one in place of the old one.";
+
+    public string DownloadsDirectory => downloadsDirectory;
+
+    public List<string> Shown { get; } = [];
+
+    public Exception? ShowFailure { get; set; }
+
+    public string AssetName(SemanticVersion version, bool selfContained) => $"Meerkat-{version}-test.pkg";
+
+    public void Show(string path)
+    {
+        if (ShowFailure is not null)
+        {
+            throw ShowFailure;
+        }
+
+        Shown.Add(path);
+    }
+}
+
 /// <summary>Wires an <see cref="UpdateService"/> to fakes and a throwaway directory.</summary>
 internal sealed class UpdateTestContext : IDisposable
 {
@@ -108,20 +134,24 @@ internal sealed class UpdateTestContext : IDisposable
 
     /// <param name="previousSession">Shares its files, standing in for an earlier run of the application.</param>
     /// <param name="signingKeys">Public keys built into the installed version.</param>
+    /// <param name="handsOver">True for a system that does not install a new version and hands the download over.</param>
     public UpdateTestContext(
         string installedVersion = "1.0.0",
         bool isSupported = true,
         UpdateTestContext? previousSession = null,
-        IReadOnlyList<string>? signingKeys = null)
+        IReadOnlyList<string>? signingKeys = null,
+        bool handsOver = false)
     {
         _ownsDirectory = previousSession is null;
         _directory = previousSession?._directory
             ?? Path.Combine(Path.GetTempPath(), "Meerkat.Tests", Guid.NewGuid().ToString("N"));
-        Installer.IsSupported = isSupported;
+        Installer.IsSupported = isSupported && !handsOver;
+        HandOver = new FakeUpdateHandOver(Path.Combine(_directory, "downloads")) { IsSupported = handsOver };
         Settings = new SettingsService(Path.Combine(_directory, "settings.json"));
         Service = new UpdateService(
             Feed,
             Installer,
+            HandOver,
             Settings,
             new UpdateEnvironment(FakeReleaseFeed.Parse(installedVersion), IsSelfContained: false, Path.Combine(_directory, "updates"), signingKeys),
             new ErrorLog(Path.Combine(_directory, "error.log")));
@@ -134,6 +164,11 @@ internal sealed class UpdateTestContext : IDisposable
     public FakeReleaseFeed Feed { get; } = new();
 
     public FakeUpdateInstaller Installer { get; } = new();
+
+    public FakeUpdateHandOver HandOver { get; }
+
+    /// <summary>Where a download that is handed over is put.</summary>
+    public string DownloadsDirectory => Path.Combine(_directory, "downloads");
 
     public SettingsService Settings { get; }
 

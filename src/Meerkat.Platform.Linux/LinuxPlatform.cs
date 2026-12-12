@@ -19,6 +19,7 @@ public static class LinuxPlatform
         services.AddSingleton<IAutostart>(_ => new XdgAutostart(LinuxApplication.ExecutablePath));
         services.AddSingleton<IPowerStatus>(_ => new LinuxPowerStatus());
         services.AddSingleton<IUpdateInstaller>(_ => new NoUpdateInstaller());
+        services.AddSingleton<IUpdateHandOver>(_ => ArchiveHandOver.ForCurrentProcess());
         services.AddSingleton<IInstallationRecord>(_ => new NoInstallationRecord());
         services.AddSingleton<IScreenCaptureExclusion>(_ => new NoScreenCaptureExclusion());
         services.AddSingleton<IMonitorNames>(_ => new NoMonitorNames());

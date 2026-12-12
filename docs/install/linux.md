@@ -27,8 +27,10 @@ what does not work there.
   `secret-tool` of libsecret. On Ubuntu that is the package `libsecret-tools`.
 - **Settings** and the error log are in `~/.config/Meerkat`, **plugins** in
   `~/.local/share/Meerkat/plugins`.
-- **Updates** are not installed by Meerkat itself: download the archive of the new release, or fetch
-  the source again and build it.
+- **Updates** are not installed by Meerkat itself. A Meerkat from an archive of a release tells you
+  when there is a new one and puts its archive into your folder for downloads, see
+  [Updates](../use/updates.md); one you built from the source is updated by fetching the source
+  again and building it.
 - **Shortcuts** are asked of the desktop. Where it grants none, bind keys of the desktop to what a
   running Meerkat can be told: `Meerkat toggle` opens or closes the panel, `Meerkat search` opens the
   action search. The entry in the start menu offers these as actions.

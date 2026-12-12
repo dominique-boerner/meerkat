@@ -101,17 +101,48 @@ public sealed class SettingsService : IWidgetSettingsStore, IDisposable
         {
             NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size,
         };
-        FileSystemEventHandler onChanged = (_, _) => _settleTimer?.Change(SettleTime, Timeout.InfiniteTimeSpan);
+        FileSystemEventHandler onChanged = (_, _) => Settle();
         _watcher.Changed += onChanged;
         _watcher.Created += onChanged;
-        _watcher.Renamed += (_, _) => _settleTimer?.Change(SettleTime, Timeout.InfiniteTimeSpan);
+        _watcher.Renamed += (_, _) => Settle();
         _watcher.EnableRaisingEvents = true;
     }
 
-    public void Dispose()
+    /// <summary>
+    /// Stops following the file. A change that was seen and not yet read is dropped, and nothing is
+    /// dispatched after this returns: whoever ends what the reload is dispatched to calls it first.
+    /// </summary>
+    public void StopWatching()
     {
         _watcher?.Dispose();
-        _settleTimer?.Dispose();
+        _watcher = null;
+        if (_settleTimer is not { } timer)
+        {
+            return;
+        }
+
+        _settleTimer = null;
+
+        // A reload that is being dispatched right now only posts, so waiting for it does not hang.
+        using var done = new ManualResetEvent(false);
+        if (timer.Dispose(done))
+        {
+            done.WaitOne(TimeSpan.FromSeconds(2));
+        }
+    }
+
+    public void Dispose() => StopWatching();
+
+    private void Settle()
+    {
+        try
+        {
+            _settleTimer?.Change(SettleTime, Timeout.InfiniteTimeSpan);
+        }
+        catch (ObjectDisposedException)
+        {
+            // The file changed while the watching was stopped: nobody reads it any more.
+        }
     }
 
     private bool TryRead(out OverlaySettings settings)

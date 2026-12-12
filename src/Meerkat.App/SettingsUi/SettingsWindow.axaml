@@ -1284,7 +1284,7 @@
                                                     IsVisible="{Binding HasUpdate}" />
                                             <StackPanel Orientation="Horizontal">
                                                 <Button Theme="{DynamicResource Overlay.PrimaryButton}"
-                                                        Content="Restart and install"
+                                                        Content="{Binding InstallActionText}"
                                                         Margin="0,0,8,0"
                                                         Command="{Binding RestartAndInstallCommand}"
                                                         IsVisible="{Binding IsInstallActionVisible}" />
@@ -1292,7 +1292,7 @@
                                                         Content="Install on exit"
                                                         Margin="0,0,8,0"
                                                         Command="{Binding InstallOnExitCommand}"
-                                                        IsVisible="{Binding IsReady}" />
+                                                        IsVisible="{Binding CanInstallOnExit}" />
                                                 <Button Theme="{DynamicResource Overlay.Button}"
                                                         Content="Cancel"
                                                         Margin="0,0,8,0"

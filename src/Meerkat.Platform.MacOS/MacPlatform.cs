@@ -18,6 +18,7 @@ public static class MacPlatform
         services.AddSingleton<IAutostart>(_ => new LaunchAgentAutostart(MacApplication.ExecutablePath, MacApplication.BundlePath));
         services.AddSingleton<IPowerStatus>(_ => new MacPowerStatus());
         services.AddSingleton<IUpdateInstaller>(_ => new NoUpdateInstaller());
+        services.AddSingleton<IUpdateHandOver>(_ => DiskImageHandOver.ForCurrentProcess());
         services.AddSingleton<IInstallationRecord>(_ => new NoInstallationRecord());
         services.AddSingleton<IScreenCaptureExclusion>(_ => new NoScreenCaptureExclusion());
         services.AddSingleton<IMonitorNames>(_ => new NoMonitorNames());

@@ -5,7 +5,8 @@ namespace Meerkat.Platform.Linux;
 
 /// <summary>
 /// Meerkat does not replace itself on Linux: how it got there differs, as a package, an AppImage or a
-/// folder, and each has its own way to be updated.
+/// folder, and each has its own way to be updated. A copy from an archive of a release is handed the
+/// archive of the new one, see <see cref="ArchiveHandOver"/>.
 /// </summary>
 internal sealed class NoUpdateInstaller : IUpdateInstaller
 {

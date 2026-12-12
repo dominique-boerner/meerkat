@@ -1,11 +1,13 @@
 using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using Meerkat.Platform;
 
 namespace Meerkat.App.Updates;
 
 /// <param name="handler">Answers the requests in place of the network; left out everywhere but in tests.</param>
-public sealed class GitHubReleaseFeed(HttpMessageHandler? handler = null) : IReleaseFeed, IDisposable
+/// <param name="assetName">Names the file of a release that fits the running copy; left out, the archive for Windows.</param>
+public sealed class GitHubReleaseFeed(HttpMessageHandler? handler = null, Func<SemanticVersion, bool, string>? assetName = null) : IReleaseFeed, IDisposable
 {
     private const string ReleasesUrl = "https://api.github.com/repos/" + GitHubReleaseParser.Repository + "/releases?per_page=30";
     private const int BufferSize = 81920;
@@ -15,7 +17,7 @@ public sealed class GitHubReleaseFeed(HttpMessageHandler? handler = null) : IRel
     public async Task<ReleaseInfo?> GetLatestAsync(bool includePrerelease, bool selfContained, CancellationToken cancellationToken)
     {
         var json = await GetTextAsync(ReleasesUrl, cancellationToken).ConfigureAwait(false);
-        return GitHubReleaseParser.SelectLatest(json, includePrerelease, selfContained);
+        return GitHubReleaseParser.SelectLatest(json, includePrerelease, selfContained, assetName);
     }
 
     public async Task DownloadAsync(string url, string destinationPath, IProgress<long> progress, CancellationToken cancellationToken)

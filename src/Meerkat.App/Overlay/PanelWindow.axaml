@@ -281,9 +281,9 @@
                                             Command="{Binding DismissCardCommand}" />
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,8,0">
                                         <Button Theme="{DynamicResource Overlay.PrimaryButton}"
-                                                Content="Restart and install"
+                                                Content="{Binding InstallActionText}"
                                                 Command="{Binding RestartAndInstallCommand}" />
-                                        <Button Content="On exit" Margin="8,0,0,0" Command="{Binding InstallOnExitCommand}" />
+                                        <Button Content="On exit" Margin="8,0,0,0" Command="{Binding InstallOnExitCommand}" IsVisible="{Binding CanInstallOnExit}" />
                                     </StackPanel>
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="{Binding CardTitle}" FontWeight="SemiBold" />
