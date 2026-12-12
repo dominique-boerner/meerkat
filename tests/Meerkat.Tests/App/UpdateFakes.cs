@@ -81,18 +81,21 @@ internal sealed class FakeUpdateInstaller : IUpdateInstaller
 
     public bool NeedsAdministrator { get; set; }
 
+    /// <summary>True for an installer that takes the file of a release as it is, such as a disk image.</summary>
+    public bool InstallsRelease { get; set; }
+
     public List<string> Installed { get; } = [];
 
     public Exception? InstallFailure { get; set; }
 
-    public void Install(string stagedExecutablePath)
+    public void Install(string stagedPath)
     {
         if (InstallFailure is not null)
         {
             throw InstallFailure;
         }
 
-        Installed.Add(stagedExecutablePath);
+        Installed.Add(stagedPath);
     }
 
     public void RemoveLeftovers()
@@ -135,18 +138,21 @@ internal sealed class UpdateTestContext : IDisposable
     /// <param name="previousSession">Shares its files, standing in for an earlier run of the application.</param>
     /// <param name="signingKeys">Public keys built into the installed version.</param>
     /// <param name="handsOver">True for a system that does not install a new version and hands the download over.</param>
+    /// <param name="installsRelease">True for a system that installs the file of a release as it is, and hands it over where it cannot.</param>
     public UpdateTestContext(
         string installedVersion = "1.0.0",
         bool isSupported = true,
         UpdateTestContext? previousSession = null,
         IReadOnlyList<string>? signingKeys = null,
-        bool handsOver = false)
+        bool handsOver = false,
+        bool installsRelease = false)
     {
         _ownsDirectory = previousSession is null;
         _directory = previousSession?._directory
             ?? Path.Combine(Path.GetTempPath(), "Meerkat.Tests", Guid.NewGuid().ToString("N"));
         Installer.IsSupported = isSupported && !handsOver;
-        HandOver = new FakeUpdateHandOver(Path.Combine(_directory, "downloads")) { IsSupported = handsOver };
+        Installer.InstallsRelease = installsRelease;
+        HandOver = new FakeUpdateHandOver(Path.Combine(_directory, "downloads")) { IsSupported = handsOver || installsRelease };
         Settings = new SettingsService(Path.Combine(_directory, "settings.json"));
         Service = new UpdateService(
             Feed,

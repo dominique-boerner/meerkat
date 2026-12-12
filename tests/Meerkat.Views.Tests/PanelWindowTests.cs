@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.Input;
 using Meerkat.Abstractions;
 using Meerkat.App.Overlay;
 using Meerkat.Platform;
+using Meerkat.Tests.App;
 
 namespace Meerkat.Views.Tests;
 
@@ -653,6 +654,29 @@ public class PanelWindowTests
             Headless.Settle();
         }
     }
+
+    // Why an installation failed takes a sentence or two: cut off after the first words it would say nothing.
+    [Fact]
+    public Task TheCardOfAnUpdate_SaysAllOfIt_OverAsManyLinesAsItTakes() => Headless.Run(async () =>
+    {
+        using var updates = new UpdateTestContext(installsRelease: true);
+        updates.Feed.Latest = FakeReleaseFeed.CreateRelease("1.1.0");
+        await updates.Service.CheckAsync(userInitiated: false);
+        updates.Installer.InstallFailure = new InvalidOperationException("The new app is signed by ZZZZZ99999, the one that runs by ABCDE12345. It was not installed.");
+        updates.ViewModel.RestartAndInstallCommand.Execute(null);
+
+        var viewModel = new PanelViewModel { Update = updates.ViewModel };
+        viewModel.AddWidget(Entry("Docker", "containers", "6/6"));
+        var window = new PanelWindow(new NoOverlayWindows(), new FakeSystemAnimations { AreEnabled = false }) { DataContext = viewModel };
+        window.Place(Placement(1, 0), WorkingArea, 1);
+        window.Open();
+        Headless.Settle();
+
+        var said = window.All<TextBlock>().Single(text => text.IsEffectivelyVisible && text.Text == updates.ViewModel.CardSubtitle);
+        Assert.Contains("ZZZZZ99999", said.Text, StringComparison.Ordinal);
+        Assert.True(said.TextLayout.TextLines.Count > 1);
+        Assert.DoesNotContain(said.TextLayout.TextLines, line => line.HasCollapsed);
+    });
 
     private static List<Button> Tabs(PanelWindow window) =>
         window.All<Button>().Where(button => button.Classes.Contains("tab")).ToList();

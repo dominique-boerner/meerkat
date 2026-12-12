@@ -12,8 +12,18 @@ public interface IUpdateInstaller
     /// </summary>
     bool NeedsAdministrator => false;
 
-    /// <summary>Puts the staged executable in place of the installed one.</summary>
-    void Install(string stagedExecutablePath);
+    /// <summary>
+    /// True where <see cref="Install"/> takes the file of a release as it was downloaded, such as the
+    /// disk image for macOS, which <see cref="IUpdateHandOver.AssetName"/> names. False where it takes
+    /// the executable that was unpacked from the archive for Windows.
+    /// </summary>
+    bool InstallsRelease => false;
+
+    /// <summary>
+    /// Puts the new version in place of the installed one.
+    /// </summary>
+    /// <param name="stagedPath">The new executable, or the file of the release where <see cref="InstallsRelease"/> is true.</param>
+    void Install(string stagedPath);
 
     /// <summary>Removes what a previous installation left behind.</summary>
     void RemoveLeftovers();

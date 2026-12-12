@@ -66,21 +66,27 @@ public sealed partial class UpdateService(
     [ObservableProperty]
     private bool _installOnExit;
 
+    /// <summary>
+    /// True where Meerkat does not put a new version in place itself: it downloads the file of the
+    /// release, checks it, and puts it into the folder for downloads of the user. It becomes true
+    /// as well where Meerkat tried to install the file of a release and could not.
+    /// </summary>
+    [ObservableProperty]
+    private bool _handsOver = CanHandOver(installer, handOver, environment);
+
     /// <summary>Raised after the new executable is in place and the application should restart.</summary>
     public event EventHandler? RestartRequested;
 
     public SemanticVersion InstalledVersion => environment.InstalledVersion;
 
-    /// <summary>
-    /// True where Meerkat does not put a new version in place itself: it downloads the file of the
-    /// release, checks it, and puts it into the folder for downloads of the user.
-    /// </summary>
-    public bool HandsOver { get; } = CanHandOver(installer, handOver, environment);
-
     /// <summary>What the user does with a download that was handed over, in a sentence.</summary>
     public string HandOverInstruction => HandsOver ? handOver.Instruction : string.Empty;
 
     private bool RequiresSignature => environment.SigningKeys is { Count: > 0 };
+
+    // Where the installer takes the file of a release as it is, such as a disk image, and not what the
+    // archive for Windows unpacks to. Which file that is, is what the hand-over knows.
+    private bool InstallsRelease => !HandsOver && installer.IsSupported && installer.InstallsRelease && handOver.IsSupported;
 
     /// <summary>True where installing makes Windows ask for administrator rights.</summary>
     public bool NeedsAdministrator => !HandsOver && _needsAdministrator.Value;
@@ -284,8 +290,38 @@ public sealed partial class UpdateService(
         catch (Exception exception)
         {
             errorLog.Write("Installing the update failed", exception);
+            if (InstallsRelease && TryHandOver(_stagedExecutable, exception.Message))
+            {
+                return false;
+            }
+
             ErrorMessage = $"The update could not be installed: {exception.Message}";
             State = UpdateState.Failed;
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// The file of the release that Meerkat could not install is good all the same: it goes into the
+    /// folder for downloads, and from then on this copy hands its downloads over.
+    /// </summary>
+    private bool TryHandOver(string staged, string reason)
+    {
+        try
+        {
+            var downloads = handOver.DownloadsDirectory;
+            Directory.CreateDirectory(downloads);
+            var handedOver = Path.Combine(downloads, Path.GetFileName(staged));
+            File.Move(staged, handedOver, overwrite: true);
+            _stagedExecutable = handedOver;
+            InstallOnExit = false;
+            HandsOver = true;
+            ErrorMessage = $"Meerkat could not install the update itself: {reason} The download is in your folder for downloads. {handOver.Instruction}";
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            errorLog.Write("Handing over the update that could not be installed failed", exception);
             return false;
         }
     }
@@ -321,6 +357,13 @@ public sealed partial class UpdateService(
             File.Move(archivePath, handedOver, overwrite: true);
             await WriteMarkerAsync(directory, expectedHash, cancellationToken).ConfigureAwait(false);
             return handedOver;
+        }
+
+        if (InstallsRelease)
+        {
+            // The installer takes the file as the release has it, and judges what is in it by itself.
+            await WriteMarkerAsync(directory, expectedHash, cancellationToken).ConfigureAwait(false);
+            return archivePath;
         }
 
         var extractedDirectory = Path.Combine(directory, ExtractedDirectoryName);
@@ -380,6 +423,24 @@ public sealed partial class UpdateService(
         if (HandsOver)
         {
             return FindHandedOverDownload(release, marker);
+        }
+
+        if (InstallsRelease)
+        {
+            var file = Path.Combine(directory, release.AssetName);
+            if (File.Exists(marker) && File.Exists(file) && (!RequiresSignature || File.ReadLines(marker).Contains(SignedMark)))
+            {
+                return file;
+            }
+
+            // An earlier session could not install it and handed it over: it is not fetched and tried again.
+            if (FindHandedOverDownload(release, marker) is { } handedOver)
+            {
+                HandsOver = true;
+                return handedOver;
+            }
+
+            return null;
         }
 
         var executable = Path.Combine(directory, ExtractedDirectoryName, StagedUpdate.ExecutableName);

@@ -17,7 +17,7 @@ public static class MacPlatform
         services.AddSingleton<IWidgetSecretStore>(_ => new KeychainSecretStore());
         services.AddSingleton<IAutostart>(_ => new LaunchAgentAutostart(MacApplication.ExecutablePath, MacApplication.BundlePath));
         services.AddSingleton<IPowerStatus>(_ => new MacPowerStatus());
-        services.AddSingleton<IUpdateInstaller>(_ => new NoUpdateInstaller());
+        services.AddSingleton<IUpdateInstaller>(_ => AppBundleInstaller.ForCurrentProcess());
         services.AddSingleton<IUpdateHandOver>(_ => DiskImageHandOver.ForCurrentProcess());
         services.AddSingleton<IInstallationRecord>(_ => new NoInstallationRecord());
         services.AddSingleton<IScreenCaptureExclusion>(_ => new NoScreenCaptureExclusion());

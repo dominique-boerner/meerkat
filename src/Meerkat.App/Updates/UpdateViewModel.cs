@@ -107,7 +107,8 @@ public sealed partial class UpdateViewModel : ObservableObject
 
     public string CardTitle => HandsOver ? $"Meerkat {VersionText} is downloaded" : $"Meerkat {VersionText} is ready";
 
-    public string CardSubtitle => HandsOver ? _service.HandOverInstruction : $"Installed: {_service.InstalledVersion} · downloaded";
+    // As in the status: what went wrong stands in place of what to do with the download.
+    public string CardSubtitle => HandsOver ? _service.ErrorMessage ?? _service.HandOverInstruction : $"Installed: {_service.InstalledVersion} · downloaded";
 
     public IReadOnlyList<string> Highlights =>
         ReleaseNotesFormatter.GetHighlights(_service.Release?.Notes ?? string.Empty, MaxHighlights);
@@ -185,10 +186,12 @@ public sealed partial class UpdateViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(IsReady))]
     private void RestartAndInstall()
     {
+        // Asked before: an installation that fails hands the download over too, and the card has to say so.
+        var showsTheDownload = HandsOver;
         _service.RestartAndInstall();
 
         // Whoever was brought to the download has seen that it is there; the card has said its piece.
-        if (HandsOver)
+        if (showsTheDownload)
         {
             IsCardDismissed = true;
         }

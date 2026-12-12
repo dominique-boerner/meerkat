@@ -287,7 +287,8 @@
                                     </StackPanel>
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="{Binding CardTitle}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{Binding CardSubtitle}" Theme="{DynamicResource Overlay.Hint}" />
+                                        <!-- Wrapped: why an installation failed is more than a line, and cut off it says nothing. -->
+                                        <TextBlock Text="{Binding CardSubtitle}" Theme="{DynamicResource Overlay.Hint}" TextWrapping="Wrap" TextTrimming="None" />
                                     </StackPanel>
                                 </DockPanel>
                             </Border>

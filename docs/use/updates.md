@@ -1,6 +1,6 @@
 # Updates
 
-Meerkat looks for new versions on Windows, Linux and macOS. On Windows it installs them itself, with your consent; on Linux and macOS it downloads the new release and you put it in place.
+Meerkat looks for new versions on Windows, Linux and macOS. On Windows and macOS it installs them itself, with your consent; on Linux it downloads the new release and you put it in place.
 
 On Windows, Meerkat keeps itself up to date. At startup and once a day it asks the GitHub API for the releases of
 this repository, downloads a newer version in the background and verifies it against the published
@@ -27,9 +27,24 @@ A Meerkat that was installed with the setup updates itself the same way, and the
 version Windows lists under *Installed apps*. A package manager that reads the version from there
 therefore sees what is installed, and running a newer setup over it works as well.
 
-## On Linux and macOS
+## On macOS
 
-Meerkat looks for a new version the same way, at startup and once a day, and shows the same hint,
+A Meerkat that was installed from the disk image of a release updates itself as on Windows: it
+downloads the disk image for your processor, verifies it against the published checksum and its
+signature, and offers *Restart and install* and *Install on exit*. To install, it opens the disk
+image, checks the app in it, puts it in place of the one that runs and starts it. The app is only
+taken when its signature is valid and from the same Developer ID team as the one that runs, so the
+keychain goes on handing Meerkat its secrets without asking.
+
+Where Meerkat cannot do that, it hands the disk image to you as described [below](#where-meerkat-hands-the-download-over):
+when the app lies in a folder you may not write to, as *Applications* is for an account that is no
+administrator, and when installing fails. The card in the panel and the *About* page then say what
+went wrong. Meerkat does not ask for the password of an administrator.
+
+## Where Meerkat hands the download over
+
+On Linux, and on macOS in the cases above, Meerkat looks for a new version the same way, at
+startup and once a day, and shows the same hint,
 the same dot and the release notes. It does not put the new version in place itself. It downloads
 the file of the release that fits your copy, verifies it against the published checksum and its
 signature as on Windows, and puts it into your folder for downloads:
@@ -84,5 +99,7 @@ press *Update* for it once.
 
 A Meerkat that was built from the source does not look for new versions, and the *About* page says
 so. That is a copy that runs from its build folder with `Meerkat.dll` beside the program, on macOS
-one that runs outside an app, and on Linux an AppImage. It is updated the way it got there, such as
+one that runs outside an app, and on Linux an AppImage. An app for macOS that you built yourself
+is signed ad hoc and not by the author: it is told about a new release and handed its disk image,
+and does not replace itself. It is updated the way it got there, such as
 by fetching the source again and building it.
