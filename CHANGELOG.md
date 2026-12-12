@@ -38,6 +38,10 @@ The section of a version becomes the text of its GitHub release and is what Meer
   Meerkat so, and *Hide* folds them away again. A plugin whose code could not be read says so. One
   in which nothing needs your trust has no such line in its row; its page still offers *What
   Meerkat found*.
+- Linux: a Meerkat that was unpacked from the archive of a release installs its updates itself, as
+  on Windows. It takes the program out of the archive it downloaded, puts it in place of the one
+  that runs and starts it. Where it may not write to its folder, it hands the archive over as
+  described below; it does not ask for `sudo`.
 - macOS: Meerkat installs its updates itself, as on Windows. It opens the disk image it downloaded,
   takes the app in it only if its signature is valid and from the same Developer ID team as the one
   that runs, puts it in place and starts it. Where it cannot write to the folder of the app, or

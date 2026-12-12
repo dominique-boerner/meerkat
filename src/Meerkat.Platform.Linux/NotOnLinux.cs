@@ -4,9 +4,8 @@ namespace Meerkat.Platform.Linux;
 // has for a system that cannot do it, so the shell needs no word about Linux.
 
 /// <summary>
-/// Meerkat does not replace itself on Linux: how it got there differs, as a package, an AppImage or a
-/// folder, and each has its own way to be updated. A copy from an archive of a release is handed the
-/// archive of the new one, see <see cref="ArchiveHandOver"/>.
+/// For a system where Meerkat does not replace itself. On Linux the program of a release does, see
+/// <see cref="ArchiveInstaller"/>; this stands in where a test needs an installer that cannot.
 /// </summary>
 internal sealed class NoUpdateInstaller : IUpdateInstaller
 {
