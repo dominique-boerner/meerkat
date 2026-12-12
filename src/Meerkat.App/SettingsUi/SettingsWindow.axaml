@@ -306,6 +306,30 @@
             <Setter Property="FontSize" Value="16" />
             <Setter Property="Foreground" Value="{DynamicResource Overlay.Accent}" />
         </Style>
+        <!-- What a plugin can do, as the question before it is installed lists it. -->
+        <Style Selector="TextBlock.ability">
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="FontWeight" Value="Medium" />
+        </Style>
+        <Style Selector="TextBlock.ability.quiet">
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+        </Style>
+        <Style Selector="TextBlock.unread">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+        <Style Selector="Border.new">
+            <Setter Property="Background" Value="{DynamicResource Overlay.Accent}" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="5,0" />
+            <Setter Property="Margin" Value="8,1,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.new > TextBlock">
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.SurfaceSolid}" />
+        </Style>
         <Style Selector="Border.chip">
             <Setter Property="Background" Value="{DynamicResource Overlay.Hover}" />
             <Setter Property="CornerRadius" Value="4" />
@@ -1363,6 +1387,118 @@
                     Margin="0,0,14,0"
                     Background="Transparent"
                     Cursor="SizeNorthSouth" />
+            <!--
+              What Meerkat asks before it puts a plugin in place, over the page: where the plugin is from,
+              and what Meerkat found in its code. Nothing in it can be switched off; it is what was found.
+            -->
+            <Border Name="PluginQuestion"
+                    Grid.RowSpan="2"
+                    Background="#A6000000"
+                    DataContext="{Binding Registry}"
+                    IsVisible="{Binding Question, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+                <Border DataContext="{Binding Question}"
+                        Width="540"
+                        MaxHeight="600"
+                        Margin="24"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Background="{DynamicResource Overlay.SurfaceSolid}"
+                        BorderBrush="{DynamicResource Overlay.Border}"
+                        BorderThickness="1"
+                        CornerRadius="12"
+                        Padding="24,22">
+                    <Border.DataTemplates>
+                        <DataTemplate DataType="local:PluginAbilityLine">
+                            <DockPanel Margin="0,5">
+                                <Panel DockPanel.Dock="Left" Width="18" Margin="0,2,10,0" VerticalAlignment="Top">
+                                    <!-- A triangle for what reaches for sign-ins, machines, the system or what the user wrote; a dot for the rest. -->
+                                    <Path IsVisible="{Binding IsSensitive}"
+                                          Width="15"
+                                          Height="14"
+                                          Stretch="Uniform"
+                                          Stroke="{DynamicResource Overlay.Warning}"
+                                          StrokeThickness="1.4"
+                                          StrokeJoin="Round"
+                                          StrokeLineCap="Round"
+                                          Data="M8 1.5 L15 14 L1 14 Z M8 6 L8 9.5 M8 11.6 L8 11.7" />
+                                    <Ellipse IsVisible="{Binding !IsSensitive}" Width="5" Height="5" Margin="0,5,0,0" Stroke="{DynamicResource Overlay.TextMuted}" StrokeThickness="1" />
+                                </Panel>
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Classes="ability" Classes.quiet="{Binding !IsSensitive}" Text="{Binding Text}" TextWrapping="Wrap" />
+                                        <Border Classes="new" IsVisible="{Binding IsNew}">
+                                            <TextBlock Text="NEW" />
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Theme="{DynamicResource Overlay.Hint}" Margin="0,2,0,0" Text="{Binding Detail}" TextWrapping="Wrap" TextTrimming="None" IsVisible="{Binding HasDetail}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </DataTemplate>
+                    </Border.DataTemplates>
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,18,0,0">
+                            <Button Name="QuestionCancel" Theme="{DynamicResource Overlay.Button}" Content="{Binding CancelText}" Command="{Binding CancelCommand}" />
+                            <Button Name="QuestionConfirm" Theme="{DynamicResource Overlay.PrimaryButton}" Content="{Binding ConfirmText}" Command="{Binding ConfirmCommand}" />
+                        </StackPanel>
+                        <ScrollViewer>
+                            <StackPanel>
+                                <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                                    <TextBlock Classes="fine" Text="{Binding Byline}" VerticalAlignment="Center" />
+                                    <Button Theme="{StaticResource ActionLink}"
+                                            Classes="strong"
+                                            Margin="8,0,0,0"
+                                            Content="{Binding RepositoryText}"
+                                            ToolTip.Tip="{Binding Repository}"
+                                            Command="{Binding OpenCommand}"
+                                            IsVisible="{Binding HasRepository}" />
+                                </StackPanel>
+                                <TextBlock Name="QuestionIntro"
+                                           Margin="0,16,0,8"
+                                           Text="{Binding Intro}"
+                                           TextWrapping="Wrap"
+                                           Classes.unread="{Binding !WasRead}" />
+                                <ItemsControl Name="QuestionSensitive" ItemsSource="{Binding Sensitive}" Focusable="False" IsVisible="{Binding HasSensitive}" />
+                                <Border Height="1" Margin="0,8" Background="{DynamicResource Overlay.Border}" IsVisible="{Binding HasBoth}" />
+                                <ItemsControl Name="QuestionQuiet" ItemsSource="{Binding Quiet}" Focusable="False" IsVisible="{Binding HasQuiet}" />
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0" IsVisible="{Binding OffersAll}">
+                                    <TextBlock Classes="fine" Text="Everything else stays as before." VerticalAlignment="Center" />
+                                    <Button Theme="{StaticResource ActionLink}" Classes="strong" Margin="6,0,0,0" Content="Show all" Command="{Binding ShowAllCommand}" />
+                                </StackPanel>
+                                <Button Theme="{StaticResource ActionLink}"
+                                        Classes="strong"
+                                        HorizontalAlignment="Left"
+                                        Margin="0,10,0,0"
+                                        Content="{Binding DetailsText}"
+                                        Command="{Binding ToggleDetailsCommand}"
+                                        IsVisible="{Binding HasDetails}" />
+                                <!-- For who wants to check: the types and members Meerkat saw, and the libraries of the plugin that do the same. -->
+                                <Border Name="QuestionDetails"
+                                        Margin="0,8,0,0"
+                                        BorderBrush="{DynamicResource Overlay.Border}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="12,6"
+                                        IsVisible="{Binding ShowsDetails}">
+                                    <ItemsControl ItemsSource="{Binding Details}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="local:PluginAbilityLine">
+                                                <Grid ColumnDefinitions="110,*" Margin="0,5">
+                                                    <TextBlock Text="{Binding Chip}" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="11.5" FontWeight="SemiBold" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Evidence}" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="11.5" Foreground="{DynamicResource Overlay.TextMuted}" TextWrapping="Wrap" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Border>
+                                <Border Name="QuestionWarning" Margin="0,14,0,0" Background="{DynamicResource Overlay.Hover}" CornerRadius="8" Padding="12,9" IsVisible="{Binding Warns}">
+                                    <TextBlock Text="Plugins run with your rights. Install only plugins you trust." TextWrapping="Wrap" />
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+            </Border>
             <Border Name="ResizeCorner"
                     Grid.Row="1"
                     Width="14"

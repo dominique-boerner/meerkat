@@ -31,6 +31,13 @@ public sealed partial class ListedPluginViewModel : ObservableObject
     [ObservableProperty]
     private string? _error;
 
+    /// <summary>
+    /// What Meerkat asks before it puts the plugin in place, once it was fetched and looked into; null
+    /// while nothing is asked.
+    /// </summary>
+    [ObservableProperty]
+    private PluginQuestionViewModel? _question;
+
     /// <param name="plugin">An entry of the list, which has a repository.</param>
     /// <param name="installedVersion">The version that is installed, as far as it is known.</param>
     /// <param name="platform">The system Meerkat runs on, as the registry names it.</param>
@@ -121,12 +128,12 @@ public sealed partial class ListedPluginViewModel : ObservableObject
     public string InstallText => IsNewer ? "Update" : "Install";
 
     /// <summary>
-    /// Said at the button, which fetches at once: where it is fetched from, that it can still be taken
-    /// back, and that nobody vouches for it. Nothing of a plugin runs before Meerkat restarts.
+    /// Said at the button: where the plugin is fetched from, that Meerkat looks into it and asks
+    /// before anything is put in place, and that it can still be taken back after that.
     /// </summary>
     public string InstallTip =>
-        $"Fetches {Name}{(Version is null ? null : " " + Version)} from {_plugin.Download?.Url.Host}. It moves in when Meerkat restarts; until then you can undo it. " +
-        "A plugin runs with your permissions, and nobody reviewed this one. Read its source first.";
+        $"Fetches {Name}{(Version is null ? null : " " + Version)} from {_plugin.Download?.Url.Host} and looks into its code. " +
+        "Meerkat says what it found and asks before it puts the plugin in place. It moves in when Meerkat restarts; until then you can undo it.";
 
     public string Waiting => IsNewer ? "Is updated when Meerkat restarts." : "Is installed when Meerkat restarts.";
 
@@ -149,7 +156,33 @@ public sealed partial class ListedPluginViewModel : ObservableObject
         IsInstalling = true;
         try
         {
-            await _installer.StageAsync(_plugin, _list, cancellationToken);
+            // Fetched and looked into, and nothing of it is put in place before the user said so.
+            var fetched = await _installer.FetchAsync(_plugin, _list, cancellationToken);
+            var question = new PluginQuestionViewModel(
+                Name,
+                Version,
+                Author,
+                Repository.ToString(),
+                fetched.Found,
+                IsNewer ? _installer.InstalledFindings(_plugin.Id) : null,
+                () => _open(Repository));
+            if (question.IsNeeded)
+            {
+                Question = question;
+                try
+                {
+                    if (!await question.Answer.WaitAsync(cancellationToken))
+                    {
+                        return;
+                    }
+                }
+                finally
+                {
+                    Question = null;
+                }
+            }
+
+            _installer.Stage(fetched);
             IsStaged = true;
         }
         catch (PluginInstallException exception)
@@ -536,6 +569,9 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
     /// <summary>True while a plugin that was fetched waits for Meerkat to start again.</summary>
     public bool NeedsRestart => _cards.Any(card => card.IsStaged);
 
+    /// <summary>What is asked about a plugin that was fetched, before it is put in place; null while nothing is asked.</summary>
+    public PluginQuestionViewModel? Question => _cards.Select(card => card.Question).FirstOrDefault(question => question is not null);
+
     /// <summary>True once a list was found at the address that was typed, and not before.</summary>
     public bool CanAdd => FoundName is not null;
 
@@ -884,6 +920,11 @@ public sealed partial class PluginRegistryViewModel : ObservableObject
         {
             card.PropertyChanged += (_, e) =>
             {
+                if (e.PropertyName == nameof(ListedPluginViewModel.Question))
+                {
+                    OnPropertyChanged(nameof(Question));
+                }
+
                 if (e.PropertyName == nameof(ListedPluginViewModel.IsStaged))
                 {
                     OnPropertyChanged(nameof(NeedsRestart));

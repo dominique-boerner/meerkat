@@ -163,12 +163,20 @@ public sealed class PluginInstallerTests : IDisposable
         Assert.Equal("Install", card.InstallText);
         Assert.Equal("1.4.0", card.Version);
 
-        // One click fetches it: nothing of a plugin runs before the restart, and until then it can be undone.
-        Assert.StartsWith("Fetches Deploys 1.4.0 from example.org.", card.InstallTip, StringComparison.Ordinal);
+        // One click fetches it and looks into it; nothing is put in place before the user said so.
+        Assert.StartsWith("Fetches Deploys 1.4.0 from example.org", card.InstallTip, StringComparison.Ordinal);
         Assert.Empty(installer.Staged());
 
-        await card.InstallCommand.ExecuteAsync(null);
+        var installing = card.InstallCommand.ExecuteAsync(null);
 
+        Assert.Equal("Install “Deploys”?", card.Question!.Title);
+        Assert.Empty(installer.Staged());
+        Assert.False(card.CanInstall);
+
+        card.Question.ConfirmCommand.Execute(null);
+        await installing;
+
+        Assert.Null(card.Question);
         Assert.True(card.IsStaged);
         Assert.Null(card.Error);
         Assert.False(card.CanInstall);
@@ -244,8 +252,15 @@ public sealed class PluginInstallerTests : IDisposable
         registry.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
 
         var card = Assert.Single(registry.Listed);
-        await card.InstallCommand.ExecuteAsync(null);
+        var installing = card.InstallCommand.ExecuteAsync(null);
 
+        // The settings show what the card asks.
+        Assert.Same(card.Question, registry.Question);
+        Assert.Contains(nameof(PluginRegistryViewModel.Question), changes);
+        registry.Question!.ConfirmCommand.Execute(null);
+        await installing;
+
+        Assert.Null(registry.Question);
         Assert.True(registry.NeedsRestart);
         Assert.Contains(nameof(PluginRegistryViewModel.NeedsRestart), changes);
 
@@ -259,6 +274,76 @@ public sealed class PluginInstallerTests : IDisposable
 
         Assert.True(again.NeedsRestart);
         Assert.True(Assert.Single(again.Listed).IsStaged);
+    }
+
+    [Fact]
+    public async Task ACard_ThatIsAnsweredWithNo_PutsNothingInPlace()
+    {
+        var zip = Zip(("Acme.Deploys.dll", "assembly"));
+        var installer = new PluginInstaller(new Downloads(zip), Waiting);
+        var card = new ListedPluginViewModel(Entry("Acme.Deploys", zip), isInstalled: false, "windows", 2, _ => { }, installer: installer);
+
+        var installing = card.InstallCommand.ExecuteAsync(null);
+        card.Question!.CancelCommand.Execute(null);
+        await installing;
+
+        Assert.Null(card.Question);
+        Assert.False(card.IsStaged);
+        Assert.Null(card.Error);
+        Assert.True(card.CanInstall);
+        Assert.Empty(installer.Staged());
+        Assert.False(Directory.Exists(Waiting) && Directory.EnumerateFileSystemEntries(Waiting).Any());
+    }
+
+    // The sample plugin as a zip and as the folder of a plugin that is installed: the same code twice.
+    [Fact]
+    public async Task AnUpdateThatCanDoNoMore_IsNotAskedAbout_AndOneThatCanIs()
+    {
+        var sample = Path.Combine(AppContext.BaseDirectory, "plugins", "Meerkat.Plugins.Sample");
+        var zip = Zip(Directory.GetFiles(sample, "*.dll").Select(file => (Path.GetFileName(file), File.ReadAllBytes(file))).ToArray());
+        var entry = Entry("Meerkat.Plugins.Sample", zip);
+
+        var same = new PluginInstaller(new Downloads(zip), Waiting, pluginsDirectory: Path.GetDirectoryName(sample));
+        var card = new ListedPluginViewModel(entry, isInstalled: true, "windows", 2, _ => { }, installedVersion: "1.0.0", installer: same);
+        Assert.Equal("Update", card.InstallText);
+
+        await card.InstallCommand.ExecuteAsync(null);
+
+        Assert.True(card.IsStaged);
+
+        // Of the version that is installed nothing can be read, so everything the new one can do is new.
+        same.Discard(entry.Id);
+        var empty = Path.Combine(_root.Path, "installed");
+        Directory.CreateDirectory(Path.Combine(empty, entry.Id));
+        File.WriteAllText(Path.Combine(empty, entry.Id, entry.Id + ".dll"), "no assembly");
+        var more = new PluginInstaller(new Downloads(zip), Waiting, pluginsDirectory: empty);
+        card = new ListedPluginViewModel(entry, isInstalled: true, "windows", 2, _ => { }, installedVersion: "1.0.0", installer: more);
+
+        var installing = card.InstallCommand.ExecuteAsync(null);
+
+        var question = card.Question!;
+        Assert.Equal("Update “Deploys” to 1.4.0?", question.Title);
+        Assert.Equal(("Update", "Not now"), (question.ConfirmText, question.CancelText));
+        Assert.NotEmpty(question.Sensitive.Concat(question.Quiet));
+        Assert.All(question.Sensitive.Concat(question.Quiet), line => Assert.True(line.IsNew));
+        question.CancelCommand.Execute(null);
+        await installing;
+        Assert.False(card.IsStaged);
+    }
+
+    private static byte[] Zip(params (string Name, byte[] Content)[] files)
+    {
+        using var stream = new MemoryStream();
+        using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var (name, content) in files)
+            {
+                using var entry = archive.CreateEntry(name).Open();
+                entry.Write(content);
+            }
+        }
+
+        return stream.ToArray();
     }
 
     private static string Listed(string id, byte[] zip) =>

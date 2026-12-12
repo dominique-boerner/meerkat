@@ -11,6 +11,11 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ### Added
 
+- Before a plugin from the list is installed, Meerkat says what it can do. *Install* fetches the
+  plugin and reads from its code, without running any of it, what it reaches for: your accounts,
+  your machines over SSH, your notes, starting programs, native code, the network, files. Nothing
+  is put in place before you say so. An update asks only when the new version can do more than the
+  one you have. This holds for a plugin of any list, also one of your team.
 - For authors of plugins: a pull request that adds or changes an entry of the registry gets a
   report on the download the entry names, as a comment. It says whether the file is what the entry
   says, what is in it, what the plugin can do, where it is from, and whether Meerkat loads it; see
