@@ -1,0 +1,65 @@
+name: Comment on a plugin check
+
+# Leaves what "Check a plugin" found as a comment on its pull request. That workflow runs for the
+# pull request of somebody else and so may not write; this one runs for main, after it, and may.
+# It checks out nothing and runs nothing of the pull request: the reports are text, and are
+# treated as text.
+
+on:
+  workflow_run:
+    workflows: [Check a plugin]
+    types: [completed]
+
+permissions:
+  actions: read
+  pull-requests: write
+
+jobs:
+  comment:
+    name: Comment on the pull request
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch the reports
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --dir reports --pattern 'plugin-check-*'
+
+      # The number of the pull request comes from the run that is commented on, and so from somebody
+      # else: it has to be a number, and the pull request of that number has to be at the commit
+      # that was checked.
+      - name: Comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          number=$(tr -d '[:space:]' < reports/plugin-check-report/pull-request.txt)
+          if ! [[ "$number" =~ ^[0-9]{1,9}$ ]]; then
+            echo "The report names no pull request."; exit 1
+          fi
+
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number" --jq .head.sha)" != "$HEAD" ]; then
+            echo "Pull request $number is not at the commit that was checked; nothing is commented."; exit 0
+          fi
+
+          marker='<!-- plugin-check -->'
+          {
+            echo "$marker"
+            echo "# Check of the plugin"
+            echo
+            echo "What [the check]($RUN_URL) found for commit \`${HEAD:0:7}\`; it ended with \`$CONCLUSION\`. It decides nothing: this is what a review starts from. What it looks at is in \`registry/README.md\`."
+            echo
+            find reports -name '*.md' | sort -t/ -k3 | while read -r file; do cat "$file"; echo; done
+          } | head -c 60000 > body.md
+
+          # One comment, kept up to date, instead of one for every push.
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/issues/$number/comments" --paginate \
+            --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\")))][0].id // empty")
+          if [ -n "$existing" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$existing" -F body=@body.md --silent
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$number/comments" -F body=@body.md --silent
+          fi

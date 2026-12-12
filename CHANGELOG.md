@@ -11,6 +11,10 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ### Added
 
+- For authors of plugins: a pull request that adds or changes an entry of the registry gets a
+  report on the download the entry names, as a comment. It says whether the file is what the entry
+  says, what is in it, what the plugin can do, where it is from, and whether Meerkat loads it; see
+  `registry/README.md`.
 - A pin on the status bar, beside the gear, says whether Meerkat stays in front of other windows.
   Click it and other windows can cover the status bar and the panel; click it again and both are
   kept in front, as they were until now. The same switch is in the settings under *General*, as

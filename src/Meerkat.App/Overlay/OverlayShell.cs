@@ -449,7 +449,9 @@ public sealed class OverlayShell(
                     _paletteWindow is not null,
                     _settingsWindow is not null,
                     bar,
-                    _hostedWidgets.Count(hosted => hosted.IsActive));
+                    _hostedWidgets.Count(hosted => hosted.IsActive),
+                    [.. plugins.Plugins.Where(plugin => !plugin.IsDisabled && plugin.Problems.Count == 0).Select(plugin => plugin.Name)],
+                    [.. plugins.Plugins.SelectMany(plugin => plugin.Problems.Select(problem => $"{plugin.Name}: {problem}"))]);
             default:
                 return null;
         }
