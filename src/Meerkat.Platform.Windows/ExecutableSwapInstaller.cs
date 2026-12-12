@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Reflection;
 
 namespace Meerkat.Platform.Windows;
 
@@ -34,10 +35,19 @@ public sealed class ExecutableSwapInstaller(
 
     public static ExecutableSwapInstaller ForCurrentProcess()
     {
-        // A published single-file build has no separate application assembly next to the executable.
-        var isSingleFile = !File.Exists(Path.Combine(AppContext.BaseDirectory, "Meerkat.dll"));
-        return new ExecutableSwapInstaller(Environment.ProcessPath, isSingleFile);
+        // Asked of the program and not of its folder: a Meerkat.dll that was left there, by a build from
+        // the source that was once copied into it, says nothing about the program that runs.
+#pragma warning disable IL3000 // That the location is empty in a single file is what is asked here.
+        var location = (Assembly.GetEntryAssembly() ?? typeof(ExecutableSwapInstaller).Assembly).Location;
+#pragma warning restore IL3000
+        return new ExecutableSwapInstaller(Environment.ProcessPath, IsSingleFile(location));
     }
+
+    /// <summary>
+    /// True for a program that was published as a single file: its assemblies are inside the executable
+    /// and so have no location on disk.
+    /// </summary>
+    internal static bool IsSingleFile(string? assemblyLocation) => string.IsNullOrEmpty(assemblyLocation);
 
     /// <summary>
     /// Does the work of a program that was started with administrator rights only to put an update in
