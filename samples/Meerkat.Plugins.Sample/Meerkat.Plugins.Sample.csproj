@@ -1,10 +1,11 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="Version">
   <!--
     A widget that is not part of Meerkat but loaded from the plugins folder. A plugin of your own
     lives in its own repository and references the package instead of the project:
       <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="2.0.0" ExcludeAssets="runtime" />
   -->
   <PropertyGroup>
+    <!-- Its own version, also when a release builds everything with -p:Version of Meerkat. -->
     <Version>1.0.0</Version>
   </PropertyGroup>
   <ItemGroup>
