@@ -9,7 +9,7 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
-## [2.11.0] - 2026-12-13
+## [2.11.1] - 2026-12-13
 
 ### Added
 
