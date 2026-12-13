@@ -9,6 +9,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+## [2.11.0] - 2026-12-13
+
 ### Added
 
 - The author of a plugin can say what the plugin uses something for. Where Meerkat says that a plugin
