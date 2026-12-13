@@ -11,9 +11,9 @@
     <Platform>macos</Platform>
   </Platforms>
   <Contracts>2</Contracts>
-  <Version>0.1.0</Version>
+  <Version>0.2.0</Version>
   <Download>
-    <Url>https://github.com/dominique-boerner/consider-it-done/releases/download/v0.1.0/ConsiderItDone.Meerkat.zip</Url>
-    <Sha256>b9d31a1586de27af38747490771233a444b1ea28023425bbcd97b767e18d528a</Sha256>
+    <Url>https://github.com/dominique-boerner/consider-it-done/releases/download/v0.2.0/ConsiderItDone.Meerkat.zip</Url>
+    <Sha256>7adfd71e5a6fb4c0463d01c5f4fd3e5db7a77c4494da0181c01724f425f0c5a0</Sha256>
   </Download>
 </Plugin>
