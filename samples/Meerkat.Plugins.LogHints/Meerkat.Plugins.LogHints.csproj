@@ -1,10 +1,11 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="Version">
   <!--
     A plugin without a widget: it extends Meerkat with an action on what widgets report, which the
     widget that reports shows as a button. Install it with
       dotnet build samples/Meerkat.Plugins.LogHints -t:InstallPlugin
   -->
   <PropertyGroup>
+    <!-- Its own version, also when a release builds everything with -p:Version of Meerkat. -->
     <Version>0.1.0</Version>
   </PropertyGroup>
   <ItemGroup>

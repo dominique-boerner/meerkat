@@ -1,10 +1,11 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="Version">
   <!--
     A plugin without a widget: it adds actions to the menu of every machine, which the Server
     widget shows on the card of the machine. Nothing it does reaches a machine. Install it with
       dotnet build samples/Meerkat.Plugins.MachineDemo -t:InstallPlugin
   -->
   <PropertyGroup>
+    <!-- Its own version, also when a release builds everything with -p:Version of Meerkat. -->
     <Version>0.1.0</Version>
   </PropertyGroup>
   <ItemGroup>
