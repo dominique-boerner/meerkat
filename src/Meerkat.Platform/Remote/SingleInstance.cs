@@ -30,6 +30,24 @@ public sealed class SingleInstance : IDisposable
         _socketPath = socketPath;
     }
 
+    /// <summary>
+    /// Whether an instance has the place. The look holds the lock only while it opens it and builds no
+    /// socket, so that a Meerkat that starts at that moment is not kept from its place for longer.
+    /// </summary>
+    public static bool IsTaken(string socketPath)
+    {
+        try
+        {
+            using var lockFile = new FileStream(socketPath + ".lock", FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            return false;
+        }
+        catch (IOException exception)
+        {
+            // Where no Meerkat ever ran there is no lock, and the look leaves none behind.
+            return exception is not (FileNotFoundException or DirectoryNotFoundException);
+        }
+    }
+
     /// <summary>Takes the place of the running instance; null if another one has it.</summary>
     /// <exception cref="IOException">The socket cannot be created, for example because its path is too long.</exception>
     public static SingleInstance? TryAcquire(string socketPath)

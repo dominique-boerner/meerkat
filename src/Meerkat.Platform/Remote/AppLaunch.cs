@@ -41,20 +41,22 @@ public static class AppLaunch
             command = parsed;
         }
 
+        // Starting in order to quit, or to tell that nothing is shown yet, would be of no use to anybody. So
+        // these two look whether the place is taken and never take it. Taking it builds a socket, which
+        // takes some ten milliseconds: asked again and again while Meerkat starts, as the check of the
+        // start does, they held the place at each look that Meerkat has, and it ended as a second start.
+        var onlyAsks = command is RemoteCommand.Quit or RemoteCommand.Status;
+        if (onlyAsks && !SingleInstance.IsTaken(socketPath))
+        {
+            output.Write("Meerkat is not running.\n");
+            return new LaunchDecision(null, null, command == RemoteCommand.Status ? 1 : 0);
+        }
+
         for (var attempt = 1; ; attempt++)
         {
-            var instance = SingleInstance.TryAcquire(socketPath);
-            if (instance is not null)
+            if (!onlyAsks && SingleInstance.TryAcquire(socketPath) is { } instance)
             {
-                if (command is not (RemoteCommand.Quit or RemoteCommand.Status))
-                {
-                    return new LaunchDecision(instance, command, 0);
-                }
-
-                // Starting in order to quit, or to tell that nothing is shown yet, would be of no use to anybody.
-                instance.Dispose();
-                output.Write("Meerkat is not running.\n");
-                return new LaunchDecision(null, null, command == RemoteCommand.Status ? 1 : 0);
+                return new LaunchDecision(instance, command, 0);
             }
 
             if (command is { } requested)
@@ -70,8 +72,8 @@ public static class AppLaunch
             }
 
             // A second start without a command does nothing. But the place may be held by one who only
-            // asks whether Meerkat runs, which takes it for a moment: a start at that very moment must not
-            // give up for it. So the holder is asked, and only a Meerkat answers.
+            // asks whether Meerkat runs, which holds its lock for the moment of the look: a start at that
+            // very moment must not give up for it. So the holder is asked, and only a Meerkat answers.
             if (attempt == PlaceAttempts
                 || SingleInstance.TrySendAsync(socketPath, RemoteCommand.Status, HolderPatience).GetAwaiter().GetResult() is not null)
             {

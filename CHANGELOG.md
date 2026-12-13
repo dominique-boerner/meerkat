@@ -80,6 +80,11 @@ The section of a version becomes the text of its GitHub release and is what Meer
   where a build from the source was once copied into the folder; Meerkat then said "Updates are
   unavailable in this build" and never looked for a new version. Whether Meerkat can update itself
   is now asked of the program and not of its folder, and the setup removes such a file.
+- Meerkat no longer ends right after it was started, without a word, when it is asked for its
+  `status` or told to `quit` again and again while it starts, as a script does that waits for it.
+  Each of them took the place of the running Meerkat for a moment to see that it was free; a
+  Meerkat that looked for its place at three such moments took itself for a second start and
+  ended. They only look now.
 - Git: a workflow run on GitHub that failed is no longer listed, and no longer turns the status
   red, once a later run of the same workflow took its place on the branch. With *Only runs I
   triggered* Meerkat did not see the run that someone else started afterwards, so a failure of
