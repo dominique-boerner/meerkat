@@ -58,7 +58,8 @@ public sealed class AppLaunchTests : IDisposable
     [Fact]
     public async Task AStart_IsNotLostToOneWhoOnlyLooksWhetherMeerkatRuns()
     {
-        // What "status" does where nothing runs: it takes the place to see that it is free, and gives it back.
+        // One who asks whether Meerkat runs holds the lock of the place for the moment of its look. A
+        // whole place stands in for it here, held for longer than any look.
         var looking = SingleInstance.TryAcquire(Socket);
         Assert.NotNull(looking);
 
@@ -103,6 +104,29 @@ public sealed class AppLaunchTests : IDisposable
         // None of them kept the place.
         using var instance = SingleInstance.TryAcquire(Socket);
         Assert.NotNull(instance);
+    }
+
+    [Fact]
+    public void OneWhoOnlyAsks_LooksAtThePlaceAndDoesNotTakeIt()
+    {
+        // To take the place is to build its socket anew, in place of what was at its path. That takes
+        // long enough for a Meerkat that starts meanwhile to find its place held, and the check of the
+        // start, which asks again and again, held it at each look of that Meerkat until it gave up.
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(Socket, "left behind");
+
+        Assert.Equal((null, 1), Decision("status"));
+        Assert.Equal((null, 0), Decision("quit"));
+
+        Assert.Equal("left behind", File.ReadAllText(Socket));
+    }
+
+    [Fact]
+    public void OneWhoOnlyAsks_LeavesNothingBehindWhereNoMeerkatEverRan()
+    {
+        Assert.Equal((null, 1), Decision("status"));
+
+        Assert.False(Directory.Exists(_directory));
     }
 
     private (SingleInstance? Instance, int ExitCode) Decision(string argument)
