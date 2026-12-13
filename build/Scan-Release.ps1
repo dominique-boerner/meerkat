@@ -102,10 +102,17 @@ function Send-File([System.IO.FileInfo]$File) {
     try {
         $answer = Send-Request {
             $stream.Position = 0
-            $content = [System.Net.Http.MultipartFormDataContent]::new()
+            # Written out as a browser writes a form. What .NET writes by itself, the boundary in
+            # quotes, the name without them and the file name a second time as "filename*",
+            # VirusTotal answers with "Malformed multipart body".
+            $boundary = [guid]::NewGuid().ToString('N')
+            $content = [System.Net.Http.MultipartFormDataContent]::new($boundary)
+            $content.Headers.Remove('Content-Type') | Out-Null
+            $content.Headers.TryAddWithoutValidation('Content-Type', "multipart/form-data; boundary=$boundary") | Out-Null
             $part = [System.Net.Http.StreamContent]::new($stream)
             $part.Headers.ContentType = [System.Net.Http.Headers.MediaTypeHeaderValue]::new('application/octet-stream')
-            $content.Add($part, 'file', $File.Name)
+            $part.Headers.TryAddWithoutValidation('Content-Disposition', "form-data; name=`"file`"; filename=`"$($File.Name)`"") | Out-Null
+            $content.Add($part)
             $request = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Post, $address)
             $request.Content = $content
             $request
