@@ -15,18 +15,13 @@ public sealed record StatusBarPlacement(bool GrowsLeft, bool GrowsUp, Thickness 
     public const double DefaultX = 1;
     public const double DefaultY = 0;
 
-    /// <summary>The distance the bar, and the panel it grows into, keep from the left and right edge of the screen.</summary>
-    public const double HorizontalEdge = 16;
-
-    /// <summary>The distance they keep from the top and bottom edge.</summary>
-    public const double VerticalEdge = 12;
-
-    public static StatusBarPlacement Compute(double x, double y, Size area, Size bar)
+    /// <param name="gap">What the bar keeps free at the edges; the fractions travel between them.</param>
+    public static StatusBarPlacement Compute(double x, double y, Size area, Size bar, EdgeGap gap)
     {
         x = Normalize(x, DefaultX);
         y = Normalize(y, DefaultY);
-        var left = HorizontalEdge + (x * TravelX(area, bar));
-        var top = VerticalEdge + (y * TravelY(area, bar));
+        var left = gap.Horizontal + (x * TravelX(area, bar, gap));
+        var top = gap.Vertical + (y * TravelY(area, bar, gap));
 
         // The cards grow towards the middle of the screen, so they never leave it wherever the bar is.
         var growsLeft = x >= 0.5;
@@ -42,13 +37,13 @@ public sealed record StatusBarPlacement(bool GrowsLeft, bool GrowsUp, Thickness 
     }
 
     /// <summary>Turns the top left corner of the bar, as it is being dragged, back into the stored fractions.</summary>
-    public static (double X, double Y) FromBarPosition(Point topLeft, Size area, Size bar) => (
-        ToFraction(topLeft.X - HorizontalEdge, TravelX(area, bar), DefaultX),
-        ToFraction(topLeft.Y - VerticalEdge, TravelY(area, bar), DefaultY));
+    public static (double X, double Y) FromBarPosition(Point topLeft, Size area, Size bar, EdgeGap gap) => (
+        ToFraction(topLeft.X - gap.Horizontal, TravelX(area, bar, gap), DefaultX),
+        ToFraction(topLeft.Y - gap.Vertical, TravelY(area, bar, gap), DefaultY));
 
-    private static double TravelX(Size area, Size bar) => Math.Max(0, area.Width - bar.Width - (2 * HorizontalEdge));
+    private static double TravelX(Size area, Size bar, EdgeGap gap) => Math.Max(0, area.Width - bar.Width - (2 * gap.Horizontal));
 
-    private static double TravelY(Size area, Size bar) => Math.Max(0, area.Height - bar.Height - (2 * VerticalEdge));
+    private static double TravelY(Size area, Size bar, EdgeGap gap) => Math.Max(0, area.Height - bar.Height - (2 * gap.Vertical));
 
     private static double ToFraction(double offset, double travel, double fallback) =>
         travel > 0 ? Math.Clamp(offset / travel, 0, 1) : fallback;

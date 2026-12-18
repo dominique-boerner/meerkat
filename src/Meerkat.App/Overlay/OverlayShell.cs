@@ -690,6 +690,8 @@ public sealed class OverlayShell(
 
     private double WantedPanelWidth() => PanelPlacement.WantedWidth(settings.Current.EffectivePanelWidth, NeededPanelWidth());
 
+    private EdgeGap Gap => EdgeGap.For(settings.Current.KeepDistanceFromScreenEdges);
+
     private void ResizePanel(Size? size)
     {
         // On a page that needs more room than the others the drag began at that width, not at the general one.
@@ -804,7 +806,8 @@ public sealed class OverlayShell(
             settings.Current.StatusBarX,
             settings.Current.StatusBarY,
             ScreenGeometry.ToUnits(monitor.WorkingArea, monitor.Scaling),
-            BarSizeForPanel());
+            BarSizeForPanel(),
+            Gap);
         _panelGrab = InArea(cursor, monitor) - bar;
         _panelMoveFrom = monitor;
     }
@@ -830,7 +833,8 @@ public sealed class OverlayShell(
         var (x, y) = StatusBarPlacement.FromBarPosition(
             InArea(cursor, monitor) - grab,
             ScreenGeometry.ToUnits(monitor.WorkingArea, monitor.Scaling),
-            BarSizeForPanel());
+            BarSizeForPanel(),
+            Gap);
         settings.Current.StatusBarX = x;
         settings.Current.StatusBarY = y;
         _statusBarWindow.SetPosition(x, y);
@@ -1234,6 +1238,7 @@ public sealed class OverlayShell(
             _panelWindow.BarOpacity = _statusBarWindow.BarOpacity;
         }
 
+        _statusBarWindow.SetGap(Gap);
         _statusBarWindow.SetPosition(current.StatusBarX, current.StatusBarY);
         ApplyBounds();
         ApplyStatusBarChoice();
@@ -1435,7 +1440,8 @@ public sealed class OverlayShell(
                 new Rect((icon.X - area.X) / screen.Scaling, 0, icon.Width / screen.Scaling, icon.Height / screen.Scaling),
                 ScreenGeometry.ToUnits(area, screen.Scaling),
                 new Size(WantedPanelWidth(), current.EffectivePanelHeight),
-                OverlaySettings.MinimumPanelHeight);
+                OverlaySettings.MinimumPanelHeight,
+                Gap);
             _panelWindow.CanBeMoved = false;
             _panelWindow.Place(belowIcon, area, screen.Scaling);
             return;
@@ -1450,7 +1456,8 @@ public sealed class OverlayShell(
             ScreenGeometry.ToUnits(monitor.WorkingArea, monitor.Scaling),
             bar,
             new Size(WantedPanelWidth(), current.EffectivePanelHeight),
-            OverlaySettings.MinimumPanelHeight);
+            OverlaySettings.MinimumPanelHeight,
+            Gap);
         _panelWindow.Place(placement, monitor.WorkingArea, monitor.Scaling);
     }
 

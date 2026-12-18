@@ -9,6 +9,12 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Added
+
+- *Keep a distance from the screen edges* under *Advanced settings*. Switched off, the status bar,
+  its cards and the panel go right up to the edge of the screen. It is on until you switch it off,
+  so Meerkat looks as before.
+
 ## [2.11.1] - 2026-12-13
 
 ### Added

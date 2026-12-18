@@ -42,6 +42,7 @@ public partial class StatusBarWindow : Window
 
     private double _positionX = StatusBarPlacement.DefaultX;
     private double _positionY = StatusBarPlacement.DefaultY;
+    private EdgeGap _gap = EdgeGap.Standard;
     private PixelRect? _workingArea;
     private Size _barSize;
 
@@ -130,6 +131,13 @@ public partial class StatusBarWindow : Window
     {
         _positionX = x;
         _positionY = y;
+        ApplyPlacement();
+    }
+
+    /// <summary>What the bar and its cards keep free at the edges of the screen.</summary>
+    public void SetGap(EdgeGap gap)
+    {
+        _gap = gap;
         ApplyPlacement();
     }
 
@@ -281,7 +289,7 @@ public partial class StatusBarWindow : Window
             return;
         }
 
-        var placement = StatusBarPlacement.Compute(_positionX, _positionY, ScreenGeometry.ToUnits(workingArea, DesktopScaling), bar);
+        var placement = StatusBarPlacement.Compute(_positionX, _positionY, ScreenGeometry.ToUnits(workingArea, DesktopScaling), bar, _gap);
         var horizontal = placement.GrowsLeft ? HorizontalAlignment.Right : HorizontalAlignment.Left;
         Bar.HorizontalAlignment = horizontal;
         CardsPanel.HorizontalAlignment = horizontal;
@@ -292,7 +300,7 @@ public partial class StatusBarWindow : Window
         DockPanel.SetDock(CardsPanel, dock);
         CardsPanel.Margin = placement.GrowsUp ? new Thickness(0, -CardGap, 0, CardGap) : default;
 
-        var position = ScreenGeometry.PlaceStatusBar(_positionX, _positionY, workingArea, DesktopScaling, Group.Bounds.Size, bar);
+        var position = ScreenGeometry.PlaceStatusBar(_positionX, _positionY, workingArea, DesktopScaling, Group.Bounds.Size, bar, _gap);
         if (Position != position)
         {
             Position = position;
@@ -502,7 +510,7 @@ public partial class StatusBarWindow : Window
 
         // Where in the bar the pointer took it, in units: that is what stays the same on a monitor that
         // is scaled differently, where the bar has another size in pixels.
-        var bar = ScreenGeometry.BarTopLeft(_positionX, _positionY, ScreenGeometry.ToUnits(workingArea, DesktopScaling), _barSize);
+        var bar = ScreenGeometry.BarTopLeft(_positionX, _positionY, ScreenGeometry.ToUnits(workingArea, DesktopScaling), _barSize, _gap);
         _dragGrab = InArea(_dragStartCursor.Value, workingArea) - bar;
         _hasMoved = false;
     }
@@ -532,7 +540,8 @@ public partial class StatusBarWindow : Window
         (_positionX, _positionY) = StatusBarPlacement.FromBarPosition(
             InArea(cursor, workingArea) - _dragGrab,
             ScreenGeometry.ToUnits(workingArea, DesktopScaling),
-            _barSize);
+            _barSize,
+            _gap);
         ApplyPlacement();
     }
 

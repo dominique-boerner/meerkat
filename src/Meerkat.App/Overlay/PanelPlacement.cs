@@ -77,17 +77,18 @@ public sealed record PanelPlacement(Rect Bar, Rect Panel, PanelGrowth Growth, bo
     /// <param name="bar">The size of the bar.</param>
     /// <param name="wanted">The size the user gave the panel.</param>
     /// <param name="minimumHeight">Below this the pages no longer fit; the panel leaves the bar rather than be lower.</param>
-    public static PanelPlacement Compute(double x, double y, Size area, Size bar, Size wanted, double minimumHeight) =>
-        Compute(new Rect(ScreenGeometry.BarTopLeft(x, y, area, bar), bar), area, wanted, minimumHeight);
+    /// <param name="gap">What the panel keeps free at the edges of the working area, as the bar does.</param>
+    public static PanelPlacement Compute(double x, double y, Size area, Size bar, Size wanted, double minimumHeight, EdgeGap gap) =>
+        Compute(new Rect(ScreenGeometry.BarTopLeft(x, y, area, bar, gap), bar), area, wanted, minimumHeight, gap);
 
     /// <summary>The panel for a bar that is where it is, such as the icon of Meerkat in the menu bar of macOS.</summary>
     /// <param name="barRect">Where the panel grows out of, in units relative to the working area.</param>
-    public static PanelPlacement Compute(Rect barRect, Size area, Size wanted, double minimumHeight)
+    public static PanelPlacement Compute(Rect barRect, Size area, Size wanted, double minimumHeight, EdgeGap gap)
     {
         var bar = barRect.Size;
         var centre = barRect.Center;
 
-        var width = Math.Min(Math.Max(wanted.Width, bar.Width), Math.Max(bar.Width, area.Width - (2 * StatusBarPlacement.HorizontalEdge)));
+        var width = Math.Min(Math.Max(wanted.Width, bar.Width), Math.Max(bar.Width, area.Width - (2 * gap.Horizontal)));
         var growth = Math.Abs(centre.X - (area.Width / 2)) <= area.Width * CentreBand
             ? PanelGrowth.BothSides
             : centre.X > area.Width / 2 ? PanelGrowth.Left : PanelGrowth.Right;
@@ -97,14 +98,14 @@ public sealed record PanelPlacement(Rect Bar, Rect Panel, PanelGrowth Growth, bo
             PanelGrowth.Right => barRect.X,
             _ => centre.X - (width / 2),
         };
-        left = Clamp(left, StatusBarPlacement.HorizontalEdge, area.Width - StatusBarPlacement.HorizontalEdge - width);
+        left = Clamp(left, gap.Horizontal, area.Width - gap.Horizontal - width);
 
         // Towards the half with more room; a bar at the top grows down, one at the bottom up.
         var growsUp = centre.Y > area.Height / 2;
-        var room = growsUp ? barRect.Bottom - StatusBarPlacement.VerticalEdge : area.Height - StatusBarPlacement.VerticalEdge - barRect.Y;
-        var most = Math.Max(bar.Height, area.Height - (2 * StatusBarPlacement.VerticalEdge));
+        var room = growsUp ? barRect.Bottom - gap.Vertical : area.Height - gap.Vertical - barRect.Y;
+        var most = Math.Max(bar.Height, area.Height - (2 * gap.Vertical));
         var height = Math.Min(Math.Min(wanted.Height, most), Math.Max(room, Math.Min(minimumHeight, most)));
-        var top = Clamp(growsUp ? barRect.Bottom - height : barRect.Y, StatusBarPlacement.VerticalEdge, area.Height - StatusBarPlacement.VerticalEdge - height);
+        var top = Clamp(growsUp ? barRect.Bottom - height : barRect.Y, gap.Vertical, area.Height - gap.Vertical - height);
 
         return new PanelPlacement(barRect, new Rect(left, top, width, height), growth, growsUp) { Area = area };
     }

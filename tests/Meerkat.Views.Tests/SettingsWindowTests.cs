@@ -165,7 +165,7 @@ public sealed class SettingsWindowTests : IDisposable
         window.Click(window.FindControl<ToggleButton>("GeneralAdvanced")!);
         Assert.False(IsShown(window, "ShowStatusBar"));
         Assert.Contains("Bar opacity", Texts(window));
-        Assert.Contains("(2)", Texts(window));
+        Assert.Contains("(3)", Texts(window));
 
         // What the file says is kept for a session that has them again.
         viewModel.Opacity = 0.5;
@@ -181,7 +181,7 @@ public sealed class SettingsWindowTests : IDisposable
 
         var texts = Texts(window);
         Assert.Contains("Advanced settings", texts);
-        Assert.Contains("(3)", texts);
+        Assert.Contains("(4)", texts);
         Assert.DoesNotContain("Bar opacity", texts);
         Assert.DoesNotContain(texts, text => text?.EndsWith(" changed", StringComparison.Ordinal) == true);
         Assert.DoesNotContain(window.Visible<Ellipse>(), dot => dot.Classes.Contains("changed"));
@@ -217,6 +217,15 @@ public sealed class SettingsWindowTests : IDisposable
         window.Click(allSources);
         Assert.True(_updates.Settings.Current.AlwaysShowAllSources);
 
+        // For who wants the bar and the panel right up to the edge of the screen.
+        Assert.Contains("Keep a distance from the screen edges", texts);
+        var edges = window.FindControl<ToggleButton>("KeepDistanceFromScreenEdges")!;
+        edges.BringIntoView();
+        Headless.Settle(window);
+        Assert.True(edges.IsChecked);
+        window.Click(edges);
+        Assert.False(_updates.Settings.Current.KeepDistanceFromScreenEdges);
+
         // Opened, the page may be longer than the window; what is clicked has to be in view.
         var reset = window.FindControl<Button>("ResetGeneral")!;
         reset.BringIntoView();
@@ -225,6 +234,7 @@ public sealed class SettingsWindowTests : IDisposable
 
         Assert.Equal(0.9, _updates.Settings.Current.Opacity);
         Assert.False(_updates.Settings.Current.AlwaysShowAllSources);
+        Assert.True(_updates.Settings.Current.KeepDistanceFromScreenEdges);
         Assert.DoesNotContain("1 changed", Texts(window));
         Assert.DoesNotContain(window.Visible<Ellipse>(), dot => dot.Classes.Contains("changed"));
 

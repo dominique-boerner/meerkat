@@ -428,7 +428,7 @@ public class PanelWindowTests
     [InlineData(1, 520)]
     public Task TabsThatFindNoRoomInOneRow_GoOnInTheNext_AndAllCanBeChosen(double y, double width) => Headless.Run(() =>
     {
-        var placement = PanelPlacement.Compute(1, y, ScreenGeometry.ToUnits(WorkingArea, 1), Bar, new Size(width, 640), minimumHeight: 360);
+        var placement = PanelPlacement.Compute(1, y, ScreenGeometry.ToUnits(WorkingArea, 1), Bar, new Size(width, 640), minimumHeight: 360, gap: EdgeGap.Standard);
         var (window, viewModel, _) = Open(placement, ManyEntries());
         var root = window.FindControl<Control>("PanelRoot")!;
         var header = window.FindControl<Control>("Header")!;
@@ -474,7 +474,7 @@ public class PanelWindowTests
     public Task ChipsOfAnotherRow_StartInOneRow_AsTheBarHasThem(double y) => Headless.Run(() =>
     {
         var entries = Enumerable.Range(1, 9).Select(number => Entry($"Widget {number}", "page", $"{number}/9")).ToArray();
-        var placement = PanelPlacement.Compute(1, y, ScreenGeometry.ToUnits(WorkingArea, 1), Bar, new Size(520, 640), minimumHeight: 360);
+        var placement = PanelPlacement.Compute(1, y, ScreenGeometry.ToUnits(WorkingArea, 1), Bar, new Size(520, 640), minimumHeight: 360, gap: EdgeGap.Standard);
         var viewModel = new PanelViewModel();
         foreach (var entry in entries)
         {
@@ -514,7 +514,7 @@ public class PanelWindowTests
     [Fact]
     public Task DraggingATabToAnotherRow_MovesItThere_ButNotAmongTheTabsOfTheOtherKind() => Headless.Run(() =>
     {
-        var (window, viewModel, _) = Open(PanelPlacement.Compute(1, 0, ScreenGeometry.ToUnits(WorkingArea, 1), Bar, new Size(520, 640), minimumHeight: 360), ManyEntries());
+        var (window, viewModel, _) = Open(PanelPlacement.Compute(1, 0, ScreenGeometry.ToUnits(WorkingArea, 1), Bar, new Size(520, 640), minimumHeight: 360, gap: EdgeGap.Standard), ManyEntries());
         var tabs = Tabs(window);
         var from = window.Middle(tabs[^1]);
         var firstPlain = tabs.First(tab => !((WidgetEntryViewModel)tab.DataContext!).HasStatus);
@@ -692,7 +692,7 @@ public class PanelWindowTests
     ];
 
     private static PanelPlacement Placement(double x, double y) =>
-        PanelPlacement.Compute(x, y, ScreenGeometry.ToUnits(WorkingArea, 1), Bar, Wanted, minimumHeight: 360);
+        PanelPlacement.Compute(x, y, ScreenGeometry.ToUnits(WorkingArea, 1), Bar, Wanted, minimumHeight: 360, gap: EdgeGap.Standard);
 
     private static (PanelWindow Window, PanelViewModel ViewModel, NoOverlayWindows System) Open(params WidgetEntryViewModel[] entries) =>
         Open(Placement(1, 0), entries);

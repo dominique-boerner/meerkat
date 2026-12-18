@@ -46,6 +46,9 @@ All of them are changed on the *Shortcuts* page of the settings.
 - Drag its tabs up or down to change the order of the widgets; the chips in the status bar follow.
 - Drag its left edge to change the width, for example to read long log lines; a double-click on the
   edge restores the default.
+- The status bar and the panel keep a little distance from the edges of the screen. *Keep a
+  distance from the screen edges* under *Advanced settings* takes it away, so that both go right up
+  to the edge.
 
 Opening the panel and hiding Meerkat are also available from the tray icon.
 
