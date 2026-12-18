@@ -15,7 +15,8 @@ lower edge, and opens at that size the next time.
   your screen, in a call or a recording, while you go on seeing them; your own screenshots leave
   Meerkat out as well then. *Keep Meerkat in front* is the pin of the status bar: off, other windows
   can cover the status bar and the panel. What few change, such as the opacity of the status bar, is folded away
-  under *Advanced settings*. The fold says how many of its settings differ from what Meerkat starts
+  under *Advanced settings*. Among them is *Keep a distance from the screen edges*: off, the status
+  bar, its cards and the panel go right up to the edge of the screen. The fold says how many of its settings differ from what Meerkat starts
   with, marks those, and sets them back with *Reset to defaults*.
 - *Shortcuts* holds all hotkeys: those of Meerkat and those the widgets bring.
 - *Machines* is where other machines are entered, once for all widgets: name, address, user, port

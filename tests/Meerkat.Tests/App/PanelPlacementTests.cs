@@ -10,6 +10,7 @@ public class PanelPlacementTests
     private static readonly Size Bar = new(300, 30);
     private static readonly Size FullHd = new(1920, 1040);
     private static readonly Size Wanted = new(680, 640);
+    private static readonly EdgeGap Gap = EdgeGap.Standard;
 
     // The panel grows away from the bar towards the middle of the screen, and its head stays where the bar was.
     [Theory]
@@ -72,9 +73,9 @@ public class PanelPlacementTests
     [Fact]
     public void ABroadPanel_IsKeptWithinTheScreen()
     {
-        var placement = PanelPlacement.Compute(1, 0, FullHd, Bar, new Size(4000, 640), MinimumHeight);
+        var placement = PanelPlacement.Compute(1, 0, FullHd, Bar, new Size(4000, 640), MinimumHeight, Gap);
 
-        Assert.Equal(FullHd.Width - (2 * StatusBarPlacement.HorizontalEdge), placement.Panel.Width, precision: 6);
+        Assert.Equal(FullHd.Width - (2 * Gap.Horizontal), placement.Panel.Width, precision: 6);
     }
 
     // A window wider than the screen is cut down by Windows, and the panel in it with it.
@@ -84,7 +85,7 @@ public class PanelPlacementTests
     [InlineData(0.5, 0.0)]
     public void TheWindowOfAPanelAsLargeAsTheScreen_StaysWithinTheWorkingArea_AndHoldsThePanel(double x, double y)
     {
-        var placement = PanelPlacement.Compute(x, y, FullHd, Bar, new Size(4000, 4000), MinimumHeight);
+        var placement = PanelPlacement.Compute(x, y, FullHd, Bar, new Size(4000, 4000), MinimumHeight, Gap);
 
         Assert.True(new Rect(FullHd).Contains(placement.Window));
         Assert.True(placement.Window.Contains(placement.Panel));
@@ -94,7 +95,7 @@ public class PanelPlacementTests
     [Fact]
     public void TheWindowOfASmallPanel_KeepsTheRoomForItsSwing()
     {
-        var placement = PanelPlacement.Compute(0.5, 0.5, FullHd, Bar, new Size(680, 400), MinimumHeight);
+        var placement = PanelPlacement.Compute(0.5, 0.5, FullHd, Bar, new Size(680, 400), MinimumHeight, Gap);
 
         Assert.True(placement.Window.Width > placement.Panel.Width + 2);
         Assert.True(placement.Window.Height > placement.Panel.Height + 2);
@@ -109,7 +110,7 @@ public class PanelPlacementTests
         Assert.Equal(PanelGrowth.Right, placement.Growth);
         Assert.False(placement.GrowsUp);
         Assert.Equal(placement.Bar.Top, placement.Panel.Top, precision: 6);
-        Assert.True(placement.Panel.Bottom <= FullHd.Height - StatusBarPlacement.VerticalEdge);
+        Assert.True(placement.Panel.Bottom <= FullHd.Height - Gap.Vertical);
         Assert.True(placement.Panel.Height < Wanted.Height);
     }
 
@@ -117,22 +118,22 @@ public class PanelPlacementTests
     public void Panel_IsNeverLowerThanItsPagesNeed_EvenIfItLeavesTheBarForThat()
     {
         // In the very middle there is not enough room on either side of the bar.
-        var placement = PanelPlacement.Compute(0.5, 0.5, new Size(1280, 680), Bar, Wanted, MinimumHeight);
+        var placement = PanelPlacement.Compute(0.5, 0.5, new Size(1280, 680), Bar, Wanted, MinimumHeight, Gap);
 
         Assert.Equal(MinimumHeight, placement.Panel.Height);
-        Assert.True(placement.Panel.Top >= StatusBarPlacement.VerticalEdge);
-        Assert.True(placement.Panel.Bottom <= 680 - StatusBarPlacement.VerticalEdge);
+        Assert.True(placement.Panel.Top >= Gap.Vertical);
+        Assert.True(placement.Panel.Bottom <= 680 - Gap.Vertical);
     }
 
     [Fact]
     public void Panel_IsAtLeastAsWideAsTheBar_AndNoWiderThanTheScreen()
     {
         var wideBar = new Size(900, 30);
-        Assert.Equal(900, PanelPlacement.Compute(1, 0, FullHd, wideBar, Wanted, MinimumHeight).Panel.Width);
+        Assert.Equal(900, PanelPlacement.Compute(1, 0, FullHd, wideBar, Wanted, MinimumHeight, Gap).Panel.Width);
 
-        var narrow = PanelPlacement.Compute(1, 0, new Size(600, 800), Bar, Wanted, MinimumHeight);
-        Assert.Equal(600 - (2 * StatusBarPlacement.HorizontalEdge), narrow.Panel.Width);
-        Assert.Equal(StatusBarPlacement.HorizontalEdge, narrow.Panel.Left);
+        var narrow = PanelPlacement.Compute(1, 0, new Size(600, 800), Bar, Wanted, MinimumHeight, Gap);
+        Assert.Equal(600 - (2 * Gap.Horizontal), narrow.Panel.Width);
+        Assert.Equal(Gap.Horizontal, narrow.Panel.Left);
     }
 
     [Fact]
@@ -148,20 +149,20 @@ public class PanelPlacementTests
         Assert.True(placement.Window.Bottom >= placement.Panel.Bottom + swing);
     }
 
-    private static PanelPlacement Compute(double x, double y) => PanelPlacement.Compute(x, y, FullHd, Bar, Wanted, MinimumHeight);
+    private static PanelPlacement Compute(double x, double y) => PanelPlacement.Compute(x, y, FullHd, Bar, Wanted, MinimumHeight, Gap);
 
     [Fact]
     public void BelowTheIconInTheMenuBar_ThePanelHangsFromTheTopAndGrowsOutOfTheIcon()
     {
         var icon = new Rect(1500, 0, 24, 24);
 
-        var placement = PanelPlacement.Compute(icon, FullHd, Wanted, MinimumHeight);
+        var placement = PanelPlacement.Compute(icon, FullHd, Wanted, MinimumHeight, Gap);
 
         Assert.Equal(icon, placement.Bar);
         Assert.False(placement.GrowsUp);
         Assert.Equal(PanelGrowth.Left, placement.Growth);
         Assert.Equal(icon.Right, placement.Panel.Right, precision: 6);
-        Assert.Equal(StatusBarPlacement.VerticalEdge, placement.Panel.Top, precision: 6);
+        Assert.Equal(Gap.Vertical, placement.Panel.Top, precision: 6);
         Assert.Equal(Wanted, placement.Panel.Size);
     }
 
@@ -170,9 +171,20 @@ public class PanelPlacementTests
     {
         var icon = new Rect(1000, 0, 24, 24);
 
-        var placement = PanelPlacement.Compute(icon, FullHd, Wanted, MinimumHeight);
+        var placement = PanelPlacement.Compute(icon, FullHd, Wanted, MinimumHeight, Gap);
 
         Assert.Equal(PanelGrowth.BothSides, placement.Growth);
         Assert.Equal(icon.Center.X, placement.Panel.Center.X, precision: 6);
+    }
+
+    [Fact]
+    public void WithoutTheGap_ABroadPanelReachesTheEdgesOfTheScreen()
+    {
+        var placement = PanelPlacement.Compute(1, 0, FullHd, Bar, new Size(4000, 4000), MinimumHeight, EdgeGap.None);
+
+        Assert.Equal(FullHd.Width, placement.Panel.Width, precision: 6);
+        Assert.Equal(0, placement.Panel.Left, precision: 6);
+        Assert.Equal(0, placement.Panel.Top, precision: 6);
+        Assert.Equal(FullHd.Height, placement.Panel.Bottom, precision: 6);
     }
 }

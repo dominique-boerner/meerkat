@@ -50,6 +50,12 @@ public sealed class OverlaySettings
 
     public double StatusBarY { get; set; }
 
+    /// <summary>
+    /// Keeps the status bar, its cards and the panel a little away from the edges of the screen. Off, they go
+    /// right up to the edge.
+    /// </summary>
+    public bool KeepDistanceFromScreenEdges { get; set; } = true;
+
     /// <summary>Opacity of the status bar; the panel it grows into is always opaque.</summary>
     public double Opacity { get; set; } = 0.9;
 

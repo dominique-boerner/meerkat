@@ -508,6 +508,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     private bool _alwaysShowAllSources;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsKeepDistanceFromScreenEdgesChanged))]
+    private bool _keepDistanceFromScreenEdges;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsLookSystem), nameof(IsLookDark), nameof(IsLookLight))]
     private Look _look;
 
@@ -570,12 +574,13 @@ public sealed partial class SettingsViewModel : ObservableObject
         ShortcutsSubtitle = ShortcutTexts.Subtitle(shortcutAssignment);
         GeneralAdvanced = new AdvancedSettingsViewModel(
             () => CanSwitchOffStatusBar
-                ? [IsOpacityChanged, IsAlwaysShowAllSourcesChanged, IsShowStatusBarChanged]
-                : [IsOpacityChanged, IsAlwaysShowAllSourcesChanged],
+                ? [IsOpacityChanged, IsAlwaysShowAllSourcesChanged, IsKeepDistanceFromScreenEdgesChanged, IsShowStatusBarChanged]
+                : [IsOpacityChanged, IsAlwaysShowAllSourcesChanged, IsKeepDistanceFromScreenEdgesChanged],
             () =>
             {
                 Opacity = Defaults.Opacity;
                 AlwaysShowAllSources = Defaults.AlwaysShowAllSources;
+                KeepDistanceFromScreenEdges = Defaults.KeepDistanceFromScreenEdges;
 
                 // What cannot be set here is not changed from here either.
                 if (CanSwitchOffStatusBar)
@@ -672,6 +677,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _actionSearchHotkey = ShortcutGesture.Normalize(current.ActionSearchHotkey);
         _showStatusBar = current.ShowStatusBar;
         _alwaysShowAllSources = current.AlwaysShowAllSources;
+        _keepDistanceFromScreenEdges = current.KeepDistanceFromScreenEdges;
         _look = current.Look;
         _opacity = current.Opacity;
         _selectedMonitor = monitors.FirstOrDefault(option => option.DeviceName == current.Monitor) ?? monitors[0];
@@ -833,6 +839,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public bool IsAlwaysShowAllSourcesChanged => AlwaysShowAllSources != Defaults.AlwaysShowAllSources;
 
+    public bool IsKeepDistanceFromScreenEdgesChanged => KeepDistanceFromScreenEdges != Defaults.KeepDistanceFromScreenEdges;
+
     public bool IsCheckForUpdatesAutomaticallyChanged => CheckForUpdatesAutomatically != Defaults.Updates.CheckAutomatically;
 
     public bool IsDownloadUpdatesInBackgroundChanged => DownloadUpdatesInBackground != Defaults.Updates.DownloadInBackground;
@@ -880,6 +888,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         $"Off: Meerkat only appears on its shortcuts and from {(OperatingSystem.IsMacOS() ? "its icon in the menu bar" : "the tray icon")}, and tells problems by a notification.";
 
     public string AllSourcesInfo => "Off: the status bar names only what is not fine and counts the rest, and shows everything while the pointer is on it.";
+
+    public string ScreenEdgesInfo => "Off: the status bar and the panel go right up to the edge of the screen.";
 
     public string AutostartInfo => "If you move Meerkat afterwards, switch this off and on again.";
 
@@ -980,6 +990,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     partial void OnAlwaysShowAllSourcesChanged(bool value) => Apply();
 
+    partial void OnKeepDistanceFromScreenEdgesChanged(bool value) => Apply();
+
     partial void OnLookChanged(Look value) => Apply();
 
     partial void OnOpacityChanged(double value) => Apply();
@@ -1077,6 +1089,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
             current.ShowStatusBar = ShowStatusBar;
             current.AlwaysShowAllSources = AlwaysShowAllSources;
+            current.KeepDistanceFromScreenEdges = KeepDistanceFromScreenEdges;
             current.Look = Look;
             current.Opacity = Opacity;
             current.HideFromScreenCapture = HideFromScreenCapture;

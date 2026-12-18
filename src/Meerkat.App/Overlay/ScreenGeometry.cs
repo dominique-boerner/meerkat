@@ -18,10 +18,10 @@ public static class ScreenGeometry
     /// </summary>
     /// <param name="window">The size of the window in units.</param>
     /// <param name="bar">The size of the bar alone in units.</param>
-    public static PixelPoint PlaceStatusBar(double x, double y, PixelRect workingArea, double scaling, Size window, Size bar)
+    public static PixelPoint PlaceStatusBar(double x, double y, PixelRect workingArea, double scaling, Size window, Size bar, EdgeGap gap)
     {
         var area = ToUnits(workingArea, scaling);
-        var placement = StatusBarPlacement.Compute(x, y, area, bar);
+        var placement = StatusBarPlacement.Compute(x, y, area, bar, gap);
         var left = placement.GrowsLeft ? area.Width - placement.Margin.Right - window.Width : placement.Margin.Left;
         var top = placement.GrowsUp ? area.Height - placement.Margin.Bottom - window.Height : placement.Margin.Top;
         return new PixelPoint(
@@ -30,9 +30,9 @@ public static class ScreenGeometry
     }
 
     /// <summary>The top left corner of the bar itself, in units relative to the working area.</summary>
-    public static Point BarTopLeft(double x, double y, Size area, Size bar)
+    public static Point BarTopLeft(double x, double y, Size area, Size bar, EdgeGap gap)
     {
-        var placement = StatusBarPlacement.Compute(x, y, area, bar);
+        var placement = StatusBarPlacement.Compute(x, y, area, bar, gap);
         return new Point(
             placement.GrowsLeft ? area.Width - placement.Margin.Right - bar.Width : placement.Margin.Left,
             placement.GrowsUp ? area.Height - placement.Margin.Bottom - bar.Height : placement.Margin.Top);

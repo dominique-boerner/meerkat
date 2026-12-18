@@ -708,6 +708,11 @@
                                                           IsChanged="{Binding IsAlwaysShowAllSourcesChanged}">
                                             <ToggleButton Name="AlwaysShowAllSources" Theme="{DynamicResource Overlay.Switch}" IsChecked="{Binding AlwaysShowAllSources}" />
                                         </settings:SettingRow>
+                                        <settings:SettingRow Title="Keep a distance from the screen edges"
+                                                          Hint="{Binding ScreenEdgesInfo}"
+                                                          IsChanged="{Binding IsKeepDistanceFromScreenEdgesChanged}">
+                                            <ToggleButton Name="KeepDistanceFromScreenEdges" Theme="{DynamicResource Overlay.Switch}" IsChecked="{Binding KeepDistanceFromScreenEdges}" />
+                                        </settings:SettingRow>
                                         <!-- Only where the system can show notifications, which stand in for the bar. -->
                                         <settings:SettingRow Title="Show the status bar"
                                                           Hint="{Binding StatusBarInfo}"
