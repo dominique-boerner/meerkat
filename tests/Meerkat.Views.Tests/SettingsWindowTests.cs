@@ -86,6 +86,16 @@ public sealed class SettingsWindowTests : IDisposable
         Assert.DoesNotContain("Monitor", texts);
         Assert.False(window.FindControl<TextBlock>("PageSubtitle")!.IsEffectivelyVisible);
 
+        // Every widget can have its page in full screen; Notes does not ask for it.
+        Assert.Contains("IN THE PANEL", texts);
+        var fullScreen = window.All<ToggleButton>().Single(toggle => toggle.Name == "FullScreen" && toggle.IsEffectivelyVisible);
+        Assert.False(fullScreen.IsChecked);
+        fullScreen.BringIntoView();
+        Headless.Settle(window);
+        window.Click(fullScreen);
+        Assert.Equal(new Dictionary<string, bool> { ["notes"] = true }, _updates.Settings.Current.WidgetFullScreen);
+        Assert.Contains(window.Visible<Ellipse>(), dot => dot.Classes.Contains("changed"));
+
         // A widget is switched on and off at the head of its page.
         window.Click(window.FindControl<ToggleButton>("WidgetSwitch")!);
 

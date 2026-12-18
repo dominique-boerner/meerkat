@@ -42,6 +42,20 @@ public sealed partial class WidgetPageViewModel(string id, string title, bool is
 
     /// <summary>The plugin that added the widget, for what the foot of its page says and offers; null for a widget of Meerkat.</summary>
     public PluginViewModel? Plugin { get; init; }
+
+    /// <summary>Whether the widget would have its page in full screen; the switch is marked where the user chose otherwise.</summary>
+    public bool PrefersFullScreen { get; init; }
+
+    /// <summary>Whether the panel fills the screen while the page of the widget is shown.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFullScreenChanged))]
+    private bool _isFullScreen;
+
+    public bool IsFullScreenChanged => IsFullScreen != PrefersFullScreen;
+
+    public string FullScreenInfo => PrefersFullScreen
+        ? "The widget suggests it. While its page is shown, the panel fills the screen apart from the taskbar."
+        : "While its page is shown, the panel fills the screen apart from the taskbar.";
 }
 
 /// <summary>An entry of the settings navigation and the page it opens.</summary>
@@ -889,7 +903,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public string AllSourcesInfo => "Off: the status bar names only what is not fine and counts the rest, and shows everything while the pointer is on it.";
 
-    public string ScreenEdgesInfo => "Off: the status bar and the panel go right up to the edge of the screen.";
+    public string ScreenEdgesInfo => "Off: the status bar and the panel go right up to the edge of the screen, and a panel in full screen covers all of it apart from the taskbar.";
 
     public string AutostartInfo => "If you move Meerkat afterwards, switch this off and on again.";
 
@@ -1095,10 +1109,17 @@ public sealed partial class SettingsViewModel : ObservableObject
             current.HideFromScreenCapture = HideFromScreenCapture;
             current.AlwaysOnTop = AlwaysOnTop;
             current.Monitor = SelectedMonitor.DeviceName;
+            IReadOnlyCollection<string> present = [.. Widgets.Select(widget => widget.Id)];
             current.DisabledWidgets = AbsentWidgets.KeepChosen(
                 current.DisabledWidgets,
-                [.. Widgets.Select(widget => widget.Id)],
+                present,
                 Widgets.Where(widget => !widget.IsEnabled).Select(widget => widget.Id));
+
+            // Only a choice other than the widget's own is kept, so that a widget that changes its mind is followed where nobody chose.
+            current.WidgetFullScreen = AbsentWidgets.KeepChosen(
+                current.WidgetFullScreen,
+                present,
+                Widgets.Where(widget => widget.IsFullScreenChanged).Select(widget => KeyValuePair.Create(widget.Id, widget.IsFullScreen)));
             current.Updates.CheckAutomatically = CheckForUpdatesAutomatically;
             current.Updates.DownloadInBackground = DownloadUpdatesInBackground;
             current.Updates.Channel = SelectedChannel.Channel;

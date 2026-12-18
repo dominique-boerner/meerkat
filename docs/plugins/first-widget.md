@@ -120,7 +120,7 @@ Two lines of the project file are what makes it a plugin:
 <EnableDynamicLoading>true</EnableDynamicLoading>
 
 <!-- Meerkat brings the contracts itself, so they are built against but not copied. -->
-<PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="2.6.0" ExcludeAssets="runtime" />
+<PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="2.7.0" ExcludeAssets="runtime" />
 ```
 
 Avalonia comes with the contracts, in the version Meerkat uses; do not reference it yourself in
@@ -362,7 +362,8 @@ has. The icon of a widget is a glyph of `Overlay.IconFont`, which has the icons 
 lists](styling.md#icons) and no others.
 
 The panel provides the background, so a page sets none. It is about 640 pixels wide until the user
-drags the panel wider; a page that needs more says so with `MinimumPanelWidth`.
+drags the panel wider; a page that needs more says so with `MinimumPanelWidth`, and one that is
+best seen on the whole screen with `PrefersFullScreen`.
 
 A view has a constructor without parameters, as Avalonia expects of a control written in XAML. What
 it needs is handed to it after it was made, here as `OpenSettings`.

@@ -23,6 +23,15 @@ public interface IOverlayWidget
     /// </summary>
     double? MinimumPanelWidth => null;
 
+    /// <summary>
+    /// True when the page is best seen with the panel filling the screen, such as a board or a page that is
+    /// worked in rather than glanced at. While the page is shown the panel then takes the whole screen apart
+    /// from the taskbar; its tabs and head stay, and another tab gets the size the user chose. It is only the
+    /// default: the user can switch it on or off for the widget in the settings. Read on the UI thread when
+    /// the page is chosen, when the panel is placed and when the settings open; keep it cheap.
+    /// </summary>
+    bool PrefersFullScreen => false;
+
     /// <summary>Optional content shown above the view, for example a summary and buttons.</summary>
     Control? HeaderView => null;
 

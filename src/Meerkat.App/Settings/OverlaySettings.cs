@@ -52,7 +52,7 @@ public sealed class OverlaySettings
 
     /// <summary>
     /// Keeps the status bar, its cards and the panel a little away from the edges of the screen. Off, they go
-    /// right up to the edge.
+    /// right up to the edge, and a panel in full screen covers all of the screen apart from the taskbar.
     /// </summary>
     public bool KeepDistanceFromScreenEdges { get; set; } = true;
 
@@ -100,6 +100,12 @@ public sealed class OverlaySettings
     public double EffectiveSettingsHeight => double.IsFinite(SettingsHeight) ? Math.Max(MinimumSettingsHeight, SettingsHeight) : MinimumSettingsHeight;
 
     public List<string> DisabledWidgets { get; set; } = [];
+
+    /// <summary>
+    /// Whether the panel fills the screen while the page of a widget is shown, by widget id, where the user
+    /// chose otherwise than the widget prefers; the others follow <c>IOverlayWidget.PrefersFullScreen</c>.
+    /// </summary>
+    public Dictionary<string, bool> WidgetFullScreen { get; set; } = [];
 
     /// <summary>Names of the plugins the user switched off; Meerkat does not load them when it starts.</summary>
     public List<string> DisabledPlugins { get; set; } = [];
