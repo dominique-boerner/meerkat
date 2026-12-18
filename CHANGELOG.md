@@ -9,6 +9,8 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+## [2.12.0] - 2026-12-18
+
 ### Added
 
 - The page of a widget can fill the screen. *Full screen* under *In the panel* on the page of the
