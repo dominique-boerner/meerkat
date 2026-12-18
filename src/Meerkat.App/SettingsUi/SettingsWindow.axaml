@@ -1476,7 +1476,18 @@
                                                 <StackPanel IsVisible="{Binding Widget?.IsEnabled, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:True}}">
                                                     <TextBlock Theme="{DynamicResource Overlay.Hint}"
                                                                IsVisible="{Binding Widget?.HasView, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:False}}"
-                                                               Text="This widget has nothing to set." />
+                                                               Text="The widget itself has nothing to set." />
+                                                    <!-- How the panel shows the page is the shell's to set, for every widget alike. -->
+                                                    <StackPanel Name="InThePanel" DataContext="{Binding Widget}">
+                                                        <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" Classes="group" Margin="0,16,0,6" Text="IN THE PANEL" />
+                                                        <Border Classes="card settings" Theme="{DynamicResource Overlay.SettingsCard}">
+                                                            <settings:SettingRow Title="Full screen"
+                                                                              Hint="{Binding FullScreenInfo}"
+                                                                              IsChanged="{Binding IsFullScreenChanged}">
+                                                                <ToggleButton Name="FullScreen" Theme="{DynamicResource Overlay.Switch}" IsChecked="{Binding IsFullScreen}" />
+                                                            </settings:SettingRow>
+                                                        </Border>
+                                                    </StackPanel>
                                                 </StackPanel>
                                                 <!-- The widget of a plugin says at the foot of its page which plugin it is from, and that is where the plugin is removed. -->
                                                 <Border Name="PluginFoot"

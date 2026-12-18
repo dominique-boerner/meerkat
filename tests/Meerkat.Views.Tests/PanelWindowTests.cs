@@ -575,6 +575,23 @@ public class PanelWindowTests
     });
 
     [Fact]
+    public Task APanelInFullScreen_FillsTheWorkingArea_AndHasNoCornerToDrag() => Headless.Run(() =>
+    {
+        var placement = PanelPlacement.FillArea(1, 0, ScreenGeometry.ToUnits(WorkingArea, 1), Bar, EdgeGap.Standard);
+        var (window, _, _) = Open(placement, Entry("Docker", "containers"));
+
+        Assert.Equal(WorkingArea, ScreenGeometry.ToPixels(placement.Window, WorkingArea, 1));
+        Assert.Equal(WorkingArea.Width, (int)window.Bounds.Width);
+        Assert.Equal(WorkingArea.Height, (int)window.Bounds.Height);
+        Assert.False(window.FindControl<Thumb>("ResizeThumb")!.IsVisible);
+
+        // Back on a tab of the size the user chose, the corner is there again.
+        window.Place(Placement(1, 0), WorkingArea, 1);
+        Assert.True(window.FindControl<Thumb>("ResizeThumb")!.IsVisible);
+        window.Close();
+    });
+
+    [Fact]
     public Task DraggingTheHandleInTheHead_AsksToMoveWithThePointer_AndAClickOnItAsksNothing() => Headless.Run(() =>
     {
         var (window, viewModel, _) = Open(Entry("Docker", "containers"));

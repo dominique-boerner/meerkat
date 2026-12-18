@@ -35,6 +35,9 @@ public sealed record PanelPlacement(Rect Bar, Rect Panel, PanelGrowth Growth, bo
     /// <summary>The working area the panel was placed in; the window does not reach beyond it.</summary>
     public Size? Area { get; init; }
 
+    /// <summary>The panel takes the whole working area, so there is no size left to drag it to.</summary>
+    public bool FillsArea { get; init; }
+
     /// <summary>
     /// The window that holds the panel: with room around it for the swing, and reaching to the bar. The
     /// room ends at the working area. A panel nearly as wide as the screen would otherwise ask for a
@@ -89,9 +92,7 @@ public sealed record PanelPlacement(Rect Bar, Rect Panel, PanelGrowth Growth, bo
         var centre = barRect.Center;
 
         var width = Math.Min(Math.Max(wanted.Width, bar.Width), Math.Max(bar.Width, area.Width - (2 * gap.Horizontal)));
-        var growth = Math.Abs(centre.X - (area.Width / 2)) <= area.Width * CentreBand
-            ? PanelGrowth.BothSides
-            : centre.X > area.Width / 2 ? PanelGrowth.Left : PanelGrowth.Right;
+        var growth = GrowthOf(barRect, area);
         var left = growth switch
         {
             PanelGrowth.Left => barRect.Right - width,
@@ -100,8 +101,7 @@ public sealed record PanelPlacement(Rect Bar, Rect Panel, PanelGrowth Growth, bo
         };
         left = Clamp(left, gap.Horizontal, area.Width - gap.Horizontal - width);
 
-        // Towards the half with more room; a bar at the top grows down, one at the bottom up.
-        var growsUp = centre.Y > area.Height / 2;
+        var growsUp = GrowsUpFrom(barRect, area);
         var room = growsUp ? barRect.Bottom - gap.Vertical : area.Height - gap.Vertical - barRect.Y;
         var most = Math.Max(bar.Height, area.Height - (2 * gap.Vertical));
         var height = Math.Min(Math.Min(wanted.Height, most), Math.Max(room, Math.Min(minimumHeight, most)));
@@ -109,6 +109,37 @@ public sealed record PanelPlacement(Rect Bar, Rect Panel, PanelGrowth Growth, bo
 
         return new PanelPlacement(barRect, new Rect(left, top, width, height), growth, growsUp) { Area = area };
     }
+
+    /// <summary>
+    /// The panel for a page shown in full screen: it takes the whole working area, apart from the gap at
+    /// its edges, and leaves the taskbar free as the working area does. It still grows out of the bar and
+    /// has its head on the side of the bar.
+    /// </summary>
+    public static PanelPlacement FillArea(double x, double y, Size area, Size bar, EdgeGap gap) =>
+        FillArea(new Rect(ScreenGeometry.BarTopLeft(x, y, area, bar, gap), bar), area, gap);
+
+    /// <inheritdoc cref="FillArea(double, double, Size, Size, EdgeGap)"/>
+    /// <param name="barRect">Where the panel grows out of, in units relative to the working area.</param>
+    public static PanelPlacement FillArea(Rect barRect, Size area, EdgeGap gap)
+    {
+        var panel = new Rect(
+            gap.Horizontal,
+            gap.Vertical,
+            Math.Max(barRect.Width, area.Width - (2 * gap.Horizontal)),
+            Math.Max(barRect.Height, area.Height - (2 * gap.Vertical)));
+        return new PanelPlacement(barRect, panel, GrowthOf(barRect, area), GrowsUpFrom(barRect, area)) { Area = area, FillsArea = true };
+    }
+
+    private static PanelGrowth GrowthOf(Rect barRect, Size area)
+    {
+        var centre = barRect.Center.X;
+        return Math.Abs(centre - (area.Width / 2)) <= area.Width * CentreBand
+            ? PanelGrowth.BothSides
+            : centre > area.Width / 2 ? PanelGrowth.Left : PanelGrowth.Right;
+    }
+
+    // Towards the half with more room; a bar at the top grows down, one at the bottom up.
+    private static bool GrowsUpFrom(Rect barRect, Size area) => barRect.Center.Y > area.Height / 2;
 
     // The lower limit wins where the area is too small for both.
     private static double Clamp(double value, double minimum, double maximum) => Math.Max(minimum, Math.Min(value, maximum));

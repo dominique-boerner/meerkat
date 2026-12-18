@@ -36,7 +36,9 @@ lower edge, and opens at that size the next time.
   notes of a newer version, and how updates are looked for. See [Updates](updates.md).
 - Every widget has a page of its own, with the switch that turns the widget on and off. A widget
   that is switched off offers no settings and no hotkeys until it is switched on again; what was set
-  for it is kept.
+  for it is kept. *Full screen* under *In the panel* lets the panel fill the screen, apart from the
+  taskbar, while the page of the widget is shown. A widget may suggest it, and then it is on until
+  you switch it off; the switch is marked where you chose otherwise than the widget.
 
 Everything is stored as JSON in `%AppData%\Meerkat\settings.json`, which *settings.json* at the
 foot of the list of pages opens. A few values are only found there, such as exact polling intervals

@@ -115,7 +115,7 @@ public sealed class OverlayShell(
 
         panel.CloseRequested += (_, _) => SetPanelOpen(false);
 
-        // A page may need more room than the general width: the panel follows the tab that is shown.
+        // A page may need more room than the general width, or the whole screen: the panel follows the tab that is shown.
         panel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(PanelViewModel.SelectedWidget) && state.IsPanelOpen)
@@ -223,7 +223,11 @@ public sealed class OverlayShell(
         {
             var hosted = new HostedWidget(
                 widget,
-                new WidgetEntryViewModel(widget.Id, widget.Title, widget.Icon) { MinimumWidth = () => widget.MinimumPanelWidth },
+                new WidgetEntryViewModel(widget.Id, widget.Title, widget.Icon)
+                {
+                    MinimumWidth = () => widget.MinimumPanelWidth,
+                    PrefersFullScreen = () => widget.PrefersFullScreen,
+                },
                 [.. widget.Hotkeys.Select(hotkey => new HostedHotkey($"{widget.Id}/{hotkey.Id}", hotkey))]);
 
             // Widgets may report from a background thread; everything the shell shows is updated on the UI thread.
@@ -690,6 +694,25 @@ public sealed class OverlayShell(
 
     private double WantedPanelWidth() => PanelPlacement.WantedWidth(settings.Current.EffectivePanelWidth, NeededPanelWidth());
 
+    /// <summary>Whether the page on show fills the screen: as the user chose for its widget, or else as the widget prefers.</summary>
+    private bool ShowsFullScreen() =>
+        panel.SelectedWidget is { } selected
+        && (settings.Current.WidgetFullScreen.TryGetValue(selected.Id, out var chosen) ? chosen : PrefersFullScreen(selected));
+
+    /// <summary>What a widget prefers for its page; one that fails to say gets the size of the others.</summary>
+    private bool PrefersFullScreen(WidgetEntryViewModel entry)
+    {
+        try
+        {
+            return entry.PrefersFullScreen?.Invoke() ?? false;
+        }
+        catch (Exception exception)
+        {
+            errorLog.Write($"Widget '{entry.Id}' failed to tell whether it prefers full screen", exception);
+            return false;
+        }
+    }
+
     private EdgeGap Gap => EdgeGap.For(settings.Current.KeepDistanceFromScreenEdges);
 
     private void ResizePanel(Size? size)
@@ -1020,6 +1043,7 @@ public sealed class OverlayShell(
                 ? described.FirstOrDefault(candidate => string.Equals(candidate.Name, name, StringComparison.OrdinalIgnoreCase))
                 : null;
             var (view, description) = CreateSettingsView(hosted);
+            var prefersFullScreen = PrefersFullScreen(hosted.Entry);
             return new WidgetPageViewModel(
                 hosted.Entry.Id,
                 hosted.Entry.Title,
@@ -1028,6 +1052,8 @@ public sealed class OverlayShell(
             {
                 IsFromPlugin = PluginOf(hosted) is not null,
                 Plugin = plugin,
+                PrefersFullScreen = prefersFullScreen,
+                IsFullScreen = settings.Current.WidgetFullScreen.TryGetValue(hosted.Entry.Id, out var chosen) ? chosen : prefersFullScreen,
 
                 // The widget says what its page is for. One that does not is spoken for by its plugin, or by the shell if it is one of Meerkat.
                 Subtitle = description ?? plugin?.Summary,
@@ -1430,18 +1456,24 @@ public sealed class OverlayShell(
         }
 
         var current = settings.Current;
+        var fullScreen = ShowsFullScreen();
+        var gap = Gap;
 
         // Below the icon in the menu bar where it was clicked, and also where no bar is shown to grow out of.
         if ((_panelBelowIcon || !ShowsStatusBar) && menuBarIcon?.Bounds is { } icon)
         {
             var screen = MonitorLocator.At(GetScreens(), new PixelPoint(icon.X + (icon.Width / 2), icon.Y + (icon.Height / 2)), current.Monitor);
             var area = screen.WorkingArea;
-            var belowIcon = PanelPlacement.Compute(
-                new Rect((icon.X - area.X) / screen.Scaling, 0, icon.Width / screen.Scaling, icon.Height / screen.Scaling),
-                ScreenGeometry.ToUnits(area, screen.Scaling),
-                new Size(WantedPanelWidth(), current.EffectivePanelHeight),
-                OverlaySettings.MinimumPanelHeight,
-                Gap);
+            var iconRect = new Rect((icon.X - area.X) / screen.Scaling, 0, icon.Width / screen.Scaling, icon.Height / screen.Scaling);
+            var screenArea = ScreenGeometry.ToUnits(area, screen.Scaling);
+            var belowIcon = fullScreen
+                ? PanelPlacement.FillArea(iconRect, screenArea, gap)
+                : PanelPlacement.Compute(
+                    iconRect,
+                    screenArea,
+                    new Size(WantedPanelWidth(), current.EffectivePanelHeight),
+                    OverlaySettings.MinimumPanelHeight,
+                    gap);
             _panelWindow.CanBeMoved = false;
             _panelWindow.Place(belowIcon, area, screen.Scaling);
             return;
@@ -1449,15 +1481,18 @@ public sealed class OverlayShell(
 
         var monitor = ResolveMonitor();
         var bar = BarSizeForPanel();
+        var monitorArea = ScreenGeometry.ToUnits(monitor.WorkingArea, monitor.Scaling);
         _panelWindow.CanBeMoved = true;
-        var placement = PanelPlacement.Compute(
-            current.StatusBarX,
-            current.StatusBarY,
-            ScreenGeometry.ToUnits(monitor.WorkingArea, monitor.Scaling),
-            bar,
-            new Size(WantedPanelWidth(), current.EffectivePanelHeight),
-            OverlaySettings.MinimumPanelHeight,
-            Gap);
+        var placement = fullScreen
+            ? PanelPlacement.FillArea(current.StatusBarX, current.StatusBarY, monitorArea, bar, gap)
+            : PanelPlacement.Compute(
+                current.StatusBarX,
+                current.StatusBarY,
+                monitorArea,
+                bar,
+                new Size(WantedPanelWidth(), current.EffectivePanelHeight),
+                OverlaySettings.MinimumPanelHeight,
+                gap);
         _panelWindow.Place(placement, monitor.WorkingArea, monitor.Scaling);
     }
 

@@ -33,6 +33,7 @@ public partial class SettingsReachTests
         ["SettingsViewModel.SelectedChannel"] = "Chosen through IsStableChannel and IsPrereleaseChannel, which are bound.",
         ["SettingsViewModel.Look"] = "Chosen through IsLookSystem, IsLookDark and IsLookLight, which are bound.",
         ["WidgetPageViewModel.IsFromPlugin"] = "Set by the shell, not by the user; it decides under which heading the widget and its hotkeys stand.",
+        ["WidgetPageViewModel.PrefersFullScreen"] = "What the widget asks for, not a choice of the user; it is shown through FullScreenInfo and IsFullScreenChanged.",
         ["MachinesPageViewModel.IsFormOpen"] = "Opened and closed by the commands; where the form shows is bound through EditedMachineId, IsAdding and AddForm.",
         ["MachinesPageViewModel.Authentication"] = "Chosen through UsesAgent, UsesKeyFile and UsesPassword, which are bound.",
         ["MachinesPageViewModel.HasStoredPassword"] = "Set by the form when a machine is edited; what it means for the user is shown through ShowStoredPasswordPlaceholder.",

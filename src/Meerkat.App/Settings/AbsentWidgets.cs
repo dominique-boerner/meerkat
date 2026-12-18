@@ -13,6 +13,16 @@ public static class AbsentWidgets
     public static List<string> KeepChosen(IEnumerable<string> stored, IReadOnlyCollection<string> present, IEnumerable<string> chosen) =>
         [.. stored.Where(id => !present.Contains(id)), .. chosen];
 
+    /// <summary>
+    /// The values to store for a choice made per widget, such as full screen: those chosen now, and those
+    /// absent widgets had before.
+    /// </summary>
+    public static Dictionary<string, TValue> KeepChosen<TValue>(
+        IReadOnlyDictionary<string, TValue> stored,
+        IReadOnlyCollection<string> present,
+        IEnumerable<KeyValuePair<string, TValue>> chosen) =>
+        stored.Where(entry => !present.Contains(entry.Key)).Concat(chosen).ToDictionary();
+
     /// <summary>The order to store: that of the present widgets, with each absent one still behind the one it followed.</summary>
     public static List<string> KeepOrder(IEnumerable<string> stored, IEnumerable<string> present)
     {

@@ -11,9 +11,16 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ### Added
 
+- The page of a widget can fill the screen. *Full screen* under *In the panel* on the page of the
+  widget in the settings lets the panel take all of the screen apart from the taskbar while that page
+  is shown. Its tabs and its head stay, and another tab gets the size you chose again. A widget may
+  suggest it; it is then on until you switch it off, and the switch is marked where you chose
+  otherwise.
 - *Keep a distance from the screen edges* under *Advanced settings*. Switched off, the status bar,
-  its cards and the panel go right up to the edge of the screen. It is on until you switch it off,
-  so Meerkat looks as before.
+  its cards and the panel go right up to the edge of the screen, and a panel in full screen covers
+  all of it apart from the taskbar. It is on until you switch it off, so Meerkat looks as before.
+- For plugins: `IOverlayWidget.PrefersFullScreen` says that the page of a widget is best seen in full
+  screen. It is what the switch starts with; the user decides. Contracts 2.7.
 
 ## [2.11.1] - 2026-12-13
 

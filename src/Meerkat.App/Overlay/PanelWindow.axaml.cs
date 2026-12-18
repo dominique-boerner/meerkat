@@ -238,6 +238,7 @@ public partial class PanelWindow : Window
         ResizeThumb.Cursor = new Cursor((_side == PanelGrowth.Left) == _growsUp
             ? StandardCursorType.TopLeftCorner
             : StandardCursorType.TopRightCorner);
+        ResizeThumb.IsVisible = !placement.FillsArea;
 
         Apply();
         if (_isSettled)

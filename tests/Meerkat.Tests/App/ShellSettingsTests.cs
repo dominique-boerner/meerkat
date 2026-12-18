@@ -109,6 +109,44 @@ public sealed class ShellSettingsTests : IDisposable
         Assert.Equal(["acme"], new SettingsService(FilePath).Current.DisabledWidgets);
     }
 
+    // ---- Full screen ----
+
+    [Fact]
+    public void FullScreen_IsStoredOnlyWhereTheUserChoseOtherwiseThanTheWidget()
+    {
+        var board = new WidgetPageViewModel("board", "Board", isEnabled: true) { PrefersFullScreen = true, IsFullScreen = true };
+        var git = new WidgetPageViewModel("git", "Git", isEnabled: true);
+        _ = new SettingsViewModel(
+            new SettingsService(FilePath), [new MonitorOption(null, "Primary monitor")], [board, git], _updates.ViewModel);
+        Assert.False(board.IsFullScreenChanged);
+
+        board.IsFullScreen = false;
+        git.IsFullScreen = true;
+
+        Assert.True(board.IsFullScreenChanged);
+        Assert.True(git.IsFullScreenChanged);
+        Assert.Equal(new Dictionary<string, bool> { ["board"] = false, ["git"] = true }, new SettingsService(FilePath).Current.WidgetFullScreen);
+
+        // Back to what the widget suggests, the widget decides again.
+        board.IsFullScreen = true;
+        Assert.Equal(new Dictionary<string, bool> { ["git"] = true }, new SettingsService(FilePath).Current.WidgetFullScreen);
+    }
+
+    [Fact]
+    public void FullScreenChosenForAWidgetThatIsNotThere_IsKept()
+    {
+        var before = new SettingsService(FilePath);
+        before.Current.WidgetFullScreen = new Dictionary<string, bool> { ["acme"] = true, ["git"] = true };
+        before.Save();
+        var git = new WidgetPageViewModel("git", "Git", isEnabled: true) { IsFullScreen = true };
+        _ = new SettingsViewModel(
+            new SettingsService(FilePath), [new MonitorOption(null, "Primary monitor")], [git], _updates.ViewModel);
+
+        git.IsFullScreen = false;
+
+        Assert.Equal(new Dictionary<string, bool> { ["acme"] = true }, new SettingsService(FilePath).Current.WidgetFullScreen);
+    }
+
     [Theory]
     [InlineData("docker,acme,git,deploys,notes", "docker,git,notes", "docker,acme,git,deploys,notes")]
     [InlineData("docker,acme,git,deploys,notes", "notes,git,docker", "notes,git,deploys,docker,acme")]

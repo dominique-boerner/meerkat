@@ -12,7 +12,7 @@ with this package you build a widget of your own as a plugin, without the source
   </PropertyGroup>
   <ItemGroup>
     <!-- Meerkat brings the contracts itself, so they are built against but not copied. -->
-    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="2.6.0" ExcludeAssets="runtime" />
+    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="2.7.0" ExcludeAssets="runtime" />
   </ItemGroup>
 </Project>
 ```

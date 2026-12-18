@@ -46,6 +46,10 @@ All of them are changed on the *Shortcuts* page of the settings.
 - Drag its tabs up or down to change the order of the widgets; the chips in the status bar follow.
 - Drag its left edge to change the width, for example to read long log lines; a double-click on the
   edge restores the default.
+- The page of a widget can fill the screen: the panel then takes all of it apart from the taskbar,
+  with its tabs where they are, and has no edge to drag. Another tab gets the size you chose again.
+  A widget may suggest it; *Full screen* on the page of the widget in the settings switches it on or
+  off.
 - The status bar and the panel keep a little distance from the edges of the screen. *Keep a
   distance from the screen edges* under *Advanced settings* takes it away, so that both go right up
   to the edge.

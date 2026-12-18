@@ -69,8 +69,9 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.Equal("Ctrl+Alt+M", settings.TogglePanelHotkey);
         Assert.True(settings.ShowStatusBar);
 
-        // Meerkat keeps the distance from the screen edges it has always kept.
+        // Meerkat looks as it did before the edges could be reached and pages could fill the screen.
         Assert.True(settings.KeepDistanceFromScreenEdges);
+        Assert.Empty(settings.WidgetFullScreen);
     }
 
     [Theory]

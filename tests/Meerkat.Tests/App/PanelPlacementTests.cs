@@ -187,4 +187,60 @@ public class PanelPlacementTests
         Assert.Equal(0, placement.Panel.Top, precision: 6);
         Assert.Equal(FullHd.Height, placement.Panel.Bottom, precision: 6);
     }
+
+    // The working area leaves out the taskbar, so a panel that fills it leaves the taskbar free.
+    [Theory]
+    [InlineData(1.0, 0.0)]
+    [InlineData(0.0, 1.0)]
+    [InlineData(0.5, 0.5)]
+    public void InFullScreen_ThePanelFillsTheWorkingArea_ApartFromTheGap_WhereverTheBarIs(double x, double y)
+    {
+        var placement = PanelPlacement.FillArea(x, y, FullHd, Bar, Gap);
+
+        Assert.Equal(new Rect(Gap.Horizontal, Gap.Vertical, FullHd.Width - (2 * Gap.Horizontal), FullHd.Height - (2 * Gap.Vertical)), placement.Panel);
+        Assert.True(placement.FillsArea);
+        Assert.True(placement.Panel.Contains(placement.Bar));
+        Assert.True(new Rect(FullHd).Contains(placement.Window));
+    }
+
+    [Fact]
+    public void InFullScreenWithoutTheGap_ThePanelIsTheWorkingArea()
+    {
+        var placement = PanelPlacement.FillArea(1, 0, FullHd, Bar, EdgeGap.None);
+
+        Assert.Equal(new Rect(FullHd), placement.Panel);
+        Assert.Equal(new Rect(FullHd), placement.Window);
+    }
+
+    // The head with the tabs stays on the side of the bar, as it does on a panel of the size the user chose.
+    [Theory]
+    [InlineData(1.0, 0.0, PanelGrowth.Left, false)]
+    [InlineData(0.0, 1.0, PanelGrowth.Right, true)]
+    [InlineData(0.5, 1.0, PanelGrowth.BothSides, true)]
+    public void InFullScreen_ThePanelStillGrowsOutOfTheBar(double x, double y, PanelGrowth growth, bool growsUp)
+    {
+        var placement = PanelPlacement.FillArea(x, y, FullHd, Bar, Gap);
+
+        Assert.Equal(Compute(x, y).Bar, placement.Bar);
+        Assert.Equal(growth, placement.Growth);
+        Assert.Equal(growsUp, placement.GrowsUp);
+    }
+
+    [Fact]
+    public void BelowTheIconInTheMenuBar_AFullScreenPanelFillsTheWorkingArea()
+    {
+        var icon = new Rect(1500, 0, 24, 24);
+
+        var placement = PanelPlacement.FillArea(icon, FullHd, Gap);
+
+        Assert.Equal(icon, placement.Bar);
+        Assert.False(placement.GrowsUp);
+        Assert.Equal(new Rect(Gap.Horizontal, Gap.Vertical, FullHd.Width - (2 * Gap.Horizontal), FullHd.Height - (2 * Gap.Vertical)), placement.Panel);
+    }
+
+    [Fact]
+    public void APanelOfTheSizeTheUserChose_DoesNotFillTheArea()
+    {
+        Assert.False(Compute(1, 0).FillsArea);
+    }
 }
