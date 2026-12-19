@@ -592,6 +592,18 @@ public class PanelWindowTests
     });
 
     [Fact]
+    public Task APanelOverTheFullHeight_IsAsHighAsTheWorkingArea_AndKeepsTheCornerForItsWidth() => Headless.Run(() =>
+    {
+        var placement = Placement(1, 0).OverFullHeight(EdgeGap.Standard);
+        var (window, _, _) = Open(placement, Entry("Docker", "containers"));
+
+        Assert.Equal(WorkingArea.Height - (2 * EdgeGap.Standard.Vertical), placement.Panel.Height);
+        Assert.Equal(WorkingArea.Height, (int)window.Bounds.Height);
+        Assert.True(window.FindControl<Thumb>("ResizeThumb")!.IsVisible);
+        window.Close();
+    });
+
+    [Fact]
     public Task DraggingTheHandleInTheHead_AsksToMoveWithThePointer_AndAClickOnItAsksNothing() => Headless.Run(() =>
     {
         var (window, viewModel, _) = Open(Entry("Docker", "containers"));

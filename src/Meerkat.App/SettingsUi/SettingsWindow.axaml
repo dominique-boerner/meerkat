@@ -713,6 +713,11 @@
                                                           IsChanged="{Binding IsKeepDistanceFromScreenEdgesChanged}">
                                             <ToggleButton Name="KeepDistanceFromScreenEdges" Theme="{DynamicResource Overlay.Switch}" IsChecked="{Binding KeepDistanceFromScreenEdges}" />
                                         </settings:SettingRow>
+                                        <settings:SettingRow Title="Panel over the full height of the screen"
+                                                          Hint="{Binding PanelFullHeightInfo}"
+                                                          IsChanged="{Binding IsPanelFullHeightChanged}">
+                                            <ToggleButton Name="PanelFullHeight" Theme="{DynamicResource Overlay.Switch}" IsChecked="{Binding PanelFullHeight}" />
+                                        </settings:SettingRow>
                                         <!-- Only where the system can show notifications, which stand in for the bar. -->
                                         <settings:SettingRow Title="Show the status bar"
                                                           Hint="{Binding StatusBarInfo}"

@@ -235,8 +235,9 @@ public partial class PanelWindow : Window
         DockPanel.SetDock(Header, _growsUp ? Dock.Bottom : Dock.Top);
         ResizeThumb.HorizontalAlignment = _side == PanelGrowth.Left ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         ResizeThumb.VerticalAlignment = _growsUp ? VerticalAlignment.Top : VerticalAlignment.Bottom;
-        ResizeThumb.Cursor = new Cursor((_side == PanelGrowth.Left) == _growsUp
-            ? StandardCursorType.TopLeftCorner
+        ResizeThumb.Cursor = new Cursor(
+            placement.FullHeight ? StandardCursorType.SizeWestEast
+            : (_side == PanelGrowth.Left) == _growsUp ? StandardCursorType.TopLeftCorner
             : StandardCursorType.TopRightCorner);
         ResizeThumb.IsVisible = !placement.FillsArea;
 

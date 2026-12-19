@@ -78,6 +78,12 @@ public sealed class OverlaySettings
 
     public double PanelHeight { get; set; } = DefaultPanelHeight;
 
+    /// <summary>
+    /// The panel reaches from the top of the screen to the bottom, apart from the taskbar and the gap at the
+    /// edges, whatever page is shown. <see cref="PanelHeight"/> is kept for when this is switched off again.
+    /// </summary>
+    public bool PanelFullHeight { get; set; }
+
     // Below the minimum the widget pages no longer fit; the size of the screen is applied when the panel is placed.
     [JsonIgnore]
     public double EffectivePanelWidth => double.IsFinite(PanelWidth) ? Math.Max(MinimumPanelWidth, PanelWidth) : DefaultPanelWidth;

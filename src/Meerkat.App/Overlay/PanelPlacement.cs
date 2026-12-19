@@ -38,6 +38,9 @@ public sealed record PanelPlacement(Rect Bar, Rect Panel, PanelGrowth Growth, bo
     /// <summary>The panel takes the whole working area, so there is no size left to drag it to.</summary>
     public bool FillsArea { get; init; }
 
+    /// <summary>The panel takes the whole height of the working area, so only its width can be dragged.</summary>
+    public bool FullHeight { get; init; }
+
     /// <summary>
     /// The window that holds the panel: with room around it for the swing, and reaching to the bar. The
     /// room ends at the working area. A panel nearly as wide as the screen would otherwise ask for a
@@ -74,6 +77,25 @@ public sealed record PanelPlacement(Rect Bar, Rect Panel, PanelGrowth Growth, bo
     /// </summary>
     public static double GeneralWidthAfterDrag(double general, double? needed, double dragged) =>
         needed is { } value && double.IsFinite(value) && value > general && dragged <= value ? general : dragged;
+
+    /// <summary>
+    /// The height the user chose after the corner of the panel was dragged or double-clicked. Over the full
+    /// height there is none to drag, and the chosen one is kept for later.
+    /// </summary>
+    public static double HeightAfterDrag(bool fullHeight, double chosen, double? dragged, double fallback) =>
+        fullHeight ? chosen : dragged ?? fallback;
+
+    /// <summary>
+    /// The same panel over the whole height of the working area, apart from the gap at its edges. Its width
+    /// and its side stay, and so does the edge its head is at.
+    /// </summary>
+    public PanelPlacement OverFullHeight(EdgeGap gap) => Area is { } area
+        ? this with
+        {
+            Panel = new Rect(Panel.X, gap.Vertical, Panel.Width, Math.Max(Bar.Height, area.Height - (2 * gap.Vertical))),
+            FullHeight = true,
+        }
+        : this;
 
     /// <param name="x">The position of the bar, see <see cref="StatusBarPlacement"/>.</param>
     /// <param name="area">The size of the working area.</param>

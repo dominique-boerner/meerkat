@@ -9,6 +9,12 @@ The section of a version becomes the text of its GitHub release and is what Meer
 
 ## [Unreleased]
 
+### Added
+
+- *Panel over the full height of the screen* under *Advanced settings*. Switched on, the panel
+  reaches from the top of the screen to the bottom, apart from the taskbar, on every page. It keeps
+  the width you chose, and dragging its corner changes only that.
+
 ## [2.12.0] - 2026-12-18
 
 ### Added
