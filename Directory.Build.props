@@ -7,7 +7,7 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <AnalysisLevel>latest</AnalysisLevel>
     <!-- One version of Avalonia for the contracts, the shell and every widget. -->
-    <AvaloniaVersion>12.2.1</AvaloniaVersion>
+    <AvaloniaVersion>12.2.2</AvaloniaVersion>
     <!--
       Bindings are looked up when a view runs, as in WPF, so the views can be ported as they are. A
       binding that does not resolve is a warning of Avalonia then, which the tests of the views fail on.
