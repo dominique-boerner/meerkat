@@ -175,7 +175,7 @@ public sealed class SettingsWindowTests : IDisposable
         window.Click(window.FindControl<ToggleButton>("GeneralAdvanced")!);
         Assert.False(IsShown(window, "ShowStatusBar"));
         Assert.Contains("Bar opacity", Texts(window));
-        Assert.Contains("(3)", Texts(window));
+        Assert.Contains("(4)", Texts(window));
 
         // What the file says is kept for a session that has them again.
         viewModel.Opacity = 0.5;
@@ -191,7 +191,7 @@ public sealed class SettingsWindowTests : IDisposable
 
         var texts = Texts(window);
         Assert.Contains("Advanced settings", texts);
-        Assert.Contains("(4)", texts);
+        Assert.Contains("(5)", texts);
         Assert.DoesNotContain("Bar opacity", texts);
         Assert.DoesNotContain(texts, text => text?.EndsWith(" changed", StringComparison.Ordinal) == true);
         Assert.DoesNotContain(window.Visible<Ellipse>(), dot => dot.Classes.Contains("changed"));
@@ -236,6 +236,15 @@ public sealed class SettingsWindowTests : IDisposable
         window.Click(edges);
         Assert.False(_updates.Settings.Current.KeepDistanceFromScreenEdges);
 
+        // For who wants the panel as high as the screen on every page.
+        Assert.Contains("Panel over the full height of the screen", texts);
+        var high = window.FindControl<ToggleButton>("PanelFullHeight")!;
+        high.BringIntoView();
+        Headless.Settle(window);
+        Assert.False(high.IsChecked);
+        window.Click(high);
+        Assert.True(_updates.Settings.Current.PanelFullHeight);
+
         // Opened, the page may be longer than the window; what is clicked has to be in view.
         var reset = window.FindControl<Button>("ResetGeneral")!;
         reset.BringIntoView();
@@ -245,6 +254,7 @@ public sealed class SettingsWindowTests : IDisposable
         Assert.Equal(0.9, _updates.Settings.Current.Opacity);
         Assert.False(_updates.Settings.Current.AlwaysShowAllSources);
         Assert.True(_updates.Settings.Current.KeepDistanceFromScreenEdges);
+        Assert.False(_updates.Settings.Current.PanelFullHeight);
         Assert.DoesNotContain("1 changed", Texts(window));
         Assert.DoesNotContain(window.Visible<Ellipse>(), dot => dot.Classes.Contains("changed"));
 

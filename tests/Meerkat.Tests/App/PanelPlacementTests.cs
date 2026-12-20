@@ -238,6 +238,35 @@ public class PanelPlacementTests
         Assert.Equal(new Rect(Gap.Horizontal, Gap.Vertical, FullHd.Width - (2 * Gap.Horizontal), FullHd.Height - (2 * Gap.Vertical)), placement.Panel);
     }
 
+    // Unlike full screen, the width the user chose stays, and the panel stays at the side of the bar.
+    [Theory]
+    [InlineData(1.0, 0.0)]
+    [InlineData(0.0, 1.0)]
+    [InlineData(0.5, 0.5)]
+    public void OverTheFullHeight_ThePanelReachesFromTopToBottom_AndKeepsItsWidth(double x, double y)
+    {
+        var chosen = Compute(x, y);
+
+        var placement = chosen.OverFullHeight(Gap);
+
+        Assert.Equal(new Rect(chosen.Panel.X, Gap.Vertical, Wanted.Width, FullHd.Height - (2 * Gap.Vertical)), placement.Panel);
+        Assert.True(placement.FullHeight);
+        Assert.False(placement.FillsArea);
+        Assert.Equal((chosen.Bar, chosen.Growth, chosen.GrowsUp), (placement.Bar, placement.Growth, placement.GrowsUp));
+        Assert.True(placement.Panel.Contains(placement.Bar));
+        Assert.True(new Rect(FullHd).Contains(placement.Window));
+    }
+
+    [Theory]
+    [InlineData(false, 700.0, 700.0)]
+    [InlineData(false, null, 640.0)]
+    [InlineData(true, 1040.0, 500.0)]
+    [InlineData(true, null, 500.0)]
+    public void OverTheFullHeight_DraggingTheCorner_KeepsTheChosenHeight(bool fullHeight, double? dragged, double expected)
+    {
+        Assert.Equal(expected, PanelPlacement.HeightAfterDrag(fullHeight, 500, dragged, 640));
+    }
+
     [Fact]
     public void APanelOfTheSizeTheUserChose_DoesNotFillTheArea()
     {

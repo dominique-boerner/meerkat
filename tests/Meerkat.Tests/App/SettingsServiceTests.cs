@@ -71,6 +71,7 @@ public sealed class SettingsServiceTests : IDisposable
 
         // Meerkat looks as it did before the edges could be reached and pages could fill the screen.
         Assert.True(settings.KeepDistanceFromScreenEdges);
+        Assert.False(settings.PanelFullHeight);
         Assert.Empty(settings.WidgetFullScreen);
     }
 

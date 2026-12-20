@@ -721,7 +721,11 @@ public sealed class OverlayShell(
         settings.Current.PanelWidth = size is { } dragged
             ? PanelPlacement.GeneralWidthAfterDrag(settings.Current.EffectivePanelWidth, NeededPanelWidth(), dragged.Width)
             : OverlaySettings.DefaultPanelWidth;
-        settings.Current.PanelHeight = size?.Height ?? OverlaySettings.DefaultPanelHeight;
+        settings.Current.PanelHeight = PanelPlacement.HeightAfterDrag(
+            settings.Current.PanelFullHeight,
+            settings.Current.PanelHeight,
+            size?.Height,
+            OverlaySettings.DefaultPanelHeight);
         PlacePanel();
     }
 
@@ -1458,6 +1462,7 @@ public sealed class OverlayShell(
         var current = settings.Current;
         var fullScreen = ShowsFullScreen();
         var gap = Gap;
+        PanelPlacement Sized(PanelPlacement chosen) => current.PanelFullHeight ? chosen.OverFullHeight(gap) : chosen;
 
         // Below the icon in the menu bar where it was clicked, and also where no bar is shown to grow out of.
         if ((_panelBelowIcon || !ShowsStatusBar) && menuBarIcon?.Bounds is { } icon)
@@ -1468,12 +1473,12 @@ public sealed class OverlayShell(
             var screenArea = ScreenGeometry.ToUnits(area, screen.Scaling);
             var belowIcon = fullScreen
                 ? PanelPlacement.FillArea(iconRect, screenArea, gap)
-                : PanelPlacement.Compute(
+                : Sized(PanelPlacement.Compute(
                     iconRect,
                     screenArea,
                     new Size(WantedPanelWidth(), current.EffectivePanelHeight),
                     OverlaySettings.MinimumPanelHeight,
-                    gap);
+                    gap));
             _panelWindow.CanBeMoved = false;
             _panelWindow.Place(belowIcon, area, screen.Scaling);
             return;
@@ -1485,14 +1490,14 @@ public sealed class OverlayShell(
         _panelWindow.CanBeMoved = true;
         var placement = fullScreen
             ? PanelPlacement.FillArea(current.StatusBarX, current.StatusBarY, monitorArea, bar, gap)
-            : PanelPlacement.Compute(
+            : Sized(PanelPlacement.Compute(
                 current.StatusBarX,
                 current.StatusBarY,
                 monitorArea,
                 bar,
                 new Size(WantedPanelWidth(), current.EffectivePanelHeight),
                 OverlaySettings.MinimumPanelHeight,
-                gap);
+                gap));
         _panelWindow.Place(placement, monitor.WorkingArea, monitor.Scaling);
     }
 
