@@ -8,7 +8,7 @@
     <RootNamespace>Meerkat.Docs</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Markdig" Version="1.6.0" />
+    <PackageReference Include="Markdig" Version="1.8.0" />
   </ItemGroup>
   <ItemGroup>
     <!-- What every page has around its text, and how it looks: the same as the rest of the website. -->
