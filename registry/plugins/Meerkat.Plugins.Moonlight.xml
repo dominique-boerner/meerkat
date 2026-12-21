@@ -10,9 +10,9 @@
     <Platform>windows</Platform>
   </Platforms>
   <Contracts>2</Contracts>
-  <Version>1.2.0</Version>
+  <Version>1.3.0</Version>
   <Download>
-    <Url>https://github.com/nschmidt34/meerkat-plugin-moonlight/releases/download/v1.2.0/Meerkat.Plugins.Moonlight.zip</Url>
-    <Sha256>0768dfee378516d3eb46d311b80db7a5738e527d93fc11e4ff175cb3c0522b30</Sha256>
+    <Url>https://github.com/nschmidt34/meerkat-plugin-moonlight/releases/download/v1.3.0/Meerkat.Plugins.Moonlight.zip</Url>
+    <Sha256>ef63e39327a35b485b85bc0e286f6505e6af1d6871c9bcf999ad69bf353ff0f3</Sha256>
   </Download>
 </Plugin>
