@@ -3,16 +3,16 @@
   <Id>Meerkat.Plugins.SystemLandscape</Id>
   <Name>System Landscape</Name>
   <Author>Nikolaj Schmidt</Author>
-  <Description>Live map of your machines and Claude Code agents, 2D or 3D, shown with your Chrome or Edge. German texts. Can install a service that serves your Claude Code transcripts to this computer and stays when the plugin is removed.</Description>
+  <Description>Map of your machines and Claude Code agents, 2D or 3D, in Chrome or Edge; if allowed, runs actions. German texts. Can install a service that stays after removal and serves your Claude Code transcripts; invited guests see map and terminals.</Description>
   <Repository>https://github.com/nschmidt34/meerkat-plugin-system-landscape</Repository>
   <Platforms>
     <Platform>linux</Platform>
     <Platform>windows</Platform>
   </Platforms>
   <Contracts>2</Contracts>
-  <Version>2.2.0</Version>
+  <Version>2.3.0</Version>
   <Download>
-    <Url>https://github.com/nschmidt34/meerkat-plugin-system-landscape/releases/download/v2.2.0/Meerkat.Plugins.SystemLandscape.zip</Url>
-    <Sha256>93d996c4113d89206e333158c65d819645e09aef1e6b57a167c9553828d37926</Sha256>
+    <Url>https://github.com/nschmidt34/meerkat-plugin-system-landscape/releases/download/v2.3.0/Meerkat.Plugins.SystemLandscape.zip</Url>
+    <Sha256>77f5dd2af55c3d566ce40eb8ffff45a76e63e25ff7dc226e6cc976bfa1c3c8c1</Sha256>
   </Download>
 </Plugin>
