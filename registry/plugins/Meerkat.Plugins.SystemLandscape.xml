@@ -10,9 +10,9 @@
     <Platform>windows</Platform>
   </Platforms>
   <Contracts>2</Contracts>
-  <Version>2.3.0</Version>
+  <Version>2.4.0</Version>
   <Download>
-    <Url>https://github.com/nschmidt34/meerkat-plugin-system-landscape/releases/download/v2.3.0/Meerkat.Plugins.SystemLandscape.zip</Url>
-    <Sha256>77f5dd2af55c3d566ce40eb8ffff45a76e63e25ff7dc226e6cc976bfa1c3c8c1</Sha256>
+    <Url>https://github.com/nschmidt34/meerkat-plugin-system-landscape/releases/download/v2.4.0/Meerkat.Plugins.SystemLandscape.zip</Url>
+    <Sha256>90c3eb2796a20f4ded6f24e94aa7eb72493e018a84e48422eba74762f096d8ff</Sha256>
   </Download>
 </Plugin>
