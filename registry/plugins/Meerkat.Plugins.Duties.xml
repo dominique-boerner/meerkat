@@ -10,9 +10,9 @@
     <Platform>windows</Platform>
   </Platforms>
   <Contracts>2</Contracts>
-  <Version>1.2.0</Version>
+  <Version>1.2.1</Version>
   <Download>
-    <Url>https://github.com/nschmidt34/meerkat-plugin-duties/releases/download/v1.2.0/Meerkat.Plugins.Duties.zip</Url>
-    <Sha256>783e9c3855cce9473ec3f931376b34d8c3347229bf931b2573510c56b29b8a97</Sha256>
+    <Url>https://github.com/nschmidt34/meerkat-plugin-duties/releases/download/v1.2.1/Meerkat.Plugins.Duties.zip</Url>
+    <Sha256>3db79e0160683ff279b511cc07cabc7e473da87ae31875d4fdbfc2fddfc0432d</Sha256>
   </Download>
 </Plugin>

@@ -10,9 +10,9 @@
     <Platform>windows</Platform>
   </Platforms>
   <Contracts>2</Contracts>
-  <Version>1.2.0</Version>
+  <Version>1.2.1</Version>
   <Download>
-    <Url>https://github.com/nschmidt34/meerkat-plugin-bambu-printer/releases/download/v1.2.0/Meerkat.Plugins.BambuPrinter.zip</Url>
-    <Sha256>b794292e75beb64b06e2de29ed0490b81389e3b9799c1b466e2d6a7292350d51</Sha256>
+    <Url>https://github.com/nschmidt34/meerkat-plugin-bambu-printer/releases/download/v1.2.1/Meerkat.Plugins.BambuPrinter.zip</Url>
+    <Sha256>81e2549229f1f16a1770e4058a7015e9328d4ac67ce8de6c074f874b3602f607</Sha256>
   </Download>
 </Plugin>
